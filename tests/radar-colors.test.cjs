@@ -65,7 +65,7 @@ test('European decoding handles canvas alpha rounding, transparency, undocumente
     assert.deepEqual(color(europe.rates[decode([255,255,255,255]).values[0]],false),color(5000,false));
 });
 test('Les neuf seuils ont une teinte constante, de part et d’autre de chaque borne',()=>{
-    for(const snow of [true,false]){
+    for(const snow of [true,false,'transition']){
         for(let i=0;i<colors.intensityBands.length;i++){
             const start=Math.max(1,100*colors.intensityBands[i].from);
             const end=Math.round((colors.intensityBands[i+1]?.from??120)*100)-1;
@@ -81,8 +81,8 @@ test('Les neuf seuils ont une teinte constante, de part et d’autre de chaque b
     }
 });
 
-test('Le dégradé reprend les repères exacts de la légende pour la pluie et la neige',()=>{
-    for(const snow of [false,true]){
+test('Le dégradé reprend les repères de la légende pour la pluie, la neige et la transition',()=>{
+    for(const snow of [false,true,'transition']){
         const sample=value=>{
             const rgba=new Uint8ClampedArray(4);
             colors.paint(rgba,0,value,snow,true);
@@ -114,12 +114,28 @@ test('Les bleus sont plus soutenus à intensité et opacité égales',()=>{
         assert.equal(rgb[3],245);
     }
 });
+test('La transition reste distincte et se fonce avec l’intensité, à opacité égale',()=>{
+    let previous=Infinity;
+    for(const b of colors.intensityBands){
+        const rate=b.from*100||1;
+        const [r,g,blue,alpha]=color(rate,'transition');
+        assert.equal('#'+Buffer.from([r,g,blue]).toString('hex'),b.transition);
+        assert.equal(alpha,color(rate,false)[3]);
+        assert.equal(alpha,color(rate,true)[3]);
+        assert.notEqual(b.transition,b.rain);
+        assert.notEqual(b.transition,b.snow);
+        assert.ok(blue>g&&blue>r);
+        const brightness=.2126*r+.7152*g+.0722*blue;
+        assert.ok(brightness<previous);
+        previous=brightness;
+    }
+});
 test('La texture de mouvement conserve toutes les couleurs et la transparence des relevés',()=>{
     for(const blend of [true,false]){
         const table=colors.motionPalette(blend);
-        assert.equal(table.length,256*40*4);
-        for(const snow of [false,true]){
-            const rgba=new Uint8ClampedArray(4),base=snow?256*20*4:0;
+        assert.equal(table.length,256*60*4);
+        for(const [phase,snow] of [false,true,'transition'].entries()){
+            const rgba=new Uint8ClampedArray(4),base=phase*256*20*4;
             for(let rate=0;rate<=5000;rate++){
                 colors.paint(rgba,0,rate,snow,blend);
                 const index=base+rate*4;

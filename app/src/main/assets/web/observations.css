@@ -67,5 +67,5 @@
 .meteo-lac::before{background:#1b6389}
 .meteo-town.meteo-sommet span,.meteo-town.meteo-col span{color:#52392c}
 .meteo-town.meteo-lac span{font-style:italic;color:#075173}
-#obs-map .meteo-town.leaflet-interactive span,#obs-map .meteo-town.leaflet-interactive::before,#obs-map .meteo-town.leaflet-interactive::after{pointer-events:auto;cursor:pointer}
-#obs-map .meteo-town.leaflet-interactive:focus-visible span{outline:2px solid #16476c;outline-offset:3px}
+.meteo-town.leaflet-interactive span,.meteo-town.leaflet-interactive::before,.meteo-town.leaflet-interactive::after{pointer-events:auto;cursor:pointer}
+.meteo-town.leaflet-interactive:focus-visible span{outline:2px solid #16476c;outline-offset:3px}

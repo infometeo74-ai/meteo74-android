@@ -7,8 +7,8 @@ const national=time=>'fr/'+time+'.bin';
 const extended=time=>'fr/'+time+'.fusion.bin';
 const rainCatalog=times=>({host:'https://demo.rainviewer.com',radar:{past:times.map(time=>({time,path:'/v2/radar/'+time}))}});
 
-function setup(preferences={}){
-    const state={now:Date.UTC(2026,11,20,10),franceCalls:0,swissCalls:0,rainCalls:0,moves:0,requests:[],prepared:[],images:[],samples:[]};
+function setup(preferences={},liveStations){
+    const state={now:Date.UTC(2026,11,20,10),franceCalls:0,swissCalls:0,rainCalls:0,moves:0,requests:[],prepared:[],images:[],samples:[],catalogs:[]};
     const timers=new Map();
     let timerId=0;
     const web=new Map(),node=()=>({
@@ -30,10 +30,12 @@ function setup(preferences={}){
         RadarColors:{intensityBands:[]},RadarPlayback:{...require('../app/src/main/assets/web/radar-playback.js'),createPainter:()=>({clear(){},show(){}})},
         RadarRender:{engine:send=>message=>{
             if(message.type==='prepare')state.prepared.push(message.view);
+            if(message.type==='catalog')state.catalogs.push(message);
             if(message.type==='sample')state.samples.push(message);
             if(message.type==='frame'){
                 state.requests.push(message.frame.time);state.images.push(message.frame);
-                send({type:state.imageError?'error':'frame',key:message.frame.time,id:message.id,image:{}});
+                const finish=()=>send({type:state.imageError?'error':'frame',key:message.frame.time,id:message.id,image:{}});
+                if(state.holdFrame===message.frame.time)state.finish=finish;else finish();
             }
         }},
         setInterval(fn){state.poll=fn;},requestAnimationFrame(fn){state.tick=fn;return 1;},cancelAnimationFrame(){},
@@ -55,12 +57,12 @@ function setup(preferences={}){
     vm.runInNewContext(player,ctx);
     state.times=[state.now/1000-300,state.now/1000];
     state.$=$;state.saved={};
-    state.radar=ctx.MeteoRadar.create({$,place:()=>null,storage:{get:(k,v)=>preferences[k]??v,set(k,v){state.saved[k]=v;}},icon:()=>'',
+    state.radar=ctx.MeteoRadar.create({$,liveStations,place:()=>null,storage:{get:(k,v)=>preferences[k]??v,set(k,v){state.saved[k]=v;}},icon:()=>'',
         fetchJSON:async()=>{state.rainCalls++;return state.europe;}
     });
     state.toggle=async(key,checked)=>{
         const el=$('radar-'+key);
-        el.checked=checked;el.onchange();await flush();
+        el.checked=checked;el.onchange({target:el});await flush();
         assert.equal(state.saved['radar.'+key],checked);
     };
     state.expire=async ms=>{
@@ -69,6 +71,71 @@ function setup(preferences={}){
     };
     return state;
 }
+function stationFeed(){
+    return {
+        rows:[],calls:[],
+        async get(force){this.calls.push(force);if(this.fail)throw Error('offline');await this.wait;},
+        radarStations(){return this.rows;},
+        onRadarChange(fn){this.changed=fn;},
+        report(t){this.rows=[{id:'mf-col',time:t*1000,tempUse:'reference',values:{temp:0}}];this.changed([[t,t+1800]]);}
+    };
+}
+test('Une température tardive corrige les seules images compatibles sans attendre un nouveau catalogue',async()=>{
+    const feed=stationFeed(),s=setup({'radar.snow':true},feed),t=s.now/1000;
+    let release;feed.wait=new Promise(resolve=>{release=resolve;});
+    s.times=[t-600,t-300,t];
+    s.radar.enter();await flush();
+    assert.deepEqual(s.requests,s.times);
+    s.$('radar-play').onclick();
+    s.now+=13000;release();feed.report(t-100);await flush();
+    assert.equal(s.prepared.length,1);
+    assert.equal(s.franceCalls,1);
+    assert.equal(s.moves,1);
+    assert.deepEqual(s.requests,[...s.times,t]);
+    assert.equal(s.catalogs.length,1);
+    assert.equal(s.catalogs[0].stations[0].values.temp,0);
+    assert.equal(s.$('radar-play')['aria-pressed'],'false');
+    feed.report(t+10);feed.report(t-2500);await flush();
+    assert.equal(s.catalogs.length,1);
+    s.radar.leave();feed.report(t-300);await flush();
+    assert.equal(s.catalogs.length,1);
+});
+test('Une lecture en cours au moment de la mesure reçoit une seconde passe et garde son heure',async()=>{
+    const feed=stationFeed(),s=setup({'radar.snow':true},feed),t=s.now/1000;
+    s.holdFrame=t;
+    s.radar.enter();await flush();
+    feed.report(t-50);await flush();
+    assert.equal(s.catalogs.length,1);
+    assert.deepEqual(s.requests,s.times);
+    s.holdFrame=null;s.finish();await flush();
+    assert.deepEqual(s.requests,[...s.times,t]);
+    assert.equal(s.prepared.length,1);
+});
+test('Le suivi des températures reste indépendant du catalogue et respecte la veille et la couche neige',async()=>{
+    const feed=stationFeed(),s=setup({},feed),t=s.now/1000;
+    s.radar.enter();await flush();
+    assert.equal(feed.calls.length,0);
+    feed.fail=true;
+    await s.toggle('snow',true);
+    assert.equal(feed.calls.length,1);
+    assert.equal(s.prepared.at(-1).snow,true);
+    s.now+=30000;s.poll();await flush();
+    assert.equal(feed.calls.length,1);
+    s.now+=30000;s.poll();await flush();
+    assert.equal(feed.calls.length,2);
+    assert.equal(s.franceCalls,1);
+    s.radar.suspend();s.now+=30000;feed.report(t);s.poll();await flush();
+    assert.equal(s.catalogs.length,0);
+    assert.equal(feed.calls.length,2);
+    feed.fail=false;
+    await s.radar.resume();await flush();
+    assert.equal(feed.calls.length,3);
+    assert.equal(s.prepared.at(-1).stations[0].values.temp,0);
+    await s.toggle('snow',false);
+    s.now+=60000;s.poll();feed.report(t);await flush();
+    assert.equal(s.catalogs.length,0);
+    assert.equal(feed.calls.length,3);
+});
 
 test('radar resumes on the current catalogue without downloading obsolete frames or moving the map',async()=>{
     const s=setup();

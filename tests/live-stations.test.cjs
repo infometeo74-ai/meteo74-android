@@ -48,9 +48,8 @@ test('Un écart régional demande trois références compatibles et se limite à
     assert.equal(at(...r.map(s=>({...s,modelTemp:10}))).kind,'model');
     assert.equal(at(...r.map(s=>({...s,alt:1200}))).kind,'model');
 });
-function client(){
-    let clock=now,amount=0;
-    const cache=new Map();
+function client(cache=new Map(),initial=now){
+    let clock=initial,amount=0;
     const next={mode:'live',retrievedAt:now,stations:[site('mf-1',0)]};
     const live=Live.create({now:()=>clock,online:()=>true,service:{base:'service/'},storage:{
         get:k=>cache.get(k),set:(k,v)=>cache.set(k,v)},loadTerrain:async()=>dem,
@@ -105,4 +104,77 @@ test('Le radar retrouve des relevés successifs, même à zéro, et oublie le pa
     assert.equal(live.radarStations()[1].tempUse,'excluded');
     advance(181*minute);
     assert.deepEqual(live.radarStations(),[]);
+});
+test('La relecture après fermeture conserve les couples température-humidité à leur heure de mesure',async()=>{
+    const {live,advance,next,cache}=client();
+    const reference=site('mf-b',0,1.5,1450,10);
+    reference.values.humidity=96;
+    next.stations=[site('mf-z',4),reference,site('sc-1',4),site('ff-2',5)];
+    await live.get();
+    advance(8*minute);next.retrievedAt+=8*minute;
+    next.stations=[{...reference,time:now+5*minute,values:{temp:-1,humidity:98}}];
+    await live.get(true);
+    const disk=new Map(JSON.parse(JSON.stringify([...cache])));
+    const reopened=client(disk,now+8*minute);
+    assert.deepEqual(reopened.live.radarStations().map(s=>[s.id,s.time,s.values.temp,s.values.humidity]),[
+        ['mf-b',now-10*minute,0,96],['mf-z',now-6*minute,4,null],['mf-b',now+5*minute,-1,98]
+    ]);
+    assert.equal(reopened.calls(),0);
+    assert.equal(client(disk,now+175*minute).live.radarStations().length,1);
+    assert.deepEqual(client(disk,now+186*minute).live.radarStations(),[]);
+    assert.deepEqual(disk.get('radar-readings-v1'),[]);
+});
+test('Une observation modifiée signale uniquement les images postérieures de 30 minutes au plus',async()=>{
+    const {live,advance,next}=client();
+    const changes=[],unsubscribe=live.onRadarChange(ranges=>changes.push(ranges));
+    const late={...site('mf-22',0,0,470,5),time:now-5*minute+500};
+    next.stations=[late,site('ff-2',6),site('mf-3',1,0,800,55)];
+    await live.get();
+    const t=now/1000;
+    assert.deepEqual(changes,[[[t-3300,t-1500],[t-299,t+1500]]]);
+    advance(minute);next.retrievedAt+=minute;
+    next.stations.reverse();
+    await live.get(true);
+    assert.equal(changes.length,1);
+    late.values.humidity=96;
+    await live.get(true);
+    assert.deepEqual(changes[1],[[t-299,t+1500]]);
+    unsubscribe();
+    late.values.humidity=97;
+    await live.get(true);
+    assert.equal(changes.length,2);
+});
+test('Un capteur invalidé ne réapparaît ni par doublon ni par le cache après relance',async()=>{
+    const {live,next,cache}=client();
+    const s=site('mf-a',-1);
+    next.stations=[s];
+    await live.get();
+    next.stations=[s,{...s,tempUse:'excluded'},s];
+    await live.get(true);
+    assert.equal(live.radarStations().length,1);
+    assert.equal(live.peek().stations[0].tempUse,'excluded');
+    const reopened=client(cache);
+    assert.equal(reopened.live.radarStations()[0].tempUse,'excluded');
+    assert.equal(reopened.live.radarStations()[0].values.temp,null);
+});
+test('Un cache radar illisible ou saturé laisse les mesures et la fiche utilisables',async()=>{
+    const cache=new Map([['radar-readings-v1',[null,[],['mf-!',null,null,null,null,null,now+5*minute,5,50]]]]);
+    const set=cache.set.bind(cache);
+    cache.set=(k,v)=>{if(k==='radar-readings-v1')throw Error('quota');return set(k,v);};
+    const {live}=client(cache);
+    assert.deepEqual(live.radarStations(),[]);
+    live.onRadarChange(()=>{throw Error('écran fermé');});
+    await live.get();
+    assert.equal(live.radarStations()[0].values.temp,0);
+    assert.equal(live.temperature(point,current).temperature,0);
+    assert.ok(cache.has('obs-v1-live'));
+});
+test('Un capteur rétrogradé arrête son ancienne référence, sans ajouter les autres capteurs locaux',async()=>{
+    const {live,next,advance}=client();
+    await live.get();
+    advance(minute);next.retrievedAt+=minute;
+    next.stations=[{...site('mf-1',4,0,480,3),tempUse:'local'},site('ff-2',4,0,480,3)];
+    await live.get(true);
+    assert.deepEqual(live.radarStations().map(s=>[s.id,s.tempUse,s.values.temp]),
+        [['mf-1','reference',0],['mf-1','excluded',null]]);
 });

@@ -1,3 +1,28 @@
+# Météo74 0.9.7
+
+20 décembre 2026. APK Android `fr.meteo74.android`, version 41, 12 492 620 octets. SHA-256 `4adabd65d5c29dcfa4d971daf5231bc6245760c8473c0c5ba9601a6af2bf6ce1`.
+
+## Pluie et neige dans les Alpes
+
+Le cas signalé au col des Aravis a été étudié sur un rejeu du 20 décembre, heure de Paris. L’heure de l’incident initial est inconnue. Au zoom 11, un appui au centre du texte du col dans l’ancien cadrage pouvait viser 2,8 km plus à l’est, vers 1 367 m. L’appui sur le nom cible désormais le repère à 45,8723257° N, 6,464888° E. Le MNT IGN y donne 1 486,17 m. Le contrôle automatisé couvre les zooms 10 à 17. Les positions des passages routiers de la Faucille et du Cormet de Roselend ont également été revues.
+
+À 15 h 40, la version 0.9.6 affichait au col une transition avec la couleur de la pluie. Avec les nouveaux points de modèles, les limites brutes sont voisines de 1 567 m pour ICON-CH1 et 1 557 m pour ICON-EU. Les températures humides modélisées près du sol sont légèrement négatives. Aucun thermomètre de référence suffisamment proche du col n’était disponible dans le flux. Deux relevés Météo-France via LiveStation à 15 h 30 ont contribué au calcul, Le Grand-Bornand à 1 430 m (+0,9 °C, 95 % d’humidité) et le col des Saisies à 1 614 m (−0,1 °C, humidité absente). L’indice thermique de RainViewer est concordant. La limite estimée est affichée vers 1 350 m, avec la mention « Neige probable ». La quantité d’OPERA reste de 1,46 mm/h, qualité faible.
+
+| Autre site à 15 h 40 | Altitude du terrain | Écho OPERA | Diagnostic |
+| --- | ---: | ---: | --- |
+| Col de Leschaux | 898 m | 1,02 mm/h | Pluie probable |
+| Le Bouchet SAPC | 930 m | 3,25 mm/h | Pluie probable malgré l’indice neige de RainViewer, capteur à +4,3 °C |
+| Col du Corbier | 1 237 m | 1,29 mm/h | Transition pluie-neige |
+| Col de la Croix Fry | 1 462 m | 2,06 mm/h | Neige probable |
+
+## Contrôles de l’application
+
+- 390 tests Node réussis. Lint Android relève 7 avertissements et aucune erreur. Signature, alignement, certificat identique à la 0.9.6 et contenu de 251 fichiers embarqués vérifiés.
+- Rejeu en navigateur mobile Chromium à partir des ressources extraites de l’APK signé. Quatre images OPERA de 15 h 25 à 15 h 40, trois masques RainViewer de 15 h 20 à 15 h 40, données ICON et relevés archivés. Sur les trois vues avec OPERA commun, les couleurs et les codes d’intensité sont identiques pour les 120 comparaisons de pixels (30 points, quatre images successives). Au col des Aravis, vérification du diagnostic, du débit et de l’altitude aux zooms 8, 10, 13 et 17.
+- Sur 30 points consultés à 15 h 40, concordance de la classification du pixel avec la lecture ponctuelle pour les 22 échos et 8 points sans écho. Altitude IGN LiDAR HD pour 17 points, aperçu régional Mapterhorn pour les 13 autres faute de réponse fine dans les données de test. L’intensité ponctuelle est comparée à un décodeur OPERA indépendant. Les pixels à petite échelle représentent une zone et leur débit peut différer de celui du point exact.
+- Contrôle tactile au format 320 × 710 sans WebGL, ouverture des détails et défilement. Trois pannes simulées séparément aux Aravis. Sans RainViewer, la limite estimée reste vers 1 350 m. Sans stations, elle passe à 1 400 m. Sans modèles, les stations et l’indice de neige permettent une estimation du type sans limite chiffrée. Les trois essais conservent 1,46 mm/h.
+- Ces essais vérifient le calcul et l’affichage en émulation mobile. Ils ne mesurent ni la nature réelle de la précipitation au sol, ni une erreur de prévision, ni les performances sur un téléphone physique. Ils ne couvrent pas toute la mosaïque européenne.
+
 # Météo74 0.9.6
 
 20 décembre 2026. APK Android `fr.meteo74.android`, version 40, 12 485 336 octets. SHA-256 `61d3ee58d291703a69a98653c8405bf2bc96fd204a73bc327d6e3db6cb8dea37`.

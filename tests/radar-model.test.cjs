@@ -58,13 +58,15 @@ test('Rejet des mauvaises coordonnées et unités, repli sur un seul modèle par
 });
 test('Le point de vallée affine la limite locale et ne remplace pas un point en altitude',()=>{
     const grid=R.alpineGrid(),count=grid.nx*grid.ny;
-    assert.equal(count,96);assert.equal(grid.nodes.length-count,35);
+    assert.equal(count,96);assert.equal(grid.nodes.length-count,59);
     const n=grid.nodes[count];
     grid.rows=grid.nodes.map((p,i)=>R.modelRow(i<count?record(p,2200,1950,-5):record(p,1060,1030,-1),p));
     for(const z of [1060,2200]){
         const v=screen(n,z);v.valley=R.valleyWeights(v,grid);
         const point=R.phaseAt(v,{alpine:R.atTime(grid,t)},0,true);
-        assert.equal(point.line,z===1060?1030:1950);
-        assert.equal(point.kind,z===1060?'transition':'snow');
+        assert.equal(point.raw,z===1060?1030:1950);
+        // Both models now corroborate a subzero wet bulb in the valley.
+        if(z===1060)assert.ok(point.line<point.raw&&point.line>=point.raw-165);
+        assert.equal(point.kind,'snow');
     }
 });

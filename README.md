@@ -1,10 +1,10 @@
 # Météo74 pour Android
 
-Version 0.9.6 · 20 décembre 2026 · `fr.meteo74.android`
+Version 0.9.7 · 20 décembre 2026 · `fr.meteo74.android`
 
 ## Installation et mises à jour
 
-[Télécharger Météo74 0.9.6 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.9.6.apk)
+[Télécharger Météo74 0.9.7 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.9.7.apk)
 
 Pour une première installation sur Android 7 ou plus récent, ouvre le lien depuis le téléphone, puis ouvre le fichier APK téléchargé et confirme l’installation. Si tu utilises Météo74 0.3.3 ou une version antérieure, installe cet APK par-dessus l’application pour conserver tes favoris.
 
@@ -197,14 +197,20 @@ La réflectivité est convertie en intensité par la relation de Marshall–Palm
 
 ### Neige probable
 
-Activez **Neige** pour afficher en violet les échos probablement neigeux, en équivalent eau. Touchez un écho pour consulter le diagnostic. En cas de transition ou de données insuffisantes, l’intensité conserve sa couleur ordinaire et le détail précise l’incertitude. La présence de flocons ne préjuge pas de la tenue au sol.
+Activez **Neige** pour distinguer la neige probable en violet et les transitions incertaines en indigo. Touchez un écho ou le nom d’un col pour consulter son emplacement, la précipitation en équivalent eau, l’altitude du terrain et sa source. **Sources et calcul** détaille les relevés, les modèles et les indices disponibles. Si le type est inconnu, la carte conserve la couleur de l’intensité et signale les données manquantes. La présence de flocons ne préjuge pas de la tenue au sol.
 
 Pendant l’animation WebGL, le déplacement estimé des échos s’applique à leur intensité. La couleur est ensuite choisie d’après le relief et les conditions du point traversé. Cette information est préparée même pour un versant momentanément sec. Lorsque la limite pluie-neige évolue entre deux observations, les couleurs des deux diagnostics se fondent au même endroit. Le mode sans accélération graphique conserve le fondu des deux cartes fixes.
 
-- Les trois vues emploient dans le secteur du 74 une grille fixe de 96 points et 35 points supplémentaires ciblant les vallées et les départs de stations. Ces 131 points interrogent des modèles. Les thermomètres physiques sont comptés séparément. La limite pluie-neige et la température humide d’ICON-CH1 proviennent d’Open-Meteo. ICON-EU peut prendre le relais si les valeurs CH1 sont incomplètes. L’interpolation entre deux heures utilise les quatre points d’un même modèle. Le relief affine le poids des points de calcul des vallées à proximité, dans un rayon de 7 km et 450 m de dénivelé au maximum. Le relief embarqué est privilégié dans le département aux petits niveaux de zoom. Hors de ce secteur, la vue France utilise ICON-EU, la vue suisse interroge les modèles ICON et la vue Europe reprend le type de précipitations de RainViewer.
-- La [limite pluie-neige](https://meteofrance.com/meteo-a-z/la-limite-pluie-neige) est une altitude. Le calcul utilise directement le champ `snowfall_height`. La température humide du modèle à 2 m peut confirmer ou contredire le diagnostic si le terrain de référence est à moins de 300 m de dénivelé. Seule cette température reçoit un ajustement approximatif de 0,6 °C par 100 m.
-- Le téléphone conserve en mémoire les observations obtenues au cours des trois dernières heures. Seules les références disponibles à l’heure de l’image, datant au plus de 30 minutes, à 5 km et 150 m de dénivelé au maximum, interviennent dans le diagnostic local. Le relief départemental permet d’écarter un thermomètre de l’autre côté d’une crête. En présence d’humidité, la température humide est estimée par [relation psychrométrique](https://www.weather.gov/media/epz/wxcalc/rhTdFromWetBulb.pdf) avec une pression standard à l’altitude du capteur. Sans humidité, la température sèche peut signaler une contradiction.
-- Les marges de transition sont des choix d’affichage, sans garantie de précision. La marge habituelle de 100 m de part et d’autre de la limite s’élargit à 200 m sans température humide. Elle peut se réduire à 75 m en cas de signal thermique marqué, voire 40 m près d’un thermomètre concordant à moins de 2 km, 75 m de dénivelé et 15 min. Une contradiction entre le modèle et la température entraîne une transition incertaine. Sans modèle ou altitude utilisable sur le 74, le type est indéterminé.
+Les trois vues utilisent le même calcul dans le secteur alpin (5,75° à 7,125° E et 45,625° à 46,5° N).
+
+- Le calcul interroge 155 points de modèles, dont 96 sur grille, 35 dans les vallées et stations de ski et 24 aux cols. Un point ciblé intervient jusqu’à 7 km et 450 m de dénivelé. La grille du terrain permet d’écarter un versant séparé par une crête. Les thermomètres physiques sont comptés séparément.
+- La [limite pluie-neige](https://meteofrance.com/meteo-a-z/la-limite-pluie-neige) et la température humide proviennent des champs horaires d’[ICON-CH1](https://open-meteo.com/en/docs/meteoswiss-api) et ICON-EU via Open-Meteo. Chaque interpolation spatiale conserve un même modèle. La température humide à 2 m est ajustée de 0,6 °C par 100 m pour un écart de terrain maximal de 300 m. Un signal de pluie ou bruine verglaçante du modèle principal maintient l’incertitude.
+- Météo74 conserve sur le téléphone jusqu’à trois heures de relevés reçus. Chaque image consulte uniquement les références des 30 minutes qui la précèdent, heure de l’image incluse. Les relevés reçus en retard actualisent les images concernées sans bloquer la première lecture. Priorité au capteur proche (5 km et 150 m de dénivelé maximum, contrôle du relief). Avec l’humidité, sa température humide est calculée par [relation psychrométrique](https://www.weather.gov/media/epz/wxcalc/rhTdFromWetBulb.pdf). Une température sèche positive ne suffit pas à confirmer la pluie.
+- Sans capteur proche, deux sites distincts concordants entre 5 et 18 km, à moins de 225 m de dénivelé, peuvent appuyer le diagnostic. Leur poids dépend de l’ancienneté, de la distance et de l’altitude. Les températures humides régionales disponibles sont rapportées à l’altitude du point avec un gradient indicatif de 0,5 °C par 100 m et combinées au modèle. Une seule station éloignée ne suffit pas.
+- La [couche neige RainViewer](https://www.rainviewer.com/faq.html) est un indice fondé sur la température. Elle est prise à la même heure ou, pour une image intermédiaire, en cas d’accord des deux masques à cinq minutes de part et d’autre. Ce masque ne modifie jamais les mm/h. Son absence ne bloque pas la lecture.
+- La correction locale est une estimation, limitée à 280 m avec une référence très proche, 225 m avec les autres références, 165 m avec des températures de modèles concordantes ou 110 m avec le seul appui du masque à une température humide modélisée froide. Elle concerne les points à moins de 425 m de la limite brute. La marge de transition varie de 40 à 200 m. Les limites sont arrondies à 50 m pour la lecture. Sans limite modélisée, le diagnostic exige un appui thermique et un masque cohérents, sans afficher de limite chiffrée.
+
+Hors du secteur, les produits de référence restent ICON-EU pour la France, les modèles ICON pour la vue suisse et la phase RainViewer pour la mosaïque européenne hors couverture commune.
 
 ## Météo locale
 

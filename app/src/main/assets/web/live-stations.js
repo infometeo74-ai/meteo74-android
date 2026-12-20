@@ -70,7 +70,10 @@ function reconcile(next,old,at){
     const rows=new Map();
     for(const s of next.stations){
         if(!s?.id||!recent(s.time,90*minute,at))continue;
-        if(!rows.has(s.id)||s.time>rows.get(s.id).time)rows.set(s.id,s);
+        const previous=rows.get(s.id);
+        const rejected=previous&&s.time===previous.time&&(s.tempUse==='excluded'||
+            Field.tempUse(s)!=='reference'&&Field.tempUse(previous)==='reference');
+        if(!previous||s.time>previous.time||rejected)rows.set(s.id,s);
     }
     if(!rows.size)throw Error('Aucun relevé récent');
     for(const s of old?.stations||[]){
@@ -85,23 +88,91 @@ function create({storage,fetchJSON,service,now=()=>Date.now(),online=()=>navigat
     loadTerrain=async()=>Field.terrain(await (await fetch('assets/observations-terrain.bin')).arrayBuffer())}){
     let snapshot=storage.get('obs-v1-live',null),active=null,terrain=null,loading;
     if(snapshot?.mode!=='live'||!Array.isArray(snapshot.stations)||!recent(snapshot.retrievedAt,90*minute,now()))snapshot=null;
-    // Keep at most three hours of reference observations in memory. A radar
-    // replay must never use today's newest temperature on an older image.
-    const history=new Map();
-    function capture(data){
-        const earliest=now()-180*minute;
-        for(const [key,s] of history)if(s.time<earliest)history.delete(key);
-        for(const s of data?.stations||[]){
-            if(!s?.id||!Number.isFinite(s.time)||s.time<earliest||s.time>now()+minute)continue;
-            const tempUse=Field.tempUse(s);
-            if(tempUse!=='reference'&&tempUse!=='excluded')continue;
-            const {id,time,name,source,lat,lon,alt}=s;
-            history.set(id+'/'+time,{id,time,name,source,lat,lon,alt,tempUse,values:{temp:s.values?.temp,humidity:s.values?.humidity}});
+    // Keep three hours of measured temperatures across WebView restarts.
+    // A null temperature marks a withdrawal: an older reading at the same
+    // station must not be revived for images following that withdrawal.
+    const history=new Map(),historyKey='radar-readings-v1',listeners=new Set();
+    const byTime=(a,b)=>a.time-b.time||(a.id<b.id?-1:a.id>b.id?1:0);
+    function prune(at){
+        for(const [key,s] of history)if(!recent(s.time,180*minute,at))history.delete(key);
+        if(history.size>4000){
+            const oldest=[...history.values()].sort(byTime).slice(0,history.size-4000);
+            for(const s of oldest)history.delete(s.id+'/'+s.time);
         }
-        while(history.size>4000)history.delete(history.keys().next().value);
     }
-    capture(snapshot);
-    function radarStations(){capture(snapshot);return Array.from(history.values());}
+    function remember(s,at,known){
+        if(!s||typeof s.id!=='string'||!s.id||!recent(s.time,180*minute,at))return false;
+        const use=Field.tempUse(s);
+        // A downgraded thermometer ends the validity of its last reference
+        // reading, but other local or indicative sensors never enter the feed.
+        if(use!=='reference'&&use!=='excluded'&&!known?.has(s.id))return false;
+        const {id,time,name=null,source=null,lat=null,lon=null,alt=null}=s,rh=s.values?.humidity,air=s.values?.temp;
+        const valid=use==='reference'&&finite(air)&&Math.abs(air)<=55&&finite(alt)&&alt>=100&&alt<=4900&&
+            finite(lat)&&Math.abs(lat)<=90&&finite(lon)&&Math.abs(lon)<=180;
+        const tempUse=valid?'reference':'excluded',temp=valid?air:null;
+        const humidity=valid&&finite(rh)&&rh>0&&rh<=100?rh:null;
+        const key=id+'/'+time,last=history.get(key);
+        if(last&&last.name===name&&last.source===source&&last.lat===lat&&last.lon===lon&&
+            last.alt===alt&&last.values.temp===temp&&last.values.humidity===humidity)return false;
+        history.set(key,{id,time,name,source,lat,lon,alt,tempUse,values:{temp,humidity}});
+        return true;
+    }
+    function restore(){
+        const rows=storage.get(historyKey,null),at=now();
+        if(!Array.isArray(rows))return;
+        let count=0;
+        for(const row of rows){
+            if(!Array.isArray(row)||row.length<9||(row.length-6)%3)continue;
+            const [id,name,source,lat,lon,alt]=row;
+            for(let i=6;i<row.length;i+=3){
+                ++count;
+                const temp=row[i+1],humidity=row[i+2];
+                remember({id,name,source,lat,lon,alt,time:row[i],tempUse:temp===null?'excluded':'reference',
+                    values:{temp,humidity}},at);
+            }
+        }
+        prune(at);
+        if(history.size!==count)save();
+    }
+    function save(){
+        // Store the location once per site, even when it reports every six
+        // minutes. Preserve the original coordinates if a sensor is moved.
+        const groups=new Map();
+        for(const s of history.values()){
+            const site=[s.id,s.name,s.source,s.lat,s.lon,s.alt],key=JSON.stringify(site);
+            if(!groups.has(key))groups.set(key,site);
+            groups.get(key).push(s.time,s.values.temp,s.values.humidity);
+        }
+        try{storage.set(historyKey,[...groups.values()]);}catch{/* In-memory replay remains usable. */}
+    }
+    function capture(data,notify=true){
+        const at=now(),before=history.size,changed=new Set();
+        const known=new Set(Array.from(history.values(),s=>s.id));
+        for(const s of data?.stations||[])if(remember(s,at,known))changed.add(s.time);
+        prune(at);
+        if(changed.size||before!==history.size)save();
+        if(!notify||!changed.size||!listeners.size)return;
+        // The worker considers an observation from its acquisition time
+        // through +30 min, inclusive. Frame timestamps are in Unix seconds.
+        const ranges=[];
+        for(const time of [...changed].sort((a,b)=>a-b)){
+            const start=Math.ceil(time/1000),end=Math.floor((time+30*minute)/1000);
+            const previous=ranges.at(-1);
+            if(previous&&start<=previous[1]+1)previous[1]=end;
+            else ranges.push([start,end]);
+        }
+        // A renderer being torn down must not interrupt updates to the
+        // shared snapshot used by the home, observations and resort screens.
+        for(const fn of listeners)try{fn(ranges);}catch{/* The next prepare reads the full history. */}
+    }
+    restore();capture(snapshot,false);
+    function radarStations(){
+        const size=history.size;
+        prune(now());
+        if(size!==history.size)save();
+        return [...history.values()].sort(byTime);
+    }
+    function onRadarChange(fn){listeners.add(fn);return ()=>listeners.delete(fn);}
     function prepare(){
         if(!terrain&&!loading)loading=loadTerrain().then(data=>{terrain=data;}).catch(()=>{}).finally(()=>{loading=null;});
         return loading;
@@ -117,8 +188,9 @@ function create({storage,fetchJSON,service,now=()=>Date.now(),online=()=>navigat
                 !recent(next.retrievedAt,fresh+minute,now())||snapshot&&snapshot.retrievedAt>next.retrievedAt)
                 throw Error('Relevés indisponibles ou périmés');
             if(next!==snapshot){
-                snapshot=reconcile(next,snapshot,now());capture(snapshot);
+                snapshot=reconcile(next,snapshot,now());
                 storage.set('obs-v1-live',snapshot);
+                capture(snapshot);
             }
             return snapshot;
         }).finally(()=>{if(active?.controller===controller)active=null;});
@@ -129,7 +201,7 @@ function create({storage,fetchJSON,service,now=()=>Date.now(),online=()=>navigat
     function temperature(point,current){
         return resolve(point,current,snapshot?.stations,terrain,now());
     }
-    return {peek:()=>snapshot,get,suspend,temperature,prepare,radarStations};
+    return {peek:()=>snapshot,get,suspend,temperature,prepare,radarStations,onRadarChange};
 }
 const api={create,resolve,region};
 if(typeof module==='object'&&module.exports)module.exports=api;else root.MeteoLiveStations=api;

@@ -124,8 +124,7 @@ function modelAt(values,grid,lon,lat) {
     if(!grid||lon<grid.west||lat<grid.south||lon>grid.west+(grid.nx-1)*grid.step||lat>grid.south+(grid.ny-1)*grid.step)return NaN;
     const x=(lon-grid.west)/grid.step,y=(lat-grid.south)/grid.step,i=Math.min(Math.floor(x),grid.nx-2),j=Math.min(Math.floor(y),grid.ny-2),k=j*grid.nx+i;
     // Keep an exact, valid node even beside a missing cell. Do not bridge gaps.
-    const blend=(a,b,t)=>t===0?a:t===1?b:mix(a,b,t);
-    return blend(blend(values[k],values[k+1],x-i),blend(values[k+grid.nx],values[k+grid.nx+1],x-i),y-j);
+    return cellValue(values,k,grid.nx,x-i,y-j);
 }
 const alpineBounds={west:5.75,east:7.125,south:45.625,north:46.5};
 function overlaps(a,b){return a.west<b.east&&a.east>b.west&&a.south<b.north&&a.north>b.south;}
@@ -146,8 +145,36 @@ function alpineGrid(){
         [46.27565,6.72104],[46.29233,6.78121],[46.31633,6.66983],[46.20949,6.57648],
         [46.24457,6.47124],[46.16857,6.46388],[46.1333,6.2667]
     ];
+    // Fixed pass samples use the same positions as the tappable gazetteer.
+    // They supplement the grid across the whole region, in every radar view.
+    const passes=[
+        [45.8723257,6.464888], // Col des Aravis
+        [46.132845,6.7111264], // Col de Joux Plane
+        [45.7719525,6.1316782], // Col de Leschaux
+        [45.9921571,6.4755029], // Col de la Colombière
+        [45.8772848,6.4044723], // Col de la Croix Fry
+        [46.3700705,6.0185691], // Col de la Faucille
+        [45.8084056,6.2448355], // Col de la Forclaz
+        [46.0577405,7.001395], // Col de la Forclaz
+        [46.1633144,6.5746063], // Col de la Ramaz
+        [45.7513817,6.8070074], // Col de la Seigne
+        [46.1601865,6.6690039], // Col des Gets
+        [45.9658544,6.3329442], // Col des Glières
+        [46.0040756,6.9234803], // Col des Montets
+        [45.758372,6.528227], // Col des Saisies
+        [45.7351435,6.7067157], // Col du Bonhomme
+        [46.2837744,6.6447004], // Col du Corbier
+        [45.7845733,6.6738013], // Col du Joly
+        [45.680445,6.8838915], // Col du Petit Saint-Bernard
+        [45.6913488,6.6906056], // Cormet de Roselend
+        [46.2497543,6.8456681], // Pas de Morgins
+        [46.2476862,6.3977092], // Col de Saxel
+        [45.8768694,6.7614212], // Col de Voza
+        [46.4560133,6.0883619], // Col de la Givrine
+        [46.0925656,6.1416741], // Col des Pitons
+    ];
     const nearby=Array.from({length:nx*ny},()=>[]);
-    for(const [lat,lon] of valleys){
+    for(const [lat,lon] of [...valleys,...passes]){
         const idx=nodes.length;
         nodes.push({lat,lon});
         for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){
@@ -165,6 +192,7 @@ function modelRow(row,n){
         const line='snowfall_height'+suffix,wet='wet_bulb_temperature_2m'+suffix;
         if(row.hourly_units[line]!=='m'||!Array.isArray(row.hourly[line]))continue;
         result.models.push({suffix,hourly:{time:row.hourly.time,snowfall_height:row.hourly[line],
+            weather_code:row.hourly['weather_code'+suffix],
             wet_bulb_temperature_2m:row.hourly_units[wet]==='°C'?row.hourly[wet]:null}});
     }
     return result.models.length?result:null;
@@ -179,7 +207,13 @@ function atTime(grid,time){
         if(!lines.some(Number.isFinite))continue;
         const wet=rows.map(row=>clockSample(row,time,'wet_bulb_temperature_2m'));
         const heights=grid.rows.map(row=>Number.isFinite(row?.elevation)?row.elevation:NaN);
-        fields.push({lines,wet,heights,name:suffix==='_icon_eu'?'ICON-EU':suffix?'ICON-CH1':grid.name});
+        const ice=rows.map(row=>{
+            const h=row?.hourly;
+            if(!Array.isArray(h?.weather_code))return false;
+            const i=h.time.findIndex(t=>t>=time&&t-time<3600);
+            return i>=0&&[56,57,66,67].includes(h.weather_code[i]);
+        });
+        fields.push({lines,wet,heights,ice,name:suffix==='_icon_eu'?'ICON-EU':suffix?'ICON-CH1':grid.name});
     }
     return {grid,fields};
 }
@@ -206,15 +240,51 @@ function valleyWeights(v,grid){
                 if(d2>=49)continue;
                 const weight=(1-d2/49)**2*(1-(dz/450)**2)**2;
                 if(weight<=weights[i])continue;
-                if(v.dem&&field){
+                if(field){
                     const r=field.indexAt(lon,lat);
-                    if(r<0||field.separated(v.dem,site,r%cols,Math.floor(r/cols),alt))continue;
+                    if(r<0||site.y<0){if(d2>4)continue;}
+                    else if(v.dem&&field.separated(v.dem,site,r%cols,Math.floor(r/cols),alt))continue;
                 }
                 indexes[i]=k;weights[i]=weight;
             }
         }
     }
     return {indexes,weights};
+}
+// One canonical RainViewer tile at z7 contains the entire alpine grid.
+// Decode only the phase. Its reflectivity never enters the OPERA/RZC rate.
+const maskX=lon=>Math.floor((lon+180)/360*65536)-66*512;
+const maskY=lat=>Math.floor((1-Math.asinh(Math.tan(lat*Math.PI/180))/Math.PI)*32768)-45*512;
+function maskAt(tiles,lon,lat,x=maskX(lon),y=maskY(lat)){
+    if(!tiles?.[0])return 0;
+    if(x<0||x>=512||y<0||y>=512)return 0;
+    const k=x+512*y,a=tiles[0][k],b=tiles[1]?tiles[1][k]:a;
+    if(!a||!b||a===127||b===127||((a^b)&128))return 0;
+    return a&128?1:2;
+}
+// Both ICON products share the same query heights and interpolation cell.
+function lerp(a,b,t){return t===0?a:t===1?b:mix(a,b,t);}
+function cellValue(values,k,nx,x,y){
+    return k<0?NaN:lerp(lerp(values[k],values[k+1],x),lerp(values[k+nx],values[k+nx+1],x),y);
+}
+// A pass or valley point can be usable even if an adjacent grid node is
+// missing. Never assemble the four corners from incompatible models.
+function localModel(field,nx,index,fx,fy,center,z,alt,k,weight){
+    let line=cellValue(field.lines,index,nx,fx,fy);
+    let wet=Math.abs(z-alt)<=300?cellValue(field.wet,index,nx,fx,fy)+.006*(z-alt):NaN;
+    let ice=!!field.ice?.[center];
+    if(weight&&Number.isFinite(field.lines[k])){
+        if(Number.isFinite(line))line=mix(line,field.lines[k],weight);
+        else if(weight>=.65)line=field.lines[k];
+        if(weight>=.5)ice=!!field.ice?.[k];
+        const dz=field.heights[k]-alt;
+        if(Math.abs(dz)<=300&&Number.isFinite(field.wet[k])){
+            const nearWet=field.wet[k]+.006*dz;
+            if(Number.isFinite(wet))wet=mix(wet,nearWet,weight);
+            else if(weight>=.4)wet=nearWet;
+        }
+    }
+    return {line,wet,ice,name:field.name};
 }
 function phaseAt(v,observation,i,detail=false,shared=false){
     const x=i%v.w,y=Math.floor(i/v.w),lon=v.lon[x],lat=v.lat[y],alt=v.heights?.[i];
@@ -224,29 +294,27 @@ function phaseAt(v,observation,i,detail=false,shared=false){
         const code=observation.flags[i],kind=code===1?'snow':code===2?'rain':'unknown';
         return detail?{kind,name:'RainViewer'}:kind;
     }
-    if(model)for(const field of model.fields){
-        let line=modelAt(field.lines,model.grid,lon,lat);
-        if(!Number.isFinite(line))continue;
-        const z=modelAt(field.heights,model.grid,lon,lat);
-        // Only a terrain-representative 2 m temperature can corroborate the level.
-        // Never apply a lapse rate to the absolute snowfall height.
-        let wet=Math.abs(z-alt)<=300?modelAt(field.wet,model.grid,lon,lat)+.006*(z-alt):NaN;
-        if(local&&v.valley?.weights[i]){
-            const k=v.valley.indexes[i],weight=v.valley.weights[i];
-            if(Number.isFinite(field.lines[k])){
-                line=mix(line,field.lines[k],weight);
-                const dz=field.heights[k]-alt;
-                if(Math.abs(dz)<=300&&Number.isFinite(field.wet[k])){
-                    const nearWet=field.wet[k]+.006*dz;
-                    if(Number.isFinite(wet))wet=mix(wet,nearWet,weight);
-                    else if(weight>=.4)wet=nearWet;
-                }
-            }
+    let primary,peer;
+    const k=local?v.valley?.indexes[i]:0,weight=local?v.valley?.weights[i]:0;
+    if(model?.fields.length){
+        const g=model.grid,gx=(lon-g.west)/g.step,gy=(lat-g.south)/g.step;
+        const nx=g.nx,cx=Math.min(Math.floor(gx),nx-2),cy=Math.min(Math.floor(gy),g.ny-2);
+        const fx=gx-cx,fy=gy-cy,index=lon<g.west||lat<g.south||lon>g.west+(g.nx-1)*g.step||lat>g.south+(g.ny-1)*g.step?-1:cx+nx*cy;
+        const center=Math.round(gy)*nx+Math.round(gx),z=cellValue(model.fields[0].heights,index,nx,fx,fy);
+        for(const field of model.fields){
+            const sample=localModel(field,nx,index,fx,fy,center,z,alt,k,weight);
+            if(!Number.isFinite(sample.line))continue;
+            if(!primary){
+                primary=sample;
+                if(!local||!detail&&Math.abs(alt-sample.line)>425)break;
+            }else{peer=sample;break;}
         }
-        const result=phaseModel.assess(line,alt,wet,observation.index,lon,lat,detail);
-        return detail?{...result,line,alt,name:field.name}:result;
     }
-    return detail?{kind:'unknown',alt}:'unknown';
+    if(!primary&&!local)return detail?{kind:'unknown',alt}:'unknown';
+    const mask=local&&observation.phaseTiles?maskAt(observation.phaseTiles,lon,lat,v.maskX?.[x],v.maskY?.[y]):0;
+    const result=phaseModel.assess(primary?.line,alt,primary?.wet,observation.index,lon,lat,detail,local,
+        peer?.wet,peer?.line,mask,!!primary?.ice);
+    return detail?{line:primary?.line,alt,name:primary?.name,peerName:peer?.name,...result}:result;
 }
 // OPERA's quality band qualifies an echo, never replaces it. A missing
 // quality flag is distinct from a measured zero on the quality scale.
@@ -343,7 +411,7 @@ function engine(emit) {
         for(let offset=0;offset<need.length;offset+=35){
             const batch=need.slice(offset,offset+35);
             const params=new URLSearchParams({latitude:batch.map(n=>n.lat).join(','),longitude:batch.map(n=>n.lon).join(','),models,
-                hourly:'snowfall_height,wet_bulb_temperature_2m',timeformat:'unixtime',timezone:'GMT',
+                hourly:'snowfall_height,wet_bulb_temperature_2m,weather_code',timeformat:'unixtime',timezone:'GMT',
                 start_hour:stamp(hour-4),end_hour:stamp(hour+2),cell_selection:'nearest'});
             jobs.push(request('https://api.open-meteo.com/v1/forecast?'+params,v.signal,'json',undefined,7000).then(data=>{
                 aborted(v.signal);
@@ -384,7 +452,10 @@ function engine(emit) {
         v.relief=terrain(v).catch(()=>{if(!v.signal.aborted)emit({type:'terrainError',id:v.id});});
         if(v.snow&&(v.common||v.provider==='france')&&v.inFranceView)
             v.wide=loadModel(v,modelGrid(v,{west:-10,east:15,south:39,north:54},8),'icon_eu','ICON-EU').catch(()=>null);
-        if(v.snow&&overlaps(corners(v),alpineBounds))v.alpine=loadModel(v,alpineGrid(),'meteoswiss_icon_ch1,icon_eu','ICON').catch(()=>null);
+        if(v.snow&&overlaps(corners(v),alpineBounds)){
+            v.maskX=Int32Array.from(v.lon,maskX);v.maskY=Int32Array.from(v.lat,maskY);
+            v.alpine=loadModel(v,alpineGrid(),'meteoswiss_icon_ch1,icon_eu','ICON').catch(()=>null);
+        }
     }
     async function loadSwiss(frame,v,timeout=18000) {
         if(frames.has(frame.url))return frames.get(frame.url);
@@ -544,7 +615,23 @@ function engine(emit) {
         }
         return moves;
     }
-    async function draw(frame,v,serial){
+    // The mask is optional. Start it alongside the primary scan and models,
+    // reuse the European tile cache and never hold playback for a missing tile.
+    function phaseTiles(v,urls){
+        if(!v.snow||!v.alpine||!root.EuropeRadar||!urls?.length)return null;
+        const key=urls.join('|');
+        const layers=v.phaseLayers??=new Map();
+        if(layers.has(key))return layers.get(key);
+        const entry={tiles:null};
+        const requests=urls.map(url=>europeanTile(url+'/512/7/66/45/2/0_1.png',512,v,2800));
+        entry.ready=Promise.all(requests).then(tiles=>{
+            if(!v.signal.aborted&&tiles.every(Boolean))entry.tiles=tiles.map(t=>t.values);
+            return entry.tiles;
+        }).catch(()=>null);
+        return remember(layers,key,entry,28);
+    }
+    async function draw(frame,v,serial,urls){
+        const hint=phaseTiles(v,urls);
         const european=v.provider==='europe';
         const national=european&&frame.operaUrl&&v.inFranceView;
         const [grid,base,after]=await Promise.all([
@@ -563,13 +650,20 @@ function engine(emit) {
             if(alpine)v.valley??=valleyWeights(v,alpine);
             observation.alpine=atTime(alpine,frame.time);observation.wide=atTime(wide,frame.time);
             observation.index=phaseModel.stationIndex(v.stations||[],frame.time,v.dem);
+            if(hint){
+                observation.phaseTiles=hint.tiles;
+                if(!hint.tiles)hint.ready.then(tiles=>{
+                    if(tiles&&view===v&&!v.signal.aborted&&v.samples.get(frame.time)===observation)
+                        emit({type:'phaseAvailable',id:v.id,key:frame.time});
+                });
+            }
             if(european)observation.flags=new Uint8Array(v.w*v.h);
         }
         // Keep only the screen samples of the European mosaic, never its full stitched tiles.
         if(european)observation.rates=new Uint16Array(v.w*v.h);
         const tracking=v.motion&&root.RadarMotion;
-        // The animation transports intensity only. Bit 15 describes the
-        // ground below this pixel, including places currently between echoes.
+        // The animation transports intensity only. Bits 15 (snow) and 14 (transition)
+        // describe the ground below this pixel, including places currently between echoes.
         const weather=tracking&&v.snow?new Uint8Array(2*v.w*v.h):null;
         const motionRates=tracking?(v.scratch??=new Uint16Array(v.w*v.h)):null;
         const node=canvas(v.w,v.h),ctx=node.getContext('2d'),pixels=ctx.createImageData(v.w,v.h),rgba=pixels.data;
@@ -615,11 +709,11 @@ function engine(emit) {
                 }
                 const phase=phaseAt(v,observation,i,false,onGrid&&grid.source==='france');
                 if(rate>0&&phase==='unknown')phaseReady=false;
-                snowy=phase==='snow';
+                snowy=phase==='transition'?'transition':phase==='snow';
                 if(weather){
                     const intensity=Math.min(rate,5000);
                     weather[i*2]=intensity&255;
-                    weather[i*2+1]=(intensity>>8)|(snowy?128:0);
+                    weather[i*2+1]=(intensity>>8)|(snowy==='transition'?64:snowy?128:0);
                 }
             }
             if(rate>0)colors.paint(rgba,k,rate,snowy,v.blend);
@@ -695,7 +789,7 @@ function engine(emit) {
                 if(exact&&(inAlps||v.provider!=='europe'||info.source==='france')&&(info.elevation||r>=0&&(v.dem[r]&32768))){
                     const alt=info.elevation?.z??(Number.isFinite(v.heights?.[i])?v.heights[i]:v.dem[r]&32767);
                     const point={w:1,h:1,lon:[m.lon],lat:[m.lat],dem:v.dem,heights:[alt],provider:v.provider};
-                    const grid=observation.alpine?.fields[0]?.grid;
+                    const grid=observation.alpine?.grid;
                     if(grid)point.valley=valleyWeights(point,grid);
                     details=phaseAt(point,observation,0,true,info.source==='france');
                 }else details=phaseAt(v,observation,i,true,info.source==='france');
@@ -716,7 +810,7 @@ function engine(emit) {
         }
         if(m.type==='sample'){sample(m,v);return;}
         if(m.type==='frame')try{
-            const result=await draw(m.frame,v,m.serial),image=result.image;
+            const result=await draw(m.frame,v,m.serial,m.phaseSources),image=result.image;
             if(v!==view||v.signal.aborted){image.close?.();return;}
             emit({type:'frame',id:v.id,key:m.frame.time,...result},
                 [image,...result.moves.map(x=>x.field.data.buffer),...(result.weather?[result.weather.buffer]:[])]);
@@ -724,6 +818,6 @@ function engine(emit) {
     }
     return handle;
 }
-root.RadarRender={engine,qualityAt,pointGrid,alpineGrid,valleyWeights,atTime,modelRow,phaseAt,clockSample,modelGrid,modelAt,coverageBounds,sampledRate,gridCoordinates,corners};
+root.RadarRender={engine,maskAt,qualityAt,pointGrid,alpineGrid,valleyWeights,atTime,modelRow,phaseAt,clockSample,modelGrid,modelAt,coverageBounds,sampledRate,gridCoordinates,corners};
 if(typeof module==='object'&&module.exports)module.exports=root.RadarRender;
 })(globalThis);

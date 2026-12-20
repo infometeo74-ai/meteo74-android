@@ -177,9 +177,11 @@
                     span.textContent = name;
                     Object.assign(span.style,{left:dx+'px',top:dy+'px',fontSize:fontSize+'px',
                         fontWeight:String(weight),lineHeight:h+'px'});
-                    const kind=row[5],interactive=!!kind&&container.id==='obs-map';
+                    // A long offset name can sit several kilometres away from
+                    // its pass at radar scale. Inspect the feature itself.
+                    const kind=row[5],interactive=!!kind&&(container.id==='obs-map'||container.id==='map');
                     const icon = L.divIcon({className:'meteo-town'+(kind?' meteo-'+kind:''), iconAnchor:[0,0], iconSize:[0,0], html:span});
-                    const marker=L.marker(coord,{pane:'townNames',icon,keyboard:interactive,interactive,alt:name}).addTo(labels);
+                    const marker=L.marker(coord,{pane:'townNames',icon,keyboard:interactive,interactive,bubblingMouseEvents:false,alt:name}).addTo(labels);
                     if(interactive)marker.on('click',()=>map.fire('click',{latlng:L.latLng(coord),place:name}));
                     occupied.push(box, pin);
                     nameBoxes.push(box);

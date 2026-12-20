@@ -29,25 +29,25 @@ function create(container){
         uniform vec2 scale, size;
         uniform bool terrain;
         uniform float t;
-        // Luminance holds the low byte, alpha the high byte and a snow flag.
-        // Use the flag at the destination, never the one carried by the echo.
-        vec4 tint(vec4 data,float snow){
+        // Luminance holds the low byte, alpha the high byte. Bits 14 and
+        // 15 describe transition and snow at the destination on the ground.
+        vec4 tint(vec4 data,float phase){
             vec2 code=floor(data.ra*255.+0.5);
-            code.y=mod(code.y,128.)+20.*snow;
-            return texture2D(palette,(code+0.5)/vec2(256.,40.));
+            code.y=mod(code.y,64.)+20.*phase;
+            return texture2D(palette,(code+0.5)/vec2(256.,60.));
         }
         vec4 advect(sampler2D scan,vec2 at){
             vec4 ground=texture2D(scan,uv);
-            float snow=step(0.5,ground.a);
-            if(all(equal(at,uv)))return tint(ground,snow);
+            float phase=ground.a>=0.5 ? 1. : 2.*step(0.25,ground.a);
+            if(all(equal(at,uv)))return tint(ground,phase);
             // Hardware filtering would mix the two bytes of different
             // rates. Look up colours first, then interpolate in premultiplied RGBA.
             vec2 p=at*size-0.5, w=fract(p), base=(floor(p)+0.5)/size;
             vec2 h=1./size;
-            vec4 a=tint(texture2D(scan,base),snow);
-            vec4 b=tint(texture2D(scan,base+vec2(h.x,0.)),snow);
-            vec4 c=tint(texture2D(scan,base+vec2(0.,h.y)),snow);
-            vec4 d=tint(texture2D(scan,base+h),snow);
+            vec4 a=tint(texture2D(scan,base),phase);
+            vec4 b=tint(texture2D(scan,base+vec2(h.x,0.)),phase);
+            vec4 c=tint(texture2D(scan,base+vec2(0.,h.y)),phase);
+            vec4 d=tint(texture2D(scan,base+h),phase);
             return mix(mix(a,b,w.x),mix(c,d,w.x),w.y);
         }
         void main(){
@@ -111,7 +111,7 @@ function create(container){
         gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);
         gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
         gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);
-        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,256,40,0,gl.RGBA,gl.UNSIGNED_BYTE,root.RadarColors.motionPalette(smooth));
+        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,256,60,0,gl.RGBA,gl.UNSIGNED_BYTE,root.RadarColors.motionPalette(smooth));
         gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
         paletteMode=smooth;
     }

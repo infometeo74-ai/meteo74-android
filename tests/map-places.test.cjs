@@ -86,6 +86,52 @@ test('Le fond reste sans texte et les communes très proches sont espacées sur 
     assert.ok(points[0].x+parseFloat(points[0].style.left)>0);
 });
 
+test('Un appui sur le nom décalé dans le radar interroge le col, le sommet ou le lac à ses coordonnées exactes',async()=>{
+    const relief=read('../relief-places');
+    const names=['Col des Aravis','Mont Blanc','Lac d’Annecy','Col de la Faucille','Cormet de Roselend'];
+    const points=names.map(name=>relief.find(row=>row[0]===name));
+    assert.deepEqual(points[0].slice(1,3),[45.8723257,6.464888]);
+    // IGN BD TOPO road vertices on D1005 and D925, checked against the
+    // LiDAR HD ground heights (1320.54 and 1968.26 m, December 2026).
+    assert.deepEqual(points[3].slice(1,3),[46.3700705,6.0185691]);
+    assert.deepEqual(points[4].slice(1,3),[45.6913488,6.6906056]);
+    const hits=[],markers=[];
+    let target=points[0];
+    const container={id:'map',clientWidth:360,getBoundingClientRect:()=>({left:0,top:0}),querySelectorAll:()=>[]};
+    container.parentElement=container;
+    const map={
+        createPane:()=>({style:{}}),attributionControl:{addAttribution(){}},on(){},whenReady:fn=>fn(),
+        getZoom:()=>12,getSize:()=>({x:360,y:360}),getContainer:()=>container,
+        getCenter:()=>({lng:target[2]}),getBounds:()=>({getSouth:()=>target[1]-.001,getNorth:()=>target[1]+.001,
+            getWest:()=>target[2]-.001,getEast:()=>target[2]+.001}),
+        latLngToContainerPoint:()=>({x:180,y:180,distanceTo:()=>0}),
+        fire:(type,data)=>hits.push([type,data.place,data.latlng.lat,data.latlng.lng])
+    };
+    const context={
+        protomapsL:{PolygonSymbolizer:class{},LineSymbolizer:class{},leafletLayer:()=>({addTo(){}})},
+        L:{layerGroup:()=>({addTo:()=>({clearLayers(){markers.length=0;}})}),divIcon:opts=>opts,
+            latLng:([lat,lng])=>({lat,lng}),
+            marker:(coord,opts)=>({opts,addTo(){markers.push(this);return this;},on(type,fn){this[type]=fn;}})},
+        document:{createElement:()=>({style:{},getContext:()=>({measureText:s=>({width:s.length*7})})})},
+        requestAnimationFrame:fn=>{queueMicrotask(fn);return 1;},
+        fetch:async url=>({ok:true,json:()=>url.endsWith('relief-places.json')?relief:{places:[],packs:[]}})
+    };
+    vm.runInNewContext(fs.readFileSync(path.join(directory,'../../map-places.js'),'utf8'),context);
+    const refresh=context.MeteoMapPlaces.attach(map,'base');
+    for(const point of points){
+        target=point;
+        refresh();await nextTurn();
+        const [marker]=markers;
+        assert.equal(marker.opts.interactive,true);
+        assert.equal(marker.opts.bubblingMouseEvents,false);
+        marker.click({latlng:{lat:45.86,lng:6.42}});
+        const [type,name,lat,lng]=hits.pop();
+        assert.equal(type,'click');
+        assert.equal(name,point[0]);
+        assert.ok(Math.abs(lat-point[1])<1e-10&&Math.abs(lng-point[2])<1e-10);
+    }
+});
+
 test('Le fond du radar réserve ses tuiles 2D avant le dessin et garde le rappel Leaflet', async () => {
     const order = [], coords = {z:10,x:528,y:364}, map = {createPane:()=>({style:{}}),getContainer:()=>({id:'obs-map'})};
     let layer;

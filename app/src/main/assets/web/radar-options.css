@@ -29,13 +29,13 @@ html[data-theme=dark] #view-radar .play-button{background:var(--blue);color:var(
     position:absolute;z-index:902;top:10px;right:10px;width:44px;height:44px;
     background:var(--surface);color:var(--blue);box-shadow:0 2px 9px #102f4828
 }
-/* Reserve vertical space for the two header rows, timeline, both scales
+/* Reserve vertical space for the two header rows, timeline, three scales
    and bottom tabs. Use the same height when switching radar provider. */
 .radar-active #view-radar .map-card #map,
 .radar-active #view-radar[data-zone="france"] .map-card #map{
     min-height:250px;max-height:680px;
-    height:clamp(250px,calc(100vh - 385px),680px);
-    height:clamp(250px,calc(100dvh - 385px),680px)
+    height:clamp(250px,calc(100vh - 406px),680px);
+    height:clamp(250px,calc(100dvh - 406px),680px)
 }
 #view-radar .map-badge,#view-radar .map-retry{background:var(--surface);color:var(--ink)}
 #view-radar .radar-controls{margin-top:11px;gap:14px}
@@ -157,3 +157,14 @@ html[data-theme=dark] #map.has-clouds.cloud-contrast .leaflet-base-pane{filter:b
     #view-radar.with-clouds .radar-controls{margin-top:6px}
 }
 #map .radar-popup .radar-reading small + br{display:none}
+#map .radar-popup .radar-reading{display:grid;gap:2px;line-height:1.28;color:#163346;font-size:13px;font-variant-numeric:tabular-nums}
+#map .radar-popup .radar-place{padding-right:17px}
+#map .radar-popup .radar-origin{font-size:11px;color:#405b70}
+#map .radar-popup .radar-contrast{font-size:11.5px;color:#825216}
+#map .radar-popup .radar-diagnosis{border-top:1px solid #d6e5ec;margin-top:3px;padding-top:5px;font-size:14px}
+#map .radar-popup .radar-regional{border-left:2px solid #84aec6;padding-left:6px}
+#map .radar-popup .radar-reading small{font-size:11.5px;margin-top:3px}
+#map .radar-popup .radar-reading details{margin-top:3px;border-top:1px solid #d6e5ec}
+#map .radar-popup .radar-reading summary{padding:7px 0 3px;color:#1167a8;font-size:12px;font-weight:650;cursor:pointer}
+#map .radar-popup .radar-reading details[open] small{padding-bottom:3px}
+#map .radar-popup .leaflet-popup-scrolled{overscroll-behavior:contain}
