@@ -118,17 +118,20 @@ html[data-theme=dark] #view-radar .play-button{background:var(--blue);color:var(
 #radar-panel #radar-cloud-opacity{grid-column:1/-1;min-height:44px;max-width:none}
 #radar-panel .radar-options+.radar-options{padding-top:2px;padding-bottom:4px}
 #view-radar .cloud-layer{isolation:isolate;overflow:hidden}
-/* Keep clear land darker than even the faintest cloud tint. Only the map
-   and hillshade change, never the radar, labels or satellite pixels. */
-#map.has-clouds{background-color:#79858c}
-#map.has-clouds .leaflet-base-pane{filter:brightness(calc(.69 - .2 * var(--cloud-opacity)))}
-html[data-theme=dark] #map.has-clouds .leaflet-base-pane{filter:brightness(calc(.53 - .14 * var(--cloud-opacity))) saturate(.75)}
-#map.has-clouds .relief-layer{opacity:.40}
+/* Only dim the original cartography if requested. No change to town
+   labels, hillshade, precipitation or the map outside cloud mode. */
+#map.has-clouds.cloud-contrast .leaflet-base-pane{filter:brightness(calc(1 - .34 * var(--cloud-opacity)))}
+html[data-theme=dark] #map.has-clouds.cloud-contrast .leaflet-base-pane{filter:brightness(calc(.7 - .19 * var(--cloud-opacity))) saturate(.75)}
+#radar-cloud-scale{margin:0 0 14px;padding:12px;border-radius:12px;background:var(--soft)}
+#radar-cloud-scale small{display:block;color:var(--muted);font-size:12px;line-height:1.4;margin-top:6px}
+.veil-scale{display:flex;justify-content:space-between;font-size:12px;color:var(--ink);font-weight:600;position:relative;padding-top:16px}
+.veil-scale:before{content:'';position:absolute;inset:0 0 auto;height:10px;border-radius:6px;
+    background:linear-gradient(90deg,transparent,#fff 52%,#5a6674),#b0c2d1;box-shadow:0 0 0 1px #6b819b40}
 #radar-cloud-status{left:auto;right:10px;font-variant-numeric:tabular-nums}
 #view-radar.with-clouds .map-badge{max-width:46%;font-size:11px;padding:6px 8px;line-height:1.2}
 #view-radar #radar-cloud-message{margin:16px 0 0;color:var(--muted);line-height:1.45}
 .cloud-key{display:inline-block;width:25px;height:10px;margin-right:6px;border-radius:4px;
-    border:1px solid #8797ac99;background:linear-gradient(90deg,#8999ab,#fff)}
+    border:1px solid #8797ac99;background:linear-gradient(90deg,transparent,#fff 52%,#5a6674),#b0c2d1}
 @media(max-width:495px){
     #view-radar .radar-bar{gap:9px;flex-wrap:nowrap}
     #radar-settings{justify-content:center;min-width:44px;width:44px;padding:0}

@@ -6,9 +6,17 @@ function create({$,storage,map,node,position,clock,current,visible,schedule}){
     const toggle=$('radar-clouds'),slider=$('radar-cloud-opacity'),status=$('radar-cloud-status');
     const note=$('radar-cloud-message'),detail=$('radar-cloud-detail'),source=$('radar-cloud-source');
     const select=$('radar-cloud-product'),link=$('radar-cloud-link'),windowInfo=$('radar-cloud-window');
-    const names={rgb_geocolour:'GeoColour',ir105_hrfi:'Infrarouge HD',vis06_hrfi:'Visible HD',clm:'Masque nuageux'};
-    const choice=storage.get('radar.cloud-product','rgb_geocolour');
-    let product=RadarClouds.products.includes(choice)?choice:'rgb_geocolour';
+    const names={clouds:'Nuages',rgb_geocolour:'GeoColour',ir105_hrfi:'Infrarouge HD',vis06_hrfi:'Visible HD',clm:'Masque nuageux'};
+    // Earlier versions stored a photograph preference under cloud-product.
+    // Always return to the cartographic overlay on the first new launch.
+    const choice=storage.get('radar.cloud-style','clouds');
+    const contrast=$('radar-cloud-contrast');
+    contrast.checked=storage.get('radar.cloud-contrast',true)!==false;
+    contrast.onchange=()=>{
+        storage.set('radar.cloud-contrast',contrast.checked);
+        $('map').classList.toggle('cloud-contrast',contrast.checked);
+    };
+    let product=RadarClouds.products.includes(choice)?choice:'clouds';
     let step=RadarClouds.period(product),forecast=null,retryAt=0;
     const painter=RadarPlayback.createPainter(node);
     const saved=Number(storage.get('radar.cloud-opacity',.78));
@@ -23,7 +31,7 @@ function create({$,storage,map,node,position,clock,current,visible,schedule}){
         const percent=Math.round(opacity*100);
         slider.value=String(percent);slider.setAttribute('aria-valuetext',percent+' %');
         $('radar-cloud-opacity-value').textContent=percent+' %';
-        node.style.opacity=opacity;
+        node.style.opacity=product==='clouds'?opacity:opacity*.75;
         $('map').style.setProperty('--cloud-opacity',String(opacity));
     }
     function announce(text,description){
@@ -36,7 +44,9 @@ function create({$,storage,map,node,position,clock,current,visible,schedule}){
     }
     function configure(){
         select.value=product;
-        link.href='https://view.eumetsat.int/productviewer/productDetails/'+(product==='clm'?'msg_fes':'mtg_fd')+'%3A'+product;
+        $('map').classList.toggle('cloud-contrast',contrast.checked);
+        $('radar-cloud-scale').hidden=product!=='clouds';
+        link.href='https://view.eumetsat.int/productviewer/productDetails/'+(product==='clm'?'msg_fes':'mtg_fd')+'%3A'+(product==='clouds'?'rgb_cloudtype':product);
         link.textContent=product==='rgb_geocolour'?'EUMETSAT et NASA':'EUMETSAT';
         source.textContent='Meteosat';
         toggle.checked=enabled;status.hidden=!enabled;note.hidden=!enabled;
@@ -128,7 +138,7 @@ function create({$,storage,map,node,position,clock,current,visible,schedule}){
                 if(batch&&(m.partial||loading.retained)&&scene.key===loading.area.key){
                     const times=RadarClouds.timeline(loading.first,loading.last,m.latest,step);
                     const retained=batch.frames.filter(f=>times.includes(f.time)&&!m.frames.some(x=>x.time===f.time));
-                    for(const f of retained){f.move=null;m.frames.push(f);}
+                    for(const f of retained){if(!retained.some(n=>n.time===f.time+step))f.move=null;m.frames.push(f);}
                     m.frames.sort((a,b)=>a.time-b.time);
                     batch.frames=batch.frames.filter(f=>!retained.includes(f));
                 }
@@ -145,7 +155,7 @@ function create({$,storage,map,node,position,clock,current,visible,schedule}){
         }
         if(batch){
             const y=new Date(batch.frames[0].time*1000).getUTCFullYear(),end=new Date(batch.frames.at(-1).time*1000).getUTCFullYear();
-            const credit='Meteosat '+(product==='clm'?'MSG adapté':'MTG')+' · '+y+(end===y?'':'–'+end);
+            const credit='Meteosat '+(product==='clm'?'MSG adapté':product==='clouds'?'MTG + MSG':'MTG')+' · '+y+(end===y?'':'–'+end);
             if(source.textContent!==credit)source.textContent=credit;
             if(!loading)projectTail();
         }
@@ -197,7 +207,7 @@ function create({$,storage,map,node,position,clock,current,visible,schedule}){
         start();
         const job={type:'load',id:++counter,area,first:v.firstTime,last:v.lastTime,force,product,
             retained:batch&&product!=='clm'&&scene.key===area.key?batch.frames.map(f=>f.time):null,
-            stream:!batch,target:Number($('radar-range').value),motion:!!(product==='clm'&&worker&&painter.motionAvailable())};
+            stream:!batch,target:Number($('radar-range').value),motion:!!((product==='clm'||product==='clouds')&&worker&&painter.motionAvailable())};
         loading={...job,location};
         if(worker)worker.postMessage(job);else local(job);
     }
@@ -250,13 +260,13 @@ function create({$,storage,map,node,position,clock,current,visible,schedule}){
         const stamp=b&&f>0?Math.round(time/60)*60:a.time;
         const band=names[a.product||product];
         const description=b&&f>0?band+' · Transition de '+clock(a.time)+' à '+clock(b.time)+'.':
-            band+' · Image du satellite à '+clock(a.time)+'.';
-        announce((product==='clm'?'Nuages':'Satellite')+(b&&f>0?' ≈ ':' · ')+clock(stamp),description);
+            product==='clouds'?'Épaisseur estimée à '+clock(a.time)+'.':band+' · Image du satellite à '+clock(a.time)+'.';
+        announce((product==='clm'||product==='clouds'?'Nuages':'Satellite')+(b&&f>0?' ≈ ':' · ')+clock(stamp),description);
     }
     select.onchange=()=>{
         if(!RadarClouds.products.includes(select.value)||select.value===product)return;
         stop(true);product=select.value;step=RadarClouds.period(product);
-        storage.set('radar.cloud-product',product);configure();
+        storage.set('radar.cloud-style',product);configure();
         if(enabled){prepare(current());schedule();}
     };
     toggle.onchange=()=>{

@@ -1,3 +1,40 @@
+# Météo74 0.9.0
+
+20 décembre 2026. APK Android `fr.meteo74.android`, version 34, 9 600 003 octets. SHA-256 `d58349684a3118043df9091d67dfa0a5ee83b9d57c5647fca5fd8c376280e826`.
+
+## Nuages sur le fond de carte
+
+Le mode **Épaisseur des nuages** superpose un champ de densité au relief, aux routes et aux lacs. La pluie, la neige et les villes restent au-dessus. Les observations satellite servent au calcul de la couche. Les photographies restent disponibles sur sélection explicite. La mise à jour fait passer l’ancienne préférence GeoColour au mode cartographique.
+
+| Vérification sur les fichiers extraits de l’APK | Résultat |
+| --- | --- |
+| 13 observations de jour et 10 de nuit du 20 décembre, grille alpine de 640 × 640 | Sur les 1 472 583 pixels identifiés comme dégagés par le masque, aucun pixel de nuage ajouté |
+| Ciel dégagé, option d’assombrissement désactivée | Sur les trois écrans, au moins 99,96 % des 51 471 pixels échantillonnés sont identiques au fond initial |
+| Cœur gris le plus dense | Opacité de 58,4 % au réglage par défaut et de 74,9 % au réglage maximal |
+| Zoom et transition entre observation et projection | Dernière mesure atteinte à 12 h 10 de jour et 4 h 40 de nuit, heure de Paris, sans disparition de la couche sur les séquences observées |
+| Panne des catalogues puis des images | Six réouvertures sur trois formats d’écran retrouvent les observations locales et la projection à 10 minutes |
+| Démarrage sans historique et sans catalogue, masque ou mesure MTG | Le radar lit ses 25 relevés et indique « Radar seul » |
+
+Le contrôle couvre le rendu du masque. Il ne permet pas de confirmer l’état du ciel au sol. En montagne, neige et nuages peuvent encore être confondus. L’épaisseur de nuit est plus incertaine.
+
+### Projection sur des observations masquées
+
+Le calcul utilise les trois derniers champs connus, puis compare les opacités projetées à celles produites par les observations suivantes mises de côté. Le témoin conserve la dernière observation immobile. Les séries se recoupent, sur une seule journée. Cette mesure évalue la ressemblance du rendu au fil du temps.
+
+| Séquence | Échéance | Comparaisons | Écart absolu moyen sur 255 avec image fixe | Avec projection |
+| --- | ---: | ---: | ---: | ---: |
+| Jour | 10 min | 10 | 22,92 | 18,87 |
+| Jour | 20 min | 9 | 30,99 | 26,26 |
+| Nuit | 10 min | 7 | 33,89 | 29,64 |
+| Nuit | 20 min | 6 | 41,41 | 36,52 |
+
+### Application et publication
+
+- 312 tests Node réussis. Analyse Android avec 0 erreur et 7 avertissements préexistants. Alignement et signature vérifiés. Même certificat que la 0.8.9 et 246 ressources embarquées identiques aux sources.
+- Téléchargements identiques sur GitHub et via le service de mise à jour. La reprise à 9 000 000 octets a fourni les 600 003 octets restants avec le statut HTTP 206.
+- Essais Chromium sur 320, 393 et 740 pixels avec des archives MétéoSuisse et EUMETSAT et des pannes simulées. Aucun essai sur téléphone physique.
+- En lecture normale à 4× dans Chromium avec WebGL logiciel SwiftShader, deux boucles en 12,7 secondes et un écart maximal de 84 ms entre deux rafraîchissements. À la reprise après une pause et deux zooms successifs, le même moteur peut se bloquer plusieurs secondes. Le problème se reproduit aussi avec les nuages désactivés.
+
 # Météo74 0.8.9
 
 20 décembre 2026. APK Android `fr.meteo74.android`, version 33, 9 596 030 octets. SHA-256 `220b346e6e0dede8fc69911eb0a7c47968fad6f0bed39ebd5619ba70bacd39cb`.

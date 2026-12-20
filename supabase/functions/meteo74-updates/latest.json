@@ -1,9 +1,9 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 33,
-  "versionName": "0.8.9",
-  "file": "Meteo74-0.8.9.apk",
-  "size": 9596030,
-  "sha256": "220b346e6e0dede8fc69911eb0a7c47968fad6f0bed39ebd5619ba70bacd39cb",
-  "notes": "Radar • La lecture va jusqu’à la dernière mesure. Si le satellite est en retard, la projection suit le mouvement des nuages et affiche l’heure de la dernière image réelle. GeoColour, visible HD et infrarouge HD dans Réglages."
+  "versionCode": 34,
+  "versionName": "0.9.0",
+  "file": "Meteo74-0.9.0.apk",
+  "size": 9600003,
+  "sha256": "d58349684a3118043df9091d67dfa0a5ee83b9d57c5647fca5fd8c376280e826",
+  "notes": "Radar • Le fond de carte reste visible sous les nuages. Les voiles sont presque transparents, les nuages deviennent blancs puis gris selon leur épaisseur estimée. La projection continue en cas de retard satellite. Contraste et intensité réglables."
 }

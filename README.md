@@ -1,10 +1,10 @@
 # Météo74 pour Android
 
-Version 0.8.9 · 20 décembre 2026 · `fr.meteo74.android`
+Version 0.9.0 · 20 décembre 2026 · `fr.meteo74.android`
 
 ## Installation et mises à jour
 
-[Télécharger Météo74 0.8.9 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.8.9.apk)
+[Télécharger Météo74 0.9.0 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.9.0.apk)
 
 Pour une première installation sur Android 7 ou plus récent, ouvre le lien depuis le téléphone, puis ouvre le fichier APK téléchargé et confirme l’installation. Si tu utilises Météo74 0.3.3 ou une version antérieure, installe cet APK par-dessus l’application pour conserver tes favoris.
 
@@ -123,24 +123,27 @@ Les actualisations habituelles conservent les images communes et le temps de lec
 
 ### Superposer les nuages
 
-Activez **Nuages** en haut de la carte pour afficher la couverture satellite sous la pluie et la neige, dans les vues **Suisse & Alpes**, **France** et **Europe**. Le curseur **Réglages → Opacité des nuages** agit séparément de celui des précipitations. L’application mémorise ces choix. Les nuages sont désactivés à la première installation. Dans ce cas, le téléphone ne demande aucune donnée satellite.
+Activez **Nuages** en haut de la carte. Dans **Suisse & Alpes**, **France** et **Europe**, Météo74 dessine les nuages sur le fond habituel, sous les précipitations et les noms des villes. La première ouverture après la mise à jour sélectionne **Épaisseur des nuages**, y compris si une photo était mémorisée dans la version précédente. Une installation neuve laisse l’interrupteur Nuages désactivé jusqu’au premier usage.
 
-Le fond de carte s’assombrit automatiquement quand la couverture nuageuse est visible. Le relief reste discret pour mieux distinguer les nuages peu contrastés en montagne. La carte retrouve sa luminosité habituelle dès que les nuages sont désactivés ou indisponibles. L’intensité des précipitations et la palette restent inchangées.
+Le ciel dégagé laisse la carte visible. Un voile est presque transparent. Quand l’épaisseur estimée augmente, les nuages passent au blanc puis au gris. Le gris indique l’épaisseur estimée du nuage. Les couleurs du radar donnent l’intensité de la pluie ou de la neige.
 
-**Réglages → Satellite** mémorise le produit choisi. Les trois premières options affichent directement les images de Meteosat troisième génération (MTG), avec un fondu entre deux observations consécutives. En pause dans la période observée, chaque couche retrouve son observation la plus proche et indique son heure. Les heures du radar et du satellite peuvent différer.
+Dans **Réglages du radar**, le curseur **Intensité des nuages** agit séparément des précipitations. Les nuages les plus épais atteignent 58 % d’opacité au réglage par défaut et 75 % au maximum. Décochez **Assombrir le fond de carte** pour garder la luminosité d’origine. Ce choix et le réglage de la couche sont mémorisés.
 
-| Produit | Intervalle | Lecture |
+| Affichage | Intervalle | Lecture |
 | --- | --- | --- |
-| GeoColour, par défaut | 10 min | Couleurs naturelles de jour. La nuit, les nuages apparaissent en blanc ou en bleu sur le fond nocturne fixe de la NASA. |
-| Visible HD | 10 min | Pour examiner les détails du jour. Une image noire est remplacée par l’infrarouge du même horaire quand il est disponible. |
+| Épaisseur des nuages, par défaut | 10 min | Couche transparente déduite des observations de jour et de nuit. |
+| Masque nuageux | 15 min | Couverture du ciel issue de MSG, avec texture infrarouge si disponible. |
+| GeoColour | 10 min | Photo en couleurs naturelles de jour. La nuit, les nuages apparaissent sur le fond nocturne fixe de la NASA. |
+| Visible HD | 10 min | Image du jour. Une image noire est remplacée par l’infrarouge du même horaire quand il est disponible. |
 | Infrarouge HD | 10 min | Image à 10,5 µm disponible de jour comme de nuit. |
-| Masque nuageux | 15 min | Ancienne couche MSG de couverture du ciel, avec texture infrarouge si disponible. |
+
+Pour chaque observation MTG, Météo74 utilise le masque MSG le plus proche sur la même grille, à cinq minutes au plus. Les zones identifiées comme dégagées sont transparentes. Le jour, la réflectance visible du produit [Cloud Type](https://view.eumetsat.int/productviewer/productDetails/mtg_fd%3Argb_cloudtype) renseigne sur l’épaisseur optique. Le calcul atténue les signatures qui pourraient provenir de la neige au sol. La nuit, il utilise la différence de deux canaux infrarouges du produit [Night Microphysics](https://view.eumetsat.int/productviewer/productDetails/mtg_fd%3Argb_fog). Le passage entre les deux dépend de la hauteur du soleil sur la carte. En secours, le canal infrarouge à 10,5 µm donne une indication plus incertaine. L’épaisseur reste une estimation visuelle, sans valeur en mètres.
 
 La lecture va jusqu’à la dernière mesure de précipitations, même si le satellite est en retard. Une pression sur l’heure à droite de la barre ramène directement à cette mesure. Le symbole **≈** signale une transition entre deux observations. Si un passage manque, le fondu relie les images qui l’encadrent et indique leurs heures.
 
-Après la dernière observation satellite, **Projection +10 min · Dernière image à 12:00** signifie que les nuages sont estimés pour 12 h 10. Les précipitations restent celles du radar. Le téléphone compare les deux ou trois dernières images du même canal à intervalles réguliers. Il estime le déplacement général et les déplacements locaux, en donnant moins de poids aux mouvements incertains. Chaque estimation repart de la dernière image réelle. Lorsqu’une nouvelle observation arrive, elle remplace la projection à cet horaire.
+Après la dernière observation satellite, **Projection +10 min · Dernière image à 12:00** signifie que les nuages sont estimés pour 12 h 10. Les précipitations restent celles du radar. Le téléphone compare les deux ou trois dernières observations à intervalles réguliers. En mode Épaisseur des nuages, il projette l’indice d’épaisseur avant de lui attribuer une couleur. Il estime le déplacement général et les déplacements locaux, en donnant moins de poids aux mouvements incertains. Chaque estimation repart de la dernière image réelle. Lorsqu’une nouvelle observation arrive, elle remplace la projection à cet horaire.
 
-La projection s’arrête au bout d’une heure. Sa fiabilité diminue avec le temps. Elle ne prévoit pas la formation ni la dissipation des nuages. Si le déplacement ne peut pas être mesuré, **Radar seul** apparaît et la lecture continue. Pour retrouver les nuages en cas de panne à la réouverture, l’application conserve localement jusqu’à trois images MTG récentes sur un seul cadrage et un seul canal, si le téléphone le permet.
+La projection s’arrête au bout d’une heure. Sa fiabilité diminue avec le temps. Elle ne prévoit pas la formation ni la dissipation des nuages. Si le déplacement ne peut pas être mesuré, **Radar seul** apparaît et la lecture continue. Pour retrouver les nuages en cas de panne à la réouverture, l’application conserve localement jusqu’à trois observations MTG récentes du même secteur et du même produit sous forme d’indices d’épaisseur ou de fichiers JPEG selon la couche choisie, si le téléphone le permet.
 
 Dans les Alpes, le sol enneigé et les nuages peuvent tous deux apparaître clairs. Un zoom agrandit les pixels disponibles sans mesurer la couverture à l’échelle d’une rue. Le satellite ne modifie ni la pluie en mm/h, ni la limite de neige probable.
 

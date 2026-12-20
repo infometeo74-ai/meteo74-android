@@ -5,7 +5,7 @@ const first=Date.parse('2025-01-01T10:00:00Z')/1000,last=first+3600;
 const area={width:3,height:3,meters:1250,key:'local',bbox:'1,2,3,4'};
 const stamp=new Date(last*1000).toISOString();
 const xml=['clm','ir108'].map(name=>'<Layer><Name>'+name+'</Name><Dimension name="time" default="'+stamp+'">'+stamp+'/'+stamp+'/PT15M</Dimension></Layer>').join('');
-const mtg=['rgb_geocolour','vis06_hrfi','ir105_hrfi'].map(name=>
+const mtg=['rgb_geocolour','vis06_hrfi','ir105_hrfi','rgb_cloudtype','rgb_fog'].map(name=>
     '<Layer><Name>'+name+'</Name><Dimension name="time" default="'+stamp+'">'+stamp+'/'+stamp+'/PT10M</Dimension></Layer>').join('');
 const job={type:'load',id:1,area,first,last,motion:true,stream:true,target:first+1920};
 
@@ -211,4 +211,40 @@ test('Le refus de stockage local laisse le satellite fonctionner normalement',as
     mock('caches',{open:async()=>{throw Error('stockage désactivé');}});
     await handle({...job,product:'rgb_geocolour'});
     assert.deepEqual(events.at(-1),{id:1,type:'complete',latest:last,partial:false});
+});
+
+test('Le fond cartographique n’affiche que le champ interprété et partage les masques entre passages',async t=>{
+    const {handle,events,calls,mock}=setup(t);
+    mock('RadarCloudField',require('../app/src/main/assets/web/radar-cloud-field.js'));
+    await handle({...job,product:'clouds'});
+    const obs=events.filter(m=>m.type==='scene');
+    assert.equal(obs.length,7);
+    assert.ok(obs.every(m=>m.frame.product==='clouds'&&!m.frame.image.original));
+    const requested=name=>calls.filter(c=>c.layer===name).map(c=>c.i).sort();
+    assert.deepEqual(requested('clm'),[0,1,2,3,4]);
+    assert.deepEqual(requested('rgb_cloudtype'),[0,1,2,3,4,5,6]);
+    assert.equal(calls.length,12);
+    await handle({...job,id:2,stream:false,product:'clouds'});
+    assert.equal(calls.length,12);
+    assert.equal(events.at(-1).frames.length,7);
+});
+
+test('Sans masque, aucune image brute ne se substitue aux nuages',async t=>{
+    const {handle,events,calls,mock}=setup(t,(_,layer)=>layer==='clm'?404:200);
+    mock('RadarCloudField',require('../app/src/main/assets/web/radar-cloud-field.js'));
+    await handle({...job,product:'clouds'});
+    assert.equal(events.at(-1).type,'error');
+    assert.ok(!events.some(m=>m.frame));
+    assert.ok(calls.every(c=>c.layer==='clm'||c.layer==='rgb_cloudtype'));
+});
+
+test('Le secours infrarouge passe par le masque et garde la même date après perte du visible',async t=>{
+    const {handle,events,calls,mock}=setup(t,(_,layer)=>layer==='rgb_cloudtype'?404:200);
+    mock('RadarCloudField',require('../app/src/main/assets/web/radar-cloud-field.js'));
+    await handle({...job,first:last,product:'clouds'});
+    assert.ok(calls.some(c=>c.layer==='ir105_hrfi'&&c.i===6));
+    const f=events.find(m=>m.type==='scene').frame;
+    assert.equal(f.time,last);
+    assert.equal(f.product,'clouds');
+    assert.ok(!f.image.original);
 });

@@ -40,7 +40,7 @@ test('Les trois produits MTG suivent leur propre date et restent indépendants d
 
 test('Deux heures de radar à pas de cinq minutes sont encadrées par les dates satellite publiées',()=>{
     const first=t-7200+300,last=t+300;
-    assert.deepEqual(new Set(products),new Set([...hd,'clm']));
+    assert.deepEqual(new Set(products),new Set([...hd,'clm','clouds']));
     for(const product of products){
         const step=product==='clm'?900:600;
         assert.equal(period(product),step);
