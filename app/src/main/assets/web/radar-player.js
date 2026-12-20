@@ -9,7 +9,7 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
     let blend=storage.get('radar.blend',true)!==false,fusion=storage.get('radar.fusion',true)!==false;
     const crossing=()=>common&&fusion;
     const catalogs={swiss:{list:[],at:0},france:{list:[],at:0}};
-    let map,marker,paint,shade,painter,paintView,shadeView,worker,local,metaAbort,view;
+    let map,marker,paint,shade,painter,clouds,paintView,shadeView,worker,local,metaAbort,view;
     let provider='swiss',frames=[],active=false,suspended=false,wants=true,metadataAt=0,metaSeq=0,sequence=0;
     let index=0,progress=0,raf=0,lastTick=null,buffering=true,sampleToken=0,terrainFailed=false,serial=0,lastLabel=null;
     let franceOverview=false,framing=false,metadataFailed=false,messageTime=null;
@@ -91,15 +91,17 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
         const a=map.latLngToLayerPoint(area.nw),b=map.latLngToLayerPoint(area.se);
         L.DomUtil.setPosition(canvas,a);canvas.style.width=Math.max(1,b.x-a.x)+'px';canvas.style.height=Math.max(1,b.y-a.y)+'px';
     }
-    function reposition(){position(paint,paintView);position(shade,shadeView);}
+    function reposition(){position(paint,paintView);position(shade,shadeView);clouds?.reposition();}
     function surface(pane,name,tag='canvas'){const c=document.createElement(tag);c.className='radar-surface '+name;c.setAttribute('aria-hidden','true');pane.appendChild(c);return c;}
     function initMap(){
         const chosen=place(),p=chosen||{latitude:46.02,longitude:6.38};map=L.map('map',{minZoom:4,maxZoom:14,zoomSnap:.05,zoomAnimation:false,fadeAnimation:false}).setView([p.latitude,p.longitude],8);
-        for(const [name,z] of [['base',200],['relief',300],['department',320],['radar',350]]){const pane=map.createPane(name);pane.style.zIndex=z;pane.style.pointerEvents='none';}
+        for(const [name,z] of [['base',200],['relief',300],['clouds',310],['department',320],['radar',350]]){const pane=map.createPane(name);pane.style.zIndex=z;pane.style.pointerEvents='none';}
         map.attributionControl.setPrefix(false);
         MeteoMapPlaces.attach(map,'base');
         map.attributionControl.addAttribution('Relief <a href="https://registry.opendata.aws/terrain-tiles/">Mapzen</a>');
         paint=surface(map.getPane('radar'),'precip-layer','div');paint.style.opacity=opacity;painter=RadarPlayback.createPainter(paint);shade=surface(map.getPane('relief'),'relief-layer');
+        clouds=root.RadarCloudLayer?.create({$,storage,map,position,clock,current:()=>view,visible,schedule,
+            node:surface(map.getPane('clouds'),'cloud-layer','div')});
         marker=L.circleMarker([p.latitude,p.longitude],{radius:5,color:'#fff',weight:2,fillColor:'#164967',fillOpacity:1,interactive:false});
         if(chosen)marker.addTo(map);
         fetch('assets/haute-savoie.geojson').then(r=>r.json()).then(feature=>{
@@ -123,7 +125,7 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
         const scale=Math.min(root.devicePixelRatio||1,1.6,800/cssW,650/cssH),w=Math.max(32,Math.round(cssW*scale)),h=Math.max(32,Math.round(cssH*scale));
         return {left,top,cssW,cssH,w,h,z,nw:map.unproject([left,top],z),se:map.unproject([left+cssW,top+cssH],z)};
     }
-    function prepare(force=false,renewModel=false){
+    function prepare(force=false,renewModel=false,fromCatalog=false){
         if(!visible()||!frames.length||!map)return;
         // On return from the background consult the catalogue before loading hours-old images.
         if(!force&&!view&&catalogDue())return;
@@ -134,7 +136,7 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
         const stations=snow?liveStations?.radarStations?.()||[]:[];
         const motion=!!(worker&&blend&&painter.motionAvailable?.());
         const g={...geom,id:++sequence,provider,snow,common,blend,motion,fusion:crossing(),stations,renewModel,firstTime:frames[0].time,lastTime:frames[frames.length-1].time};view=g;
-        send({type:'prepare',view:g});pump();schedule();
+        send({type:'prepare',view:g});pump();schedule();if(!fromCatalog)clouds?.prepare(g);
     }
     function pump(){
         if(!visible()||!view)return;
@@ -304,6 +306,7 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
         // timestamps remain available on pause, inspection and across gaps.
         const time=fade>=.5?n.time:f.time;
         const cursor=continuous?Math.round(f.time+progress*(n.time-f.time)):time;
+        clouds?.show(continuous?f.time+progress*(n.time-f.time):time,continuous);
         const range=$('radar-range');if(+range.value!==cursor)range.value=cursor;
         const minute=continuous?Math.round(cursor/60)*60:time;
         const waiting=wants&&buffering&&count>1;
@@ -334,7 +337,7 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
     function discardExpired(){
         if(!frames.length||latestAge()<=10800&&latestAge()>=-60)return;
         if(view)send({type:'stop'});
-        view=null;closeImages();frames=[];index=0;map.closePopup();painter.clear();paintView=null;
+        clouds?.stop();view=null;closeImages();frames=[];index=0;map.closePopup();painter.clear();paintView=null;
         for(const id of ['radar-time','radar-first','radar-last'])ui(id,'—');
         controls();
     }
@@ -408,8 +411,9 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
                 ui('radar-first',clock(first));ui('radar-last',clock(last));controls();
                 if(reuse){
                     updateFrames(list,byTime,true);
-                }else {map.closePopup();++sampleToken;range.value=frames[index].time;prepare(true,renewModel);}
+                }else {map.closePopup();++sampleToken;range.value=frames[index].time;prepare(true,renewModel,true);}
             }
+            clouds?.prepare(view,force);
             messages();
             // Start the main radar promptly. A slower catalogue can still join the
             // current sequence, without changing its time, playback state or area.
@@ -434,7 +438,8 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
         }
         finally{if(seq===metaSeq)metaAbort=null;}
     }
-    function cancelWork(){
+    function cancelWork(keepCloudCache=false){
+        clouds?.stop(keepCloudCache);
         cancelAnimationFrame(raf);raf=0;lastTick=null;metaAbort?.abort();metaAbort=null;++metaSeq;
         if(view){send({type:'stop'});view=null;}closeImages();++sampleToken;
     }
@@ -463,7 +468,7 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
     function changeSource(name){
         if(name===provider)return;
         if(!wants&&comparisonTime==null)comparisonTime=frames[index]?.time;
-        cancelWork();map.closePopup();provider=name;metadataAt=0;metadataFailed=false;frames=[];index=0;progress=0;paintView=null;painter.clear();
+        cancelWork(true);map.closePopup();provider=name;metadataAt=0;metadataFailed=false;frames=[];index=0;progress=0;paintView=null;painter.clear();
         shadeView=null;shade.getContext('2d').clearRect(0,0,shade.width,shade.height);
         ui('radar-time','—');ui('radar-first','—');ui('radar-last','—');
         franceOverview=false;$('view-radar').dataset.zone=name;map.invalidateSize({pan:false});if(wants)frameZone();

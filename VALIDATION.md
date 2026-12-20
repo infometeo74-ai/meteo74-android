@@ -1,3 +1,24 @@
+# Météo74 0.8.6
+
+20 décembre 2026. APK Android `fr.meteo74.android`, version 30, 9 587 741 octets. SHA-256 `2497d5ba149cc216cc7cda43ea4ebd58f86b425e183428b66651d0e4671ef8ac`.
+
+## Couverture nuageuse et radar
+
+Neuf couples de scènes EUMETView réelles ont été rejoués dans Chromium depuis les fichiers extraits de l’APK. Le masque CLM et le canal IR108 couvrent la Haute-Savoie et ses environs de 9 h 30 à 11 h 30 à Paris, le 20 décembre 2026. Le test utilise un rectangle Mercator de 240 × 206 pixels, le traitement dans un worker et WebGL via SwiftShader.
+
+- Les neuf scènes ont été livrées en désordre. Chaque paire consécutive a produit un unique champ de déplacement identique à celui du chargement complet. Aucun raccord n’a traversé une image manquante. Les huit transitions ont rejoint l’observation suivante sans écart d’opacité.
+- Sur la couche satellite seule, l’intervalle médian entre 95 rafraîchissements a été de 16,7 ms. Le 95ᵉ percentile a été de 16,8 ms. Les résultats décrivent la machine d’essai, avec les réponses réseau archivées.
+- En simulation mobile à 320, 393 et 740 pixels de large, la carte, le curseur et la valeur en mm/h restent stables à l’activation des nuages. L’opacité du radar se règle indépendamment. Les trois vues, les deux thèmes, la neige probable et la lecture sans WebGL ont été contrôlés.
+- Les pannes du masque et de l’infrarouge ont été simulées séparément. La première laisse le radar fonctionner seul. La seconde conserve la couverture sans la texture infrarouge. À 30 minutes de décalage, le dernier satellite est encore visible et daté. À 35 et 45 minutes il est masqué. Il revient en reculant sur la chronologie.
+- Aucun appel satellite à la première ouverture tant que Nuages est désactivé. À cadrage et heures fixes, le passage entre les trois sources radar réutilise les scènes déjà chargées.
+
+## Contrôles de livraison
+
+- 288 tests Node réussis. Compilation et analyse Android en mode release réussies, 0 erreur et 7 avertissements.
+- Signature et alignement vérifiés, même certificat que la version 0.8.5, 244 ressources embarquées identiques aux sources.
+- Téléchargements GitHub et service de mise à jour identiques à l’APK signé. La reprise à 9 000 000 octets a fourni les 587 741 octets restants avec le statut HTTP 206.
+- Les contrôles visuels et de fluidité ont été réalisés dans Chromium. L’installation et les performances sur un téléphone Android physique restent à confirmer.
+
 # Météo74 0.8.5
 
 20 décembre 2026. APK Android `fr.meteo74.android`, version 29, 9 578 310 octets. SHA-256 `1062b3173ee769e4c9ebe27b1c1f984302b5da75b60f9841bec72795b7ae9798`.

@@ -1,10 +1,10 @@
 # Météo74 pour Android
 
-Version 0.8.5 · 20 décembre 2026 · `fr.meteo74.android`
+Version 0.8.6 · 20 décembre 2026 · `fr.meteo74.android`
 
 ## Installation et mises à jour
 
-[Télécharger Météo74 0.8.5 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.8.5.apk)
+[Télécharger Météo74 0.8.6 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.8.6.apk)
 
 Pour une première installation sur Android 7 ou plus récent, ouvre le lien depuis le téléphone, puis ouvre le fichier APK téléchargé et confirme l’installation. Si tu utilises Météo74 0.3.3 ou une version antérieure, installe cet APK par-dessus l’application pour conserver tes favoris.
 
@@ -121,6 +121,14 @@ Ouvrir **Radar** pour lancer la relecture des deux dernières heures disponibles
 
 Les actualisations habituelles conservent les images communes et le temps de lecture quand les deux horaires affichés restent disponibles. Un relevé complémentaire tardif peut remplacer sa seule image. Un changement de vue, de cadrage, de réglage ou de modèle de neige peut demander une nouvelle préparation.
 
+### Superposer les nuages
+
+Activez **Nuages** en haut de la carte pour afficher la couverture satellite sous la pluie et la neige, dans les vues **Suisse & Alpes**, **France** et **Europe**. Le curseur **Réglages → Opacité des nuages** agit séparément de celui des précipitations. L’application mémorise ces choix. Les nuages sont désactivés à la première installation. Dans ce cas, le téléphone ne demande aucune donnée satellite.
+
+Les images Meteosat sont espacées de 15 minutes. Entre deux observations consécutives, le symbole **≈** signale une estimation. Le radar et les nuages suivent la même horloge. Le lecteur estime le déplacement des masses nuageuses quand les images le permettent et utilise un fondu dans les autres cas. En pause, chaque couche retrouve son observation la plus proche. Les deux heures peuvent donc différer.
+
+Si le radar est plus récent que le satellite, le lecteur garde la dernière image fixe avec son heure réelle pendant 30 minutes au maximum sur la chronologie. Il masque les nuages après ce délai ou si une image intermédiaire manque. Le radar continue à fonctionner. La couche satellite montre la couverture du ciel, toutes altitudes confondues. Elle ne modifie ni les intensités en mm/h, ni la limite de neige probable.
+
 ### Comparer les précipitations
 
 Pendant la lecture, changer de zone retrouve le cadrage d’ensemble. En pause, le même geste conserve le centre, le zoom et l’heure la plus proche disponible. Le bouton de recentrage retrouve la vue d’ensemble. Un appui sur la carte arrête l’animation et affiche la source, l’heure et l’intensité du pixel sélectionné. Le symbole ≈ désigne un instant estimé. Le curseur avance en continu entre les relevés. La pause et le toucher affichent le relevé disponible le plus proche. Une image manquante interrompt le mouvement. Une courte pause marque le retour en début de boucle. En pause, la valeur et la couleur proviennent de la même interpolation en mm/h, avant affichage au centième.
@@ -158,6 +166,7 @@ Les 113 pictogrammes proviennent des PNG transparents individuels du catalogue M
 
 ## Sources
 
+- [EUMETSAT, masque nuageux Meteosat](https://view.eumetsat.int/productviewer/productDetails/msg_fes%3Aclm) et [canal infrarouge à 10,8 µm](https://view.eumetsat.int/productviewer/productDetails/msg_fes%3Air108) via EUMETView. Produits modifiés sous [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Le masque détermine la couverture. L’infrarouge apporte les variations de teinte. Les images sont recadrées, lissées et animées.
 - [MétéoSuisse, produit PRECIP (RZC)](https://opendatadocs.meteoswiss.ch/d-radar-data/d1-precipitation-radar-products). Source des données et de l’échantillon de test HDF5 fourni sous [CC BY 4.0](https://opendatadocs.meteoswiss.ch/general/terms-of-use). Projection et palette adaptées par Météo74.
 - [Open-Meteo](https://open-meteo.com/en/docs) pour les températures modélisées et les prévisions. La [recherche géographique](https://open-meteo.com/en/docs/geocoding-api) utilise des données GeoNames.
 - [Open-Meteo / ICON-CH1 de MétéoSuisse](https://open-meteo.com/en/docs/meteoswiss-api) pour la limite pluie-neige. [Terrain Tiles de Mapzen](https://registry.opendata.aws/terrain-tiles/) pour l’altimétrie, consultée le 25 novembre 2026. Les [attributions par source](https://github.com/tilezen/joerd/blob/master/docs/attribution.md) détaillent notamment les contributions SRTM, USGS et GMTED.

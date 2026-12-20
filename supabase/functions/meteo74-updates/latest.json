@@ -1,9 +1,9 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 29,
-  "versionName": "0.8.5",
-  "file": "Meteo74-0.8.5.apk",
-  "size": 9578310,
-  "sha256": "1062b3173ee769e4c9ebe27b1c1f984302b5da75b60f9841bec72795b7ae9798",
-  "notes": "Le radar s’anime en continu entre les relevés. Le curseur suit le mouvement des précipitations et le symbole ≈ signale les instants estimés. En pause ou au toucher, retrouvez l’observation la plus proche. La lecture prépare davantage d’images à l’avance et conserve celles déjà disponibles lors des actualisations."
+  "versionCode": 30,
+  "versionName": "0.8.6",
+  "file": "Meteo74-0.8.6.apk",
+  "size": 9587741,
+  "sha256": "2497d5ba149cc216cc7cda43ea4ebd58f86b425e183428b66651d0e4671ef8ac",
+  "notes": "Radar • Activez Nuages pour voir la couverture satellite animée avec la pluie et la neige sur les trois vues. Réglez son opacité indépendamment. En pause ou en cas de retard, l’heure réelle du satellite reste visible."
 }
