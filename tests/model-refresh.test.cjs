@@ -27,7 +27,9 @@ test('Missing snow in the active cycle triggers fallback even when past hours ha
     const snapshot=modelFrame(model,cycle+hour);
     assert.equal(snapshot.cycle,cycle);assert.equal(snapshot.snowSource,'DWD ICON-D2');
     assert.equal(snapshot.values.snow.length,132);assert.ok(snapshot.values.snow.every(v=>v===64));
-    assert.equal(snapshot.snowValleys.length,54);
+    assert.equal(snapshot.snowValleys.length,88);
+    assert.equal(f.calls.filter(m=>m==='meteoswiss_icon_ch1').length,5);
+    assert.equal(completeModel({...model,valleys:model.valleys.slice(0,54)},cycle),false);
 });
 test('Incomplete model can retry in the same three-hour cycle and reuse valid weather points',async()=>{
     const {completeModel,modelAttempt,loadModel,modelFrame}=await import(modulePath);

@@ -69,3 +69,25 @@
 .meteo-town.meteo-lac span{font-style:italic;color:#075173}
 .meteo-town.leaflet-interactive span,.meteo-town.leaflet-interactive::before,.meteo-town.leaflet-interactive::after{pointer-events:auto;cursor:pointer}
 .meteo-town.leaflet-interactive:focus-visible span{outline:2px solid #16476c;outline-offset:3px}
+
+/* Keep the same colours on the map, the numbered samples and the key. */
+.depth-map .leaflet-obsHD-pane{opacity:.48}
+.meteo-town.at-value::before{display:none}
+.depth-map .obs-key-head span{font-size:13px;font-weight:750}
+.depth-map .obs-scale{height:11px;border:1px solid #26496129}
+.depth-map .obs-ticks{display:grid;grid-template-columns:repeat(7,1fr);font-size:12px;font-weight:650;text-align:center;margin:0 -8.33333%}
+.depth-map .obs-ticks span:first-child{transform:translateX(7%)}
+.depth-map .obs-ticks span:last-child{transform:translateX(-27%)}
+.depth-value{display:grid;cursor:pointer}
+.depth-value b{display:grid;place-items:center;box-sizing:border-box;border:1.75px solid #fff;box-shadow:0 1px 4px #062d4890;border-radius:8px;background:#f8fcff;color:#274859;font:750 13px/1 system-ui;font-variant-numeric:tabular-nums}
+.depth-value:focus-visible b{outline:2px solid #ef9c10}
+.depth-reading{color:var(--ink);line-height:1.4;font-variant-numeric:tabular-nums}
+.depth-reading>strong{display:block;font-size:14px}
+.depth-reading>b{font-size:21px;letter-spacing:-.6px;color:var(--blue)}
+.depth-reading small{display:block;font-size:12px}
+.depth-reading>small,.depth-height{margin-top:5px;border-top:1px solid var(--line);padding-top:5px}
+.depth-height{font-weight:700}
+.depth-height small{color:var(--muted);font-weight:400;font-size:11px}
+@media(orientation:landscape) and (max-height:500px){
+ #obs-map,#snow-directory #snow-map-host #obs-map{height:clamp(205px,calc(100dvh - 144px),325px)}
+}

@@ -92,31 +92,44 @@ function create(container){
     const layers=slots.slice(0,3);
     node.className='radar-keyframe radar-motion';node.style.visibility='hidden';
     node.setAttribute('aria-hidden','true');container.appendChild(node);
+    // Keep storage across observations. Checking a new allocation is important
+    // for the 2D fallback, but getError on every update can stall a pending draw.
+    function writeTexture(slot,source,format,pixels){
+        const {width,height}=source;
+        if(!width||!height||pixels&&(!(pixels instanceof Uint8Array)||
+            pixels.length!==width*height*(format===gl.RGB?3:4)))throw Error('Invalid radar texture');
+        const allocate=slot.format!==format||slot.width!==width||slot.height!==height;
+        gl.activeTexture(gl.TEXTURE0+slot.id);
+        if(slot.format!==format){
+            const filter=format===gl.RGB?gl.NEAREST:gl.LINEAR;
+            gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,filter);
+            gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,filter);
+        }
+        if(pixels){
+            gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);
+            if(allocate)gl.texImage2D(gl.TEXTURE_2D,0,format,width,height,0,format,gl.UNSIGNED_BYTE,pixels);
+            else gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,width,height,format,gl.UNSIGNED_BYTE,pixels);
+            gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
+        }else if(allocate)gl.texImage2D(gl.TEXTURE_2D,0,format,format,gl.UNSIGNED_BYTE,source);
+        else gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,format,gl.UNSIGNED_BYTE,source);
+        if(allocate){
+            if(gl.getError()!==gl.NO_ERROR)throw Error('Radar upload failed');
+            slot.format=format;slot.width=width;slot.height=height;
+        }
+    }
     function upload(frame,keep,other){
-        const hit=layers.find(s=>s.image===frame.image);
+        const format=frame.weather?gl.RGB:gl.RGBA;
+        const hit=layers.find(s=>s.image===frame.image&&s.format===format);
         if(hit)return hit;
         const slot=layers.find(s=>s.image!==keep?.image&&s.image!==other?.image);
-        gl.activeTexture(gl.TEXTURE0+slot.id);
-        const filter=frame.weather?gl.NEAREST:gl.LINEAR;
-        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,filter);
-        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,filter);
-        if(frame.weather){
-            gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);
-            gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,frame.image.width,frame.image.height,0,
-                gl.RGB,gl.UNSIGNED_BYTE,frame.weather);
-            gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
-        }else gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,frame.image);
-        if(gl.getError()!==gl.NO_ERROR)throw Error('Radar upload failed');
+        writeTexture(slot,frame.image,format,frame.weather);
         slot.image=frame.image;
         return slot;
     }
     let field=null,visible=false,paletteMode=null;
     function selectPalette(smooth){
         if(paletteMode===smooth)return;
-        gl.activeTexture(gl.TEXTURE4); // LINEAR interpolates the paired texels.
-        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);
-        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,512,20,0,gl.RGBA,gl.UNSIGNED_BYTE,root.RadarColors.motionPalette(smooth));
-        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
+        writeTexture(slots[4],{width:512,height:20},gl.RGBA,root.RadarColors.motionPalette(smooth));
         paletteMode=smooth;
     }
     function draw(a,b,t,flow,upcoming){
@@ -129,8 +142,7 @@ function create(container){
             gl.uniform2f(size,node.width,node.height);
             if(a.weather)selectPalette(a.smoothPalette);
             gl.uniform1i(first,upload(a,b).id);gl.uniform1i(second,upload(b,a).id);
-            gl.activeTexture(gl.TEXTURE3);
-            gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,flow.width,flow.height,0,gl.RGBA,gl.UNSIGNED_BYTE,flow.data);
+            writeTexture(slots[3],flow,gl.RGBA,flow.data);
             gl.uniform2f(scale,flow.scale/node.width,flow.scale/node.height);
             field=flow;
         }
@@ -145,7 +157,7 @@ function create(container){
         for(const slot of slots){
             gl.activeTexture(gl.TEXTURE0+slot.id);
             gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
-            slot.image=null;
+            slot.image=null;slot.format=null;
         }
     }
     return {draw,hide,clear};

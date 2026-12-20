@@ -57,6 +57,35 @@ test('Rejet des mauvaises coordonnées et unités, repli sur un seul modèle par
     assert.equal(R.phaseAt(v,{alpine:R.atTime(grid,t-30)},0),'unknown');
     assert.equal(R.phaseAt({...v,provider:'europe'},{flags:[1]},0),'unknown');
 });
+test('Hors Alpes, la couleur animée garde exactement le mélange au toucher et les lacunes du modèle',()=>{
+    const grid={west:4,south:45,nx:2,ny:2,step:.5};
+    grid.rows=Array.from({length:4},(_,i)=>{
+        const n={lat:grid.south+(i>>1)*grid.step,lon:grid.west+(i%2)*grid.step};
+        return R.modelRow(record(n,1000,900+80*i),n);
+    });
+    const obs={wide:R.atTime(grid,t),flags:[1]};
+    const match=(lon,lat,alt)=>{
+        const v=screen({lat,lon},alt);
+        const d=R.phaseAt(v,obs,0,true,true);
+        const color=R.phaseAt(v,obs,0,false,true,true);
+        assert.equal(color,d.mix??NaN);
+        // OPERA owns its grid even in the European view. Elsewhere,
+        // the mosaic retains its own phase, including missing values.
+        v.provider='europe';
+        assert.equal(R.phaseAt(v,obs,0,false,true,true),color);
+        assert.equal(R.phaseAt(v,obs,0,false,false,true),1);
+        return color;
+    };
+    const ratio=match(4.1,45.3,1010);
+    assert.ok(ratio>0&&ratio<1);
+    obs.wide.fields[0].lines[1]=NaN;
+    assert.equal(match(4.1,45.3,700),.5); // second model
+    obs.wide.fields[1].lines[1]=NaN;
+    assert.ok(Number.isNaN(match(4.1,45.3,700)));
+    assert.equal(match(4,45,900),.5); // exact node beside a gap
+    assert.ok(Number.isNaN(match(4.6,45,900)));
+    assert.ok(Number.isNaN(match(4,45,NaN)));
+});
 test('Le point de vallée affine la limite locale et ne remplace pas un point en altitude',()=>{
     const grid=R.alpineGrid(),count=grid.nx*grid.ny;
     assert.equal(count,96);assert.equal(grid.nodes.length-count,79);

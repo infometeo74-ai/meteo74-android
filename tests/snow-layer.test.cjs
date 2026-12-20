@@ -1,0 +1,71 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs'),vm=require('node:vm');
+const F=require('../app/src/main/assets/web/observations-field.js');
+const terrain=require('../app/src/main/assets/web/terrain-grid.js');
+const script=fs.readFileSync(require.resolve('../app/src/main/assets/web/snow-layer.js'),'utf8');
+const tick=()=>new Promise(resolve=>setImmediate(resolve));
+const zoom=11.25,world=256*2**zoom;
+const cx=Math.round(1060*world/2048),cy=Math.round(730*world/2048);
+const seam=1060*360/2048-180;
+const heights=z=>new Uint16Array(512*512).fill(z*10);
+const base=heights(1200),low=heights(1300),high=heights(1800);
+const site={inside:()=>true,at:(lon,lat,z)=>(z-1000)/10};
+// A fractional zoom crossing four adjacent tiles. Only DOM and tile I/O
+// are mocked, the production Mercator and elevation interpolation run here.
+function setup(field,detail){
+    const calls=[],events={},node={style:{},dataset:{},getContext:()=>({putImageData(image){calls.push(image);}})};
+    const map={
+        getPixelBounds:()=>({min:{x:cx-8,y:cy-8},max:{x:cx+8,y:cy+8}}),
+        getZoom:()=>zoom,getBounds:()=>[],unproject:p=>p,
+        project:([lat,lon])=>({x:(lon+180)*world/360,y:world*(1-Math.asinh(Math.tan(lat*Math.PI/180))/Math.PI)/2}),
+        on(name,fn){events[name]=fn;return this;},off(name){delete events[name];return this;}
+    };
+    const L={DomUtil:{create:()=>node},ImageOverlay:{extend:spec=>class{
+        on(name,fn){this[name]=fn;}
+        addTo(){spec._initImage.call(this);this.add();return this;}
+        getElement(){return node;}
+        setBounds(b){this.bounds=b;}
+    }}};
+    const context={L,ObservationField:F,MeteoTerrain:{...terrain,tile:(z,x,y)=>z===9?base:detail(z,x,y)},
+        ImageData:class{constructor(w,h){this.width=w;this.height=h;this.data=new Uint8ClampedArray(w*h*4);}},
+        performance:{now:()=>0},requestAnimationFrame:cb=>cb()};
+    vm.runInNewContext(script,context);
+    const layer=context.MeteoSnowLayer.attach(map,{field,dem:[]});
+    return {calls,events,layer};
+}
+test('La couleur suit la maille du relief à chaque centre de pixel, sans joint entre les tuiles',async()=>{
+    const {calls,layer}=setup(site,(z,x)=>x<1060?low:high);
+    await tick();
+    const {width:w,height:h,data}=calls.at(-1);
+    assert.deepEqual(Array.from(layer.bounds[0]),[cx-32,cy-32]);
+    for(let i=0;i<w;i++){
+        const lon=(cx-32+(i+.5)*64/w)*360/world-180;
+        const color=[...F.rgb('snow',lon<seam?30:80),225];
+        for(let j=0;j<h;j++)assert.deepEqual([...data.subarray((i+j*w)*4,(i+j*w+1)*4)],color);
+    }
+});
+test('Un secteur sans estimation est hachuré, le sol nu et les zones extérieures restent transparents',async()=>{
+    const {calls}=setup({inside:lon=>lon<seam,at:lon=>lon<seam-.01?0:NaN},()=>null);
+    await tick();
+    const {width:w,data}=calls[0];
+    const alpha=i=>data[4*i+3];
+    assert.equal(alpha(0),0);
+    assert.ok(alpha(w/2-3)>0);
+    assert.equal(alpha(w-1),0);
+});
+test('Le relief embarqué reste disponible et un téléchargement tardif ne repeint pas une carte fermée',async()=>{
+    let resolve;
+    const promise=new Promise(done=>{resolve=done;});
+    const {calls,layer,events}=setup(site,()=>promise);
+    await tick();
+    assert.deepEqual([...calls[0].data.subarray(0,4)],[...F.rgb('snow',20),225]);
+    layer.suspend();resolve(high);await tick();
+    assert.equal(calls.length,1);
+    layer.resume();await tick();
+    assert.deepEqual([...calls.at(-1).data.subarray(0,4)],[...F.rgb('snow',80),225]);
+    const count=calls.length;
+    layer.refresh();layer.remove();await tick();
+    assert.equal(calls.length,count);assert.deepEqual(events,{});
+});

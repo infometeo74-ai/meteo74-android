@@ -75,7 +75,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
  let active=false,map,terrain,shape,demPromise,geometryError=false,layer,refreshNames,field=null,fieldKey='',popup;
  let metric='temp',resortStations=null,onStation=null,markers=null,lastQuery='',lastPanel=null;
  let selectedSite=null,thermometer=null;
- let reliefLayer,reading;
+ let reliefLayer,reading,outline;
  const bank={};
  const pending={},failed={};
  let lastModelAttempt=0,modelHour=null,interval;
@@ -99,7 +99,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
   map=L.map('obs-map',{attributionControl:true,zoomSnap:.25,zoomDelta:1,minZoom:7,maxZoom:19,scrollWheelZoom:false});
   map.attributionControl.setPrefix(false);
   markers=L.layerGroup().addTo(map);map.on('zoomend',drawFlakes);
-  refreshNames=root.MeteoMapPlaces.attach(map);
+  refreshNames=root.MeteoMapPlaces.attach(map,'tilePane',depthLabels);
   map.createPane('obsTerrain').style.zIndex=310;map.createPane('obsField').style.zIndex=325;
   map.createPane('obsLine').style.zIndex=335;
   map.createPane('obsHD').style.zIndex=330;
@@ -108,8 +108,55 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
   L.control?.scale?.({position:'bottomleft',imperial:false,maxWidth:78}).addTo(map);
   map.on('click',inspect);
  }
+ // Sample the same relief level as the visible layer. The lattice is
+ // anchored in map coordinates so panning doesn't move a reading downhill.
+ function depthLabels(labels,occupied,touches){
+  if(!active||!inSnow()||!field?.inside||!terrain)return;
+  const {min,max}=map.getPixelBounds(),points=[],placed=[];
+  const level=Number(layer?.getElement?.()?.dataset?.level)||9;
+  function candidate(pos,priority){
+   const {lat,lng}=pos;
+   if(!field.inside(lng,lat))return;
+   const z=root.MeteoTerrain?.sample(lat,lng,level)?.z??(terrain[Field.indexAt(lng,lat)]&32767);
+   const cm=Math.round(field.at(lng,lat,z));
+   if(Number.isFinite(cm))points.push({pos,cm,z,priority:priority+(cm===0?4:0)});
+  }
+  // Prefer a location with a report to compare against on tap. Sort by
+  // stable ID rather than the order in which the reports were fetched.
+  for(const s of [...field.stations].sort((a,b)=>String(a.id).localeCompare(String(b.id)))){
+   const pos=L.latLng(s.lat,s.lon),p=map.project(pos);
+   if(p.x>min.x+20&&p.x<max.x-20&&p.y>min.y+16&&p.y<max.y-16)candidate(pos,s.bulletinDay?1:0);
+  }
+  const step=32;
+  for(let j=Math.ceil((min.y+16)/step);j*step<max.y-16;j++){
+   for(let i=Math.ceil((min.x+20)/step);i*step<max.x-20;i++){
+    candidate(map.unproject([i*step,j*step]),(i+2*j)%5===0?2:3);
+   }
+  }
+  points.sort((a,b)=>a.priority-b.priority);
+  for(const {pos,cm,z} of points){
+   const point=map.latLngToContainerPoint(pos),{x,y}=point,w=Math.max(26,String(cm).length*8+11);
+   if(placed.some(p=>point.distanceTo(p)<(cm?53:92)))continue;
+   const box=[x-w/2-4,y-15,x+w/2+4,y+15];
+   if(occupied.some(b=>touches(box,b)))continue;
+   const badge=document.createElement('b');
+   badge.textContent=String(cm);
+   if(cm>0){
+    const color=Field.rgb('snow',cm);
+    badge.style.backgroundColor='rgb('+color.join(',')+')';
+    const [r,g,b]=color.map(v=>v<=10?v/3294.6:((v/255+.055)/1.055)**2.4);
+    badge.style.color=r*.2126+g*.7152+b*.0722>.179?'#000':'#fff';
+   }
+   const title='Neige au sol estimée · '+cm+' cm';
+   const icon=L.divIcon({className:'depth-value',iconSize:[w,22],html:badge});
+   L.marker(pos,{pane:'townNames',icon,title,alt:title,bubblingMouseEvents:false})
+    .addTo(labels).on('click',()=>inspect({latlng:pos,mapHeight:z}));
+   occupied.push(box);placed.push(point);
+  }
+  return placed;
+ }
  function pointContent(){
-  const {pos,height,place,pending}=reading,weather=pointLabel(pos,height?.z);
+  const {pos,height,place,pending,mapHeight}=reading,weather=pointLabel(pos,mapHeight??height?.z);
   if(!height&&!pending&&!place)return weather||'Donnée indisponible ici';
   const name=place?'<strong>'+escape(place)+'</strong>':'';
   let title=pending?'Lecture de l’altitude…':'Altitude indisponible',detail='';
@@ -121,17 +168,28 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
     detail+='<br>Pente ≈ '+Math.round(height.slope)+'° '+aspect;
    }
   }
+  if(inSnow()&&weather){
+   // Keep the exact legend value the user tapped. The finer point DEM can
+   // differ appreciably from the overview pixel on a steep slope.
+   const refined=Number.isFinite(mapHeight)&&Number.isFinite(height?.z)&&field?.at(pos.lng,pos.lat,height.z);
+   const changed=Number.isFinite(refined)&&Math.round(refined)!==Math.round(field.at(pos.lng,pos.lat,mapHeight));
+   if(changed)title='Point affiné · '+Math.round(refined)+' cm à '+formatter.format(Math.round(height.z))+' m';
+   return '<div class="depth-reading" role="status">'+name+weather+
+    '<div class="depth-height">'+title+'<small>'+detail+'</small></div></div>';
+  }
   return '<div class="terrain-reading" role="status">'+name+'<b>'+title+'</b><small>'+detail+'</small></div>'+
    (weather?'<div class="terrain-weather">'+weather+'</div>':'');
  }
- async function inspect({latlng:pos,place}){
+ async function inspect({latlng:pos,place,mapHeight}){
   const t=root.MeteoTerrain,{lat,lng}=pos,local=t?.inArea(lat,lng);
   if(!local&&!pointLabel(pos))return;
   map.closePopup();
-  const ctl=new AbortController(),first=t?.sample(lat,lng);
-  const state=reading={pos,place,ctl,pending:local,height:first&&{z:first.z,source:'Mapterhorn · estimation'}};
+  const level=inSnow()?Number(layer?.getElement?.()?.dataset?.level)||9:undefined;
+  const ctl=new AbortController(),first=Number.isFinite(mapHeight)?{z:mapHeight}:t?.sample(lat,lng,level);
+  const state=reading={pos,place,mapHeight,ctl,pending:local,height:first&&{z:first.z,source:'Mapterhorn · estimation'}};
   const pin=L.circleMarker(pos,{radius:4.5,weight:2,color:'#fff',fillColor:'#14547e',fillOpacity:1,interactive:false}).addTo(map);
-  popup=L.popup({maxWidth:215,maxHeight:Math.max(145,map.getSize().y-90)}).setLatLng(pos).setContent(pointContent()).openOn(map);
+  popup=L.popup({maxWidth:Math.min(215,map.getSize().x-65),maxHeight:Math.max(135,map.getSize().y-116),
+   autoPanPaddingTopLeft:[5,52],autoPanPaddingBottomRight:[5,5]}).setLatLng(pos).setContent(pointContent()).openOn(map);
   popup.once('remove',()=>{
    ctl.abort();pin.remove();
    if(reading===state)reading=null;
@@ -153,7 +211,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
     if(atSite)return stationLabel(atSite);
    }
    const k=Field.indexAt(lng,lat);
-   if(!field||k<0||!(terrain?.[k]&32768))return;
+   if(!field||k<0||!(inSnow()?field.inside(lng,lat):terrain?.[k]&32768))return;
    const v=Number.isFinite(altitude)&&field.at?field.at(lng,lat,altitude):field.values[k],m=metrics[metric];
    if(inRain()){
     if(!Number.isFinite(v)||v<0)return 'Cumul indisponible ici';
@@ -167,16 +225,16 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
     const {site,distance}=point;
     return estimated+'<br><small>Relevé à '+formatter.format(distance)+' km<br>'+stationLabel(site)+'</small>';
    }
-   const label=Number.isFinite(v)?m.label+'<br><b>'+formatter.format(metric==='snow'?Math.round(v):v)+' '+m.unit+'</b>':'Donnée indisponible ici';
-   let nearby='';
-   if(metric==='snow'&&Number.isFinite(v)){
-    const h=altitude??(terrain[k]&32767);
-    const points=visibleRecords().filter(s=>s.bulletinDay&&Number.isFinite(s.values?.snow)&&Math.abs(h-s.alt)<=220)
-     .map(s=>({s,d:Math.hypot((lat-s.lat)*111.2,(lng-s.lon)*77.25)})).filter(p=>p.d<=6).sort((a,b)=>a.d-b.d);
-    const site=points[0]?.s;
-    if(site)nearby='<br><small>Relevé proche · '+escape(site.name)+'<br>'+formatter.format(site.values.snow)+' cm à '+formatter.format(site.alt)+' m · '+dayLabel(site.bulletinDay)+'</small>';
-   }
-   return label+nearby;
+   if(!inSnow())return Number.isFinite(v)?m.label+'<br><b>'+formatter.format(v)+' '+m.unit+'</b>':'Donnée indisponible ici';
+   const label=Number.isFinite(v)?'<b>'+formatter.format(Math.round(v))+' cm</b> '+(Number.isFinite(reading?.mapHeight)?
+    'sur la carte à '+formatter.format(Math.round(altitude))+' m':'au sol · estimation'):'Hauteur inconnue ici';
+   const h=altitude??(terrain[k]&32767);
+   const nearby=field.stations.filter(s=>Math.abs(h-s.alt)<=220)
+    .map(s=>({s,d:Math.hypot((lat-s.lat)*111.2,(lng-s.lon)*77.25)})).filter(p=>p.d<=5).sort((a,b)=>a.d-b.d)[0];
+   if(!nearby)return label;
+   const {s,d}=nearby,source=s.bulletinDay?'Bulletin du '+dayLabel(s.bulletinDay):'Météo-France · '+stamp(s.time);
+   return label+'<small>'+escape(s.name||s.id)+' · '+(d<.1?'à proximité':formatter.format(d)+' km')+
+    '<br><strong>'+formatter.format(s.values.snow)+' cm à '+formatter.format(s.alt)+' m</strong><br>'+source+'</small>';
  }
  function stationLabel(site){
   const alt=Number.isFinite(site.alt)?' · '+formatter.format(site.alt)+' m':'';
@@ -223,7 +281,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
     shape?null:fetchJSON('assets/haute-savoie.geojson')
    ]);
    if(heights){terrain=Field.terrain(heights);if(!reliefLayer)L.imageOverlay(relief(terrain),bounds,{pane:'obsTerrain',opacity:.5,interactive:false,alt:''}).addTo(map);}
-   if(line){shape=L.geoJSON(line,{pane:'obsLine',interactive:false,style:{color:'#345b66',weight:1.7,opacity:.85,fill:false}}).addTo(map);}
+   if(line){outline=line;shape=L.geoJSON(line,{pane:'obsLine',interactive:false,style:{color:'#345b66',weight:1.7,opacity:.85,fill:false}}).addTo(map);}
    geometryError=false;
   })().catch(()=>{geometryError=true;}).finally(()=>{demPromise=null;if(active)render();});
   return demPromise;
@@ -236,6 +294,11 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
  function key(){
   const m=metrics[metric],ticks=m.ticks;
   $('obs-key-name').textContent=m.label;$('obs-key-unit').textContent=m.unit;
+  $('obs-panel').classList?.toggle('depth-map',inSnow());
+  if(inSnow()){
+   $('obs-key-name').textContent='Hauteur estimée au sol';
+   $('obs-key-unit').textContent='en cm';
+  }
   if(inRain()){
    const edge=i=>100*i/ticks.length+'%';
    $('obs-scale').style.background='linear-gradient(to right,'+m.colors.map((c,i)=>c+' '+edge(i)+' '+edge(i+1)).join(',')+')';
@@ -245,7 +308,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
   }
   const position=v=>{for(let i=1;i<ticks.length;i++)if(v<=ticks[i])return 100*(i-1+(v-ticks[i-1])/(ticks[i]-ticks[i-1]))/(ticks.length-1);return 100;};
   $('obs-scale').style.background='linear-gradient(to right,'+m.colors.map((c,i)=>c+' '+position(m.stops[i])+'%').join(',')+')';
-  $('obs-ticks').innerHTML=ticks.map(n=>'<span>'+formatter.format(n)+(metric==='snow'&&n===300?' +':'')+'</span>').join('');
+  $('obs-ticks').innerHTML=ticks.map(n=>'<span>'+formatter.format(n)+(metric==='snow'&&n===300?'+':'')+'</span>').join('');
  }
  function visibleRecords(){
   const snow=inSnow(),input=(snow?snowSnapshot:snapshot)?.stations||[];
@@ -264,8 +327,11 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
   updateStation();
   if(terrain&&signature!==fieldKey){
    if(layer){map.removeLayer(layer);layer=null;}
-   fieldKey=signature;field=model||acc||records.length?Field.analyze(metric,terrain,records,model,acc,now):null;
-   if(field&&field.values.some(Number.isFinite))layer=L.imageOverlay(colored(metric,field.values,field.confidence),bounds,{pane:'obsField',opacity:.88,interactive:false,alt:'Carte en couleurs · '+metrics[metric].label}).addTo(map);
+   fieldKey=signature;field=model||acc||records.length?Field.analyze(metric,terrain,records,model,acc,now,outline):null;
+   if(inSnow()&&field&&root.MeteoSnowLayer&&root.MeteoTerrain){
+    layer=root.MeteoSnowLayer.attach(map,{pane:'obsField',field,dem:terrain,onDraw:refreshNames?.repaint??refreshNames});
+   }else if(field&&field.values.some(Number.isFinite))layer=L.imageOverlay(colored(metric,field.values,field.confidence),bounds,{pane:'obsField',opacity:.88,interactive:false,alt:'Carte en couleurs · '+metrics[metric].label}).addTo(map);
+   refreshNames?.();
    if(inRain()&&layer)layer.getElement().style.imageRendering='pixelated';
    if(reading&&popup?.isOpen())popup.setContent(pointContent());
   }
@@ -285,10 +351,10 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
     caption='Température · dernier relevé à '+clock.format(last);
     method=field.model?'Estimation à partir du modèle Météo-France de '+clock.format(model.time)+' via Open-Meteo et de '+stationText+'.':'Estimation à partir de '+stationText+'.';
    }
-   if(metric==='snow'&&n){
-    const reports=field.resorts||0;
-    method=origin+' · '+n+' relevé'+(n>1?'s':'')+' par altitude'+(reports?', dont '+reports+' des domaines skiables':'')+'.';
-    if(reports&&valid)method+=' Bulletins du '+days.map(dayLabel).join(' et du ')+'.';
+   if(inSnow()&&origin){
+    method=origin+(n?' · '+n+' relevé'+(n>1?'s':'')+' par altitude':'')+'. '+
+     (resortStations?'Les flocons ouvrent les stations. Touchez une hauteur pour le détail.':'Touchez la carte pour voir la hauteur et les relevés proches.');
+    if(!model||!complete(model))method+=' Hachures = hauteur inconnue.';
    }
    if(!origin)method=busy?'Les données sont en cours de chargement.':'Aucune donnée pour ce filtre à cette heure.';
    else if(inRain())method+=' Ici, le cumul sur 1 h est en mm. Le radar indique l’intensité en mm/h.';
@@ -327,7 +393,10 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
   const t=fieldTime();
   if(pending.field&&modelHour!==t)cancel('field');
   if(!force){
-   if(complete(currentModel())&&!previousCycle(frame))return;
+   // Keep the old 54-point valley supplement visible during an upgrade,
+   // but request the extra high-elevation samples even in the same hour.
+   const oldSnowGrid=inSnow()&&frame?.snowValleys?.length===54;
+   if(!oldSnowGrid&&complete(currentModel())&&!previousCycle(frame))return;
    if(modelHour===t&&recent(lastModelAttempt,3*minute))return pending.field?.done;
   }
   return load('field',async signal=>{
@@ -388,7 +457,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
  }
  async function refresh(force=false){
   if(!active||document.hidden)return;
-  if(force)reliefLayer?.refresh();
+  if(force){reliefLayer?.refresh();layer?.refresh?.();}
   const started=fieldTime();
   const jobs=[geometry(),loadField(force),loadStations(force)];
   if(inRain())jobs.push(loadRain(force));
@@ -398,11 +467,11 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
   if(active&&modelHour!==null&&started!==fieldTime())await refresh();
  }
  function stop(){
-  reliefLayer?.suspend();
+  reliefLayer?.suspend();layer?.suspend?.();
   for(const key of Object.keys(pending))cancel(key);
   modelHour=null;clearInterval(interval);
  }
- function schedule(){reliefLayer?.resume();clearInterval(interval);interval=setInterval(()=>refresh(),minute);}
+ function schedule(){reliefLayer?.resume();layer?.resume?.();clearInterval(interval);interval=setInterval(()=>refresh(),minute);}
  function drawFlakes(){
   if(!markers)return;
   markers.clearLayers();
@@ -411,7 +480,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
   const groups=[];
   for(const station of resortStations){
    const pos=station.areas[0].points[0].slice(0,2),point=map.latLngToLayerPoint(pos);
-   const group=groups.find(g=>point.distanceTo(g.point)<22);
+   const group=groups.find(g=>point.distanceTo(g.point)<(map.getZoom()<10?39:28));
    if(group)group.items.push(station);else groups.push({pos,point,items:[station]});
   }
   for(const {pos,items} of groups){

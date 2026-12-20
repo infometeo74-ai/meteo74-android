@@ -155,9 +155,21 @@ async function latestResource(){
     if(!item || !/^[\da-f-]{36}$/i.test(item.id))throw Error("Ressource absente");
     return item.id;
 }
-async function hourly(){
+async function hourlyTable(){
     const id=await memo("mf-resource",86400000,latestResource).catch(()=>cache.get("mf-resource")?.value||"ecc5739f-2e98-4600-a1c4-79e05a7991c9");
-    const url="https://tabular-api.data.gouv.fr/api/resources/"+id+"/data/?";
+    return "https://tabular-api.data.gouv.fr/api/resources/"+id+"/data/?";
+}
+async function hourlySnow(){
+    // Not all snow gauges report in the newest departmental hour. Request
+    // actual heights only (zero included), then select the latest per site.
+    const url=await hourlyTable();
+    const body=await json(url+"AAAAMMJJHH__sort=desc&NEIGETOT__greater=-1&page_size=200&columns=NUM_POSTE,NOM_USUEL,LAT,LON,ALTI,AAAAMMJJHH,NEIGETOT,QNEIGETOT");
+    const stations=meteoFrance(body.data,territory);
+    if(!stations.length)throw Error("Hauteurs horaires indisponibles");
+    return {stations};
+}
+async function hourly(){
+    const url=await hourlyTable();
     const last=await json(url+"AAAAMMJJHH__sort=desc&page_size=1&columns=AAAAMMJJHH");
     const stamp=String(last.data?.[0]?.AAAAMMJJHH);
     if(!/^\d{10}$/.test(stamp))throw Error("Heure inconnue");
@@ -186,7 +198,8 @@ async function storedDepths(from:string,to:string){
 }
 async function snowSurface(){
     const now=Date.now(),today=parisDay(now),yesterday=new Date(Date.parse(today)-86400000).toISOString().slice(0,10);
-    const sources=await Promise.allSettled([storedDepths(yesterday,today),networks.mountainDay(today),networks.mountainDay(yesterday),memo("mf-snow-hour",1800000,hourly)]);
+    const sources=await Promise.allSettled([storedDepths(yesterday,today),networks.mountainDay(today),networks.mountainDay(yesterday),
+        memo("mf-snow-hour",1800000,()=>hourlySnow().catch(hourly))]);
     const stations=new Map(),missing:string[]=[];
     sources.forEach((r,i)=>{
         if(r.status==="rejected"){missing.push(["Bulletins ski","Réseau nivo","Réseau nivo","Météo-France horaire"][i]);return;}

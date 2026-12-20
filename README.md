@@ -1,10 +1,10 @@
 # Météo74 pour Android
 
-Version 0.10.0 · 20 décembre 2026 · `fr.meteo74.android`
+Version 0.10.1 · 20 décembre 2026 · `fr.meteo74.android`
 
 ## Installation et mises à jour
 
-[Télécharger Météo74 0.10.0 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.0.apk)
+[Télécharger Météo74 0.10.1 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.1.apk)
 
 Pour une première installation sur Android 7 ou plus récent, ouvre le lien depuis le téléphone, puis ouvre le fichier APK téléchargé et confirme l’installation. Si tu utilises Météo74 0.3.3 ou une version antérieure, installe cet APK par-dessus l’application pour conserver tes favoris.
 
@@ -91,7 +91,11 @@ Dans **Carte**, choisir la température, la pluie sur une heure, le vent moyen, 
 
 La carte utilise les mesures récentes des réseaux décrits ci-dessus. Chaque variable dispose de son propre filtrage. La grille des températures part du modèle horaire Météo-France alors que les villes utilisent la prévision ponctuelle Open-Meteo au quart d’heure. Les estimations peuvent donc différer. Un marqueur de station affiche la mesure publiée. Le radar et les pluviomètres de MétéoSuisse donnent le cumul sur une heure, complété par la grille si nécessaire. Les pluviomètres de Haute-Savoie ajustent ce cumul lorsque dix mesures consécutives de six minutes sont disponibles. La carte indique son heure de validité, ses sources et le nombre de stations utilisées. Les services récupèrent une seule grille partagée pour les variables du département et la conservent sur trois heures. [Modèle Météo-France via Open-Meteo](https://open-meteo.com/en/docs/meteofrance-api) · [Phénoclim](https://spot.creamontblanc.org/programmes/phenoclim)
 
-**Neige au sol** associe les hauteurs des bulletins des domaines et des stations météo au modèle MétéoSuisse ICON-CH1 à environ 1 km, avec ICON-D2 en secours. Les 132 points de la grille sont complétés par 54 points dans les vallées. Les modèles sont interrogés à l’altitude native de leurs mailles. L’interpolation évalue la présence de neige entre terrains d’altitude comparable avant d’estimer son épaisseur. Chaque mesure de terrain confirme, réduit ou augmente localement l’épaisseur sur son étage d’altitude. Un sol nu laisse apparaître le fond de carte. L’échelle est graduée de 0 à 300 cm et le chiffre au toucher conserve les épaisseurs supérieures à trois mètres. [Modèle MétéoSuisse](https://open-meteo.com/en/docs/meteoswiss-api)
+**Neige au sol** indique une hauteur estimée en centimètres. Touchez un chiffre pour lire son altitude et, lorsqu’un relevé proche existe à une altitude comparable, le nom du poste, la date et la valeur observée. Sur une forte pente, une altitude plus précise peut donner une estimation différente. La fiche conserve le chiffre touché et indique alors aussi la valeur au point affiné.
+
+La carte colore les pentes selon le relief disponible au niveau de zoom choisi. Le sol nu laisse apparaître le fond de carte. Les hachures signalent une hauteur inconnue. La dernière couleur de l’échelle correspond à 300 cm et plus. Les chiffres indiquent aussi les hauteurs supérieures à trois mètres.
+
+Le modèle [MétéoSuisse ICON-CH1](https://open-meteo.com/en/docs/meteoswiss-api) est complété par ICON-D2 en secours. La grille de 132 points est complétée par 54 points de vallée et 34 points sur les versants et en altitude. Ces 220 échantillons proviennent du modèle, à l’altitude native des mailles. Le zoom affine le relief sans multiplier les observations de neige. La carte combine ces estimations avec les bulletins des stations de ski et les mesures de Météo-France. Chaque poste garde son propre horaire. L’altitude, l’ancienneté, la distance et les crêtes intermédiaires limitent l’influence d’un relevé. L’épaisseur réelle peut varier fortement entre deux points de mesure.
 
 Le relevé de Balme apparaît dans les bulletins de Chamonix et de Vallorcine. Météo74 le compte une seule fois. Les points de la vallée correspondent aux altitudes de l’Index, de la Tête de Balme, de Bochard et du Prarion. [Bulletin des domaines de Chamonix](https://bulletinv3.lumiplan.pro/bulletin.php?lang=fr&station=chamonix) · [Plan de Brévent–Flégère](https://static.seetheworld.com/item_files/original/Plan_Hiver_BVT-FLG.pdf)
 
@@ -181,14 +185,13 @@ Pendant la lecture, le passage à une autre vue recadre la carte et reprend au r
 
 Les choix suivants sont mémorisés dans **Réglages du radar**.
 
-- **Filtrer les échos isolés** est actif par défaut sur la grille OPERA des trois cartes. Il masque les petites traces de 0,01 à 0,04 mm/h qui manquent de continuité. Il protège les bandes fines, les noyaux de précipitations et le voisinage des échos plus forts ou des données absentes. Une bruine très localisée peut aussi être masquée. Touchez la carte pour lire la valeur d’origine, ou décochez la case pour retrouver toutes les traces. MétéoSuisse et RainViewer conservent leur traitement d’origine.
 - **Fondu du radar** rend les couleurs progressives entre les neuf repères de la légende, pour la pluie comme pour la neige. Les faibles intensités sont plus transparentes. L’animation utilise toute la durée entre deux images, à vitesse constante. Quand la forme des échos le permet, le lecteur estime leur déplacement local en comparant les intensités dans les deux sens. Si le déplacement est incertain ou si WebGL ou le traitement en arrière-plan sont indisponibles, les deux images se fondent progressivement. En pause, seule une image datée reste visible. Décochez pour retrouver les aplats et le fondu court.
 - **OPERA sur les trois cartes** est activé par défaut. Décochez pour utiliser MétéoSuisse sur Suisse & Alpes et RainViewer sur Europe. Un choix de sources locales déjà enregistré reste valable.
 - **Comparer au toucher** est désactivé par défaut. Activez cette option puis touchez la zone de recouvrement pour consulter aussi l’intensité MétéoSuisse au même endroit et au même horaire. La carte et son animation restent inchangées. Un horaire décalé, une panne ou un point sans mesure donnent la mention « indisponible ». L’ancien réglage de croisement est ignoré.
 
 Le catalogue OPERA fixe les heures communes, à cinq minutes d’intervalle sur les deux dernières heures disponibles. Le fichier nommé historiquement `.fusion.bin` contient uniquement la réflectivité maximale OPERA et son indice qualité, sur 1 440 × 1 300 cellules de 1 km. Si ce fichier manque, l’application essaie le recadrage national `.bin` du même relevé, sans indice qualité. Une case sans observation reste indisponible. Un indice qualité à zéro sur un écho visible déclenche un avertissement au toucher.
 
-Le filtre s’applique à chaque grille d’origine avant la projection et le calcul des déplacements. Sur le fond du radar, les étangs trop petits pour que leur forme soit reconnaissable à l’échelle affichée passent au gris bleuté. Ils retrouvent leur couleur habituelle en zoomant.
+La version 0.10.1 conserve les petits échos OPERA. Des traces faibles et isolées peuvent donc rester visibles. La lecture réutilise le déplacement déjà calculé pour deux observations identiques et les textures de même taille. Sur le fond du radar, les étangs trop petits pour que leur forme soit reconnaissable à l’échelle affichée passent au gris bleuté. Ils retrouvent leur couleur habituelle en zoomant.
 
 RainViewer complète la vue Europe en dehors de la grille OPERA. Dans ce secteur, la valeur à mi-chemin entre deux mosaïques espacées de dix minutes est estimée en mm/h et identifiée au toucher. Si la mosaïque suivante manque, la dernière disponible garde son heure et peut être affichée pendant dix minutes.
 

@@ -1,3 +1,26 @@
+# Météo74 0.10.1
+
+20 décembre 2026. APK Android `fr.meteo74.android`, version 45, 12 509 758 octets. SHA-256 `3e661aa0e8b871a99ea4c8d1413469d329c414e438d08256ce1089f7c857b263`.
+
+## Lecture du radar
+
+Le filtre des très petits échos OPERA de la 0.10.0 et son réglage ont été retirés. Une trace faible peut rester visible. Le lecteur réutilise le suivi d’une même paire de relevés lorsque seule la phase pluie-neige évolue. Le rendu WebGL conserve les textures de même format et de mêmes dimensions.
+
+Relecture sur la Dombes, de 15 h 10 à 15 h 25, sur les fichiers extraits de l’APK signé. Chacune des vues Suisse et Alpes, France et Europe présente 31 images distinctes sans image vide. À cadrage et source OPERA identiques, les 31 calques WebGL coïncident entre les trois vues. Le rendu de secours sans WebGL passe les mêmes contrôles de chronologie et de continuité. Les quatre séries de 64 vérifications passent.
+
+Sur un rejeu local de 14 relevés, après un premier passage, la durée médiane de préparation d’une image sur la vue large passe de 118 à 58 ms entre les versions 0.10.0 et 0.10.1. Sur la vue alpine rapprochée, elle passe de 57 à 55 ms. Ces chiffres sont les médianes de trois séries sur la machine de test. La fréquence d’affichage réelle dépend du téléphone.
+
+## Neige au sol
+
+La carte et les pastilles chiffrées utilisent le même niveau de relief après le zoom. Les hachures distinguent une donnée manquante d’une hauteur nulle. Un point isolé d’une grille dégradée ne propage plus une hauteur de sommet au fond de la vallée. Les relevés frais conservent leur valeur à leurs coordonnées et à leur altitude. Les relevés horaires plus anciens ont moins d’influence. Le dernier relevé disponible est recherché séparément pour chaque poste.
+
+- Sur 4 189 passages de part et d’autre des limites des mailles, aux mêmes altitudes du terrain et sur les mêmes données, le saut maximal entre deux points distants de moins de 50 cm passe de 92,92 cm à 0,027 cm. C’est un contrôle de continuité de la représentation.
+- Le service de neige a fourni 132 points de grille, 54 points de vallée, 34 points complémentaires en montagne et 36 relevés, dont 23 de domaines skiables et 13 de Météo-France. Les 23 bulletins du jour sont reproduits au centimètre arrondi à leur altitude.
+- Pour estimer l’incertitude entre les postes, un essai retire à tour de rôle un relevé et ses voisins à moins de 1 km et de 60 m de dénivelé. Sur ces 36 cas du 20 décembre, l’écart absolu médian est de 13 cm et la moyenne de 25 cm. L’écart atteint 130 cm aux Grands Montets. Un bulletin de domaine et un capteur naturel peuvent décrire des conditions locales très différentes. Cette journée seule ne permet pas de généraliser la précision à toute la saison.
+- Les 38 vues contrôlées dans Chromium en émulation tactile couvrent quatre formats, 22 appuis et 512 affichages de quantités. Aucun chevauchement avec les noms et commandes, aucune valeur coupée. Les hauteurs touchées sont conservées dans la fiche. Les essais complémentaires couvrent le mode sombre, l’absence du modèle, la rotation, les déplacements, les zooms et le retour depuis l’onglet Neige.
+
+Les 430 tests automatisés passent. Gradle et Android Lint terminent sans erreur avec sept avertissements existants. Les 252 fichiers embarqués correspondent aux sources. La signature est identique à celle de la 0.10.0. Aucun essai sur téléphone physique.
+
 # Météo74 0.10.0
 
 20 décembre 2026. APK Android `fr.meteo74.android`, version 44, 12 503 200 octets. SHA-256 `f36f88fa51e4c32043591863c5538cea57c0bea43ec01c3e08664d75894b6631`.

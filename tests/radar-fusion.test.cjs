@@ -97,9 +97,9 @@ function fixture(t,{provider='france',z=6,code=105,quality=70,ch=.75,offset=0,fa
             createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),putImageData:m=>{this.pixels=m.data;}
         };}},
         fetch:async url=>{
-            const radar=['rzc','1200.fusion.bin','1200.bin'].includes(url);
+            const radar=['rzc','1200.fusion.bin','1500.fusion.bin','1200.bin'].includes(url);
             if(radar)requests.push(url);
-            return {ok:radar&&!fail.includes(url),arrayBuffer:()=>url==='1200.fusion.bin'};
+            return {ok:radar&&!fail.includes(url),arrayBuffer:()=>url.endsWith('.fusion.bin')};
         }
     };
     for(const [name,value] of Object.entries(mocks)){
@@ -114,7 +114,7 @@ function fixture(t,{provider='france',z=6,code=105,quality=70,ch=.75,offset=0,fa
     const handle=engine(m=>messages.push(m));
     let token=0;
     const last=type=>messages.findLast(m=>m.type===type);
-    return {requests,messages,last,frame,
+    return {requests,messages,last,frame,view,handle,
         async draw(){await handle({type:'prepare',view});await handle({type:'frame',id,frame});return last('frame');},
         async tap(compare=false,x=lon){
             await handle({type:'sample',id,frame,token:++token,compare,lon:x,lat,x:.5,y:.5});
@@ -123,6 +123,43 @@ function fixture(t,{provider='france',z=6,code=105,quality=70,ch=.75,offset=0,fa
     };
 }
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
+
+for(const provider of ['france','europe'])test('Vecteurs après actualisation et changement de grille · '+provider,async t=>{
+    const {view,handle,last,frame}=fixture(t,{provider});
+    let runs=0,serial=0;
+    const old=global.RadarMotion;
+    t.after(()=>{if(old===undefined)delete global.RadarMotion;else global.RadarMotion=old;});
+    global.RadarMotion={
+        layout:()=>null,reduce:()=>({}),
+        track:()=>({width:1,height:1,scale:.1,data:new Uint8Array([128,128+(++runs),0,255])})
+    };
+    const next={time:1500,operaUrl:'1500.fusion.bin'};
+    const draw=async scan=>{
+        await handle({type:'frame',id:view.id,serial:++serial,frame:scan});
+        const m=last('frame');
+        assert.equal(m.serial,serial);
+        const move=m.moves[0];
+        if(!move)return null;
+        // Emulate postMessage detaching the worker buffer.
+        return structuredClone(move,{transfer:[move.field.data.buffer]});
+    };
+    const prepare=()=>handle({type:'prepare',view:{...view,motion:true,cadence:300}});
+    await prepare();
+    assert.equal(await draw(next),null);
+    const first=await draw(frame);
+    assert.deepEqual([first.before,first.after],[2,1]);
+    const update=await draw(next);
+    assert.deepEqual([update.before,update.after],[2,3]);
+    assert.equal(runs,provider==='europe'?2:1);
+    if(provider==='france')assert.deepEqual(update.field,first.field);
+    const previous=runs;
+    await draw({...frame,operaUrl:'1200.bin'});
+    assert.equal(runs,previous+1);
+    await prepare();
+    assert.equal(await draw(frame),null);
+    await draw(next);
+    assert.equal(runs,previous+2);
+});
 
 for(const [provider,z] of [['france',6],['swiss',11],['europe',4]]){
     test('OPERA seul à la même coordonnée, même avec l’ancien réglage de fusion · '+provider,async t=>{

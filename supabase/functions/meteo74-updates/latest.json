@@ -1,9 +1,9 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 44,
-  "versionName": "0.10.0",
-  "file": "Meteo74-0.10.0.apk",
-  "size": 12503200,
-  "sha256": "f36f88fa51e4c32043591863c5538cea57c0bea43ec01c3e08664d75894b6631",
-  "notes": "Radar • Filtrage automatique des très faibles échos isolés sur les trois cartes OPERA. Les petits étangs se distinguent mieux de la pluie. Touchez la carte pour lire la valeur d’origine ou désactivez le filtre dans les réglages du radar."
+  "versionCode": 45,
+  "versionName": "0.10.1",
+  "file": "Meteo74-0.10.1.apk",
+  "size": 12509758,
+  "sha256": "3e661aa0e8b871a99ea4c8d1413469d329c414e438d08256ce1089f7c857b263",
+  "notes": "Radar • Filtre des petits échos retiré et calculs allégés pour fluidifier la lecture. Neige au sol • Hauteurs en centimètres sur la carte, relief affiné au zoom, 34 points de modèle supplémentaires et davantage de relevés. Touchez une hauteur pour comparer l’estimation aux relevés proches."
 }

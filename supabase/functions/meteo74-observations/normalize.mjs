@@ -268,9 +268,13 @@ export function resortDepths(rows,points,area){
             if(!place||cm===null||cm<0||cm>1000)continue;
             // Some resorts share one instrument and repeat it in both bulletins.
             const [, ,lat,lon,owner=row.station_id]=place,id='ski-'+owner+'-'+name.replaceAll(' ','-');
-            if(!contains(lon,lat,area)||unique.has(id)&&unique.get(id).bulletinDay>=row.day)continue;
-            unique.set(id,{id,name:reading.name,alt,lat,lon,time:null,bulletinDay:row.day,source:'Bulletin du domaine skiable',values:{snow:cm}});
+            if(!contains(lon,lat,area))continue;
+            // Same instrument, same day: prefer the named owner to a copy
+            // in a neighbouring resort's report, regardless of DB row order.
+            const old=unique.get(id),primary=owner===row.station_id;
+            if(old&&(old.site.bulletinDay>row.day||old.site.bulletinDay===row.day&&(old.primary||!primary)))continue;
+            unique.set(id,{primary,site:{id,name:reading.name,alt,lat,lon,time:null,bulletinDay:row.day,source:'Bulletin du domaine skiable',values:{snow:cm}}});
         }
     }
-    return [...unique.values()];
+    return [...unique.values()].map(item=>item.site);
 }

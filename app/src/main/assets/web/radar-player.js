@@ -35,7 +35,6 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
     // No saved 'radar.fusion' value can reactivate numerical blending.
     let common=storage.get('radar.common',true)!==false,comparisonTime=null;
     let blend=storage.get('radar.blend',true)!==false,compare=storage.get('radar.compare',false)===true;
-    let filter=storage.get('radar.filter',true)!==false;
     const usesOpera=()=>common||provider==='france';
     const catalogs={swiss:{list:[],at:0},france:{list:[],at:0}};
     let mosaics=[];
@@ -69,7 +68,6 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
         $('radar-play').innerHTML=icon(wants?'pause':'play');$('radar-play').setAttribute('aria-label',wants?'Mettre en pause':'Lancer l’animation');
         $('radar-play').setAttribute('aria-pressed',String(wants));$('radar-play').disabled=!frames.length;
         $('radar-common').checked=common;$('radar-blend').checked=blend;
-        $('radar-filter').checked=filter;$('radar-filter').disabled=!usesOpera();
         $('radar-compare').checked=compare;
         $('radar-range').disabled=frames.length<2;$('radar-speed').value=String(speed);$('radar-snow').checked=snow;$('radar-opacity').value=String(Math.round(opacity*100));
     }
@@ -220,7 +218,7 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
         if(!keep){lastTick=null;buffering=true;}
         const stations=snow?liveStations?.radarStations?.()||[]:[];
         const motion=!!(worker&&blend&&painter.motionAvailable?.());
-        const g={...geom,id:++sequence,provider,snow,common,blend,filter,motion,cadence:cadence(),stations,renewModel,firstTime:frames[0].time,lastTime:frames[frames.length-1].time};view=g;
+        const g={...geom,id:++sequence,provider,snow,common,blend,motion,cadence:cadence(),stations,renewModel,firstTime:frames[0].time,lastTime:frames[frames.length-1].time};view=g;
         send({type:'prepare',view:g});pump();schedule();if(!fromCatalog)clouds?.prepare(g);
     }
     // Keep the precipitation catalogue independent from the thermal mask.
@@ -354,8 +352,7 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
         const d=m.details,source=m.source||provider;
         const product={swiss:'MétéoSuisse',france:'OPERA',europe:'Mosaïque RainViewer'}[source];
         let value='Mesure indisponible',dot='';
-        if(m.rate===0&&m.unfiltered>0)value='Écho faible filtré';
-        else if(m.rate===0)value=source==='swiss'?'Aucune précipitation détectée':'Aucun écho visible';
+        if(m.rate===0)value=source==='swiss'?'Aucune précipitation détectée':'Aucun écho visible';
         else if(m.rate>0){
             value='≈ '+C.fmt(m.rate,2)+' mm/h';
             dot='<i style="background:'+RadarColors.tint(100*m.rate,tintPhase(d),blend)+'"></i>';
@@ -363,7 +360,6 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
         const rows=[],more=[];
         if(samplePlace)rows.push('<strong class="radar-place">'+escape(samplePlace)+'</strong>');
         rows.push('<b>'+dot+value+'</b>', '<span class="radar-origin">'+(m.interpolated?'Estimation RainViewer':product)+' · '+clock(m.time)+'</span>');
-        if(m.unfiltered>0)rows.push('<small>Avant filtrage ≈ '+C.fmt(m.unfiltered,2)+' mm/h</small>');
         if(m.quality===0)rows.push('<span class="radar-contrast">Qualité OPERA faible</span>');
         if(m.compare)rows.push('<span class="radar-pair">MétéoSuisse <em id="radar-other-rate">…</em></span>');
         if(m.phase)rows.push('<strong class="radar-diagnosis">'+escape(m.phase)+'</strong>');
@@ -631,7 +627,7 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
             const old=(!wants?comparisonTime:null)??frames[index]?.time??comparisonTime,oldNext=frames[nextIndex(index)]?.time;
             const byTime=new Map(frames.map(f=>[f.time,f])),first=list[0].time,last=list[list.length-1].time;
             const renewModel=force&&snow;
-            const reuse=view&&view.common===common&&view.blend===blend&&view.filter===filter&&view.snow===snow&&!renewModel&&!(force&&terrainFailed)&&
+            const reuse=view&&view.common===common&&view.blend===blend&&view.snow===snow&&!renewModel&&!(force&&terrainFailed)&&
                 !(snow&&Math.floor(last/3600)!==Math.floor(view.lastTime/3600));
             failed.clear();frames=list;index=old?nearest(old):0;
             if(wants)comparisonTime=null;
@@ -767,10 +763,6 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
     $('radar-blend').onchange=()=>{
         blend=$('radar-blend').checked;storage.set('radar.blend',blend);
         map?.closePopup();++sampleToken;controls();legend();prepare(true);messages();
-    };
-    $('radar-filter').onchange=()=>{
-        filter=$('radar-filter').checked;storage.set('radar.filter',filter);
-        map?.closePopup();++sampleToken;controls();prepare(true);messages();
     };
     $('radar-common').onchange=()=>{
         common=$('radar-common').checked;storage.set('radar.common',common);

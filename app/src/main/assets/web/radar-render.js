@@ -79,25 +79,16 @@ function gridCoordinates(frame,v) {
     }
     return coord;
 }
-function masked(bits,index){return bits&&(bits[index>>3]&(1<<(index&7)));}
-function sampledRate(frame,coord,i,raw=false) {
+function sampledRate(frame,coord,i) {
     const k=coord.index[i];if(k<0)return -1;
     const x=coord.fx[i],y=coord.fy[i],w=frame.width,d=frame.values, absent=frame.missing??missing;
-    let a=d[k],b=d[k+1],c=d[k+w],e=d[k+w+1];
-    const bits=!raw&&frame.hidden;
-    if(bits){
-        if(masked(bits,k))a=0;
-        if(masked(bits,k+1))b=0;
-        if(masked(bits,k+w))c=0;
-        if(masked(bits,k+w+1))e=0;
-    }
+    const a=d[k],b=d[k+1],c=d[k+w],e=d[k+w+1];
     const table=frame.rateTable;
     if(a!==absent&&b!==absent&&c!==absent&&e!==absent){
         if(table)return mix(mix(table[a],table[b],x),mix(table[c],table[e],x),y);
         return mix(mix(a,b,x),mix(c,e,x),y);
     }
-    const index=k+(x>=.5?1:0)+(y>=.5?w:0);
-    const near=masked(bits,index)?0:d[index];
+    const near=d[k+(x>=.5?1:0)+(y>=.5?w:0)];
     if(near===absent)return -1;
     return table?table[near]:near;
 }
@@ -489,9 +480,20 @@ function layerSurface(observation,dem){
 }
 function phaseAt(v,observation,i,detail=false,shared=false,numeric=false){
     const x=i%v.w,y=Math.floor(i/v.w),lon=v.lon[x],lat=v.lat[y],alt=v.heights?.[i];
+    const local=lon>=alpineBounds.west&&lon<=alpineBounds.east&&lat>=alpineBounds.south&&lat<=alpineBounds.north;
+    // Outside the Alps, only the first valid snow line sets the colour.
+    // Reserve wet-bulb, station and confidence diagnostics for point queries.
+    if(numeric&&!local&&!(v.provider==='europe'&&!shared)){
+        const model=observation.wide;
+        if(!model||!Number.isFinite(alt))return NaN;
+        for(const field of model.fields){
+            const line=modelAt(field.lines,model.grid,lon,lat);
+            if(Number.isFinite(line))return phaseModel.snowMix(alt-line);
+        }
+        return NaN;
+    }
     const g=observation.alpine?.grid;
-    if(g?.shelter&&observation.alpine.fields.length&&Number.isFinite(alt)&&lon>=alpineBounds.west&&
-        lon<=alpineBounds.east&&lat>=alpineBounds.south&&lat<=alpineBounds.north){
+    if(local&&g?.shelter&&observation.alpine.fields.length&&Number.isFinite(alt)){
         const levels=observation.levels??=layerSurface(observation,v.dem);
         const gx=(lon-alpineBounds.west)*xScale,gy=(lat-alpineBounds.south)*yScale;
         const col=Math.min(columns-1,Math.floor(gx)),row=Math.min(rows-1,Math.floor(gy));
@@ -584,7 +586,6 @@ function qualityAt(grid,i){
     let all=0,trusted=0;
     for(let n=0;n<4;n++){
         const j=k+(n&1)+(n>1?w:0),q=quality[j];
-        if(masked(data.hidden,j))continue;
         const part=data.rateTable[values[j]]*(n&1?x:1-x)*(n>1?y:1-y);
         if(q<=100){all+=part;trusted+=part*q;}
     }
@@ -596,7 +597,6 @@ const gridRate=(grid,i)=>grid?colors.hundredths(sampledRate(grid.data,grid.coord
 function inGrid(grid,i){return !!grid&&grid.coord.index[i]>=0;}
 function engine(emit) {
     let view=null;
-    const clutterMasks=new WeakMap();
     const frames=new Map(),frenchFrames=new Map(),terrainTiles=new Map(),euroTiles=new Map(),modelNodes=new Map();
     const euroRequests=[];
     async function loadDemTile(t,signal) {
@@ -738,13 +738,6 @@ function engine(emit) {
             }
         }else data=await loadSwiss(frame,v);
         aborted(v.signal);
-        if(french&&v.filter!==false&&FranceRadar.clutterMask){
-            // Share only the immutable scan and its small mask across
-            // views. Switching back to raw must also restore motion inputs.
-            if(!clutterMasks.has(data))clutterMasks.set(data,FranceRadar.clutterMask(data));
-            const hidden=clutterMasks.get(data);
-            if(hidden)data={...data,hidden};
-        }
         if(v.snow&&!v.wide)v.wide=loadModel(v,modelGrid(v,coverageBounds(data),french?8:4),
             french?'icon_eu':'meteoswiss_icon_ch1,icon_eu',french?'ICON-EU':'ICON').catch(()=>null);
         // Alternating the two OPERA crops needs at most two projection
@@ -862,25 +855,30 @@ function engine(emit) {
         const metersPerPixel=40075017*Math.cos(v.lat[v.h>>1]*Math.PI/180)*v.cssW/(world*2**v.z*v.w);
         const moves=[],motion=root.RadarMotion;
         if(metersPerPixel*Math.min(v.w,v.h)<=14000)return moves;
-        const screen=motion.reduce(rates,v.w,v.h,metersPerPixel);
         const plan=motion.layout(v),data=observation.grid?.data;
-        observation.motion={screen};
-        // Use the regional grid only when one radar covers the screen.
-        // Each crop gets its own projection onto the same geographic lattice.
-        if(plan&&data&&!observation.grid.coord.index.includes(-1)){
-            const coords=v.trackingCoords??=new Map();
-            if(!coords.has(data.key))coords.set(data.key,gridCoordinates(data,plan));
-            const grid={data,coord:coords.get(data.key)};
-            observation.motion.regional=motion.regional(plan,i=>gridRate(grid,i));
+        if(!observation.motion){
+            observation.motion={screen:motion.reduce(rates,v.w,v.h,metersPerPixel),vectors:new WeakMap()};
+            // Use the regional grid only when one radar covers the screen.
+            // Each crop gets its own projection onto the same geographic lattice.
+            if(plan&&data&&!observation.grid.coord.index.includes(-1)){
+                const coords=v.trackingCoords??=new Map();
+                if(!coords.has(data.key))coords.set(data.key,gridCoordinates(data,plan));
+                const grid={data,coord:coords.get(data.key)};
+                observation.motion.regional=motion.regional(plan,i=>gridRate(grid,i));
+            }
         }
         // Responses can arrive in either order. Never span a missing scan.
         for(const otherTime of [time-cadence,time+cadence]){
             const other=v.samples.get(otherTime);
             if(!other?.motion)continue;
             const [a,b]=otherTime<time?[other,observation]:[observation,other];
-            const field=motion.track(a.motion,b.motion,plan,v.w,v.h,metersPerPixel,cadence);
+            // Track each pair of rate grids once, even when a station or a
+            // snow mask arrives late. Transfer a copy so the cache stays intact.
+            const vectors=a.motion.vectors;
+            if(!vectors.has(b.motion))vectors.set(b.motion,motion.track(a.motion,b.motion,plan,v.w,v.h,metersPerPixel,cadence));
+            const field=vectors.get(b.motion);
             if(field)moves.push({from:Math.min(time,otherTime),to:Math.max(time,otherTime),
-                before:a.serial,after:b.serial,field});
+                before:a.serial,after:b.serial,field:{...field,data:field.data.slice()}});
         }
         return moves;
     }
@@ -939,7 +937,12 @@ function engine(emit) {
         // RG carries the moving rate. B is a continuous colour weight fixed
         // to the terrain, including dry pixels crossed by the moving echo.
         const weather=tracking&&v.snow?new Uint8Array(3*v.w*v.h):null;
-        const motionRates=tracking?(v.scratch??=new Uint16Array(v.w*v.h)):null;
+        // A redraw can change the phase without changing the radar scan.
+        // Require the very same decoded data in this view. A European mosaic
+        // can gain tiles independently, so always rebuild its tracking mask.
+        const previous=tracking&&!european&&v.samples.get(frame.time);
+        if(previous&&previous.grid.data===grid.data)observation.motion=previous.motion;
+        const motionRates=tracking&&!observation.motion?(v.scratch??=new Uint16Array(v.w*v.h)):null;
         const node=canvas(v.w,v.h),ctx=node.getContext('2d'),pixels=ctx.createImageData(v.w,v.h),rgba=pixels.data;
         let phaseReady=true;
         for(let y=0;y<v.h;y++)for(let x=0;x<v.w;x++){
@@ -1000,7 +1003,7 @@ function engine(emit) {
         }
         let moves=[];
         if(!v.allowed||v.allowed.has(frame.time)){
-            if(motionRates){
+            if(tracking){
                 try{moves=displacements(v,frame.time,observation,motionRates);}
                 catch{v.motion=false;} // A tracking failure must not discard a valid scan.
             }
@@ -1055,10 +1058,6 @@ function engine(emit) {
             if(onGrid){
                 value=gridRate(grid,pos);
                 if(info.source==='france'){
-                    if(grid.data.hidden){
-                        const raw=colors.hundredths(sampledRate(grid.data,grid.coord,pos,true));
-                        if(raw>value&&value>=0)info.unfiltered=raw/100;
-                    }
                     if(value>0)info.quality=qualityAt(grid,pos);
                     info.compare=!!m.compare&&exact&&m.lon>=2&&m.lon<=13&&m.lat>=43&&m.lat<=50;
                 }

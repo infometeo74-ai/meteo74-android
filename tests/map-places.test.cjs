@@ -64,8 +64,17 @@ test('Le fond reste sans texte et les communes très proches sont espacées sur 
         fetch:async () => ({ok:true,json:() => ({places:rows,packs:[]})})
     };
     vm.runInNewContext(fs.readFileSync(path.join(directory, '../../map-places.js'), 'utf8'), context);
-    const refresh=context.MeteoMapPlaces.attach(map);
+    let height=79;
+    const readings=[];
+    const bounds=map.getBounds();
+    bounds.equals=other=>other===bounds;
+    map.getBounds=()=>bounds;
+    const refresh=context.MeteoMapPlaces.attach(map,'tilePane',()=>{readings.push(height);});
     await nextTurn();
+    assert.deepEqual(readings,[79]);
+    // The finer relief and its label must appear before the next browser paint.
+    height=77;refresh.repaint();
+    assert.deepEqual(readings,[79,77]);
     assert.equal(basemap.labelRules.length, 0);
     assert.ok(basemap.paintRules.length > 0);
     assert.equal(points[0].name, 'Ville principale');

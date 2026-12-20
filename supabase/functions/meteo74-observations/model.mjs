@@ -1,8 +1,9 @@
 const hour=3600000;
 const layout={nx:12,ny:11,west:5.77,east:7.09,south:45.65,north:46.45};
 const vars={temp:'temperature_2m',humidity:'relative_humidity_2m',rain:'precipitation',wind:'wind_speed_10m',gust:'wind_gusts_10m',pressure:'pressure_msl'};
-// Extra model samples along valley floors between the regular grid nodes.
-const valleyLocations=[
+// Additional terrain samples. The wire key "snowValleys" is retained for
+// older clients. 132 + 54 + 34 samples still fit in five batches of 44.
+const terrainLocations=[
  [46.133,6.267],[46.191,6.230],[46.142,6.303],[46.116,6.342],[46.078,6.404],
  [46.078,6.466],[46.062,6.504],[46.057,6.536],[46.063,6.580],[46.049,6.584],
  [46.023,6.604],[46.003,6.616],[45.982,6.621],[45.960,6.633],[45.936,6.632],
@@ -13,17 +14,27 @@ const valleyLocations=[
  [45.747,6.294],[45.760,6.407],[45.863,5.945],[45.901,6.328],[45.888,6.411],
  [46.372,6.478],[46.398,6.590],[46.305,6.320],[46.331,6.424],[46.196,6.570],
  [46.184,6.688],[46.276,6.720],[46.289,6.787],[46.269,6.839],[46.209,6.404],
- [46.057,5.828],[46.013,5.845],[46.071,5.954],[46.112,6.085]
+ [46.057,5.828],[46.013,5.845],[46.071,5.954],[46.112,6.085],
+ // High elevations and slopes with no nearby cell of comparable elevation.
+ [45.8461,6.8559],[46.0259,6.8455],[45.8684,6.9408],[45.9399,6.9944],
+ [45.8244,6.7997],[45.951,7.0369],[45.8453,6.8272],[45.9096,6.9817],
+ [45.7941,6.7871],[45.9743,6.7909],[45.9671,6.5466],[45.9918,6.7034],
+ [45.8107,6.6713],[46.0271,6.8887],[46.1346,6.7959],[45.8641,6.4525],
+ [45.9698,6.3159],[45.7923,6.0983],[46.011,6.6735],[46.1521,6.7081],
+ [46.0939,6.1343],[45.8476,6.2523],[46.2333,6.7466],[45.7916,6.7012],
+ [45.8581,6.5822],[46.1674,6.5482],[45.9445,6.4616],[46.0651,6.8143],
+ [46.033,6.4126],[46.3328,6.7261],[46.2911,6.6707],[45.7068,6.2333],
+ [45.9962,6.5159],[45.8736,6.7681]
 ];
 const format=t=>new Date(t).toISOString().slice(0,16);
 export const modelCycle=now=>Math.floor(now/(3*hour))*3*hour;
 // The SQL lease accepts increasing identifiers only. Retry an incomplete cycle
 // once per ten-minute window without redownloading a complete three-hour model.
-export const modelAttempt=now=>modelCycle(now)+4+Math.floor((now-modelCycle(now))/600000);
+export const modelAttempt=now=>modelCycle(now)+5+Math.floor((now-modelCycle(now))/600000);
 const cycleIndices=[48,49,50]; // The regional series starts 48 hours before the cycle.
 const validSnow=(p,i)=>Number.isFinite(p.hourly.snow_depth[i])&&p.hourly.snow_depth[i]>=0;
 export function completeModel(m,cycle){
-    if(m?.cycle!==cycle||!m.snowSource||m.sites?.length!==layout.nx*layout.ny||m.valleys?.length!==valleyLocations.length)return false;
+    if(m?.cycle!==cycle||!m.snowSource||m.sites?.length!==layout.nx*layout.ny||m.valleys?.length!==terrainLocations.length)return false;
     const start=(cycle-m.start)/hour;
     return [start,start+1,start+2].every(i=>
         m.sites.every(s=>Number.isFinite(s.snow?.[i])&&s.v.every(v=>Number.isFinite(v[i])))&&
@@ -64,7 +75,7 @@ export async function loadModel(cycle,json,previous) {
     let snowSource='',valleys=[],best=null;
     for(const [model,label] of [['meteoswiss_icon_ch1','MétéoSuisse ICON-CH1'],['icon_d2','DWD ICON-D2']]){
         try{
-            const snow=await series('forecast',['snow_depth'],[...coords,...valleyLocations],model);
+            const snow=await series('forecast',['snow_depth'],[...coords,...terrainLocations],model);
             if(!snow.every(p=>p.hourly_units.snow_depth==='m'&&Number.isFinite(p.elevation)))continue;
             // Prefer a complete grid. A single missing point must not discard all other measurements.
             const coverage=Math.min(...cycleIndices.map(i=>snow.filter(p=>validSnow(p,i)).length));
