@@ -1,3 +1,16 @@
+# Météo74 0.8.0
+
+20 décembre 2026. APK Android `fr.meteo74.android`, version 24, 9 518 992 octets. SHA-256 `3893bda96cc1c7254366bea7a80316fdcf768ad06092e7c57da16e9d77d53212`. Le certificat de signature correspond à la 0.7.9. Les 222 fichiers embarqués et l’alignement de l’APK ont été vérifiés. Les téléchargements depuis GitHub et le service intégré sont identiques. La reprise à 9 000 000 octets a fourni les 518 992 derniers octets avec le statut HTTP 206.
+
+Les 166 tests Node passent, ainsi que la vérification Deno du service des stations. Android Lint indique zéro erreur et sept avertissements, dont deux versions de bibliothèques, quatre libellés de mise à jour et l’activation de JavaScript dans la vue intégrée. Les tests de navigation dans Chromium aux largeurs de 320, 393 et 740 pixels utilisent les fichiers extraits de l’APK et des réponses enregistrées. Ils couvrent la consultation des pistes, leur filtrage, l’actualisation et le changement d’altitude. L’installation sur appareil physique reste à vérifier.
+
+**Contrôle du service le 20 décembre à 9 h 17, heure de Paris**
+
+- Le relevé initial trouvait deux fiches avec compteurs et 18 avec des hauteurs de neige. Après synchronisation, 54 fiches sur 62 avaient un état du jour, dont 34 alpines et 20 nordiques. Sur ces 54, 53 proposaient des compteurs et le détail nominatif. Les 1 912 lignes de pistes et de remontées incluent les secteurs communs à plusieurs accès.
+- 36 fiches affichaient des hauteurs datées, dont 31 du jour. Le calendrier de saison était disponible sur 38 fiches. Ces chiffres changent avec les publications.
+- Aucune ouverture du jour vérifiable pour Mont-Saxonnex, Romme, Les Brasses, Montmin, le Col du Feu, le Salève alpin, Orange et le Val de Tamié. Le dernier bilan des Brasses, daté du 19 décembre, a été ajouté séparément depuis le bulletin public, car son diffuseur renvoyait HTTP 403 au service. Les dates de saison restent prévisionnelles.
+- Les contrôles distinguent le jour de la mesure de neige, celui des ouvertures et les horaires annoncés. Les compteurs de Praz-sur-Arly restent distincts de ceux de l’Espace Diamant. La carte ne compte qu’une fois les relevés partagés entre les Carroz et Samoëns, ou entre Chamonix et Vallorcine.
+
 # Météo74 0.7.9
 
 20 décembre 2026. APK Android `fr.meteo74.android`, version 23, 9 513 896 octets. SHA-256 `12efc805dace13aa7e42a9ce382ba06d34771cc6a3bb35d787a5db30857201c0`. La signature correspond à celle de la 0.7.8. Les 222 fichiers embarqués et l’alignement de l’APK ont été vérifiés. Les téléchargements depuis GitHub et le service de mise à jour sont identiques. La reprise au décalage 9 000 000 renvoie bien les 513 896 derniers octets.

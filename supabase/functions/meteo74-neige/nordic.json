@@ -1,0 +1,368 @@
+{
+  "fond-bellevaux-les-mouilles": [
+    {
+      "source": "https://explore.nordicfrance.fr/fr/domaines-nordiques/bellevaux-les-mouilles",
+      "uuid": "3132aa36-7fff-448e-84cf-e84c5394ff81",
+      "routes": [
+        ["440c80de-c013-4f60-bfea-90cc364938c3", "La Côte (2.8km)", 2.8, 2],
+        ["74a728eb-2c03-4932-a0f1-14bec04b3d47", "Les Tourbières ( 1.5 km)", null, 1],
+        ["84dace55-a541-4b6f-a331-d68bbf28b39b", "Les Mouilles Rousses (4.4km)", 4.4, 3],
+        ["8744d757-6eb3-4fc7-bef6-7c44273b4559", "Les Fenillons (7km)", 7, 3],
+        ["a4632f07-ecc3-4912-b6b3-fade51567e4b", "La Nocturne (600m)", null, 1],
+        ["aadf051f-275d-4b9e-86e3-12c96b65b4e1", "Champ Covo (2.1km)", 2.1, 2],
+        ["22c38960-f021-46e1-b4ca-e7e975ed0230", "Yakoo (300m)", 0.3, 1]
+      ]
+    }
+  ],
+  "fond-haut-giffre": [
+    {
+      "source": "https://explore.nordicfrance.fr/fr/domaines-nordiques/haut-giffre-joux-plane-fer-a-cheval-vallee-morillon-samoens-sixt",
+      "uuid": "7dbd3dfa-cac1-435d-9932-d91f21b78f8f",
+      "routes": [
+        ["838a77f9-b75f-4c0e-9db0-5bc85cea75a6", "La Mouille Aux Bois", 7.5, 4],
+        ["9fe335db-5ec5-4f93-af19-d0a0930589c3", "La Bourgeoise", 6.2, 3],
+        ["e997b143-09e8-47e1-a203-6e3b35304f97", "Ilôt du lac", 1.7, 1],
+        ["fe5dcff8-f6cd-4a6a-975e-872ec04f8d44", "Petite boucle du Croz", 4.1, 2],
+        ["036524a6-5585-40c3-bf98-313d22a28a67", "La Chamossière", 2.9, 3],
+        ["0d90fe19-13cf-42e0-890b-4b705094fb9e", "Petite boucle du lac", 1.7, 1],
+        ["356e7214-a9be-463b-a9fc-b9c411b2e65e", "Lairon", 8.5, 4],
+        ["3ff06a6c-6342-4026-8e84-dc77311f2797", "Le Col", 1.6, 2],
+        ["434619ec-de75-41d1-bb53-891dad25fbd4", "Le Croz", 6.1, 3],
+        ["6c2f27bd-1c94-4d2c-a88b-5e8aad1e05c6", "Le lac", 1, 1],
+        ["870b13fa-12f8-4034-9b2c-606716d8d4be", "C-Circuit des lacs aux dames", 1.5, 1],
+        ["8fe5a5bc-17ae-4784-b70b-d7e8c493cb76", "D-Circuit des Sages", 1, 1],
+        ["a925eb0d-cded-4224-828a-e59db3cd16f3", "E-Circuit de Vallon", 7.5, 2],
+        ["d16bed1e-ac96-42fd-9293-ece4553cba06", "B-Circuit des Bois de l'Etelley", null, 1],
+        ["4842be22-a110-40ce-ba84-f57893a4b011", "A-Circuit de la plaine de Morillon", 4.7, 1],
+        ["7175e6eb-5c7b-4442-8e80-b095aa2a939a", "F-Circuit de la Glière", 2.5, 1],
+        ["3e880890-84a1-4f13-88c9-194e53c92a89", "Z-Liaison Sixt - Molliet", null, 4],
+        ["2e050bcc-3090-4c9f-8879-0c394727e246", "Y-Liaison Samoëns-Sixt", 3.5, 4],
+        ["13fe949d-ad19-4c37-97cf-a8982eef8379", "Circuit du Molliet", 2.7, 1],
+        ["578ebd60-3107-4a5b-b209-5887ba654040", "Circuit du Fer-à-Cheval", 11, 3],
+        ["7c034100-4ec6-4a2d-8ccb-ce627342dad3", "Circuit du Pelly", 2.7, 2],
+        ["81f63dd4-e6de-4345-97e2-53e4c9f60191", "Circuit du Frénalay", 1.2, 3]
+      ]
+    }
+  ],
+  "fond-la-chapelle-dabondance": [
+    {
+      "source": "https://explore.nordicfrance.fr/fr/domaines-nordiques/la-chapelle-d-abondance",
+      "uuid": "4ecfd1eb-164c-464b-93bd-71d2436ef570",
+      "routes": []
+    }
+  ],
+  "fond-la-chapelle-rambaud": [
+    {
+      "source": "https://explore.nordicfrance.fr/fr/domaines-nordiques/la-chapelle-rambaud",
+      "uuid": "7e82d270-de84-4993-9c19-3f028051702a",
+      "routes": [
+        ["e4f8edfe-39dd-4db0-bf7f-73edea30c603", "la Bleue", 6.332, 2],
+        ["6cd42be7-2c0a-4b73-afca-9f06c565271c", "la Rouge", 9.087, 3],
+        ["b69f26d7-3f7d-4495-82ff-617b401e0c7e", "la Verte", 4.94, 1],
+        ["0746b0bc-840e-4d7a-8a3e-979d849832fb", "La Boucle du Plateau", 0.908, 1],
+        ["5e920c37-c72a-432c-aaba-32956d7b2ccc", "la Jaune", 2.237, 1]
+      ]
+    }
+  ],
+  "fond-le-grand-bornand": [
+    {
+      "source": "https://explore.nordicfrance.fr/fr/domaines-nordiques/le-grand-bornand",
+      "uuid": "065688b2-a358-42fc-974b-770d801a3673",
+      "routes": []
+    }
+  ],
+  "fond-le-saleve": [
+    {
+      "source": "https://explore.nordicfrance.fr/fr/domaines-nordiques/le-saleve",
+      "uuid": "02b7843f-eb4c-49c1-8f48-bcf4c38e904b",
+      "routes": [
+        ["0b953825-0655-4afe-afc8-c190a94125b2", "Piste bleue", 4.8, 2],
+        ["d38d8ca7-f567-477d-9026-2fdcdadcc248", "Piste rouge Col", 3.1, 3],
+        ["df09a642-2397-4800-aa21-767b36e8810e", "Piste rouge", 5.7, 3]
+      ]
+    }
+  ],
+  "fond-le-semnoz": [
+    {
+      "source": "https://explore.nordicfrance.fr/fr/domaines-nordiques/le-semnoz",
+      "uuid": "3367ec58-7f48-46de-9581-bdb64a7f3f25",
+      "routes": [
+        ["6bd1b904-4bce-4a82-9654-a15dabbac756", "Lynx", 1.4, 1],
+        ["c8cd66f0-fb18-4a62-8cdc-7cba1a10a69d", "Puma", 2.9, 2],
+        ["4430d93e-84ff-4a1a-b307-c87d10fa4447", "Lamas", 2.6, 3],
+        ["eb39dfea-4931-4a45-ba16-c0f4658ca4a9", "Panthère noire", 5.4, 4],
+        ["b0bb34a9-c668-40c4-b131-8e3a8a793988", "Dauphins", 1.9, 1],
+        ["3407a8d9-9412-4eeb-b564-ab2296be448b", "Gazelles", 4.4, 2],
+        ["a0fae2e7-ea18-4eda-b0a6-a0bb384e66c9", "Bellevue", 6.6, 3],
+        ["08ad38f1-003f-447d-ac88-ab76b781aa0d", "Djinn", 2.2, 1],
+        ["955ebe2f-16cc-4855-af72-5e9a613ec420", "Alouettes", 2.6, 2]
+      ]
+    }
+  ],
+  "fond-les-confins": [
+    {
+      "source": "https://explore.nordicfrance.fr/fr/domaines-nordiques/les-confins-la-clusaz",
+      "uuid": "9f0bad04-f7fe-404e-88f9-57025b57c94f",
+      "routes": [
+        ["a0984751-16eb-41f7-8732-3dd0d2174b26", "Le Gollet d'en bas", 8.928, 3],
+        ["3c439e90-69a9-4ccd-9a0a-fcc85b1cdd12", "Les Ascets", 3.95, 2],
+        ["3f9d99cb-fa58-4a42-ab58-c9e827284537", "Bellavarde", 8.973, 4],
+        ["4c7d8410-3083-42dc-a537-31e8d3dce36f", "Le Plateau", 0.954, 1],
+        ["5cf333bf-e426-4180-91ae-2fb5be9f084a", "L'Endryre", 0.538, 1],
+        ["7ae167ba-49ba-4cff-9bd0-4a644fd3f3b9", "Les Praz", 1.722, 2],
+        ["0e90cb46-a069-471b-af14-df7251ab007b", "La Vincent VITTOZ", 2.587, 1]
+      ]
+    }
+  ],
+  "fond-les-contamines-montjoie": [
+    {
+      "source": "https://explore.nordicfrance.fr/fr/domaines-nordiques/les-contamines-montjoie",
+      "uuid": "d33ffaab-2118-4eb3-a215-bbee1a782a31",
+      "routes": [
+        ["bed36779-fdeb-41a5-be3f-4f3f947b654a", "Les Dômes", 8.395, 4],
+        ["bfbe0c36-86cc-459f-ad53-759a2c99a15b", "La Gorge", 1.948, 1],
+        ["f5703ecd-d46f-4d2b-ba1f-0d8f7e6ced52", "Nocturne", 2.291, null],
+        ["f8f6032e-7509-4394-abba-bd28310ed150", "Les lacs", 4.075, 1],
+        ["428cf028-5cde-465d-83df-25bcefe5f776", "Belvédère", 9.166, 3],
+        ["52e13070-55b2-4cad-b1b5-004a0bccb92a", "Les Chapelles", 5.313, 2]
+      ]
+    }
+  ],
+  "fond-les-moises": [
+    {
+      "source": "https://explore.nordicfrance.fr/fr/domaines-nordiques/les-moises",
+      "uuid": "011ea92a-8303-4327-a1dc-84aace9f3463",
+      "routes": [
+        ["68a3730e-f7ea-4c81-a4d1-102d5c177dd1", "Col des Moises - Col du Feu", null, 3],
+        ["a19d709e-a0da-4966-88d7-1c4dc4bd2a28", "Les Planeurs", null, 1],
+        ["a723b622-6b71-46ff-9979-5cd5dc7515c9", "Le Bois de Bouleau", null, 2],
+        ["fed69de8-b07b-4fa3-a412-fa5b784dcaa7", "Les Moises", null, 3]
+      ]
+    }
+  ],
+  "fond-megeve-la-livraz": [
+    {
+      "source": "https://explore.nordicfrance.fr/fr/domaines-nordiques/megeve",
+      "uuid": "3e53a2f9-26fe-49ce-a7e5-f8e8d15116c2",
+      "routes": [
+        ["cabd699d-335a-46c6-93db-a4cbbf74278a", "Planellet", 6.38, 3],
+        ["f08986cc-a75f-4915-b979-9ae9fce2a30b", "Javen", 6.189, 4],
+        ["31984a06-22d1-43ad-9b58-eb88f83186e7", "Le Maz", 1.718, 3],
+        ["48b85572-c3a5-4913-a18d-832a012b8aab", "Côte 2000", 5.398, 4],
+        ["8ac7006b-7aa8-4e40-bef7-2a9051ea6459", "Le Lait", 2.743, 2],
+        ["2316965d-2971-4c9a-96cd-82942e2a8fe1", "Le Planay", 6.123, 4],
+        ["c4545ea9-9075-4961-88cd-bfde09e7c20f", "Livraz", 1, 1],
+        ["715fc5c4-16c2-4542-a725-85d544b5b116", "Le Golf Mont d'Arbois", 2.3, 2]
+      ]
+    }
+  ],
+  "fond-morzineavoriaz": [
+    {
+      "source": "https://explore.nordicfrance.fr/fr/domaines-nordiques/domaine-vallee-de-la-manche",
+      "uuid": "62b557bb-34b3-4c5d-b784-83c393a4a501",
+      "routes": [
+        ["7d1e5ea1-4f65-411f-af57-b7c005df36bc", "Boucle du refuge de Chardonnière", null, 3],
+        ["ab3042af-7ff9-4d12-9428-0f2032cf17d6", "La Rouge", null, 3],
+        ["50aea350-86ac-40a5-a858-c0d09f6a18f3", "La bleue", null, 2]
+      ],
+      "sector": "Morzine"
+    },
+    {
+      "source": "https://explore.nordicfrance.fr/fr/domaines-nordiques/domaine-nordique-d-avoriaz",
+      "uuid": "06b40f04-4fb4-451c-a036-d19b97c75d8a",
+      "routes": [
+        ["0d590e6b-1522-4aa1-b38e-d122622b66e1", "BARON", null, 4],
+        ["fc665bef-bcd2-48bf-b392-013ab98b5e19", "SERAUSSAIX", null, 3],
+        ["dd5e8b51-cd5f-4831-8b67-e5ec96e1e159", "CHAPELLE", null, 1],
+        ["d4468cfd-b044-45b3-b66a-6d29e35ff113", "AVOREAZ", null, 2],
+        ["ab6cd5ac-bd05-41ad-9734-f6eaffc37932", "JOUX VERTE", null, 1],
+        ["3ca57729-e53a-4c3d-8dd5-85d656fa530b", "CREUX DE LA JOUX", null, 3],
+        ["29169946-cd6a-4d63-bcb7-c9997d132c81", "PROCLOU", null, 2]
+      ],
+      "sector": "Avoriaz"
+    }
+  ],
+  "fond-plaine-joux-les-brasses": [
+    {
+      "source": "https://explore.nordicfrance.fr/fr/domaines-nordiques/les-brasses-plaine-joux-ski-nordique",
+      "uuid": "4d41cad9-3652-461f-b1e5-6a2e0635d39c",
+      "routes": [
+        ["223ec813-1c22-4e03-9131-032ebec9397e", "La Pesse", 8, 3],
+        ["6975dcea-4720-4e44-9fd7-09860e625dd1", "La Verte de Plaine-Joux", 4.6, 1],
+        ["6c4edecf-5d8e-4a38-8fbb-2c1d4129d453", "La Vuagère", 1, 1],
+        ["77f5727d-1354-4898-9eb9-91488dd8e80c", "La Panoramique", 6.6, 2],
+        ["7affb6c5-69aa-4f78-a747-7a62c16562e6", "Le Stade", 0.4, 1],
+        ["afa25c13-2408-454c-9715-ede0cfb4d443", "Pré du Bourg", 2.5, 3],
+        ["c9223bb5-c881-4aab-ac69-90b3a645956b", "Noire de la Pesse", 7.2, 4],
+        ["e29aa2a1-0050-4202-b529-7de98e9a2476", "La Fully", 2.5, 1]
+      ]
+    }
+  ],
+  "fond-plateau-dagy": [
+    {
+      "source": "https://explore.nordicfrance.fr/fr/domaines-nordiques/agy",
+      "uuid": "effd5bca-433a-4be4-a32b-edfaeabce1bc",
+      "routes": [
+        ["f99b0a8a-b15c-4eef-b766-461fb0778ae2", "Le Pornet", 1.9, 1],
+        ["50636c3b-eb4e-456c-84ca-1695ae9055c0", "Les Charmettes", 5.5, 2],
+        ["7d5ce050-cdc7-4c08-913b-81cfcbf18e89", "La Borde", 1.8, 1],
+        ["c245a1e5-cd86-4926-8f8e-1c7f9a2b24b8", "L'Artoche", 12, 3]
+      ]
+    }
+  ],
+  "fond-plateau-de-beauregard": [
+    {
+      "source": "https://explore.nordicfrance.fr/fr/domaines-nordiques/beauregard",
+      "uuid": "3a687a38-599b-4e44-bda9-49be5dadb2ef",
+      "routes": [
+        ["94dc76a5-24bc-4f4a-8956-f1d6301f5ba9", "beauregard", 1.338, 1],
+        ["aff02068-d732-46c1-a3b4-1c2b1e742a10", "le nant", 5.092, 2],
+        ["d84d89d6-57e2-48b6-a2c2-2310eb90d6f7", "le lachat", 11.895, 3],
+        ["dba01043-4523-48a3-a951-0cfafa49a8fd", "sous colomban", 1.189, 4],
+        ["8912baae-9b5f-4e26-8f0f-6535ce2c2751", "poutassets", 1.513, 4],
+        ["002f9073-7ac7-4547-a304-819ad0be9474", "le plateau", 7.839, 2],
+        ["0196ab30-e2ac-4e1b-8a88-d36d9add5c80", "vonezin", 4.504, 2],
+        ["163536fa-2234-454d-9547-2131132af74d", "les crulets", 4.075, 1],
+        ["21bf4e1a-eba0-48da-9b61-67d8c414e8a6", "vargne", 1.234, 3]
+      ]
+    }
+  ],
+  "fond-plateau-de-solaison": [
+    {
+      "source": "https://explore.nordicfrance.fr/fr/domaines-nordiques/brison-solaison",
+      "uuid": "8fc9a71a-5396-4a3b-9ea4-94650b35b3f7",
+      "routes": [
+        ["b1b5b9d4-727a-457c-9040-411c77f516ca", "la Dzère (Variante)", null, 3],
+        ["e01b680c-b250-400c-90e4-b6e7aa6646ab", "Les Mollires", null, 2],
+        ["e2caf44d-c040-48e5-bfcf-1426c677d13e", "Le Plateau", null, 2],
+        ["35429aba-19f4-4c98-97b4-c4848e72d508", "Les Berriers", null, 1],
+        ["6a6084f5-4a91-4a3e-b85b-2f224904de98", "Les Montures", null, 3],
+        ["74bbdb4a-1870-4954-bed7-fbf2a00c964e", "Le Mur", null, 4],
+        ["0390dc21-470f-4234-928a-c82351aa1119", "La P'tiote", null, 1],
+        ["08a40f58-d290-46b9-886d-8152d5f584b9", "La Lovatire", null, 2]
+      ]
+    }
+  ],
+  "fond-plateau-des-glieres": [
+    {
+      "source": "https://explore.nordicfrance.fr/fr/domaines-nordiques/plateau-des-glieres",
+      "uuid": "bf371cb2-3b26-4c2f-a9ff-8d115436efc8",
+      "routes": [
+        ["e8779efc-8bfe-48d9-8a67-6dcae12928f9", "Les Rennes", 3.1, 3],
+        ["f2ce76eb-d7c9-496d-a3e7-01ea954043d8", "Les Frêtes", 5.2, 1],
+        ["0c7d1947-9634-4156-8dec-9e8ec547aead", "Dran", 7.5, 3],
+        ["6432b958-a123-4e01-a953-4425cfeb802a", "Québlette", 3.1, 4],
+        ["85961862-b611-4bfa-b750-d88320d57c61", "Les Mouilles", 4.1, 4],
+        ["cfa56a4e-3d9b-47f0-946a-beebb021d2cd", "Les Cros", 4.4, 4],
+        ["dce0f9db-9d3b-4627-8bbd-f8d8bc8f76bc", "Fréchet", 2.5, 2],
+        ["dff35c43-8140-42c0-a1e7-84464c4ba164", "Le P'tit bois", 1, 1],
+        ["e210e75d-3f12-4b74-8c27-e308a3d10898", "La Jode", 0.6, 1]
+      ]
+    }
+  ],
+  "fond-praz-de-lyssommand": [
+    {
+      "source": "https://explore.nordicfrance.fr/fr/domaines-nordiques/praz-de-lys-sommand",
+      "uuid": "5602dea9-6b0b-460c-a22c-47604ab0a58a",
+      "routes": []
+    }
+  ],
+  "fond-vallee-de-chamonix": [
+    {
+      "source": "https://explore.nordicfrance.fr/fr/domaines-nordiques/vallee-de-chamonix-mont-blanc-argentiere-chamonix-vallorcine",
+      "uuid": "05a24e8b-aa19-43ef-aa51-a06cce920cdd",
+      "routes": [
+        ["ecdc8c03-8dd4-4b23-87e3-4ab78d6e68d9", "Piste rouge Chamonix", 11, 3],
+        ["989cba24-8dd6-4c3e-bcb6-75ae9742e4ed", "Piste verte Chamonix", 2.7, 1],
+        ["cd3335d7-da52-4469-b318-6e8b192946c1", "Piste bleue Chamonix", 7.5, 2],
+        ["1ff96e8b-d896-4850-a76f-4be93aae2a53", "Les Iles", 1.4, 1],
+        ["55e348f2-b8cb-4a6b-a895-fceeeccbc593", "Les Chosalets", 2.9, 2],
+        ["96c7d5de-c0ee-414d-9255-7503ed99cfc9", "La Moraine", 8.8, 3],
+        ["baaf19c4-bb1d-442f-aec3-aed6d68a6d0c", "Les Mayens", 2.9, 2],
+        ["c2c58c4f-fba4-4c47-b5bd-8adf291f0348", "La Courzille", 5.2, 3],
+        ["ce0ba319-91db-4fcc-bbcc-5d1fc43d0dc0", "Le Mermy", 1, 1]
+      ]
+    }
+  ],
+  "bellevaux-hirmentaz": [
+    {
+      "source": "https://explore.alpesduleman.com/fr/domaines-skiables/bellevaux-hirmentaz",
+      "uuid": "fe24e090-457d-44f6-8b78-09d636fecb4f",
+      "routes": [
+        ["dcf96c7c-fea6-4394-adab-65f9d44bdbca", "Tk Les Incarnes", null, null, "lifts"],
+        ["d6949ac1-97ef-4654-82f9-879eb1b4a87c", "Le Palet Roulant", null, 1],
+        ["cd563433-957f-44c9-a274-8836edd5945c", "Tk Les Sources", null, null, "lifts"],
+        ["cb444b60-f879-4ffc-be4e-1c1501cd7832", "Tk Les Mouilles", null, null, "lifts"],
+        ["c629b4e7-f053-48da-8ba9-a481a5b76b3a", "Tk Plagne", null, null, "lifts"],
+        ["b6decda9-6287-4ab6-8797-91a5b627487f", "Tk Perry", null, null, "lifts"],
+        ["b1b7c89c-53be-466c-bf2d-3c11360257b2", "Tk Corbeau", null, null, "lifts"],
+        ["ad12f243-dc83-4eab-9fde-4497af643886", "TS Souffles", null, null, "lifts"],
+        ["75969164-5aca-467c-9278-cdfe56714525", "Tk Mottaz", null, null, "lifts"],
+        ["6b963870-bd64-497e-8cfe-1f8d545394cf", "Tk Feulattes", null, null, "lifts"],
+        ["297e7521-bdfd-45b4-869c-ec9299d545e2", "Variante du Corbeau", null, 3],
+        ["6500a777-b221-4100-a720-7fab6185da2a", "Tk Ouergnes", null, null, "lifts"],
+        ["55725c15-932a-4140-bc84-297e5a9ecea8", "La Plagne", null, 3],
+        ["f8471962-83e9-4710-88be-013a491b769d", "Le Perry", null, 1],
+        ["67f4d706-fecf-4af1-a2db-0cfd34d2689e", "Les Corbeaux", null, 3],
+        ["699d2679-72bd-4d4a-90a5-828534fda1c1", "Hirmentaz", null, 3],
+        ["6fee9da5-9382-4ea0-9c8e-56da689af4f5", "Les Incarnes", null, 2],
+        ["820770ae-aeb8-4bcb-8829-313c822bb7db", "Les Droits", null, 3],
+        ["adda02ca-4d33-408d-aae4-b4167d6cbef0", "Les Brettaz", null, 3],
+        ["b434e7fb-d441-444c-a2e7-6c8b64f6172d", "Les Feulattes", null, 3],
+        ["b5425966-1da6-46ee-8881-c6702662541f", "Les Tétras", null, 2],
+        ["bccf23d7-8f45-49a8-a79a-418f14e92609", "La Golette", null, 3],
+        ["ca5868c5-0337-4fcd-be6c-badb56fb55e9", "Pin Sylvestre", null, 3],
+        ["da8edf02-9e12-42f9-a946-4d9fcfab2ed6", "Les Marmottes", null, 1],
+        ["e8275ccb-8a01-40ed-b091-7d5daf81f891", "Les Mouilles", null, 2],
+        ["10e2a4b8-db31-4327-830e-93447cc0dfbc", "Rhodos", null, null, "lifts"],
+        ["148ebf72-1bce-4b61-9b6c-f3500fe05d0c", "Les Clus", null, 1],
+        ["186da200-fb94-4504-8f67-81385cfc1b46", "Les Fourmis", null, 1],
+        ["34967767-30f4-483d-8dc6-7d464d5dfb6e", "L'écureil", null, 1],
+        ["3514cc08-54b8-49ba-8a9a-0e407428db4d", "Les Airelles", null, 3],
+        ["35ba445d-d8ed-48ec-a291-03ec850d2006", "Fougères", null, null, "lifts"],
+        ["3b97f9c4-24b5-43a6-9823-a14d655a3f7e", "La Fougère", null, 1],
+        ["3ca13cb2-26e5-41cb-a732-53a1b5e2218c", "Les Ouergnes", null, 2],
+        ["3ca59fec-5491-4b3c-a4c5-b30b395bbced", "Les Rhodos", null, 4],
+        ["3d7dec54-4e42-4385-b707-95f4e9913c84", "Fil neige des Mouilles", null, null, "lifts"],
+        ["4d5226a7-1937-4c46-b6f1-d7b6696ae608", "Les Mottaz", null, 2],
+        ["4febff2c-484a-4e42-b000-fb1e0f828894", "Les Myrtilles", null, 2],
+        ["512862e0-9050-43c7-941c-77b374d25f08", "Palet roulant", null, null, "lifts"],
+        ["535cba61-16de-4bc3-bb18-ef5477c2daa7", "Cheneau", null, null, "lifts"],
+        ["54e54775-d17e-4235-8a88-cacd7e3c6d3d", "Les Grands Près", null, 2]
+      ]
+    }
+  ],
+  "les-haberes": [
+    {
+      "source": "https://explore.alpesduleman.com/fr/domaines-skiables/les-haberes",
+      "uuid": "b3c112d8-6323-47d6-9ebd-9c65fc3e4dd5",
+      "routes": [
+        ["9738dc91-66e9-45f2-9122-82320644fcc3", "Tk Bois Noir", null, null, "lifts"],
+        ["89a7cac2-2a42-4694-a3a9-1a23f084bfef", "Fil neige ESF", null, null, "lifts"],
+        ["7f957b26-6c69-4b4f-949c-22c2f16cefaa", "Fil Neige Perce-neige", null, null, "lifts"],
+        ["5be1899f-f08d-48df-9407-6b32b0cce7f0", "TS des Crêtes", null, null, "lifts"],
+        ["507a8a52-afe3-4eca-a0f7-a064003a8dc1", "Tk Alpages", null, null, "lifts"],
+        ["4eb4d8cc-e9b5-40ba-81f9-64cd93d8b543", "Tk Etang", null, null, "lifts"],
+        ["3a251738-2e88-4929-a442-76b9ac00456d", "Tk Replan", null, null, "lifts"],
+        ["e4e83bcc-a083-4da2-8b34-ff4f2729c4e7", "La Grolle", null, 2],
+        ["e41c925a-a73f-4af5-b7c5-da710f5f2f63", "Espace débutant alpin - Perce neige", null, 1],
+        ["daedf909-6a92-41bc-b11c-5a969c33ebfa", "Les Fontaines", null, 4],
+        ["da7fe6d2-409d-4e81-a1f7-b4d982362c0d", "Le Bois Noir", null, 2],
+        ["d0c176b5-67fa-4d49-bef0-ac1c293527c7", "Les Crêtes", null, 2],
+        ["b5a90d1e-0980-4f5c-991b-e0f2d9434f1a", "Les Marmottes", null, 2],
+        ["b1b1f7fc-85dc-4e2b-a74c-7658432d2f4c", "Les Aralles", null, 3],
+        ["adeb358b-f0aa-4a2e-8b1b-86918c273562", "La Frastaz", null, 2],
+        ["a1b451a3-a0b9-4013-bf62-0ab79cf3ae46", "Les Alpages", null, 3],
+        ["8edaeb77-bdb4-44df-91d5-dc1be54c5c57", "Les Routes", null, 2],
+        ["740d0f71-0f0d-4f6b-a6a1-ac56f64a62b6", "Les Gentianes", null, 3],
+        ["6af8e154-868f-4c32-bcb1-9bcabddaf7d3", "La Forêt", null, 2],
+        ["4c9455d5-34c9-41f6-b39e-063dfe99e29c", "Jardin des neiges ESF", null, 1],
+        ["43592001-56e3-4b3e-bd6b-4cadc7bad38f", "La 1964", null, 3],
+        ["2738ecca-bf5e-4567-a298-ebd57c80965e", "L'étang", null, 1],
+        ["1fcd6828-7cac-4ce0-a116-8855e6f8e6cf", "Le Darandet", null, 2],
+        ["17166f15-2e4f-47ec-a695-d6d5f5527d40", "Le Replan", null, 3],
+        ["a39c6ba3-a267-487d-ba2f-e7123a37d86b", "TS Darandet", null, null, "lifts"]
+      ]
+    }
+  ]
+}

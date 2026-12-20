@@ -28,9 +28,14 @@ export function isRecent(date, now, days=3) {
 export function displayReport(row,now=Date.now(),failed=false){
     const checked=Date.parse(row.checked_at);
     const stale=failed||row.stale===true||!Number.isFinite(checked)||checked>now+60000||now-checked>=90*60000;
-    if(!stale&&row.date===today(now))return row;
-    return {...row,stale,trails:null,lifts:null,km:null,areaStatus:null,routes:[],
-        snow:isRecent(row.date,now)?row.snow:[]};
+    const current=today(now), observation=row.snowDate||row.date;
+    let result=row;
+    if(!isRecent(observation,now)||observation>current){
+        result={...row,snow:[]};
+        for(const key of ['quality','lastSnowDate','lastSnowCm','freshCm','accumulation'])delete result[key];
+    }
+    if(!stale&&row.date===current)return result;
+    return {...result,stale,trails:null,lifts:null,km:null,areaStatus:null,routes:[],hours:null};
 }
 function lumi(doc, config, result, now) {
     result.date = stamp(clean(doc.querySelector('.intro_maj')));
@@ -115,9 +120,41 @@ function tourism(doc, result) {
         const pairs = all(group,'.pistes__summary__content').map(n => pair(clean(n.querySelector('.opened'))+'/'+clean(n.querySelector('.total')))).filter(Boolean);
         if (pairs.length) result.trails=pairs.reduce((acc,s)=>({open:acc.open+s.open,total:acc.total+s.total}),{open:0,total:0});
     }
+    const source=doc.querySelector('link[rel="canonical"]')?.getAttribute('href')||'';
+    if(source.startsWith('https://www.cluses-montagnes-tourisme.com/'))result.publisher='Cluses Montagnes Tourisme';
+    if(source.startsWith('https://www.passy-mont-blanc.com/'))result.publisher='Passy Mont-Blanc Tourisme';
+    const quality=clean(doc.querySelector('th.infoneige-table--snowquality')?.parentElement?.querySelector('td'));
+    if(quality&&!/^(?:n[ .\/]?[dca]\.?|non (?:defini|communique|renseigne)e?|[-–—]+)$/i.test(plain(quality)))result.quality=quality;
+    const fall=stamp(clean(doc.querySelector('th.infoneige-table--snowfall')?.parentElement));
+    if(fall&&fall<=result.date&&Date.parse(result.date)-Date.parse(fall)<=120*86400000)result.lastSnowDate=fall;
+
+    // The global tab repeats each sector. The alpine summary counts only the
+    // four graded colours, excluding Nordic, sledding and yellow links.
+    const colors={v:'green',b:'blue',r:'red',n:'black'};
+    const rows=new Map();
+    for(const [type,selector] of [
+        ['trails','.wp-block-info-neige-station__pistes__types--ski-alpin .wp-block-info-neige-station__pistes__item'],
+        ['lifts','.wp-block-info-neige-station__remontees__item']
+    ]){
+        for(const row of all(doc,selector)){
+            const name=clean(row.querySelector('.name'));
+            const difficulty=type==='trails'?colors[row.className.match(/--color-([vbrn])\b/)?.[1]]:null;
+            if(!name||type==='trails'&&!difficulty)continue;
+            const key=type+'/'+plain(name);
+            const status=routeStatus(clean(row.querySelector('.status')));
+            const prior=rows.get(key);
+            if(!prior||prior.status==='unknown')rows.set(key,{name,type,status,...(difficulty?{difficulty}:{})});
+        }
+    }
+    result.routes=[...rows.values()];
+    totals(result);
+    for(const key of ['trails','lifts']){
+        const planned=result.routes.filter(row=>row.type===key&&row.status==='planned').length;
+        if(planned&&result[key]&&result[key].open+planned<=result[key].total)result[key].planned=planned;
+    }
 }
 const months=['janvier','fevrier','mars','avril','mai','juin','juillet','aout','septembre','octobre','novembre','decembre'];
-const today=now=>new Intl.DateTimeFormat('fr-CA',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'}).format(now);
+export const today=now=>new Intl.DateTimeFormat('fr-CA',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'}).format(now);
 const day=(d,m,y)=>months.includes(plain(m)) && +d>0 && +d<=31 ? [y,String(months.indexOf(plain(m))+1).padStart(2,'0'),d.padStart(2,'0')].join('-') : null;
 function writtenDate(text){
     const match=/(\d{1,2})(?:er)?\s+([a-zéûôàè]+)\s+(20\d\d)/i.exec(text);

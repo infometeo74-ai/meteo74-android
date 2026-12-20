@@ -1,10 +1,10 @@
 # Météo74 pour Android
 
-Version 0.7.9 · 20 décembre 2026 · `fr.meteo74.android`
+Version 0.8.0 · 20 décembre 2026 · `fr.meteo74.android`
 
 ## Installation et mises à jour
 
-[Télécharger Météo74 0.7.9 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.7.9.apk)
+[Télécharger Météo74 0.8.0 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.8.0.apk)
 
 Pour une première installation sur Android 7 ou plus récent, ouvre le lien depuis le téléphone, puis ouvre le fichier APK téléchargé et confirme l’installation. Si tu utilises Météo74 0.3.3 ou une version antérieure, installe cet APK par-dessus l’application pour conserver tes favoris.
 
@@ -18,7 +18,7 @@ Météo74 vérifie les données de l’écran visible à la reprise de l’appli
 | --- | --- |
 | Accueil et détail d’une ville | Au prochain quart d’heure, même si l’écran reste ouvert |
 | Carte | Toutes les 3 minutes pour les observations et le cumul radar, toutes les 10 minutes pour les relevés de neige. La carte change d’heure de validité à chaque heure pleine. |
-| Neige | Toutes les 15 minutes pour les bulletins et toutes les 20 minutes pour la météo des stations consultées |
+| Neige | Bulletins vérifiés par l’application toutes les 15 minutes et répertoire partagé synchronisé toutes les 30 minutes. Météo des stations consultées toutes les 20 minutes. |
 | Radars et webcams | Toutes les 5 minutes pour les catalogues radar et les images visibles |
 | Carte des prévisions | Au changement de jour à Paris et après 2 heures pour les prévisions locales ou 12 heures pour les tendances EC46 |
 
@@ -72,7 +72,15 @@ Les 40 fiches alpines distinguent 49 secteurs de prévision. Chaque secteur a un
 
 En haut de la liste, la carte de neige utilise les mêmes données que l’onglet Carte. Les flocons ouvrent les fiches des stations. Les stations proches partagent un bouton à cette échelle et se séparent en zoomant. La pratique et la recherche filtrent à la fois les flocons et la liste. Chaque ligne indique la température au départ, les hauteurs publiées avec les altitudes correspondantes et les ouvertures communiquées. La liste charge en une seule requête les résumés des bulletins enregistrés.
 
-La fonction **meteo74-neige** interroge les sources configurées pour chaque fiche. Elle extrait les relevés de neige, les pistes et remontées ouvertes, les kilomètres nordiques et, selon la source, le détail nommé des ouvertures. Les pages tierces sont traitées sur le serveur. Le téléphone reçoit des données structurées et les présente dans Météo74. Une préouverture annoncée garde ses propres dates. Les états affichés en direct par un opérateur portent une date de consultation. Les autres ouvertures et hauteurs relevées nécessitent un bulletin récent. À défaut, la hauteur de neige modélisée au point météo est signalée comme une estimation.
+Ouvrir une station pour consulter les pistes par difficulté et les remontées. Le détail se filtre par nom, secteur et état. Les ouvertures prévues restent distinctes des ouvertures confirmées. La portée du décompte est précisée quand le bulletin regroupe plusieurs secteurs ou décrit seulement une partie du domaine. Les longueurs des boucles nordiques ne sont pas additionnées car elles peuvent partager le même tracé.
+
+La rubrique **Neige au sol** affiche les relevés par altitude, leur date, la qualité de la neige et la dernière chute lorsque ces données sont publiées. Un cumul de chutes n’est jamais utilisé comme hauteur au sol. En l’absence de mesure exploitable, la fiche indique une estimation Open-Meteo pour le niveau sélectionné. Les mesures dont la localisation est connue peuvent aussi renseigner la carte de neige.
+
+**Sources et actualisation**
+
+- La fonction **meteo74-neige** lit notamment les bulletins des exploitants alpins, de leurs offices de tourisme, d’Explore Nordic France et d’Alpes du Léman. Les données complémentaires proviennent notamment de Skiinfo, de Bergfex, de Skipass et de [LiftRadar](https://liftradar.eu/fr/api) sous [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Les informations sont extraites, filtrées et présentées directement dans l’application.
+- Les documents partagés sont récupérés une fois par passage. Le cache des fichiers LiftRadar utilise une durée minimale d’une heure et les validateurs HTTP disponibles. Les sources régionales sont consultées lors du traitement groupé. La consultation d’une fiche peut renouveler son bulletin direct.
+- L’heure de vérification est distincte de celle de publication. Les informations sans date d’édition indiquent la date de consultation. Les hauteurs de neige gardent leur propre date dans les fiches et les archives de la carte. Quand les ouvertures du jour manquent, un dernier bilan daté de la veille ou de l’avant-veille peut rester consultable séparément. Les dates de saison sont prévisionnelles.
 
 ## Webcams
 

@@ -295,3 +295,12 @@ test('A slow grid crossing midnight in Paris is replaced and yesterday’s cache
  assert.equal(cache['obs-v3-model'].values.snow[0],25);
  controller.leave();
 });
+test('La Tête des Saix est commune aux Carroz et à Samoëns, les relevés nordiques restent localisés',async()=>{
+ const {resortDepths}=await import(path.join(server,'normalize.mjs')),points=require(path.join(server,'ski-points.json'));
+ const snow=[{name:'Tête des Saix',altitude:2120,cm:105}];
+ const rows=['samoens','les-carroz-daraches'].map(station_id=>({station_id,snow,day:'2026-12-20'}));
+ rows.push({station_id:'fond-plateau-des-glieres',day:'2026-12-20',snow:[{name:'Station',altitude:1450,cm:30},{name:'Station',altitude:1700,cm:120}]});
+ const result=resortDepths(rows,points,area);
+ assert.equal(result.length,2);
+ assert.deepEqual(result.map(p=>p.values.snow).sort((a,b)=>a-b),[30,105]);
+});

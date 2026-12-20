@@ -1,9 +1,9 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 23,
-  "versionName": "0.7.9",
-  "file": "Meteo74-0.7.9.apk",
-  "size": 9513896,
-  "sha256": "12efc805dace13aa7e42a9ce382ba06d34771cc6a3bb35d787a5db30857201c0",
-  "notes": "Actualisation automatique et au retour dans l’appli. Carte de neige et bulletins datés, reprise des radars et des webcams. La pluie et la neige ne sont plus confondues avec les nuages bas."
+  "versionCode": 24,
+  "versionName": "0.8.0",
+  "file": "Meteo74-0.8.0.apk",
+  "size": 9518992,
+  "sha256": "3893bda96cc1c7254366bea7a80316fdcf768ad06092e7c57da16e9d77d53212",
+  "notes": "Neige et stations : horaires, pistes ouvertes par couleur, remontées et ouvertures prévues. Recherche par nom et par état, nouveaux bulletins nordiques, relevés par altitude, dernières chutes et dates de saison."
 }

@@ -61,13 +61,59 @@
 .snow-pin .icon{width:17px;height:17px}
 .snow-pin[aria-pressed="true"]{background:#e4eff6}
 .snow-pin[aria-pressed="true"] .icon{fill:currentColor}
-.snow-plan{display:grid;gap:3px;margin:8px 0;color:var(--text);font-size:13px}
-.snow-metrics+.snow-note,.snow-routes,.snow-plan+.snow-note{margin-top:10px}
-.snow-routes summary{color:var(--blue);font-size:14px;font-weight:650;padding:9px 0;cursor:pointer}
-.snow-routes h3{font-size:14px;margin:12px 0 3px}
-.snow-routes div{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid var(--line);font-size:13px}
-.snow-routes small{color:var(--muted);white-space:nowrap}
-.snow-routes small[data-state="open"]{color:#236745}
+.snow-plan{display:grid;gap:3px;margin:8px 0;color:var(--ink);font-size:13px}
+.snow-weather-strip,.snow-extra-day{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;font-size:12px;font-variant-numeric:tabular-nums}
+.snow-weather-strip{border-top:1px solid #47768933;margin:0 0 11px;padding:10px 0 0}
+.snow-weather-strip small,.snow-extra-day small{display:block;color:#466576;margin-bottom:3px;font-size:11px}
+.snow-weather-strip strong,.snow-extra-day strong{font-weight:650}
+.snow-context{flex-wrap:wrap}
+.snow-extra-day{grid-template-columns:repeat(3,minmax(0,1fr));background:#f1f7fa;padding:10px;border-radius:10px;margin-bottom:10px}
+summary.snow-day{cursor:pointer;list-style:none;padding-right:15px;position:relative}
+summary.snow-day::-webkit-details-marker{display:none}
+summary.snow-day::after{content:'';position:absolute;right:2px;top:45%;width:5px;height:5px;border-right:1.6px solid #517187;border-bottom:1.6px solid #517187;transform:rotate(45deg)}
+details[open]>summary.snow-day::after{transform:rotate(225deg)}
+#snow-days:has(details) .snow-day-legend{padding-right:15px}
+.snow-block{overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.snow-block+.snow-block{margin-top:13px;border-top:1px solid var(--line);padding-top:13px}
+.snow-block h3{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;margin-bottom:10px;font-size:15px;letter-spacing:-.25px}
+.snow-block .snow-note{margin-top:7px}
+.snow-checked{border-top:1px solid var(--line);padding-top:10px;margin-top:12px}
+.snow-hours{font-size:13px;font-weight:600;margin:9px 0 0}
+.snow-metrics progress{display:block;appearance:none;border:0;width:100%;height:5px;margin:6px 0 2px;background:#e6eef1;border-radius:6px;overflow:hidden}
+.snow-metrics progress::-webkit-progress-bar{background:#e6eef1}
+.snow-metrics progress::-webkit-progress-value{background:#168268;border-radius:6px}
+.snow-metrics progress::-moz-progress-bar{background:#168268}
+.snow-metrics .snow-future{color:#95540f;margin-top:4px}
+.snow-metrics:has(>div:only-child){grid-template-columns:1fr}
+.snow-metrics.snow-quality{border-radius:11px;background:#eef5f8;padding:10px;margin-top:10px}
+.snow-quality strong{font-size:14px;margin-top:3px}
+@media(max-width:579px){.snow-metrics>div:nth-child(3):last-child{grid-column:1/-1}}
+.snow-depths>div,.snow-line{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;line-height:1.4;padding:8px 0}
+.snow-depths>div:first-child{padding-top:1px}
+.snow-depths>div+div,.snow-line+.snow-line{border-top:1px solid var(--line)}
+.snow-depths small,.snow-line small{display:block;color:#526c7e;font-size:11.5px;margin-top:2px}
+.snow-depths strong{font-weight:670;white-space:nowrap;color:#1b5973;font-size:16px}
+.snow-state{display:inline-flex;align-items:center;flex:none;gap:4px;font-size:11.5px;line-height:1.4;font-weight:650;color:#526b7a;background:#edf2f6;padding:3px 7px;border-radius:7px;letter-spacing:normal}
+.snow-routes summary,.snow-previous summary{color:#186789;font-size:13px;font-weight:650;padding:12px 0;cursor:pointer}
+.snow-routes summary{padding-bottom:4px}
+.snow-routes h4{font-size:13px;margin:13px 0 4px;color:#425c6e}
+.snow-filter{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0}
+.snow-filter input,.snow-filter select{flex:1 1 118px;min-width:0;min-height:40px;padding:6px 9px;border-radius:10px;border:1px solid #c7d9e2;background:white;font-size:13px;color:var(--ink)}
+.snow-filter select{flex:0 1 144px}
+.snow-filter input::placeholder{color:#607889}
+.snow-previous{background:#f3f6f8;border-radius:9px;padding:0 10px;margin:8px 0}
+.snow-previous[open]{padding-bottom:8px}
+.snow-previous summary{color:#506779;font-size:12px;padding:10px 0}
+.snow-previous[open] summary{padding-bottom:0}
+.snow-source-links{display:flex;flex-wrap:wrap;gap:0 12px;font-size:12px;line-height:1.5;margin:5px 0 0}
+.snow-source-links a{padding:7px 0;overflow-wrap:anywhere}
+@media(max-width:374px){
+ .snow-weather-strip,.snow-extra-day{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .snow-weather-strip>div{display:flex;align-items:baseline;gap:4px;flex-wrap:wrap}
+ .snow-weather-strip small{margin:0}
+ .snow-filter select{flex-grow:1}
+ .snow-routes .snow-state{max-width:92px}
+}
 @media(max-width:360px){.home-tools button{gap:3px;font-size:12px}.home-tools .icon{width:14px}}
 #snow-map-host{margin:12px 0 8px}
 #snow-map-host #obs-map{height:clamp(190px,26dvh,290px)}
@@ -90,3 +136,18 @@
 .snow-preview-extra>span{display:inline-flex;align-items:center;gap:4px;background:#edf5f6;border-radius:6px;color:#245867;padding:3px 6px;font:600 11px/1.4 system-ui}
 .snow-row .snow-preview-extra>small{font-size:11px;color:#647d86}
 .snow-preview-extra .icon{width:13px;height:13px}
+
+.snow-preview-extra>span{max-width:100%;overflow-wrap:anywhere}
+.snow-preview-extra .snow-estimate{background:#f0f3f6;color:#4d6373}
+.snow-state.snow-open,.snow-preview-extra .snow-open{color:#14644a;background:#e0f3ea}
+.snow-state.snow-planned,.snow-state.snow-partial,.snow-state.snow-delayed,.snow-preview-extra .snow-planned,.snow-preview-extra .snow-partial,.snow-preview-extra .snow-delayed{color:#87500a;background:#fff2da}
+.snow-state.snow-closed,.snow-state.snow-stopped,.snow-preview-extra .snow-closed,.snow-preview-extra .snow-stopped{color:#98483c;background:#faeae7}
+.snow-grades{display:grid;grid-template-columns:repeat(auto-fit,minmax(62px,1fr));gap:5px;margin:12px 0 6px}
+.snow-grades div{background:#f0f5f8;border-radius:8px;padding:7px 3px;text-align:center}
+.snow-grades span{font-size:11px;color:#39566c}
+.snow-grades span::before{display:inline-block;content:"";width:8px;height:8px;background:var(--grade);border-radius:50%;margin-right:4px}
+.snow-grades strong{display:block;font-size:14px;line-height:1.55}
+.snow-grade-green{--grade:#138054}
+.snow-grade-blue{--grade:#1972c8}
+.snow-grade-red{--grade:#c83a40}
+.snow-grade-black{--grade:#182736}

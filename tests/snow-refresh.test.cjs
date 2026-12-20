@@ -19,17 +19,18 @@ function setup(){
     };
     const row={dataset:{station:'ski'},isConnected:true,querySelector:$};
     $('snow-groups').querySelectorAll=q=>q.includes('data-station')?[row]:[];
-    const context={Date:Clock,MeteoCore:C,AbortController,URLSearchParams,document:{querySelectorAll:()=>[]},
+    const context={Date:Clock,MeteoCore:C,AbortController,URL,URLSearchParams,document:{querySelectorAll:()=>[]},
         window:{scrollTo(){}},setTimeout(){},clearTimeout(){}};
     vm.runInNewContext(script,context);
     const weather=(i,time)=>({
         location_id:i,current:{time,temperature_2m:i?-4:3,snow_depth:0.22,weather_code:61,precipitation:1,
-            cloud_cover:100,cloud_cover_low:98,is_day:1},
-        daily:{time:[time],temperature_2m_min:[-4],temperature_2m_max:[5],weather_code:[80],precipitation_sum:[1],snowfall_sum:[0]},
+            cloud_cover:100,cloud_cover_low:98,is_day:1,wind_speed_10m:7,wind_gusts_10m:23},
+        daily:{time:[time],temperature_2m_min:[-4],temperature_2m_max:[5],weather_code:[80],precipitation_sum:[1],snowfall_sum:[0],
+            wind_gusts_10m_max:[65],precipitation_probability_max:[80],sunshine_duration:[4500]},
         hourly:{time:[time],cloud_cover:[100],cloud_cover_low:[97],is_day:[1]}
     });
     const report=()=>({station_id:'ski',date:'2026-12-20',checked_at:new Date(state.checked??state.now).toISOString(),
-        snow:[{name:'Village',cm:state.depth,altitude:1000}],trails:{open:4,total:7}});
+        snow:[{name:'Village',cm:state.depth,altitude:1000}],trails:{open:4,total:7},...state.extra});
     async function fetchJSON(url,signal){
         const q=new URL(url).searchParams;
         const kind=q.has('mode')?'list':q.has('station')?'report':q.has('daily')?'detail':'preview';
@@ -42,7 +43,7 @@ function setup(){
     }
     const view=context.MeteoSnow.create({$,C,storage:{get:(k,d)=>store.get(k)??d,set:(k,v)=>store.set(k,v)},
         catalog:{stations:[station],regions:['Alpes'],summitSources:{}},service:{base:'https://test.invalid/'},
-        fetchJSON,icon:()=>'',weather:C.weatherSymbol,escape:String,isPinned:()=>false,
+        fetchJSON,icon:()=>'',weather:C.weatherSymbol,escape:v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;'),isPinned:()=>false,
         observations:{resorts(){state.mounts++;},leave(){},refresh(){}}});
     return {view,state,$,store};
 }
@@ -149,4 +150,91 @@ test('Une source en panne conserve la hauteur datée sans recycler les ouverture
     delete s.checked;
     await view.refresh(true);
     assert.match($('snow-report').innerHTML,/4 \/ 7/);
+});
+
+test('Liste et fiche conservent les trois compteurs et distinguent prévisions et état réel',async()=>{
+    const {view,state:s,$}=setup();
+    s.extra={areaStatus:'partial',lifts:{open:0,total:6,planned:2},km:{open:2.5,total:7},hours:'09:00 – 17:00',
+        publisher:'Office',scope:'Secteur nord',dateKind:'consulted',snowPublisher:'Pisteurs',snowDate:'2026-12-19',
+        snow:[{name:'Crête',cm:0,quality:'Dure',freshCm:0},{name:'Col',cm:52,lastSnowCm:12,lastSnowDate:'2026-12-18'}],
+        routes:[{name:'La Bleue',type:'trails',status:'unknown',difficulty:'blue',lengthKm:1.2,sector:'Vallon'},
+            {name:'Télésiège',type:'lifts',status:'planned',hours:'10:00 – 15:00'},{name:'Violette',type:'trails',status:'closed'}]};
+    view.enter();await flush();
+    const card=$('.snow-preview-extra').innerHTML;
+    for(const text of ['Pistes · 4 / 7','Remontées · 0 / 6','2,5 / 7 km','0 cm · Crête','52 cm · Col','19 déc.'])assert.ok(card.includes(text),text);
+    view.enter('ski');await flush();
+    const details=$('snow-report').innerHTML;
+    for(const text of ['Partiellement ouvert','2 prévues','09:00 – 17:00','Consulté le 20 déc. 2026 · Office · Secteur nord',
+        'Bulletin du 19 déc. 2026 · Pisteurs','Dure · 0 cm en 24 h','Dernière chute · 12 cm · 18 déc.',
+        'Vallon · Bleue · 1,2 km','Non communiqué','Prévue','Fermée','10:00 – 15:00'])assert.ok(details.includes(text),text);
+    assert.doesNotMatch(details,/Estimation/);
+});
+
+test('Le modèle local prend le relais quand la hauteur manque, même si les ouvertures sont disponibles',async()=>{
+    const {view,state:s,$}=setup();
+    s.extra={snow:[],quality:'Fraîche',freshCm:3,lastSnowDate:'2026-12-19',lastSnowCm:8};
+    view.enter();await flush();await view.refresh();
+    assert.match($('.snow-preview-extra').innerHTML,/22 cm estimés/);
+    view.enter('ski');await flush();
+    assert.match($('snow-current').innerHTML,/Vent.*7 km\/h.*Rafales.*23 km\/h/);
+    assert.match($('snow-days').innerHTML,/80 %.*65 km\/h.*1 h 15/);
+    assert.match($('snow-report').innerHTML,/4 \/ 7.*Fraîche.*3 cm.*8 cm · 19 déc.*Estimation à 1.000 m.*22 cm.*Open-Meteo/);
+    $('snow-levels').onclick({target:{closest:()=>({dataset:{level:'1'}})}});
+    assert.match($('snow-report').innerHTML,/Estimation à 2.000 m/);
+    s.now+=65*60000;s.time=s.now-65*60000;
+    await view.refresh(true);
+    assert.doesNotMatch($('snow-report').innerHTML,/Estimation/);
+});
+
+test('Un bilan des deux jours précédents reste cantonné à la fiche et ne vaut jamais ouverture du jour',async()=>{
+    const {view,state:s,$}=setup();
+    s.extra={trails:null,lastOpening:{publisher:'Station',scope:'Plateau',date:'2026-12-18',trails:{open:5,total:9},areaStatus:'open'}};
+    view.enter();await flush();
+    assert.doesNotMatch($('.snow-preview-extra').innerHTML,/5 \/ 9|Ouvert/);
+    view.enter('ski');await flush();
+    assert.match($('snow-report').innerHTML,/jour non communiquées.*Dernier bilan du 18 déc.*5 \/ 9.*Station · Plateau/);
+    s.extra.lastOpening.date='2026-12-17';
+    await view.refresh(true);
+    assert.doesNotMatch($('snow-report').innerHTML,/Dernier bilan|5 \/ 9/);
+    s.extra.lastOpening.date='2026-12-19';s.extra.areaStatus='planned';
+    await view.refresh(true);
+    assert.match($('snow-report').innerHTML,/Ouverture prévue/);
+    assert.doesNotMatch($('snow-report').innerHTML,/Dernier bilan|5 \/ 9/);
+});
+
+test('Les ouvertures du jour complètent la neige déjà reçue sans en modifier la source ni la date',async()=>{
+    const {view,state:s,$}=setup();
+    s.extra={trails:null,publisher:'Nivologie'};
+    view.enter('ski');await flush();
+    s.checked=s.now-5000;
+    s.extra={publisher:'Exploitant',snow:[]};
+    await view.refresh(true);
+    assert.match($('snow-report').innerHTML,/4 \/ 7.*Exploitant.*30 cm.*20 déc. 2026 · Nivologie/);
+    s.extra={stale:true,trails:null,snow:[]};
+    await view.refresh(true);
+    assert.doesNotMatch($('snow-report').innerHTML,/4 \/ 7/);
+    assert.match($('snow-report').innerHTML,/30 cm.*Nivologie.*Réessayer/);
+});
+
+test('Les crédits du bulletin affichent uniquement les liens HTTPS valides et échappent les noms',async()=>{
+    const {view,state:s,$}=setup();
+    s.extra={publisher:'<script>',credits:[
+        {name:'<Office>',url:'https://ski.example/?a=1&b=2'},{name:'Danger',url:'javascript:alert(1)'},
+        {name:'Ancien',url:'http://ski.example/'},{name:'Invalide',url:'https://'},
+        {name:'Identifiants',url:'https://test@ski.example/'}]};
+    view.enter('ski');await flush();
+    const html=$('snow-report').innerHTML;
+    assert.doesNotMatch(html,/<script>|<Office>|Danger|Ancien|Invalide|Identifiants/);
+    assert.match(html,/&lt;script&gt;.*href="https:\/\/ski.example\/\?a=1&amp;b=2".*&lt;Office&gt;/);
+});
+
+test('Les pistes sont décomptées par couleur et le cumul annoncé est séparé de la hauteur estimée',async()=>{
+    const {view,state:s,$}=setup();
+    s.extra={snow:[],accumulation:{name:'Pré Richard',cm:30},seasonFrom:'2026-12-12',seasonEnd:'2027-04-10',
+        routes:['open','planned','unknown'].map(status=>({type:'trails',name:status,difficulty:'green',status}))};
+    view.enter('ski');await flush();
+    const html=$('snow-report').innerHTML;
+    assert.match(html,/Vertes.*1 \/ 2/);
+    assert.match(html,/Saison annoncée du 12 déc. 2026 au 10 avr. 2027/);
+    assert.match(html,/Cumul annoncé · Pré Richard.*30 cm.*Estimation à.*22 cm/);
 });
