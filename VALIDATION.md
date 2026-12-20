@@ -1,3 +1,31 @@
+# Météo74 0.10.4
+
+20 décembre 2026. APK Android `fr.meteo74.android`, version 48, 12 512 430 octets. SHA-256 `3084d9795569c454d910310346244d5269330133bea820a7654aec3a3d098cfd`.
+
+## Altitude des versants
+
+Le contrôle de la 0.10.3 suivait la vallée dans sa longueur. Une coupe transversale a révélé une baisse artificielle de l’enneigement sur chaque flanc. La montée pénalisait la correction du relevé à la fois dans le calcul du trajet et dans la pondération par altitude.
+
+La 0.10.4 distingue le trajet en vallée de la montée sur un versant. Pour cette montée, elle cherche un niveau plus enneigé du modèle par paliers de 50 m, de 150 à 600 m au-dessus du poste. Elle raccorde le relevé au modèle en fonction de l’altitude locale. Si aucun niveau ne convient, le calcul conserve une correction locale. La montée ne peut pas continuer en redescendant derrière une crête.
+
+### Coupe des Gaillands
+
+Comparaison à données identiques, modèle du 20 décembre à 19 h et 36 relevés. Les chiffres ci-dessous sont des estimations arrondies au dixième pour comparer les versions.
+
+| Point | Altitude | 0.10.3 | 0.10.4 |
+|---|---:|---:|---:|
+| Fond de vallée | 1 012 m | 8,5 cm | 8,5 cm |
+| Versant nord-ouest | 1 200 m | 1,4 cm | 10,1 cm |
+| Versant sud-est | 1 200 m | 4,0 cm | 10,0 cm |
+| Versant nord-ouest | 1 271 m | 8,7 cm | 12,3 cm |
+
+- Sur 47 coupes espacées de 50 m, on a recherché une perte d’au moins 3 cm et 25 % entre le fond et le versant, suivie d’une remontée sans baisse comparable du modèle. La 0.10.3 présentait ce creux sur 84 des 94 profils. La 0.10.4 n’en présente plus sur ces profils. Le contrôle a aussi été rejoué avec 45 relevés, puis avec le relief embarqué seul.
+- Le même contrôle ne retrouve plus ces creux sur les profils affectés à La Clusaz et à Praz-sur-Arly. Le calcul conserve le zéro aux postes secs. La fiche de comparaison privilégie les relevés récents à une altitude comparable.
+- Sur les fichiers extraits de l’APK signé, 24 vues ont été contrôlées dans Chromium en émulation tactile, sans erreur de page ni tuile manquante. Trois autres vues reprennent le cadrage de la capture 684 × 1 536, avec les deux résolutions de relief et les deux jeux de relevés.
+- Les 438 tests passent. Gradle et Android Lint ont terminé sans erreur avec sept avertissements existants. Les 252 fichiers embarqués correspondent aux sources. La signature est valide et le certificat est celui de la 0.10.3.
+
+Le contrôle porte sur l’interpolation, sans mesure indépendante entre les postes ni essai sur téléphone physique. À l’aiguille du Midi, la zone noire provient du modèle, avec deux mailles au-dessus de 300 cm dans le jeu de données. Le seuil et les valeurs du modèle sont conservés.
+
 # Météo74 0.10.3
 
 20 décembre 2026. APK Android `fr.meteo74.android`, version 47, 12 511 722 octets. SHA-256 `93392de9be10c454a6ea4da8f24e352bbd6bde2ac567a8b4a535f3e9eba1c6b9`.

@@ -233,9 +233,18 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
    const label=Number.isFinite(v)?'<b>'+formatter.format(Math.round(v))+' cm</b> '+(Number.isFinite(reading?.mapHeight)?
     'sur la carte à '+formatter.format(Math.round(altitude))+' m':'au sol · estimation'):'Hauteur inconnue ici';
    const h=altitude??(terrain[k]&32767);
-   const nearby=field.stations.filter(s=>Math.abs(h-s.alt)<=220)
-    .map(s=>({s,d:Math.hypot((lat-s.lat)*111.2,(lng-s.lon)*77.25)})).filter(p=>p.d<=5).sort((a,b)=>a.d-b.d)[0];
-   if(!nearby)return label;
+   // Compare like elevations. Stations almost sharing coordinates can
+   // also have different observation days, notably at a resort base.
+   let nearby;
+   const now=Date.now();
+   for(const s of field.stations){
+    const dz=Math.abs(h-s.alt),d=Math.hypot((lat-s.lat)*111.2,(lng-s.lon)*77.25);
+    if(dz>220||d>5)continue;
+    const age=s.bulletinDay?24*Field.bulletinAge(s.bulletinDay,now):(now-s.time)/hour;
+    const score=(d/5)**2+(dz/220)**2+.1*(Math.max(0,age)/36)**2;
+    if(!nearby||score<nearby.score)nearby={s,d,score};
+   }
+   if(!nearby)return Number.isFinite(v)?label+'<small>Aucun relevé proche à cette altitude</small>':label;
    const {s,d}=nearby,source=s.bulletinDay?'Bulletin du '+dayLabel(s.bulletinDay):'Météo-France · '+stamp(s.time);
    return label+'<small>'+escape(s.name||s.id)+' · '+(d<.1?'à proximité':formatter.format(d)+' km')+
     '<br><strong>'+formatter.format(s.values.snow)+' cm à '+formatter.format(s.alt)+' m</strong><br>'+source+'</small>';

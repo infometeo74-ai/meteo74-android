@@ -153,3 +153,47 @@ test('Le relief embarqué détecte un verrou étroit sans dépendre des tuiles d
  assert.equal(value(build(()=>null),-3),0);
  assert.ok(Number.isNaN(value(build(sample,null),-3)));
 });
+test('Le raccord avec la neige du modèle ne creuse pas de bande sèche sur les deux versants',()=>{
+ const m=model(),post={...site,values:{snow:10}};
+ // Deux niveaux du modèle, sol nu en plaine et 60 cm à 1 600 m.
+ for(let i=1;i<m.values.snow.length;i+=2){m.snowElevation[i]=1600;m.values.snow[i]=60;}
+ function sample(lat,lon){
+  const y=(lat-post.lat)*111.2;
+  return {z:post.alt+Math.max(0,Math.abs(y)-.25)*(y>0?600:200)};
+ }
+ const field=F.analyze('snow',dem,[post],m,null,time,outline,sample);
+ const lon=post.lon-2/77.25,base=snow([],m);
+ const floor=field.at(lon,post.lat,post.alt);
+ assert.ok(floor>5&&floor<=10);
+ for(const slope of [600,-200]){
+  const at=(f,dh)=>{
+   const lat=post.lat+(Math.sign(slope)*.25+dh/slope)/111.2;
+   return f.at(lon,lat,sample(lat,lon).z);
+  };
+  assert.equal(at(base,0),0);
+  assert.ok(at(base,300)>floor);
+  for(let dh=0;dh<=300;dh+=10){
+   const cm=at(field,dh);
+   assert.ok(cm>=.75*floor,`Pente ${slope} m/km à +${dh} m, ${cm} cm au lieu des ${floor} cm du fond`);
+  }
+  assert.ok(Math.abs(at(field,600)-at(base,600))<1);
+ }
+});
+test('À altitude égale, une pente plus raide ne doit pas faire fondre la correction de vallée',()=>{
+ const m=model();
+ for(let i=1;i<132;i+=2){m.snowElevation[i]=1600;m.values.snow[i]=60;}
+ function sample(lat,lon){
+  const y=(lat-site.lat)*111.2;
+  return {z:site.alt+Math.max(0,Math.abs(y)-.25)*(y>0?600:200)};
+ }
+ for(const [bg,observed] of [[0,10],[15,0]]){
+  for(let i=0;i<132;i+=2)m.values.snow[i]=bg;
+  const station={...site,values:{snow:observed}};
+  const field=F.analyze('snow',dem,[station],m,null,time,outline,sample);
+  assert.equal(field.at(site.lon,site.lat,site.alt),observed);
+  for(const rise of [50,100,150,200]){
+   const at=slope=>field.at(site.lon,site.lat+(Math.sign(slope)*.25+rise/slope)/111.2,site.alt+rise);
+   assert.ok(Math.abs(at(600)-at(-200))<2,'Écart entre les deux flancs à +'+rise+' m');
+  }
+ }
+});

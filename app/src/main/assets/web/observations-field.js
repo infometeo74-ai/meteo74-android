@@ -391,7 +391,19 @@ function snowTerrain(dem,lon,lat){
  return ((dem[k]&32767)*(1-u)+(dem[k+1]&32767)*u)*(1-v)+
   ((dem[k+grid.width]&32767)*(1-u)+(dem[k+grid.width+1]&32767)*u)*v;
 }
-function valleyPaths(elevation,lon,lat,alt,radius,fine){
+// Reconnect a valley report to the local model in 50 m steps. Allow
+// at least three levels for the transition. Do not extend an anomaly
+// to a summit when there is no supporting snow profile above the gauge.
+function upperProfile(base,lon,lat,alt,cm,reference){
+ if(cm===reference)return null;
+ for(let dz=150;dz<=600;dz+=step){
+  const upper=base(lon,lat,alt+dz);
+  if(upper>=Math.max(cm,reference)+Math.max(2,(cm-reference)*.15))
+   return {dz,rate:(upper-cm)/dz};
+ }
+ return null;
+}
+function valleyPaths(elevation,lon,lat,alt,radius,fine,profile){
  // Look for high ground on opposite sides, not just one hillside. A summit
  // or a plain must not gain the longer reach of a confined valley floor.
  const ground=elevation(lon,lat);
@@ -437,6 +449,24 @@ function valleyPaths(elevation,lon,lat,alt,radius,fine){
    }
   }
  }
+ // Transfer the valley correction up the adjoining sides. This second
+ // pass can only climb, never descend the far side of a ridge. The snow
+ // profile accounts for this final ascent, so charge only its plan length.
+ if(profile){
+  const rising=[];
+  for(let i=0;i<size;i++)if(cost[i]<reach&&z[i]<=alt+profile.dz+100){
+   rising.push(i);queued[i]=1;
+  }
+  for(let head=0;head<rising.length;head++){
+   const i=rising[head];queued[i]=0;
+   for(let y=-1;y<=1;y++)for(let x=-1;x<=1;x++){
+    const j=i+y*width+x,next=Math.fround(cost[i]+(x&&y?step*Math.SQRT2:step));
+    if(next>=cost[j]||!(height(j)>z[i])||z[j]>alt+profile.dz+100)continue;
+    cost[j]=next;
+    if(!queued[j]){rising.push(j);queued[j]=1;}
+   }
+  }
+ }
  // A station and the centre of its own terrain cell may be up to half
  // a cell diagonal apart. Ease in the extra cost beyond that resolution.
  return {reach,distance(dx,dy,d2){
@@ -464,9 +494,10 @@ function snowField(dem,records,frame,now,outline,sample){
   if(seen.has(key))continue;
   seen.add(key);
   const reference=base?.(lon,lat,alt),radius=!Number.isFinite(reference)?1.8:bulletinDay?2:3;
-  const paths=Number.isFinite(reference)?valleyPaths(elevation,lon,lat,alt,radius,!!sample):null;
+  const profile=Number.isFinite(reference)?upperProfile(base,lon,lat,alt,cm,reference):null;
+  const paths=Number.isFinite(reference)?valleyPaths(elevation,lon,lat,alt,radius,!!sample,profile):null;
   const reach=paths?paths.reach:radius;
-  const site={lon,lat,alt,cm,reference,radius,paths,reach,freshness:1-Math.max(0,age)/36};
+  const site={lon,lat,alt,cm,reference,radius,paths,reach,profile:paths&&profile,freshness:1-Math.max(0,age)/36};
   const x=Math.floor(gx(lon)),y=Math.floor(gy(lat)),pad=Math.ceil(reach/1.9);
   for(let i=Math.max(0,x-pad);i<=Math.min(x+pad,sx-1);i++)
    for(let j=Math.max(0,y-pad);j<=Math.min(y+pad,sy-1);j++)bins[j*sx+i].push(site);
@@ -495,7 +526,8 @@ function snowField(dem,records,frame,now,outline,sample){
    // Avoid an abrupt decrease just above a deep report, or a belt of
    // spurious snow below bare ground. Keep the opposite corrections local.
    const span=!available?95:h>s.alt&&s.cm>s.reference?400:h<s.alt&&s.cm<s.reference?300:220;
-   const dv=Math.max(0,dz-30)/span;
+   const upper=available&&h>=s.alt&&s.profile;
+   const dv=upper?Math.max(0,dz-upper.dz)/100:Math.max(0,dz-30)/span;
    if(dv>=1)continue;
    const distance=paths?paths.distance(dx,dy,d2):Math.sqrt(d2);
    if(distance>=limit-1e-6)continue; // Float32 sentinel for an unreachable cell
@@ -509,8 +541,16 @@ function snowField(dem,records,frame,now,outline,sample){
    const offset=s.freshness===1?0:.01,dist=d2+(dz/70)**2;
    if(!dist&&!offset)return s.cm;
    const w=influence**2/(offset+dist);
-   // Carry only the local height-dependent correction onto nearby slopes.
-   const estimate=available&&Number.isFinite(s.reference)?s.cm+(modeled-s.reference)*Math.min(1,dz/100):s.cm;
+   let estimate=s.cm;
+   if(upper){
+    // At a dry or less snowy gauge, return progressively to the local
+    // model. Otherwise keep the rising profile until the model catches up.
+    const change=modeled-s.cm;
+    estimate+=s.cm<s.reference?change*Math.min(1,dz/upper.dz):
+     Math.max(upper.rate*Math.min(dz,upper.dz),change*Math.min(1,dz/100));
+   }else if(available&&Number.isFinite(s.reference)){
+    estimate+=(modeled-s.reference)*Math.min(1,dz/100);
+   }
    sum+=Math.max(0,estimate)*w;total+=w;best=Math.max(best,influence);
   }
   if(!total)return modeled;

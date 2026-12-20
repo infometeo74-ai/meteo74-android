@@ -461,3 +461,18 @@ test('La carte neige démarre sans chiffres, indique 300+ en noir et conserve le
  toggle.onclick();assert.equal(cache['obs-depth-values'],false);
  controller.leave();
 });
+test('La fiche de neige privilégie le relevé récent de même altitude',async()=>{
+ const alt=terrain[F.indexAt(place.lon,place.lat)]&32767;
+ const reports=[
+  {id:'pente',name:'Versant',...place,alt:alt+205,time:now,values:{snow:25}},
+  {id:'ancien',name:'Hier',...place,alt,time:now-30*hour,values:{snow:4}},
+  {id:'fond',name:'Fond de vallée',...place,lon:place.lon+.006,alt,time:now,values:{snow:10}}
+ ];
+ const session=mapSession('snow',({mode,time,now})=>mode==='field'?observationGrid(time,0):
+  {mode,retrievedAt:now,stations:reports});
+ session.controller.enter();await session.controller.refresh();
+ session.inspect();
+ assert.match(session.popup.label,/Fond de vallée/);
+ assert.doesNotMatch(session.popup.label,/Versant|Hier/);
+ session.controller.leave();
+});
