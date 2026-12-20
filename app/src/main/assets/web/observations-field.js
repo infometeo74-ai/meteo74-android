@@ -382,8 +382,76 @@ function snowProfiles(frame){
   return (p+(q-p)*u)*(1-v)+(s+(f-s)*u)*v;
  };
 }
-function snowField(dem,records,frame,now,outline){
+// Elevations at cell centres in the same Mercator grid as the terrain overlay.
+function snowTerrain(dem,lon,lat){
+ const x=(lon-grid.west)*grid.width/(grid.east-grid.west)-.5;
+ const y=(merc(lat)-northY)*grid.height/(southY-northY)-.5;
+ const i=Math.floor(x),j=Math.floor(y),k=j*grid.width+i,u=x-i,v=y-j;
+ if(i<0||j<0||i+1>=grid.width||j+1>=grid.height)return NaN;
+ return ((dem[k]&32767)*(1-u)+(dem[k+1]&32767)*u)*(1-v)+
+  ((dem[k+grid.width]&32767)*(1-u)+(dem[k+grid.width+1]&32767)*u)*v;
+}
+function valleyPaths(elevation,lon,lat,alt,radius,fine){
+ // Look for high ground on opposite sides, not just one hillside. A summit
+ // or a plain must not gain the longer reach of a confined valley floor.
+ const ground=elevation(lon,lat);
+ if(!Number.isFinite(ground)||Math.abs(ground-alt)>150)return null;
+ let relief=0;
+ for(let i=0;i<8;i++){
+  const dx=Math.cos(i*Math.PI/8)/77.25,dy=Math.sin(i*Math.PI/8)/111.2;
+  const rise=Math.min(elevation(lon+dx,lat+dy),elevation(lon-dx,lat-dy))-ground;
+  if(rise>relief)relief=rise;
+ }
+ if(relief<=35)return null;
+ const reach=radius+4.8*Math.min(1,(relief-35)/90);
+ // One bounded shortest-path search per report, never per screen pixel.
+ // Short steps let a path turn with the valley. Both climbs and
+ // descents cost distance, so equal heights across a ridge stay separate.
+ const step=fine ? .16 : .25,halfDiagonal=fine ? .08 : .35;
+ const n=Math.ceil(reach/step)+1,width=2*n+1,size=width*width,centre=n*width+n;
+ const z=new Float32Array(size),cost=new Float32Array(size).fill(reach);
+ const queue=[centre],queued=new Uint8Array(size);
+ function height(j){
+  if(!z[j])z[j]=elevation(lon+(j%width-n)*step/77.25,lat+(Math.floor(j/width)-n)*step/111.2);
+  return z[j];
+ }
+ cost[centre]=0;z[centre]=ground;
+ for(let head=0;head<queue.length;head++){
+  const i=queue[head];
+  queued[i]=0;
+  // A contour around a steep spur is not a valley floor. Penalize the
+  // downhill gradient across the path, even if the path itself stays level.
+  const low=Math.min(height(i-1),height(i+1),height(i-width),height(i+width));
+  const slope=Number.isFinite(low)?Math.max(0,(z[i]-low)/step-150)/160:0;
+  for(let y=-1;y<=1;y++)for(let x=-1;x<=1;x++){
+   if(!x&&!y)continue;
+   const j=i+y*width+x,run=x&&y?step*Math.SQRT2:step;
+   if(cost[i]+run>=cost[j])continue;
+   // Weight vertical travel in both directions. Steep edges (>125 m/km)
+   // pay an additional penalty to discourage shortcuts over a ridge.
+   const rise=Math.abs(z[i]-height(j));
+   const next=cost[i]+Math.sqrt(run*run+(rise/80)**2)+Math.max(0,rise-125*run)/80+run*slope;
+   if(Math.fround(next)<cost[j]){
+    cost[j]=next;
+    if(!queued[j]){queue.push(j);queued[j]=1;}
+   }
+  }
+ }
+ // A station and the centre of its own terrain cell may be up to half
+ // a cell diagonal apart. Ease in the extra cost beyond that resolution.
+ return {reach,distance(dx,dy,d2){
+  const x=n+dx/step,y=n+dy/step,i=Math.floor(x),j=Math.floor(y),k=j*width+i,u=x-i,v=y-j;
+  const path=(cost[k]*(1-u)+cost[k+1]*u)*(1-v)+(cost[k+width]*(1-u)+cost[k+width+1]*u)*v;
+  if(d2>=(halfDiagonal+step)**2)return path;
+  const d=Math.sqrt(d2);
+  const t=Math.max(0,(d-halfDiagonal)/step);
+  return d+(path-d)*t*t*(3-2*t);
+ }};
+}
+function snowField(dem,records,frame,now,outline,sample){
  const inside=snowBoundary(dem,outline),base=hasModel('snow',frame)?snowProfiles(frame):null;
+ // Always use the same bundled terrain level, regardless of zoom or network.
+ const elevation=(lon,lat)=>sample?.(lat,lon,9)?.z??snowTerrain(dem,lon,lat);
  const stations=[],bins=Array.from({length:sx*sy},()=>[]),time=base?frame.time:now;
  const values=new Float32Array(dem.length).fill(NaN),confidence=base?null:new Uint8Array(dem.length);
  const seen=new Set();
@@ -396,8 +464,10 @@ function snowField(dem,records,frame,now,outline){
   if(seen.has(key))continue;
   seen.add(key);
   const reference=base?.(lon,lat,alt),radius=!Number.isFinite(reference)?1.8:bulletinDay?2:3;
-  const site={lon,lat,alt,cm,reference,radius,freshness:1-Math.max(0,age)/36};
-  const x=Math.floor(gx(lon)),y=Math.floor(gy(lat)),pad=Math.ceil(radius/1.9);
+  const paths=Number.isFinite(reference)?valleyPaths(elevation,lon,lat,alt,radius,!!sample):null;
+  const reach=paths?paths.reach:radius;
+  const site={lon,lat,alt,cm,reference,radius,paths,reach,freshness:1-Math.max(0,age)/36};
+  const x=Math.floor(gx(lon)),y=Math.floor(gy(lat)),pad=Math.ceil(reach/1.9);
   for(let i=Math.max(0,x-pad);i<=Math.min(x+pad,sx-1);i++)
    for(let j=Math.max(0,y-pad);j<=Math.min(y+pad,sy-1);j++)bins[j*sx+i].push(site);
   stations.push(s);
@@ -407,12 +477,8 @@ function snowField(dem,records,frame,now,outline){
  function barrier(lon,lat,h,s){
   let delta=0;
   for(let a=.25;a<1;a+=.25){
-   const x=(lon+(s.lon-lon)*a-grid.west)*grid.width/(grid.east-grid.west)-.5;
-   const y=(merc(lat+(s.lat-lat)*a)-northY)*grid.height/(southY-northY)-.5;
-   const i=Math.floor(x),j=Math.floor(y),k=j*grid.width+i,u=x-i,v=y-j;
-   if(i<0||j<0||i+1>=grid.width||j+1>=grid.height)continue;
-   const z=((dem[k]&32767)*(1-u)+(dem[k+1]&32767)*u)*(1-v)+
-    ((dem[k+grid.width]&32767)*(1-u)+(dem[k+grid.width+1]&32767)*u)*v;
+   const z=snowTerrain(dem,lon+(s.lon-lon)*a,lat+(s.lat-lat)*a);
+   if(!Number.isFinite(z))continue;
    delta=Math.max(delta,z-Math.max(s.alt,h),Math.min(s.alt,h)-z);
   }
   return Math.min(1,Math.max(0,(delta-120)/170));
@@ -423,14 +489,20 @@ function snowField(dem,records,frame,now,outline){
   const near=bins[Math.floor(gy(lat))*sx+Math.floor(gx(lon))];
   let total=0,sum=0,best=0;
   for(let i=0;i<near.length;i++){
-   const s=near[i],dz=Math.abs(h-s.alt),d2=((s.lat-lat)*111.2)**2+((s.lon-lon)*77.25)**2;
+   const s=near[i],dz=Math.abs(h-s.alt),dy=(lat-s.lat)*111.2,dx=(lon-s.lon)*77.25,d2=dx*dx+dy*dy;
+   const paths=available&&s.paths,limit=paths?s.reach:s.radius;
+   if(d2>=limit*limit)continue;
    // Avoid an abrupt decrease just above a deep report, or a belt of
    // spurious snow below bare ground. Keep the opposite corrections local.
    const span=!available?95:h>s.alt&&s.cm>s.reference?400:h<s.alt&&s.cm<s.reference?300:220;
-   const dv=Math.max(0,dz-30)/span,dr=Math.max(0,Math.sqrt(d2)-.5)/(s.radius-.5);
+   const dv=Math.max(0,dz-30)/span;
+   if(dv>=1)continue;
+   const distance=paths?paths.distance(dx,dy,d2):Math.sqrt(d2);
+   if(distance>=limit-1e-6)continue; // Float32 sentinel for an unreachable cell
+   const dr=Math.max(0,distance-.5)/(limit-.5);
    const norm=dv*dv+dr*dr;
    if(norm>=1)continue;
-   const influence=s.freshness*(1-norm)**2*(dr?1-Math.min(1,dr*4)*barrier(lon,lat,h,s):1);
+   const influence=s.freshness*(1-norm)**2*(dr&&!paths?1-Math.min(1,dr*4)*barrier(lon,lat,h,s):1);
    if(influence<=0)continue;
    // Inverse distance pins a fresh reading at its own coordinates, even
    // beside another gauge. Keep the 100 m smoothing for older readings.
@@ -451,8 +523,8 @@ function snowField(dem,records,frame,now,outline){
  }
  return {values,confidence,at,inside,used:stations.length,stations,resorts:stations.filter(s=>s.bulletinDay).length,model:!!base,radar:false};
 }
-function analyze(metric,dem,stations,frame,accumulation,now=Date.now(),outline){
- if(metric==='snow')return snowField(dem,stations,frame,now,outline);
+function analyze(metric,dem,stations,frame,accumulation,now=Date.now(),outline,sample){
+ if(metric==='snow')return snowField(dem,stations,frame,now,outline,sample);
  const model=modelSurface(metric,frame,dem),radar=metric==='rain'?accumulation:null;
  if(metric==='temp')return temperatureField(dem,stations,model,now);
  if(!model&&!radar){

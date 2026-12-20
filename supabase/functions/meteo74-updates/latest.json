@@ -1,9 +1,9 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 46,
-  "versionName": "0.10.2",
-  "file": "Meteo74-0.10.2.apk",
-  "size": 12510242,
-  "sha256": "30fe3fa246204126995d0ecc5000d0ae4971ae1d343b582f7c954a3386d20dfb",
-  "notes": "Neige au sol • La carte s’ouvre sans pastilles. Touchez un point pour lire la hauteur ou activez « Chiffres » sous la carte. La légende et les couleurs passent du violet au bordeaux puis au noir à partir de 300 cm."
+  "versionCode": 47,
+  "versionName": "0.10.3",
+  "file": "Meteo74-0.10.3.apk",
+  "size": 12511722,
+  "sha256": "93392de9be10c454a6ea4da8f24e352bbd6bde2ac567a8b4a535f3e9eba1c6b9",
+  "notes": "Neige au sol • Les relevés suivent mieux les fonds de vallée, y compris dans les virages. Le relief limite leur influence au-delà des crêtes. Correction appliquée à Chamonix et dans toute la Haute-Savoie."
 }

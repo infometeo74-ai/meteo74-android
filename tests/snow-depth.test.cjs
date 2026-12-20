@@ -98,3 +98,58 @@ test('Deux relevés frais très proches restent exacts et raccordés en continu'
   assert.ok(Math.abs(at(.5)-50)<.001);
  }
 });
+test('Chamonix : les deux relevés de 10 cm ne laissent pas de trou sec en remontant la vallée',()=>{
+ // Le modèle seul est sec en fond de vallée. Sur le relief embarqué, ce
+ // tronçon de l’Arve se situe à environ 3,2 à 4 km au NE du premier poste.
+ const centre={...site,lon:6.86733,lat:45.92333,values:{snow:10}};
+ const poste={...centre,lon:6.8775,lat:45.9295,bulletinDay:null,time:time-12*hour};
+ const field=snow([centre,poste]);
+ assert.equal(field.at(centre.lon,centre.lat,centre.alt),10);
+ for(const [lon,lat] of [[6.89433,45.94590],[6.89754,45.94686],[6.89799,45.94972],[6.89937,45.95194]]){
+  const z=dem[F.indexAt(lon,lat)]&32767,cm=field.at(lon,lat,z);
+  assert.ok(z>=1000&&z<=1150);
+  assert.ok(Math.round(cm)>0&&cm<=10,`Fond de vallée à ${z} m : ${cm} cm`);
+ }
+});
+test('Une correction suit le coude de la vallée et ne franchit pas la crête voisine',()=>{
+ const {width:w}=F.grid,k=F.indexAt(6.37,46.05),i=k%w,j=Math.floor(k/w);
+ const terrain=dem.slice(),z=1000;
+ // La vallée vient de l’ouest, décrit un quart de cercle et file au nord.
+ // Un second fond de même altitude passe plus près du poste, au sud.
+ for(let q=0;q<terrain.length;q++){
+  const x=q%w-i,y=j-Math.floor(q/w);
+  const bend=x<0?Math.abs(y):y>4?Math.abs(x-4):Math.abs(Math.hypot(x,4-y)-4);
+  const d=Math.min(bend,Math.abs(y+4));
+  terrain[q]=32768+z+Math.round(Math.min(700,Math.max(0,d-.5)*360));
+ }
+ for(const [background,measured] of [[0,40],[40,0]]){
+  const m=model();m.values.snow.fill(background);
+  const report={lon:F.cols[i],lat:F.rows[j],alt:z,time,values:{snow:measured}};
+  const field=snow([report],m,terrain);
+  const at=(x,y)=>field.at(F.cols[i+x],F.rows[j-y],z);
+  assert.equal(at(0,0),measured);
+  const change=(at(4,5)-background)/(measured-background);
+  assert.ok(change>0&&change<1,`Correction après le virage : ${change}`);
+  assert.equal(at(0,-4),background);
+ }
+});
+test('Le relief embarqué détecte un verrou étroit sans dépendre des tuiles du zoom',()=>{
+ const flat=dem.slice().fill(32768+site.alt);
+ let calls=0;
+ function sample(lat,lon,level){
+  calls++;assert.equal(level,9);
+  const x=(lon-site.lon)*77.25,y=(lat-site.lat)*111.2;
+  const slopes=Math.max(0,Math.abs(y)-.45)*480;
+  const ridge=Math.max(0,1-Math.abs(x-1)/.23)*400;
+  return {z:site.alt+slopes+ridge};
+ }
+ const build=(sampler,frame=model())=>F.analyze('snow',flat,[site],frame,null,time,outline,sampler);
+ const value=(field,km)=>field.at(site.lon+km/77.25,site.lat,site.alt);
+ const field=build(sample),computed=calls;
+ assert.ok(computed>0);
+ assert.ok(value(field,-3)>0);
+ assert.equal(value(field,1.5),0);
+ assert.equal(calls,computed);
+ assert.equal(value(build(()=>null),-3),0);
+ assert.ok(Number.isNaN(value(build(sample,null),-3)));
+});

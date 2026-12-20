@@ -76,7 +76,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
  let active=false,map,terrain,shape,demPromise,geometryError=false,layer,refreshNames,field=null,fieldKey='',popup;
  let metric='temp',resortStations=null,onStation=null,markers=null,lastQuery='',lastPanel=null;
  let selectedSite=null,thermometer=null;
- let reliefLayer,reading,outline;
+ let reliefLayer,reading,outline,snowSample,loadingSnowRelief;
  const bank={};
  const pending={},failed={};
  let lastModelAttempt=0,modelHour=null,interval;
@@ -343,7 +343,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
   updateStation();
   if(terrain&&signature!==fieldKey){
    if(layer){map.removeLayer(layer);layer=null;}
-   fieldKey=signature;field=model||acc||records.length?Field.analyze(metric,terrain,records,model,acc,now,outline):null;
+   fieldKey=signature;field=model||acc||records.length?Field.analyze(metric,terrain,records,model,acc,now,outline,snowSample):null;
    if(inSnow()&&field&&root.MeteoSnowLayer&&root.MeteoTerrain){
     layer=root.MeteoSnowLayer.attach(map,{pane:'obsField',field,dem:terrain,onDraw:refreshNames?.repaint??refreshNames});
    }else if(field&&field.values.some(Number.isFinite))layer=L.imageOverlay(colored(metric,field.values,field.confidence),bounds,{pane:'obsField',opacity:inSnow()?1:.88,interactive:false,alt:'Carte en couleurs · '+metrics[metric].label}).addTo(map);
@@ -476,6 +476,17 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
   if(force){reliefLayer?.refresh();layer?.refresh?.();}
   const started=fieldTime();
   const jobs=[geometry(),loadField(force),loadStations(force)];
+  // Share the relief layer's local overview. If its decoder fails, the
+  // snow analysis still works on the smaller observations terrain grid.
+  const t=root.MeteoTerrain;
+  if(inSnow()&&t?.load&&t.sample&&!snowSample){
+   loadingSnowRelief??=t.load().then(ok=>{
+    if(!ok)return;
+    snowSample=t.sample;
+    if(active&&inSnow()){fieldKey='';render();}
+   }).finally(()=>{loadingSnowRelief=null;});
+   jobs.push(loadingSnowRelief);
+  }
   if(inRain())jobs.push(loadRain(force));
   render();
   await Promise.all(jobs);

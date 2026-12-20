@@ -1,3 +1,28 @@
+# Météo74 0.10.3
+
+20 décembre 2026. APK Android `fr.meteo74.android`, version 47, 12 511 722 octets. SHA-256 `93392de9be10c454a6ea4da8f24e352bbd6bde2ac567a8b4a535f3e9eba1c6b9`.
+
+## Neige dans les vallées
+
+Les deux versions ont reçu les mêmes données du 20 décembre à 19 h, avec 220 points de modèle et 36 relevés. À Chamonix, deux postes indiquaient 10 cm à 1 042 m et le modèle seul donnait 0 cm. En retirant les relevés pour le test, la tache ronde de la 0.10.2 disparaissait. Elle venait de la décroissance de la correction avec la distance à vol d’oiseau.
+
+La 0.10.3 détecte les fonds de vallée entre deux versants. Elle calcule des trajets sur le relief embarqué, en pénalisant les détours, les montées, les descentes et les traversées de versants raides. Aucune commune ne bénéficie d’un réglage particulier.
+
+Sur un profil de l’Arve, les valeurs suivantes sont des estimations comparées aux mêmes coordonnées et altitudes. Seule la ligne du poste rapporte une hauteur mesurée.
+
+| Point | Altitude | 0.10.2 | 0.10.3 |
+|---|---:|---:|---:|
+| Vers Les Houches, 45,91188° N et 6,84719° E | 1 016 m | 0 cm | 8,5 cm |
+| Poste de Chamonix, 45,92333° N et 6,86733° E | 1 042 m | 10 cm | 10 cm |
+| Vers Argentière, 45,95194° N et 6,89937° E | 1 085 m | 0 cm | 4,7 cm |
+
+- Les 23 bulletins de domaine du jour conservent leur valeur à l’altitude du poste. Les mesures horaires restent pondérées par leur ancienneté. Les 19 789 mailles qui avaient une valeur restent renseignées, avec la même limite départementale.
+- Trois tests supplémentaires couvrent le profil de Chamonix, une vallée en virage séparée d’une autre par une crête et un obstacle étroit visible dans le relief plus fin. Le test du virage vérifie aussi un relevé nul sur un modèle enneigé.
+- 24 vues contrôlées dans Chromium en émulation tactile 411 × 844 avec les fichiers extraits de l’APK signé. Aucune erreur de page ni tuile manquante. À Chamonix, le calque est identique après un aller-retour par les autres vallées. La lecture au toucher donne 10 cm et le bouton **Chiffres** reste opérationnel.
+- 435 tests réussis. Gradle et Android Lint ont terminé sans erreur avec sept avertissements existants. Les 252 fichiers embarqués correspondent aux sources. La signature est valide et le certificat est identique à celui de la 0.10.2.
+
+Ces contrôles portent sur le calcul et le rendu. Ils ne mesurent pas la neige réelle entre les postes. L’installation sur un téléphone physique reste à vérifier.
+
 # Météo74 0.10.2
 
 20 décembre 2026. APK Android `fr.meteo74.android`, version 46, 12 510 242 octets. SHA-256 `30fe3fa246204126995d0ecc5000d0ae4971ae1d343b582f7c954a3386d20dfb`.
