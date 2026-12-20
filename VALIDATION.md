@@ -1,3 +1,17 @@
+# Météo74 0.10.2
+
+20 décembre 2026. APK Android `fr.meteo74.android`, version 46, 12 510 242 octets. SHA-256 `30fe3fa246204126995d0ecc5000d0ae4971ae1d343b582f7c954a3386d20dfb`.
+
+## Affichage de la neige au sol
+
+La carte démarre sans les pastilles. Le bouton **Chiffres** permet d’afficher des hauteurs plus espacées sur le relief. La sélection est enregistrée. On peut consulter l’épaisseur estimée et le relevé proche en touchant le terrain, même quand les chiffres sont masqués.
+
+Le dégradé atteint le noir à 300 cm. La zone noire reste visible en bout de légende. Les graduations sont alignées sur les couleurs. Le rendu maintient le noir opaque sur les pentes éclairées et à l’ombre. Les essais de la couche portent sur 0, 250, 275, 300 et 420 cm. Le rendu de secours conserve une lecture de 357 cm au toucher. Le calcul des hauteurs et les observations n’ont pas changé.
+
+- 33 vues contrôlées dans Chromium en émulation tactile, sur les fichiers extraits de l’APK signé. Formats 320 × 680, 393 × 854 en mode sombre, 411 × 844 et 780 × 390 en paysage.
+- Contrôles de la graduation, du noir sur la carte et la légende, des appuis dans les Aravis et à Chamonix, de la bascule des chiffres et du retour depuis une autre couche. Vérification des raccourcis vers les stations et des superpositions après stabilisation de la vue.
+- 432 tests automatisés réussis. Gradle et Android Lint terminent sans erreur avec sept avertissements existants. Les 252 fichiers embarqués correspondent aux sources. La signature est identique à celle de la 0.10.1. Aucun essai sur téléphone physique.
+
 # Météo74 0.10.1
 
 20 décembre 2026. APK Android `fr.meteo74.android`, version 45, 12 509 758 octets. SHA-256 `3e661aa0e8b871a99ea4c8d1413469d329c414e438d08256ce1089f7c857b263`.

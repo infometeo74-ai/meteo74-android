@@ -443,3 +443,21 @@ test('Une altitude ponctuelle distingue crête et vallée sans modifier le champ
  assert.equal(withReport.at(lon,lat,1500),snow.at(lon,lat,1500));
  assert.ok(Number.isNaN(withReport.at(6.142,46.204,500)));
 });
+test('La carte neige démarre sans chiffres, indique 300+ en noir et conserve les hauteurs au toucher',async()=>{
+ const session=mapSession('snow',({mode,time,now})=>mode==='field'?observationGrid(time,357):{mode,retrievedAt:now,stations:[]});
+ const {controller,$,map,cache,inspect,popup}=session;
+ const toggle=$('obs-depth-values'),attrs={};
+ toggle.setAttribute=(key,val)=>attrs[key]=val;
+ controller.enter();await controller.refresh();
+ assert.equal(toggle.hidden,false);assert.equal(attrs['aria-pressed'],'false');
+ assert.match($('obs-scale').style.background,/#000000 94%\)$/);
+ assert.match($('obs-ticks').innerHTML,/300\+<\/span>$/);
+ const k=F.indexAt(place.lon,place.lat);
+ assert.deepEqual([...map.pixels.slice(4*k,4*k+4)],[0,0,0,255]);
+ inspect();assert.match(popup.label,/<b>357 cm/);
+ toggle.onclick();assert.equal(cache['obs-depth-values'],true);assert.equal(attrs['aria-pressed'],'true');
+ controller.leave();controller.enter();await controller.refresh();
+ assert.equal(attrs['aria-pressed'],'true');
+ toggle.onclick();assert.equal(cache['obs-depth-values'],false);
+ controller.leave();
+});

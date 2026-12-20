@@ -58,7 +58,7 @@ async function raster(v,level,sheets,field,dem,palette,valid){
                     }
                 }else if(cm>=.5){
                     const c=palette[Math.min(palette.length-1,Math.round(cm))];
-                    pixels[k]=c[0];pixels[k+1]=c[1];pixels[k+2]=c[2];pixels[k+3]=225;
+                    pixels[k]=c[0];pixels[k+1]=c[1];pixels[k+2]=c[2];pixels[k+3]=c[3];
                 }
             }
             if((j&3)===3&&performance.now()-start>6){
@@ -72,7 +72,7 @@ async function raster(v,level,sheets,field,dem,palette,valid){
 }
 function attach(map,{pane,field,dem,onDraw}){
     const F=root.ObservationField,t=root.MeteoTerrain;
-    const palette=Array.from({length:F.metrics.snow.stops.at(-1)+1},(_,i)=>F.rgb('snow',i));
+    const palette=Array.from({length:F.metrics.snow.stops.at(-1)+1},(_,i)=>[...F.rgb('snow',i),F.snowAlpha(i)]);
     // Retain ImageOverlay's pan and animated zoom anchoring without encoding
     // and decoding several large PNGs on the WebView's main thread.
     const CanvasOverlay=L.ImageOverlay.extend({

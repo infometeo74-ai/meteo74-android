@@ -1,10 +1,10 @@
 # Météo74 pour Android
 
-Version 0.10.1 · 20 décembre 2026 · `fr.meteo74.android`
+Version 0.10.2 · 20 décembre 2026 · `fr.meteo74.android`
 
 ## Installation et mises à jour
 
-[Télécharger Météo74 0.10.1 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.1.apk)
+[Télécharger Météo74 0.10.2 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.2.apk)
 
 Pour une première installation sur Android 7 ou plus récent, ouvre le lien depuis le téléphone, puis ouvre le fichier APK téléchargé et confirme l’installation. Si tu utilises Météo74 0.3.3 ou une version antérieure, installe cet APK par-dessus l’application pour conserver tes favoris.
 
@@ -91,9 +91,11 @@ Dans **Carte**, choisir la température, la pluie sur une heure, le vent moyen, 
 
 La carte utilise les mesures récentes des réseaux décrits ci-dessus. Chaque variable dispose de son propre filtrage. La grille des températures part du modèle horaire Météo-France alors que les villes utilisent la prévision ponctuelle Open-Meteo au quart d’heure. Les estimations peuvent donc différer. Un marqueur de station affiche la mesure publiée. Le radar et les pluviomètres de MétéoSuisse donnent le cumul sur une heure, complété par la grille si nécessaire. Les pluviomètres de Haute-Savoie ajustent ce cumul lorsque dix mesures consécutives de six minutes sont disponibles. La carte indique son heure de validité, ses sources et le nombre de stations utilisées. Les services récupèrent une seule grille partagée pour les variables du département et la conservent sur trois heures. [Modèle Météo-France via Open-Meteo](https://open-meteo.com/en/docs/meteofrance-api) · [Phénoclim](https://spot.creamontblanc.org/programmes/phenoclim)
 
-**Neige au sol** indique une hauteur estimée en centimètres. Touchez un chiffre pour lire son altitude et, lorsqu’un relevé proche existe à une altitude comparable, le nom du poste, la date et la valeur observée. Sur une forte pente, une altitude plus précise peut donner une estimation différente. La fiche conserve le chiffre touché et indique alors aussi la valeur au point affiné.
+**Neige au sol** affiche par défaut les couleurs du manteau neigeux et les noms de lieux. Touchez la carte pour lire la hauteur estimée en centimètres, l’altitude et, si un relevé proche existe à une altitude comparable, le nom du poste, la date et la valeur observée.
 
-La carte colore les pentes selon le relief disponible au niveau de zoom choisi. Le sol nu laisse apparaître le fond de carte. Les hachures signalent une hauteur inconnue. La dernière couleur de l’échelle correspond à 300 cm et plus. Les chiffres indiquent aussi les hauteurs supérieures à trois mètres.
+Le bouton **Chiffres** sous la carte affiche aussi des hauteurs ponctuelles sans pastille. Ce choix est mémorisé et commun à **Carte** et **Neige**. Sur une forte pente, une altitude plus précise peut donner une estimation différente. La fiche conserve le chiffre touché et indique alors aussi la valeur au point affiné.
+
+Le sol nu laisse apparaître le fond de carte. Les hachures signalent une hauteur inconnue. Le dégradé passe du bleu au violet, puis au bordeaux et au **noir à partir de 300 cm**. La fiche indique aussi les hauteurs supérieures à trois mètres.
 
 Le modèle [MétéoSuisse ICON-CH1](https://open-meteo.com/en/docs/meteoswiss-api) est complété par ICON-D2 en secours. La grille de 132 points est complétée par 54 points de vallée et 34 points sur les versants et en altitude. Ces 220 échantillons proviennent du modèle, à l’altitude native des mailles. Le zoom affine le relief sans multiplier les observations de neige. La carte combine ces estimations avec les bulletins des stations de ski et les mesures de Météo-France. Chaque poste garde son propre horaire. L’altitude, l’ancienneté, la distance et les crêtes intermédiaires limitent l’influence d’un relevé. L’épaisseur réelle peut varier fortement entre deux points de mesure.
 
@@ -191,7 +193,7 @@ Les choix suivants sont mémorisés dans **Réglages du radar**.
 
 Le catalogue OPERA fixe les heures communes, à cinq minutes d’intervalle sur les deux dernières heures disponibles. Le fichier nommé historiquement `.fusion.bin` contient uniquement la réflectivité maximale OPERA et son indice qualité, sur 1 440 × 1 300 cellules de 1 km. Si ce fichier manque, l’application essaie le recadrage national `.bin` du même relevé, sans indice qualité. Une case sans observation reste indisponible. Un indice qualité à zéro sur un écho visible déclenche un avertissement au toucher.
 
-La version 0.10.1 conserve les petits échos OPERA. Des traces faibles et isolées peuvent donc rester visibles. La lecture réutilise le déplacement déjà calculé pour deux observations identiques et les textures de même taille. Sur le fond du radar, les étangs trop petits pour que leur forme soit reconnaissable à l’échelle affichée passent au gris bleuté. Ils retrouvent leur couleur habituelle en zoomant.
+Depuis la version 0.10.1, le radar conserve les petits échos OPERA. Des traces faibles et isolées peuvent donc rester visibles. La lecture réutilise le déplacement déjà calculé pour deux observations identiques et les textures de même taille. Sur le fond du radar, les étangs trop petits pour que leur forme soit reconnaissable à l’échelle affichée passent au gris bleuté. Ils retrouvent leur couleur habituelle en zoomant.
 
 RainViewer complète la vue Europe en dehors de la grille OPERA. Dans ce secteur, la valeur à mi-chemin entre deux mosaïques espacées de dix minutes est estimée en mm/h et identifiée au toucher. Si la mosaïque suivante manque, la dernière disponible garde son heure et peut être affichée pendant dix minutes.
 

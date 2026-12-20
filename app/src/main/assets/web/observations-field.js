@@ -31,7 +31,7 @@ const metrics={
  gust:{label:'Rafales',unit:'km/h',short:'',icon:'wind',radius:19,vertical:500,stops:[0,10,25,45,65,90,120,160],colors:['#d5e8e2','#aadbd5','#63c3b4','#8fba78','#eac466','#e18d50','#b94f73','#72468b'],ticks:[0,25,45,65,90,120,160]},
  humidity:{label:'Humidité',unit:'%',short:'',icon:'drop',radius:22,vertical:750,stops:[0,20,40,60,80,100],colors:['#e4bd7c','#dfcb92','#c1d9af','#8bcab9','#57aaba','#4078a3'],ticks:[0,20,40,60,80,100]},
  pressure:{label:'Pression au niveau de la mer',brief:'Pression',unit:'hPa',short:'',icon:'pressure',radius:16,vertical:0,stops:[970,985,1000,1015,1030,1045],colors:['#8264ae','#7083c0','#73baca','#a6cdb0','#e2ce81','#d69060'],ticks:[970,985,1000,1015,1030,1045]},
- snow:{label:'Neige au sol',unit:'cm',short:'',icon:'mountain',radius:10,vertical:150,stops:[0,1,5,10,25,50,100,150,200,250,300],colors:['#f2f5f1','#d7f6fa','#a4e3ef','#69cadd','#379bc9','#286cba','#6556af','#894b91','#a03470','#aa2851','#791935'],ticks:[0,10,25,50,100,200,300]}
+ snow:{label:'Neige au sol',unit:'cm',short:'',icon:'mountain',radius:10,vertical:150,stops:[0,1,5,10,25,50,100,150,200,250,300],colors:['#f2f5f1','#d7f6fa','#a4e3ef','#69cadd','#379bc9','#286cba','#634dc0','#9b388e','#b51a58','#620e33','#000000'],ticks:[0,10,25,50,100,200,300]}
 };
 Object.assign(metrics,{
  minTemp:{...metrics.temp,label:'Température minimale',brief:'T° mini'},
@@ -53,6 +53,12 @@ function rgb(metric,v){
   const f=(v-stops[i-1])/(stops[i]-stops[i-1]);return colors[i].map((c,j)=>Math.round(colors[i-1][j]+(c-colors[i-1][j])*f));
  }
  return colors.at(-1);
+}
+// Retain the relief beneath the usual snow shades, then fade out the
+// underlying map towards the opaque black end of the colour scale.
+function snowAlpha(cm){
+ if(!Number.isFinite(cm)||cm<.5)return 0;
+ return 225+Math.round(30*Math.max(0,Math.min(1,(cm-250)/50)));
 }
 function terrain(bytes){
  if(bytes.byteLength!==grid.width*grid.height*2)throw Error('Relief incomplet');
@@ -491,5 +497,5 @@ function sampleRain(frame,read,dem){
  }
  return values;
 }
-return {grid,metrics,cols,rows,indexAt,rgb,terrain,interpolate,sampleRain,analyze,hasModel,bulletinAge,parisDay,tempUse,nearbyTemperature,temperatureSite,separated,regionalBias};
+return {grid,metrics,cols,rows,indexAt,rgb,snowAlpha,terrain,interpolate,sampleRain,analyze,hasModel,bulletinAge,parisDay,tempUse,nearbyTemperature,temperatureSite,separated,regionalBias};
 });

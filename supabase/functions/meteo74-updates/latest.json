@@ -1,9 +1,9 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 45,
-  "versionName": "0.10.1",
-  "file": "Meteo74-0.10.1.apk",
-  "size": 12509758,
-  "sha256": "3e661aa0e8b871a99ea4c8d1413469d329c414e438d08256ce1089f7c857b263",
-  "notes": "Radar • Filtre des petits échos retiré et calculs allégés pour fluidifier la lecture. Neige au sol • Hauteurs en centimètres sur la carte, relief affiné au zoom, 34 points de modèle supplémentaires et davantage de relevés. Touchez une hauteur pour comparer l’estimation aux relevés proches."
+  "versionCode": 46,
+  "versionName": "0.10.2",
+  "file": "Meteo74-0.10.2.apk",
+  "size": 12510242,
+  "sha256": "30fe3fa246204126995d0ecc5000d0ae4971ae1d343b582f7c954a3386d20dfb",
+  "notes": "Neige au sol • La carte s’ouvre sans pastilles. Touchez un point pour lire la hauteur ou activez « Chiffres » sous la carte. La légende et les couleurs passent du violet au bordeaux puis au noir à partir de 300 cm."
 }

@@ -69,3 +69,15 @@ test('Le relief embarqué reste disponible et un téléchargement tardif ne repe
     layer.refresh();layer.remove();await tick();
     assert.equal(calls.length,count);assert.deepEqual(events,{});
 });
+test('La neige passe du bordeaux au noir opaque dès 300 cm et conserve les hauteurs supérieures',async()=>{
+    assert.deepEqual(F.rgb('snow',250),[98,14,51]);
+    assert.deepEqual(F.rgb('snow',275),[49,7,26]);
+    for(const cm of [0,250,275,300,420]){
+        const {calls}=setup({...site,at:()=>cm},()=>low);
+        await tick();
+        const color=[...calls.at(-1).data.slice(0,4)];
+        if(cm>=300)assert.deepEqual(color,[0,0,0,255]);
+        else if(cm===0)assert.equal(color[3],0);
+        else assert.deepEqual(color,[...F.rgb('snow',cm),cm===250?225:240]);
+    }
+});
