@@ -1,3 +1,32 @@
+# Météo74 0.8.2
+
+20 décembre 2026. APK Android `fr.meteo74.android`, version 26, 9 560 265 octets. SHA-256 `bbbdefaf6bf58bc21799132214cbc4ec5acd6d53c02d5475e08bc1accd431f73`.
+
+## Températures du 20 décembre, heure de Paris
+
+- À 10 h 12, l’ancien service fournissait 61 températures dans le 74. Deux thermomètres participatifs ont signalé 16,2 °C près d’Arenthon et 21,9 °C près de Poisy. Le nouveau contrôle de cohérence les écarte lors du rejeu. Les autres variables de ces capteurs restent disponibles.
+- À 10 h 18, le nouveau service fournissait 83 températures récentes dont 59 dans le 74 et 24 à proximité. Les sources étaient Météo-France via LiveStation (41), CREA Mont-Blanc (16), FFVL (11), MétéoSuisse (9) et Sensor.Community (6). Parmi ces 83, 66 provenaient des réseaux de référence. Les liens externes ne figurent pas dans ces décomptes.
+- Au point de Reignier-Ésery (46,1333 N, 6,2667 E, 484 m), le modèle ponctuel de 10 h 15 donnait 5,5 °C. La correction obtenue à 10 h 18 donnait 3,6 °C avec le relevé de Contamine-sur-Arve de 10 h 12 (3,0 °C à 452 m) et les écarts régionaux. Cette valeur reste une estimation.
+- À 10 h 23, le flux Sensor.Community était temporairement indisponible. Les 77 températures des autres réseaux restaient disponibles et le réseau manquant était signalé.
+
+## Comparaison spatiale
+
+Le script `node release/check-temperatures.cjs instantane.json` accepte une réponse du service en mode live. Il retire successivement chaque thermomètre de référence Météo-France et les sources secondaires dans les 800 m, y compris leurs écarts au modèle. Il compare le modèle à l’altitude et à l’heure de la mesure et le calcul de l’application avec les stations restantes. Les données sont limitées à une fenêtre de 20 minutes.
+
+| Échantillon | Sites | Erreur absolue moyenne du modèle | Après correction | Amélioration | Dégradation | Inchangé |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 10 h 18 | 31 | 1,61 °C | 1,08 °C | 20 | 9 | 2 |
+| 10 h 23 | 26 | 1,48 °C | 1,08 °C | 14 | 8 | 4 |
+
+Ces deux contrôles portent sur la même matinée et partagent une partie de leurs données. Ils ne permettent pas d’estimer la précision sur une saison. Une première comparaison exploratoire à 10 h 15 avec la valeur du modèle au quart d’heure, avant alignement sur la minute de la station, donnait 1,66 et 1,10 °C sur 31 sites.
+
+## Vérifications techniques
+
+- Les 221 tests Node, le contrôle Deno de la fonction d’observations et la compilation de production passent. Android Lint signale zéro erreur et les sept avertissements existants.
+- La signature correspond à la 0.8.1. Les 238 fichiers embarqués sont identiques aux sources. La mise à jour renvoie le même fichier que GitHub. La reprise HTTP à partir de l’octet 9 000 000 renvoie bien les 560 265 derniers octets.
+- Les fichiers extraits de l’APK ont été testés sous Chromium à 320, 393 et 740 px. Les parcours couverts incluent l’accueil, la justification du calcul, les filtres du répertoire, les 60 liens, le marqueur de station, les températures en station de ski, le retour des webcams, la mise à jour vers 0 °C et la coupure réseau. Les scénarios réutilisent des réponses enregistrées et des cas simulés.
+- Aucune installation sur téléphone physique ni requête authentifiée Infoclimat. L’import Infoclimat reste désactivé. Les pages ROMMA sont accessibles via des liens, sans import.
+
 # Météo74 0.8.1
 
 20 décembre 2026. APK Android `fr.meteo74.android`, version 25, 9 544 403 octets. SHA-256 `c1e66b072444be473c2b715fc000c14c65c0a30935ac02ca98849ab8f193eba9`.

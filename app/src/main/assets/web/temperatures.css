@@ -1,0 +1,31 @@
+.weather-scene .temperature{font-variant-numeric:tabular-nums}
+.weather-hero.long-temp .temperature{font-size:clamp(43px,13vw,64px)}
+.weather-hero.long-temp .temperature sup{font-size:.57em}
+#temp-method{
+ margin-top:10px;display:flex;flex-direction:column;align-items:stretch;gap:4px;
+ padding:5px 12px 9px;border-radius:16px;background:var(--surface);color:var(--ink)
+}
+#temp-explain summary{cursor:pointer;line-height:1.35;font-size:14px;font-weight:650;padding:12px 0}
+#temp-explain summary::marker{color:var(--blue)}
+#temp-support p{font-size:12px;line-height:1.5;color:var(--muted);margin:0 0 10px}
+.temp-line{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--line);font-size:14px}
+.temp-line>span:last-child{text-align:right;white-space:nowrap;color:var(--blue)}
+.temp-line small{font-size:12px;line-height:1.3;color:var(--muted);display:block;margin-top:3px}
+#temp-near{width:100%;border-radius:11px}
+#view-map .obs-heading{gap:4px}
+#snow-current .snow-temperature-note{font-size:12px;line-height:1.4;margin:8px 0 0;color:var(--muted);overflow-wrap:anywhere}
+#snow-detail .snow-degrees strong{white-space:nowrap}
+@media(max-width:365px){
+ #view-map .obs-heading h1{font-size:21px}
+ #map-stations{font-size:13px;padding:7px 8px}
+ .weather-hero.long-temp .temperature{font-size:42px}
+ #snow-detail .snow-degrees strong{font-size:21px}
+ .weather-scene .hero-top>[data-field=date]{font-size:12px}
+}
+.weather-scene .hero-range{font-size:13px;font-weight:625;right:11px;bottom:7px;line-height:1.15;padding:5px 9px}
+.compact .compact-measure small{font-size:11.5px}
+.compact .compact-measure{max-width:36%}
+@media(max-width:365px){
+ .weather-scene .hero-range{font-size:12px}
+ .compact .compact-measure small{font-size:11px}
+}

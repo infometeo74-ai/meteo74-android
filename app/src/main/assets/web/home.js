@@ -23,7 +23,7 @@ function sky(current){
 }
 function create({$,C,escape:esc,icon,weather}){
     function renderHourly(entry,d){
-        const hours=d?C.hours(d).slice(0,6):[];
+        const hours=d?C.hours(d,Date.now()/1000+3600).slice(0,6):[];
         $('home-outlook').hidden=!hours.length;
         const el=$('home-hourly');
         el.innerHTML=hours.map(h=>'<span class="home-hour"><span>'+

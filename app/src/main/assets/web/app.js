@@ -1,4 +1,4 @@
-/* Météo74 · Android 0.8.1 · Interface embarquée, données publiques en ligne. */
+/* Météo74 · Android 0.8.2 · Interface embarquée, données publiques en ligne. */
 (()=>{'use strict';
 const C=window.MeteoCore,$=id=>document.getElementById(id);
 const PRESETS=[{name:'Reignier-Ésery',latitude:46.13333,longitude:6.26667,admin2:'Haute-Savoie'},{name:'Annecy',latitude:45.8992,longitude:6.1294,admin2:'Haute-Savoie'},{name:'Annemasse',latitude:46.1944,longitude:6.2377,admin2:'Haute-Savoie'},{name:'Thonon-les-Bains',latitude:46.3705,longitude:6.4798,admin2:'Haute-Savoie'},{name:'Chamonix',latitude:45.9237,longitude:6.8694,admin2:'Haute-Savoie'},{name:'Sallanches',latitude:45.936,longitude:6.632,admin2:'Haute-Savoie'}];
@@ -78,6 +78,49 @@ function pinStation(id){
     toast(stationsById.get(id).name+(remove?' retiré de l’accueil':' ajouté à l’accueil'));
 }
 const homeNodes=new Map();
+const liveStations=MeteoLiveStations.create({storage,fetchJSON,service:MeteoService});
+const sourceNames={reading:'Relevé',local:'Estimation locale',region:'Estimation régionale',model:'Modèle'};
+function explainTemperature(result){
+    const panel=$('temp-explain'),rows=$('temp-support');
+    panel.hidden=!result||!C.finite(result.temperature);
+    if(panel.hidden){rows.replaceChildren();return;}
+    const {sites,regional,raw,kind}=result;
+    const time=s=>C.clock(s.time/1000,'Europe/Paris');
+    const first=sites[0]?.site;
+    const count=sites.length;
+    $('temp-title').textContent=kind==='reading'?'Relevé de '+first.name+' · '+time(first):
+        kind==='local'?'Estimation avec '+count+(count>1?' stations proches':' station proche'):
+        kind==='region'?'Estimation avec '+regional.length+' stations de la région':'Température du modèle';
+    const note=kind==='reading'?'La température affichée est celle du thermomètre voisin.':
+        kind==='local'?'Les relevés proches sont pondérés selon leur ancienneté, leur distance et le relief.':
+        kind==='region'?'Plusieurs stations ont mesuré un écart dans le même sens par rapport à leur prévision.':
+        'Aucune correction locale retenue.';
+    let html='<p>'+note+' Modèle Open-Meteo · '+C.fmt(raw,1)+' °C. Le ressenti et les prévisions restent ceux du modèle.</p>';
+    for(const {site,km} of sites){
+        html+='<div class="temp-line"><span><b>'+escape(site.name)+'</b><small>'+escape(site.source)+' · '+C.fmt(site.alt)+' m · '+C.fmt(km,1)+' km</small></span>'+
+            '<span><b>'+C.fmt(site.values.temp,1)+' °C</b><small>'+time(site)+'</small></span></div>';
+    }
+    if(regional.length)html+='<p>Écart régional évalué sur '+regional.length+' stations · '+regional.map(s=>escape(s.name)).join(', ')+'.</p>';
+    rows.innerHTML=html;
+}
+function updateTemperatures(force=false){
+    const view=state.view;
+    if(view==='now'&&!state.stationIds.length&&!entries().some(e=>MeteoLiveStations.region(e.place)))return;
+    if(view==='detail'&&!MeteoLiveStations.region(activeEntry()?.place))return;
+    const repaint=()=>{
+        if(paused||view!==state.view)return;
+        if(view==='now')homeEntries().forEach(paintHomeEntry);
+        if(view==='snow')winter.repaintTemperatures();
+        if(view==='detail'){
+            const e=activeEntry(),node=$('detail-card').firstElementChild;
+            if(e?.place&&node)paintCard(node,e,cached(e.place));
+        }
+    };
+    // Local terrain is bundled with the APK. Make the last verified observations
+    // usable on a cold start, including when a network request stalls.
+    if(liveStations.peek())liveStations.prepare()?.then(repaint);
+    return liveStations.get(force).catch(()=>null).then(repaint);
+}
 const forecasts=MeteoWeatherStore.create({C,clouds:ForecastClouds,storage,fetchJSON});
 const {cached,ensureWeather,errors}=forecasts;
 let refreshSequence=0;
@@ -108,9 +151,18 @@ function paintCard(node,entry,record) {
     node.dataset.sky=MeteoHome.sky(c);
     const bounds=field('bounds');
     bounds.hidden=di<0||!C.finite(a.temperature_2m_min[di])||!C.finite(a.temperature_2m_max[di]);
-    bounds.textContent=bounds.hidden?'':'↓ '+C.fmt(a.temperature_2m_min[di])+'°  ↑ '+C.fmt(a.temperature_2m_max[di])+'°';
-    field('date').textContent=c?(stale?'Données du ':'')+C.date(c.time,d.timezone,{day:'numeric',month:'short'})+' · '+C.clock(c.time,d.timezone):'';
-    field('temperature').innerHTML=(c?C.fmt(c.temperature_2m):'—')+'<sup>°</sup>';
+    bounds.textContent=bounds.hidden?'':'Prév. ↓ '+C.fmt(a.temperature_2m_min[di])+'°  ↑ '+C.fmt(a.temperature_2m_max[di])+'°';
+    const temp=c?liveStations.temperature({...p,elevation:d.elevation},c):null;
+    const observed=temp?.kind==='reading'?temp.sites[0].site.time/1000:c?.time;
+    field('date').textContent=c?(stale?'Données du ':'')+C.date(observed,d.timezone,{day:'numeric',month:'short'})+' · '+
+        C.clock(observed,d.timezone)+' · '+sourceNames[temp.kind]:'';
+    const label=temp?C.fmt(temp.temperature,1):'—';
+    field('temperature').innerHTML=label+'<sup>°</sup>';
+    node.classList.toggle('long-temp',label.length>=4);
+    if(!hit){
+        explainTemperature(temp);
+        $('temp-method').hidden=!MeteoLiveStations.region(entry.place);
+    }else if(temp)hit.setAttribute('aria-label',hit.getAttribute('aria-label')+', '+label+' °C, '+sourceNames[temp.kind]);
     field('condition').textContent=c?C.condition(c.weather_code,c.is_day!==0,c.cloud_cover,c.precipitation,c).label:!p?'Recherche de la position…':errors.get(C.placeKey(p))||'Chargement…';
     field('feels').textContent=following&&state.geoMessage?state.geoMessage:c?'Ressenti '+C.fmt(c.apparent_temperature)+'° · '+C.fmt(d.elevation)+' m':'';
     field('symbol').innerHTML=c?weather(c.weather_code,c.is_day!==0,c.cloud_cover,c.precipitation,c):'';
@@ -226,10 +278,11 @@ async function loadHome(force=false) {
             if(current)paintHomeEntry(current);
         }
     }
+    const temperatures=updateTemperatures(force);
     const snow= winter.loadHome(state.stationIds.map(id=>stationsById.get(id)),force,s=>{
         if(seq===refreshSequence)paintHomeEntry({key:'ski:'+s.id,station:s});
     });
-    await Promise.all([snow,...Array.from({length:Math.min(list.length,3)},next)]);
+    await Promise.all([temperatures,snow,...Array.from({length:Math.min(list.length,3)},next)]);
     if(seq===refreshSequence){
         const failed=list.filter(e=>errors.has(C.placeKey(e.place)));
         notice(!failed.length?'':!navigator.onLine?'Sans réseau · dernières prévisions enregistrées.':
@@ -240,6 +293,10 @@ async function loadHome(force=false) {
 function renderFocus(p,record){
     state.data=record?.data||null; state.fetchedAt=record?.fetchedAt||0;
     const e={key:state.selectedLocation?'location':C.placeKey(p),place:p};
+    if($('temp-explain').dataset.place!==e.key){
+        $('temp-explain').open=false;
+        $('temp-explain').dataset.place=e.key;
+    }
     const node=$('detail-card').firstElementChild||makeCard(e.key,false);
     if(!node.parentElement)$('detail-card').append(node);
     paintCard(node,e,record);$('forecast-place').textContent=p.name+' ▾';
@@ -265,14 +322,17 @@ async function loadFocus(force=false) {
     selectEntry(current);
     const p=current.place,seq=++refreshSequence;
     renderFocus(p,cached(p));
+    const temperatures=state.view==='detail'?updateTemperatures(force):null;
     const data=await ensureWeather(p,force);
     if(seq!==refreshSequence||!equal(p,state.place))return;
     renderFocus(state.place,data);
+    await temperatures;
+    if(seq!==refreshSequence||!equal(p,state.place))return;
     notice(errors.has(C.placeKey(p))?(data?'Dernières prévisions enregistrées.':'Météo indisponible. Touchez Actualiser pour réessayer.'):'');
 }
 function todayIndex(d){const now=C.date(Date.now()/1000,d.timezone,{year:'numeric',month:'2-digit',day:'2-digit'});return d.daily.time.findIndex(t=>C.date(t,d.timezone,{year:'numeric',month:'2-digit',day:'2-digit'})===now);}
 function renderWeather(){const d=state.data;if(!d)return;const c=d.current,tz=d.timezone,di=todayIndex(d),a=d.daily;
- const hours=C.hours(d);$('hourly').innerHTML=hours.length?hours.map((h,i)=>'<article class="hour-card"><span>'+C.date(h.time,tz,{hour:'2-digit'})+'</span>'+weather(h.code,h.isDay,h.cloud,h.precip,h.details)+'<strong>'+C.fmt(h.temperature)+'°</strong><span class="rain-prob">'+icon('drop')+C.fmt(h.probability)+' %</span></article>').join(''):'<p class="empty-text">Les prévisions enregistrées ne couvrent plus les prochaines heures. Actualisez la météo.</p>';
+ const hours=C.hours(d,Date.now()/1000+3600);$('hourly').innerHTML=hours.length?hours.map((h,i)=>'<article class="hour-card"><span>'+C.date(h.time,tz,{hour:'2-digit'})+'</span>'+weather(h.code,h.isDay,h.cloud,h.precip,h.details)+'<strong>'+C.fmt(h.temperature)+'°</strong><span class="rain-prob">'+icon('drop')+C.fmt(h.probability)+' %</span></article>').join(''):'<p class="empty-text">Les prévisions enregistrées ne couvrent plus les prochaines heures. Actualisez la météo.</p>';
  drawChart(hours,tz);
  const uv=di<0?null:a.uv_index_max[di],uvLabel=!C.finite(uv)?'Non disponible':uv<3?'Faible':uv<6?'Modéré':uv<8?'Élevé':uv<11?'Très élevé':'Extrême';
  const detail=(symbol,title,value,unit,sub)=>'<article class="detail-card"><div class="detail-label">'+icon(symbol)+title+'</div><div class="detail-value">'+value+'<small>'+unit+'</small></div><p>'+sub+'</p></article>';
@@ -344,6 +404,7 @@ function switchView(view,stationId,options={}){
     updateCredits();
     window.scrollTo(0,view==='now'&&before!=='now'?state.homeScroll:0);
     if(view==='snow'){
+        updateTemperatures();
         if(options.restore?.snapshot)winter.restore(options.restore.snapshot);
         else winter.enter(stationId);
     }
@@ -404,11 +465,22 @@ function startFollowing(){
     selectEntry({key:'location',place:state.position});
     renderPlaces();switchView('now');window.scrollTo(0,0);locationWatch.start(true);
 }
-const observations=MeteoObservations.create({$,icon,escape,fetchJSON,storage,service:MeteoService});
+const observations=MeteoObservations.create({liveStations,$,icon,escape,fetchJSON,storage,service:MeteoService});
 const forecastMap=MeteoForecastMap.create({$,C,fetchJSON,storage});
 const webcams=MeteoWebcams.create({$,icon,escape,openDialog,catalog:MeteoWebcamCatalog,normalize:C.normalizeSearch,backToStation:goBack});
-const winter=MeteoSnow.create({$,C,storage,icon,weather,escape,fetchJSON,catalog:SnowStations,service:MeteoService,observations,isPinned:id=>state.stationIds.includes(id),pinStation,goHome:()=>switchView('now'),openWebcams:station=>switchView('webcams',null,{station})});
+const winter=MeteoSnow.create({liveStations,$,C,storage,icon,weather,escape,fetchJSON,catalog:SnowStations,service:MeteoService,observations,isPinned:id=>state.stationIds.includes(id),pinStation,goHome:()=>switchView('now'),openWebcams:station=>switchView('webcams',null,{station})});
 const radar=MeteoRadar.create({$,C,storage,icon,escape,fetchJSON,place:()=>activeEntry()?.place||null});
+const stationsPanel=MeteoStationsPanel.create({$,C,escape,icon,liveStations,openDialog,locate(station){
+    if(state.view!=='map')switchView('map');
+    if(!observations.focusStation(station))toast('Ce relevé n’est plus disponible sur la carte.');
+}});
+$('map-stations').onclick=()=>stationsPanel.open();
+$('temp-near').onclick=()=>stationsPanel.open(activeEntry()?.place);
+$('stations-dialog').addEventListener('close',()=>{
+    if(paused)return;
+    if(state.view==='detail')updateTemperatures();
+    if(state.view==='map')observations.refresh(false);
+});
 let paused=true,timer,manual;
 function finishManualRefresh(){
     manual=null;$('refresh').classList.remove('busy');$('refresh').removeAttribute('aria-busy');
@@ -419,7 +491,7 @@ function refresh(force=false){
     switch(state.view){
         case 'radar':return force?radar.refresh():radar.resume();
         case 'map':return observations.refresh(force);
-        case 'snow':return winter.refresh(force);
+        case 'snow':return Promise.all([updateTemperatures(force),winter.refresh(force)]);
         case 'webcams':return webcams.refresh(force);
         case 'now':return loadHome(force);
         case 'forecast':return Promise.all([forecastMap.enter(force),loadFocus(force)]);
@@ -438,24 +510,26 @@ $('refresh').onclick=async()=>{
 // Only the visible screen needs work. Maps and radars have their own clocks.
 function tick(){
     if(paused||document.hidden||manual)return;
+    stationsPanel.refresh();
     if(state.view==='now')loadHome();
-    else if(state.view==='snow')winter.refresh(false);
+    else if(state.view==='snow')refresh();
     else if(state.view==='webcams')webcams.refresh(false);
     else if(['detail','forecast'].includes(state.view)){
         const place=activeEntry()?.place;
         if(place&&(!forecasts.fresh(cached(place))||errors.has(C.placeKey(place))))loadFocus();
+        else if(state.view==='detail')updateTemperatures();
     }
 }
 function pause(){
     if(paused)return;
     paused=true;clearInterval(timer);++refreshSequence;finishManualRefresh();
-    forecasts.suspend();locationWatch.pause();radar.suspend();observations.suspend();
+    liveStations.suspend();forecasts.suspend();locationWatch.pause();radar.suspend();observations.suspend();
     winter.suspend();webcams.suspend();forecastMap.leave();
 }
 function resume(){
     if(document.hidden||!paused)return;
     paused=false;timer=setInterval(tick,60000);
-    locationWatch.resume();if(state.following&&!state.geoDenied)locationWatch.start();
+    stationsPanel.refresh();locationWatch.resume();if(state.following&&!state.geoDenied)locationWatch.start();
     refresh();
 }
 window.meteoApp={back(){

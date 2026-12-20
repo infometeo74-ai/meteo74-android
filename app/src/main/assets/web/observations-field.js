@@ -21,7 +21,7 @@ function indexAt(lon,lat){
  return x>=0&&x<grid.width&&y>=0&&y<grid.height?y*grid.width+x:-1;
 }
 const metrics={
- temp:{label:'Température',unit:'°C',short:'°',icon:'thermometer',radius:27,vertical:550,stops:[-20,-10,-5,0,5,10,15,20,25,30,38],colors:['#604995','#6276c8','#599fda','#8dd9eb','#7ed5bc','#75c77c','#c3d872','#f0cb66','#f39a51','#e46a4c','#a83956'],ticks:[-20,-10,0,10,20,30,38]},
+ temp:{label:'Température',unit:'°C',short:'°',icon:'thermometer',radius:12,vertical:250,stops:[-20,-10,-5,0,5,10,15,20,25,30,38],colors:['#604995','#6276c8','#599fda','#8dd9eb','#7ed5bc','#75c77c','#c3d872','#f0cb66','#f39a51','#e46a4c','#a83956'],ticks:[-20,-10,0,10,20,30,38]},
  rain:{label:'Précipitations sur 1 h',brief:'Précipitations',unit:'mm',short:'',icon:'drop',radius:18,vertical:0,stops:[0,.2,1,2,5,10,20,40],colors:['#e6eeef','#b7e5e6','#78d0d8','#3eadd0','#3a80c6','#5e5cbd','#9146a6','#c33578'],ticks:[0,1,2,5,10,20,40]},
  wind:{label:'Vent moyen',unit:'km/h',short:'',icon:'wind',radius:19,vertical:500,stops:[0,5,15,30,45,60,85,120],colors:['#d5e8e2','#acdcd3','#61c5ba','#66ad79','#debe66','#e29148','#c45261','#844c94'],ticks:[0,15,30,45,60,85,120]},
  gust:{label:'Rafales',unit:'km/h',short:'',icon:'wind',radius:19,vertical:500,stops:[0,10,25,45,65,90,120,160],colors:['#d5e8e2','#aadbd5','#63c3b4','#8fba78','#eac466','#e18d50','#b94f73','#72468b'],ticks:[0,25,45,65,90,120,160]},
@@ -151,8 +151,141 @@ function modelSurface(metric,frame,dem){
  }
  return {values,at};
 }
-function analyze(metric,dem,stations,frame,accumulation){
+// Previous app versions cached records without a temperature quality flag.
+function tempUse(site){
+ if(site.tempUse)return site.tempUse;
+ if(/^(mf|metar|smn|crea)-/.test(site.id))return 'reference';
+ if(/^(ff|ic|wl)-/.test(site.id))return 'local';
+ return 'indicative';
+}
+function temperatureSite(site,now){
+ if(!site)return null;
+ const {lon,lat,alt,time}=site,temp=site.values?.temp;
+ if(![lon,lat,alt,time,temp].every(Number.isFinite)||Math.abs(temp)>55||alt<100||alt>4900)return null;
+ const use=tempUse(site),local=use==='local';
+ if(!local&&use!=='reference')return null;
+ const age=(now-time)/60000,limit=local?30:60;
+ if(!Number.isFinite(age)||age< -1||age>=limit)return null;
+ const freshness=Math.min(1,(limit-age)/(limit*2/3));
+ const x=Math.floor((lon-grid.west)*grid.width/(grid.east-grid.west));
+ const y=Math.floor((merc(lat)-northY)*grid.height/(southY-northY));
+ if(!Number.isFinite(y))return null;
+ return {site,x,y,z:alt,temp,radius:local?4:metrics.temp.radius,vertical:local?100:metrics.temp.vertical,
+  reliability:freshness*(local ? .35 : 1)};
+}
+// Reject transfers across a ridge or a deep valley, including when both
+// endpoints are at exactly the same elevation. The DEM also covers the border.
+function separated(dem,s,x,y,h){
+ const dx=s.x-x,dy=s.y-y,n=Math.max(Math.abs(dx),Math.abs(dy));
+ const high=Math.max(h,s.z)+170,low=Math.min(h,s.z)-170;
+ for(let i=1;i<n;i++){
+  const col=Math.round(x+dx*i/n),row=Math.round(y+dy*i/n);
+  if(col<0||col>=grid.width||row<0||row>=grid.height)break;
+  const z=dem[row*grid.width+col]&32767;
+  if(z>high||z<low)return true;
+ }
+ return false;
+}
+// A common model error is different from the anomaly of one station. Estimate
+// it only from several reference sites whose model conditions are comparable.
+// Cap each residual and shrink the result when their combined support is weak.
+function regionalBias(sites,lat,lon,height,modeled,contributors){
+ let sum=0,total=0,warm=0,cold=0;
+ for(const {s,reference,residual} of sites){
+  const dz=Math.abs(height-s.z)/500,dt=Math.abs(modeled-reference)/3;
+  if(dz>=1||dt>=1)continue;
+  const d2=(((lat-s.site.lat)*111.2)**2+((lon-s.site.lon)*77.25)**2)/1600;
+  if(d2>=1)continue;
+  const w=s.reliability*(1-d2)*(1-dz*dz)*(1-dt*dt);
+  if(contributors)contributors.push(s.site);
+  sum+=w*Math.max(-3,Math.min(3,residual));total+=w;
+  if(residual>0)warm++;else if(residual<0)cold++;
+ }
+ return (sum>0?warm:cold)>=3?sum/Math.max(3,total):0;
+}
+function temperatureField(dem,stations,model,now){
+ const values=model?model.values.slice():new Float32Array(dem.length).fill(NaN);
+ const confidence=model?null:new Uint8Array(dem.length);
+ const sums=new Float64Array(dem.length),weights=new Float64Array(dem.length);
+ const support=new Float32Array(dem.length),anchors=new Map();
+ const used=[],regional=[];
+ for(const site of stations){
+  const s=temperatureSite(site,now);
+  if(!s)continue;
+  // Compare against the model at the instrument height, not the elevation
+  // of the nearest grid pixel. Never extrapolate the model past its boundary.
+  const reference=model?model.at(site.lon,site.lat,s.z):0;
+  if(!Number.isFinite(reference))continue;
+  const residual=s.temp-reference;
+  const trusted=tempUse(site)==='reference';
+  if(!trusted&&(!model||Math.abs(residual)>4))continue;
+  // The raster pixels are about 480 m wide. Only visit a site's surroundings.
+  const pad=Math.ceil(s.radius/.45)+1;
+  let contributes=false;
+  for(let y=Math.max(0,s.y-pad);y<=Math.min(grid.height-1,s.y+pad);y++){
+   const dy2=((rows[y]-site.lat)*111.2)**2;
+   if(dy2>=s.radius**2)continue;
+   for(let x=Math.max(0,s.x-pad);x<=Math.min(grid.width-1,s.x+pad);x++){
+    const k=y*grid.width+x;
+    if(!(dem[k]&32768)||model&&!Number.isFinite(values[k]))continue;
+    const h=dem[k]&32767,dz=Math.abs(h-s.z);
+    if(dz>=s.vertical)continue;
+    const d2=dy2+((cols[x]-site.lon)*77.25)**2;
+    const norm=d2/(s.radius**2)+(dz/s.vertical)**2;
+    if(norm>=1||separated(dem,s,x,y,h))continue;
+    // Scale each residual separately, so a nearby reference cannot give an
+    // unshielded sensor or an old observation its full weight.
+    const influence=s.reliability*(1-norm)**2;
+    if(influence<.01)continue;
+    const weight=influence**2/(.5+d2+(dz/60)**2);
+    sums[k]+=residual*weight*(model?influence:1);
+    weights[k]+=weight;
+    support[k]=Math.max(support[k],influence);
+    // At a fresh reference site's own pixel and height retain its measurement.
+    // A summit that is above the smoothed terrain keeps its own marker instead.
+    if(trusted&&s.reliability===1&&s.x===x&&s.y===y&&dz<=40){
+     const previous=anchors.get(k);
+     if(!previous||previous.time<site.time)anchors.set(k,site);
+    }
+    contributes=true;
+   }
+  }
+  if(contributes){
+   used.push(site);
+   if(model&&trusted)regional.push({s,reference,residual});
+  }
+ }
+ for(let k=0;k<values.length;k++){
+  if(!(dem[k]&32768))continue;
+  if(confidence)confidence[k]=Math.round(206*support[k]);
+  const anchor=anchors.get(k);
+  if(anchor){values[k]=anchor.values.temp;continue;}
+  if(regional.length>=3&&Number.isFinite(values[k])){
+   const y=Math.floor(k/grid.width),x=k%grid.width;
+   values[k]+=(1-support[k])*regionalBias(regional,rows[y],cols[x],dem[k]&32767,values[k]);
+  }
+  if(weights[k]>0)values[k]=(model?values[k]:0)+sums[k]/weights[k];
+ }
+ return {values,confidence,used:used.length,stations:used,resorts:0,model:!!model,radar:false};
+}
+function nearbyTemperature(lon,lat,dem,stations,now=Date.now()){
+ const k=indexAt(lon,lat);
+ if(k<0)return null;
+ const h=dem[k]&32767,x=k%grid.width,y=Math.floor(k/grid.width);
+ let best=null;
+ for(const site of stations){
+  const s=temperatureSite(site,now);
+  if(!s)continue;
+  const distance=Math.hypot((site.lat-lat)*111.2,(site.lon-lon)*77.25);
+  if(distance>=s.radius||best&&distance>=best.distance)continue;
+  if((distance/s.radius)**2+((h-s.z)/s.vertical)**2>=1||separated(dem,s,x,y,h))continue;
+  best={site,distance};
+ }
+ return best;
+}
+function analyze(metric,dem,stations,frame,accumulation,now=Date.now()){
  const model=modelSurface(metric,frame,dem),radar=metric==='rain'?accumulation:null;
+ if(metric==='temp')return temperatureField(dem,stations,model,now);
  if(!model&&!radar){
   const field=interpolate(metric,stations,dem);
   return {...field,used:stations.length,resorts:stations.filter(s=>s.bulletinDay).length,model:false,radar:false};
@@ -200,5 +333,5 @@ function sampleRain(frame,read,dem){
  }
  return values;
 }
-return {grid,metrics,cols,rows,indexAt,rgb,terrain,interpolate,sampleRain,analyze,hasModel,bulletinAge,parisDay};
+return {grid,metrics,cols,rows,indexAt,rgb,terrain,interpolate,sampleRain,analyze,hasModel,bulletinAge,parisDay,tempUse,nearbyTemperature,temperatureSite,separated,regionalBias};
 });

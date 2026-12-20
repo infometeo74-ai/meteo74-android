@@ -1,7 +1,12 @@
 import territory from "./territory.json" with { type: "json" };
 import skiPoints from "./ski-points.json" with { type: "json" };
-import { ffvl, sensors, aviation, meteoFrance, validDay, frenchLiveSites, frenchLive, uniqueAirfield, hourlyGauge, resortDepths } from "./normalize.mjs";
+import { ffvl, sensors, aviation, meteoFrance, validDay, hourlyGauge, resortDepths } from "./normalize.mjs";
 
+import { frenchRegionalSites, frenchRegionalLive } from "./france-extra.mjs";
+import { swissStations } from "./swiss.mjs";
+import { sharedInfoclimat } from "./infoclimat.mjs";
+import { stationForecasts, attachModel } from "./station-model.mjs";
+import { currentStations, mergeSites } from "./live-quality.mjs";
 import { sharedCache } from "./shared-cache.ts";
 import { loadModel, modelCycle, modelAttempt, completeModel, modelFrame } from "./model.mjs";
 import { createNetworks } from "./networks.mjs";
@@ -13,7 +18,7 @@ const davisIds=Deno.env.get("WEATHERLINK_STATION_IDS");
 const davisHistory=new Map();
 
 const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, apikey, content-type","Access-Control-Allow-Methods":"GET, OPTIONS"};
-const author={"Accept":"application/json","User-Agent":"Meteo74/0.6 (Haute-Savoie observations)"};
+const author={"Accept":"application/json","User-Agent":"Meteo74/0.8.2 (Haute-Savoie observations)"};
 const resource="https://www.data.gouv.fr/api/1/datasets/r/";
 const cache=new Map<string,{at:number,value:any}>();
 const pending=new Map<string,Promise<any>>();
@@ -41,43 +46,83 @@ const feeds=[
     ["Sensor.Community",async()=>sensors(await json("https://data.sensor.community/airrohr/v1/filter/box=45.66,5.76,46.46,7.06"),territory,Date.now())],
     ["METAR",async()=>aviation(await json("https://aviationweather.gov/api/data/metar?format=json&bbox=45.65,5.78,46.44,7.06&hours=2"),territory,Date.now())]
 ] as const;
-async function publicFrenchStations(){
-    const now=Date.now(),cycle=Math.floor(now/1200000)*1200000+1;
-    const result=await sharedCache("stations",cycle,async()=>{
-        const base="https://meteo.kstl.fr/api/weather/";
-        const sites=await memo("mf-live-sites",86400000,async()=>frenchLiveSites(await json(base+"stations"),territory));
-        if(!sites.length)throw Error("Stations Météo-France absentes");
-        const stations:any[]=[];let failures=0,cursor=0;
-        const deadline=Date.now()+26000;
-        // The publisher exposes one latest observation per station. Share the regional
-        // snapshot across devices and limit simultaneous requests to the source.
+const staticKey=Deno.env.get("INFOCLIMAT_API_TOKEN");
+const staticSites=Deno.env.get("INFOCLIMAT_SITES");
+async function fetchFrench(previous:any){
+    const base="https://meteo.kstl.fr/api/weather/";
+    const sites=await memo("mf-live-sites",86400000,async()=>frenchRegionalSites(await json(base+"stations"),territory));
+    if(!sites.length)throw Error("Stations Météo-France absentes");
+    const forecast=stationForecasts(sites,previous?.forecast,Date.now()).catch(()=>null);
+    const stations:any[]=[],gauges:any[]=[],retry:Record<string,number>={};
+    const deadline=Date.now()+26000;
+    let failures=0;
+    async function batch(list:any[],run:(item:any)=>Promise<void>){
+        let index=0;
         async function worker(){
-            while(cursor<sites.length&&Date.now()<deadline){
-                const site=sites[cursor++];
-                try{
-                    const r=await fetch(base+"latest-observation/"+site.Id_station,{headers:author,signal:AbortSignal.timeout(4000)});
-                    if(r.status===404||r.status===204){await r.body?.cancel();continue;}
-                    if(!r.ok){await r.body?.cancel();failures++;continue;}
-                    const report=await r.json(),station=frenchLive(site,report,territory,Date.now());
-                    if(!station)continue;
-                    stations.push(station);
-                    if(report.rain?.unit==="mm"&&Number.isFinite(report.rain.amount6Min)){
-                        try{
-                            const series=await fetch("https://meteo.kstl.fr/api/station/"+site.Id_station+"/obs-120h?keys=rr_per",{headers:author,signal:AbortSignal.timeout(4000)});
-                            if(series.ok){
-                                const mm=hourlyGauge(site.Id_station,report,await series.json());
-                                if(mm!==null)station.values.rain=mm;
-                            }else await series.body?.cancel();
-                        }catch{/* A single interval cannot stand in for a complete hourly total. */}
-                    }
-                }catch{failures++;}
-            }
+            while(index<list.length&&Date.now()<deadline)await run(list[index++]);
         }
         await Promise.all(Array.from({length:5},worker));
-        if(!stations.length&&failures)throw Error("Relais indisponible");
-        return {schema:2,retrievedAt:Date.now(),stations,partial:failures>0||cursor<sites.length};
-    },v=>v?.schema===2&&Number.isFinite(v?.retrievedAt)&&v.retrievedAt>Date.now()-80*60000);
-    return {...result,stations:result.stations.filter((s:any)=>s.time>=Date.now()-90*60000)};
+        if(index<list.length)failures+=list.length-index;
+    }
+    // Complete temperatures first, then use the remaining time for rain series.
+    await batch(sites,async site=>{
+        const id=site.Id_station;
+        if(previous?.retry?.[id]>Date.now()){retry[id]=previous.retry[id];return;}
+        try{
+            const r=await fetch(base+"latest-observation/"+id,{headers:author,signal:AbortSignal.timeout(3900)});
+            if(!r.ok||r.status===204){
+                await r.body?.cancel();
+                if(r.status===404||r.status===204){retry[id]=Date.now()+60*60000;return;}
+                if(r.status===429||r.status>=500)retry[id]=Date.now()+24*60000;
+                failures++;return;
+            }
+            const report=await r.json(),station=frenchRegionalLive(site,report,territory,Date.now());
+            if(!station)return;
+            stations.push(station);
+            if(!site.outside&&report.rain?.unit==="mm"&&Number.isFinite(report.rain.amount6Min))
+                gauges.push({id,report,station});
+        }catch{failures++;}
+    });
+    await batch(gauges,async({id,report,station})=>{
+        try{
+            const r=await fetch("https://meteo.kstl.fr/api/station/"+id+"/obs-120h?keys=rr_per",{headers:author,signal:AbortSignal.timeout(3900)});
+            if(!r.ok){await r.body?.cancel();return;}
+            const mm=hourlyGauge(id,report,await r.json());
+            if(mm!==null)station.values.rain=mm;
+        }catch{/* An incomplete hour has no hourly total. */}
+    });
+    if(!stations.length)throw Error("Aucun relevé récent");
+    return {stations,retry,forecast:await forecast,partial:failures>0};
+}
+async function regionalStations(){
+    const now=Date.now(),period=12*60000;
+    // A single lease across phones, even when several application screens refresh.
+    const cycle=Math.floor(now/period)*period+83;
+    return sharedCache("stations",cycle,async previous=>{
+        const prior=previous?.schema>=3?previous:null;
+        const eligible=!!(staticKey&&staticSites);
+        const [fr,ch,ic]=await Promise.allSettled([
+            fetchFrench(prior),
+            swissStations(territory,memo),
+            eligible&&(!prior?.staticAt||now-prior.staticAt>=15*60000)?
+                sharedInfoclimat({token:staticKey,sites:staticSites,nonCommercial:Deno.env.get("INFOCLIMAT_NON_COMMERCIAL")==="true",area:territory,signal:AbortSignal.timeout(11500)}):null
+        ]);
+        const missing=[];
+        if(fr.status==="rejected"||fr.value.partial)missing.push("Météo-France · LiveStation");
+        if(ch.status==="rejected")missing.push("MétéoSuisse");
+        if(ic.status==="rejected"||ic.value?.partial)missing.push("Infoclimat");
+        const old=(prior?.stations||previous?.stations||[]).filter((s:any)=>!s.id.startsWith("ic-")||eligible);
+        const rows=[
+            ...(fr.status==="fulfilled"?fr.value.stations:[]),
+            ...(ch.status==="fulfilled"?ch.value:[]),
+            ...(ic.status==="fulfilled"&&ic.value?ic.value.stations:[])
+        ];
+        const forecast=fr.status==="fulfilled"?fr.value.forecast:prior?.forecast;
+        const stations=mergeSites(old,rows,Date.now()).map(s=>attachModel(s,forecast));
+        if(!stations.length)throw Error("Aucun réseau disponible");
+        return {schema:4,retrievedAt:Date.now(),stations,missing,forecast,
+            retry:fr.status==="fulfilled"?fr.value.retry:{},staticAt:eligible&&(ic.status==="rejected"||ic.value)?now:prior?.staticAt};
+    },v=>v?.schema===4&&Number.isFinite(v?.retrievedAt)&&v.retrievedAt>Date.now()-80*60000);
 }
 async function live(){
     const [results,davis,french]=await Promise.all([
@@ -85,7 +130,7 @@ async function live(){
         davisKey&&davisSecret?memo("davis-observations",900000,()=>sharedWeatherLink({
             key:davisKey,secret:davisSecret,ids:davisIds,area:territory,history:davisHistory,signal:AbortSignal.timeout(27500)
         })).catch(()=>({stations:[],partial:true})):null,
-        memo("mf-live",150000,publicFrenchStations).catch(()=>({stations:[],partial:true}))
+        memo("regional-live",150000,regionalStations).catch(()=>({stations:[],missing:["Météo-France · LiveStation","MétéoSuisse"]}))
     ]);
     const stations:any[]=[], missing:string[]=[];
     for(const [i,r] of results.entries()){
@@ -98,9 +143,10 @@ async function live(){
         stations.push(...davis.stations);
         if(davis.partial)missing.push("WeatherLink");
     }
-    stations.push(...french.stations);if(french.partial)missing.push("Météo-France · LiveStation");
+    stations.push(...french.stations);missing.push(...french.missing);
     if(results.every(r=>r.status==="rejected")&&!stations.length)throw Error("Aucun réseau disponible");
-    return {mode:"live",retrievedAt:Date.now(),stations:uniqueAirfield(stations),missing};
+    const now=Date.now();
+    return {mode:"live",retrievedAt:now,stations:currentStations(stations,now),missing};
 }
 async function latestResource(){
     const url="https://www.data.gouv.fr/api/2/datasets/6569b4473bedf2e7abad3b72/resources/?q=HOR_departement_74_periode&page_size=25";
@@ -125,7 +171,7 @@ async function hourly(){
 }
 async function regionalModel(now:number){
     const cycle=modelCycle(now);
-    return sharedCache("model",modelAttempt(now),previous=>loadModel(cycle,async url=>{
+    return sharedCache("model",modelAttempt(now),previous=>loadModel(cycle,async (url:string)=>{
         const res=await fetch(url,{headers:author,signal:AbortSignal.timeout(20000)});
         if(!res.ok){await res.body?.cancel();throw Error("Open-Meteo HTTP "+res.status);}return res.json();
     },previous),m=>m?.schema===3&&m.end>=cycle&&m.sites?.length>0,m=>completeModel(m,cycle));
@@ -181,6 +227,6 @@ Deno.serve(async req=>{
             return reply(body,200,900);
         }
         const body=await memo("mode-"+mode,mode==="live"?120000:1800000,mode==="live"?live:hourly);
-        return reply(body,200,mode==="live"?90:900);
+        return reply(body,200,mode==="live"?0:900);
     }catch(e){console.warn("Observations",mode,e instanceof Error?e.message:"Source indisponible");return reply({error:"Observations momentanément indisponibles"},503);}
 });

@@ -5,6 +5,7 @@ const bounds=[[grid.south,grid.west],[grid.north,grid.east]];
 const domain=[[45.679,5.802],[46.411,7.048]];
 const formatter=new Intl.NumberFormat('fr-FR',{maximumFractionDigits:1});
 const when=new Intl.DateTimeFormat('fr-FR',{timeZone:'Europe/Paris',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+const clock=new Intl.DateTimeFormat('fr-FR',{timeZone:'Europe/Paris',hour:'2-digit',minute:'2-digit'});
 const stamp=t=>when.format(t).replace(' à ',' · ');
 const minute=60000,hour=60*minute;
 const recent=(time,age)=>Number.isFinite(time)&&time>Date.now()-age&&time<=Date.now()+minute;
@@ -60,9 +61,10 @@ function rainWorker(bytes,dem,signal){
   worker.postMessage({bytes,terrain:dem.buffer},[bytes]);
  });
 }
-function create({$,icon,escape,fetchJSON,storage,service}){
+function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
  let active=false,map,terrain,shape,demPromise,geometryError=false,layer,refreshNames,field=null,fieldKey='',popup;
  let metric='temp',resortStations=null,onStation=null,markers=null,lastQuery='',lastPanel=null;
+ let selectedSite=null,thermometer=null;
  const bank={};
  const pending={},failed={};
  let lastModelAttempt=0,modelHour=null,interval;
@@ -70,7 +72,7 @@ function create({$,icon,escape,fetchJSON,storage,service}){
  const inSnow=()=>metric==='snow';
  let frame=storage.get('obs-v3-model',null);
  let rain=null,rainChecked=0;
- let snapshot=storage.get('obs-v1-live',null);
+ let snapshot=liveStations?liveStations.peek():storage.get('obs-v1-live',null);
  if(!Array.isArray(snapshot?.stations))snapshot=null;
  if(!Array.isArray(snowSnapshot?.stations))snowSnapshot=null;
  const inRain=()=>metric==='rain';
@@ -96,9 +98,25 @@ function create({$,icon,escape,fetchJSON,storage,service}){
   });
  }
  function pointLabel({lng,lat}){
+   if(metric==='temp'){
+    let atSite=null,closest=.08;
+    for(const s of snapshot?.stations||[]){
+     if(!readable(s))continue;
+     const distance=Math.hypot((s.lat-lat)*111.2,(s.lon-lng)*77.25);
+     if(distance<closest){atSite=s;closest=distance;}
+    }
+    if(atSite)return stationLabel(atSite);
+   }
    const k=Field.indexAt(lng,lat);
    if(!field||k<0||!(terrain?.[k]&32768))return;
    const v=field.values[k],m=metrics[metric];
+   if(metric==='temp'){
+    const point=Field.nearbyTemperature(lng,lat,terrain,field.stations,Date.now());
+    const estimated=Number.isFinite(v)?'Estimation à '+formatter.format(terrain[k]&32767)+' m<br><b>'+formatter.format(v)+' °C</b>':'Estimation indisponible ici';
+    if(!point)return estimated;
+    const {site,distance}=point;
+    return estimated+'<br><small>Relevé à '+formatter.format(distance)+' km<br>'+stationLabel(site)+'</small>';
+   }
    const label=Number.isFinite(v)?m.label+'<br><b>'+formatter.format(metric==='snow'?Math.round(v):v)+' '+m.unit+'</b>'+(metric==='snow'?'<br>Terrain ≈ '+formatter.format(terrain[k]&32767)+' m':''):'Donnée indisponible ici';
    let nearby='';
    if(metric==='snow'&&Number.isFinite(v)){
@@ -109,6 +127,42 @@ function create({$,icon,escape,fetchJSON,storage,service}){
     if(site)nearby='<br><small>Relevé proche · '+escape(site.name)+'<br>'+formatter.format(site.values.snow)+' cm à '+formatter.format(site.alt)+' m · '+dayLabel(site.bulletinDay)+'</small>';
    }
    return label+nearby;
+ }
+ function stationLabel(site){
+  const alt=Number.isFinite(site.alt)?' · '+formatter.format(site.alt)+' m':'';
+  const use=Field.tempUse(site);
+  const note=use==='local'?' · capteur local':use==='reference'?'':' · indicatif';
+  return '<strong>'+escape(site.name||site.id)+'</strong>'+alt+'<br><b>'+formatter.format(site.values.temp)+' °C</b> · '+stamp(site.time)+'<br>'+escape(site.source||'Station météo')+note;
+ }
+ function clearStation(){
+  if(thermometer)map.removeLayer(thermometer);
+  thermometer=null;selectedSite=null;
+ }
+ function readable(site){
+  return Number.isFinite(site?.lat)&&Math.abs(site.lat)<=90&&Number.isFinite(site.lon)&&Math.abs(site.lon)<=180&&Number.isFinite(site.values?.temp)&&
+   Math.abs(site.values.temp)<=55&&Field.tempUse(site)!=='excluded'&&recent(site.time,90*minute);
+ }
+ function updateStation(){
+  if(!thermometer)return;
+  const next=snapshot?.stations?.find(s=>s.id===selectedSite.id);
+  if(next&&next.time>=selectedSite.time)selectedSite=next;
+  const label=readable(selectedSite)?stationLabel(selectedSite):escape(selectedSite.name||selectedSite.id)+'<br>Relevé récent indisponible';
+  if(thermometer.getPopup()?.getContent()!==label)thermometer.setPopupContent(label);
+ }
+ function focusStation(site){
+  if(!active||!map||resortStations||!readable(site))return false;
+  clearStation();map.closePopup();
+  if(metric!=='temp'){
+   cancel('rain');metric='temp';storage.set('obs-metric',metric);filterBar();
+  }
+  refresh();
+  $('obs-filters').scrollLeft=0;
+  const pos=[site.lat,site.lon];
+  map.setView(pos,11,{animate:false});
+  selectedSite=site;
+  thermometer=L.circleMarker(pos,{pane:'markerPane',radius:8,color:'#fff',weight:3,fillColor:'#14547e',fillOpacity:1,bubblingMouseEvents:false})
+    .addTo(map).bindPopup(stationLabel(site),{maxWidth:215,offset:[0,-4]}).openPopup();
+  return true;
  }
  async function geometry(){
   if(terrain&&shape)return;
@@ -148,10 +202,12 @@ function create({$,icon,escape,fetchJSON,storage,service}){
   if(!active||!map)return;
   const records=visibleRecords();
   const model=currentModel(),acc=inRain()?currentRain():null;
-  const signature=[metric,inSnow()?0:snapshot?.retrievedAt,inSnow()?snowSnapshot?.retrievedAt:0,records.map(s=>s.id).join('.'),model?.time,acc?.time,!!terrain].join('/');
+  const now=Date.now();
+  const signature=[metric,inSnow()?0:snapshot?.retrievedAt,inSnow()?snowSnapshot?.retrievedAt:0,records.map(s=>s.id).join('.'),model?.time,acc?.time,!!terrain,metric==='temp'?Math.floor(now/minute):0].join('/');
+  updateStation();
   if(terrain&&signature!==fieldKey){
    if(layer){map.removeLayer(layer);layer=null;}
-   fieldKey=signature;field=model||acc||records.length?Field.analyze(metric,terrain,records,model,acc):null;
+   fieldKey=signature;field=model||acc||records.length?Field.analyze(metric,terrain,records,model,acc,now):null;
    if(field&&field.values.some(Number.isFinite))layer=L.imageOverlay(colored(metric,field.values,field.confidence),bounds,{pane:'obsField',opacity:.88,interactive:false,alt:'Carte en couleurs · '+metrics[metric].label}).addTo(map);
    if(popup?.isOpen())popup.setContent(pointLabel(popup.getLatLng())||'Donnée indisponible ici');
   }
@@ -160,12 +216,17 @@ function create({$,icon,escape,fetchJSON,storage,service}){
   let caption,method;
   {
    const busy=pending.field||(inSnow()?pending.snow:pending.live)||(inRain()&&pending.rain);
-   const valid=acc?.time??model?.time??Math.max(0,...records.map(s=>s.time||0));
+   const valid=acc?.time??model?.time??Math.max(0,...(field?.stations||records).map(s=>s.time||0));
    const days=[...new Set(records.map(s=>s.bulletinDay).filter(Boolean))].sort();
    const date=valid?stamp(valid):days.length?dayLabel(days.at(-1)):'';
    caption=date?metrics[metric].label+' · '+date:busy?'Chargement de la carte…':'Données indisponibles';
    const origin=field?.radar?'Radar et pluviomètres MétéoSuisse':field?.model?(metric==='snow'?(model.snowSource||'Modèle de neige')+' via Open-Meteo':'Modèle Météo-France via Open-Meteo'):n?'Estimation entre les stations':'';
    method=origin+(n&&origin?(field.model||field.radar?' · corrigé localement avec ':' · ')+stationText:'')+'.';
+   if(metric==='temp'&&field?.stations?.length){
+    const last=Math.max(...field.stations.map(s=>s.time));
+    caption='Température · dernier relevé à '+clock.format(last);
+    method=field.model?'Estimation à partir du modèle Météo-France de '+clock.format(model.time)+' via Open-Meteo et de '+stationText+'.':'Estimation à partir de '+stationText+'.';
+   }
    if(metric==='snow'&&n){
     const reports=field.resorts||0;
     method=origin+' · '+n+' relevé'+(n>1?'s':'')+' par altitude'+(reports?', dont '+reports+' des domaines skiables':'')+'.';
@@ -223,16 +284,24 @@ function create({$,icon,escape,fetchJSON,storage,service}){
   });
  }
  function loadStations(force){
-  const snow=inSnow(),key=snow?'snow':'live',old=snow?snowSnapshot:snapshot;
+  const snow=inSnow(),key=snow?'snow':'live';
+  if(!snow&&liveStations){
+   const saved=liveStations.peek();
+   if(saved!==snapshot&&Array.isArray(saved?.stations)&&(!snapshot||saved.retrievedAt>=snapshot.retrievedAt)){
+    snapshot=saved;fieldKey='';failed.live=false;
+   }
+  }
+  const old=snow?snowSnapshot:snapshot;
   const age=snow?10*minute:3*minute;
   if(!force&&recent(old?.retrievedAt,age)&&(!snow||Field.parisDay(old.retrievedAt)===Field.parisDay(Date.now())))return;
   return load(key,async signal=>{
-   const next=await fetchJSON(service.base+'meteo74-observations?mode='+key,signal,40000,service.headers);
+   const shared=!snow&&liveStations;
+   const next=shared?await liveStations.get(force):await fetchJSON(service.base+'meteo74-observations?mode='+key,signal,40000,service.headers);
    if(signal.aborted)return;
    if(next.mode!==key||!Array.isArray(next.stations)||!recent(next.retrievedAt,age+minute)||
       (recent(old?.retrievedAt,age+minute)&&next.retrievedAt<old.retrievedAt))throw Error('Relevés invalides');
    if(snow)snowSnapshot=next;else snapshot=next;
-   storage.set(snow?'obs-snow-surface':'obs-v1-live',next);
+   if(!shared)storage.set(snow?'obs-snow-surface':'obs-v1-live',next);
    if(snow===inSnow())fieldKey='';
   });
  }
@@ -321,16 +390,16 @@ function create({$,icon,escape,fetchJSON,storage,service}){
  }
  function leave(){
   if(active&&map&&lastPanel)bank[lastPanel]={center:map.getCenter(),zoom:map.getZoom()};
-  active=false;stop();map?.closePopup();markers?.clearLayers();
+  active=false;stop();map?.closePopup();clearStation();markers?.clearLayers();
  }
- $('obs-center').onclick=fit;
+ $('obs-center').onclick=()=>{clearStation();map?.closePopup();fit();};
  $('obs-filters').onclick=e=>{
   const b=e.target.closest('[data-metric]');if(!b||b.dataset.metric===metric)return;
-  cancel('rain');metric=b.dataset.metric;storage.set('obs-metric',metric);map.closePopup();
+  cancel('rain');clearStation();metric=b.dataset.metric;storage.set('obs-metric',metric);map.closePopup();
   for(const item of $('obs-filters').children)item.setAttribute('aria-pressed',String(item===b));
   b.scrollIntoView({block:'nearest',inline:'nearest'});refresh();
  };
- return {enter,resorts,leave,suspend:stop,refresh(force=false){if(active)schedule();return refresh(force);}};
+ return {enter,resorts,focusStation,leave,suspend:stop,refresh(force=false){if(active)schedule();return refresh(force);}};
 }
 root.MeteoObservations={create};
 })(globalThis);

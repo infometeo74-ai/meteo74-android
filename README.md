@@ -1,10 +1,10 @@
 # Météo74 pour Android
 
-Version 0.8.1 · 20 décembre 2026 · `fr.meteo74.android`
+Version 0.8.2 · 20 décembre 2026 · `fr.meteo74.android`
 
 ## Installation et mises à jour
 
-[Télécharger Météo74 0.8.1 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.8.1.apk)
+[Télécharger Météo74 0.8.2 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.8.2.apk)
 
 Pour une première installation sur Android 7 ou plus récent, ouvre le lien depuis le téléphone, puis ouvre le fichier APK téléchargé et confirme l’installation. Si tu utilises Météo74 0.3.3 ou une version antérieure, installe cet APK par-dessus l’application pour conserver tes favoris.
 
@@ -34,6 +34,25 @@ Les créneaux des trois premiers jours utilisent les extrêmes horaires du crén
 
 Le sélecteur propose les prévisions jusqu’à J10 et les tendances de J11 à J20 (J1 est aujourd’hui, à l’heure de Paris). À partir de J15, les températures représentent la médiane des scénarios de la maille régionale ECMWF EC46. La fiche donne l’intervalle interquartile et la part des scénarios atteignant 1 mm dans la journée. Les prévisions à courte échéance et les tendances se conservent séparément pour la consultation hors connexion. [Open-Meteo](https://open-meteo.com/en/docs) · [ECMWF EC46 via Open-Meteo](https://open-meteo.com/en/docs/seasonal-forecast-api)
 
+## Températures et stations météo
+
+**Carte → Stations** affiche les thermomètres récents avec leur source, l’altitude, la date et l’heure du relevé. Une recherche et un filtre par réseau permettent de choisir une station. Toucher sa ligne situe la mesure sur la carte. Depuis la fiche d’une commune, **Stations à proximité** classe ces mêmes points par distance. Les stations extérieures sont marquées **Hors 74**.
+
+Sur l’accueil et les fiches de ski, la température actuelle se lit de quatre façons.
+
+- **Relevé** désigne la mesure d’un thermomètre de référence situé à moins de 800 m environ, à 40 m de dénivelé au maximum et datant de 20 minutes au plus. Le lieu de mesure est indiqué dans la fiche.
+- **Estimation locale** combine le modèle et des mesures proches, en réduisant l’influence des points éloignés, des observations vieillissantes et des altitudes différentes. La grille de relief écarte les transferts directs entre versants séparés. Aucune baisse systématique par tranche d’altitude n’est imposée aux relevés.
+- **Estimation régionale** utilise l’écart entre les relevés de référence et les températures calculées à leur altitude et à leur heure. Cette correction est limitée à 3 °C. Elle exige au moins trois écarts de même sens dans des conditions comparables. Elle peut aussi compléter l’ajustement local.
+- **Modèle** conserve la valeur fournie par Open-Meteo lorsque les stations ne permettent pas de correction. La température ressentie, les minimales et maximales prévues et les prochaines heures gardent leur origine prévisionnelle. La frise débute à la prochaine heure pleine.
+
+Les références sont Météo-France via LiveStation, METAR, les thermomètres à 2 m du CREA Mont-Blanc et SwissMetNet. Les balises locales ont une influence limitée. Les températures Sensor.Community sont consultables à titre indicatif. Un capteur secondaire très éloigné d’au moins deux références comparables peut être écarté sans perdre son relevé de vent. L’heure de mesure est distincte de l’heure de téléchargement.
+
+L’application consulte le lot partagé toutes les trois minutes pendant l’utilisation. Les échanges Météo-France et Suisse sont mutualisés sur des cycles de douze minutes, sous réserve de disponibilité des sources. Une température de référence de 60 minutes ou plus ou une mesure locale de 30 minutes ou plus ne corrige plus le modèle. La liste limite l’affichage aux 90 dernières minutes.
+
+**Autres réseaux** rassemble les liens directs vers les observations des éditeurs. Les 39 entrées [ROMMA](https://www.romma.fr/reglement.php) et les 21 entrées [Infoclimat](https://www.infoclimat.fr/opendata/) sont distinctes des données intégrées. Aucun relevé ROMMA n’est importé. Le connecteur StatIC est inactif en l’absence de clé et de sélection autorisée. Pour le configurer côté serveur seulement, utiliser les secrets `INFOCLIMAT_API_TOKEN` et `INFOCLIMAT_SITES` (tableau JSON de fiches avec `id`, `name`, `lat`, `lon`, `alt`, `author`, `license`). Les licences prises en charge sont Etalab et CC BY. Les fiches CC BY-NC ne sont acceptées que pour un usage non commercial explicitement déclaré par `INFOCLIMAT_NON_COMMERCIAL=true`. Vérifier les droits et les réponses réelles avant toute activation.
+
+Source: MétéoSuisse · [SwissMetNet](https://opendatadocs.meteoswiss.ch/a-data-groundbased/a1-automatic-weather-stations), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). [Météo-France via LiveStation](https://meteo.kstl.fr/fr/legal), Licence Ouverte. [CREA Mont-Blanc · Phénoclim](https://blog.creamontblanc.org/?p=3389), CC BY 4.0.
+
 ## Accueil et favoris
 
 La première carte présente le lieu principal. Pour une commune ou **Ma position**, elle est suivie des six prochaines heures disponibles. Toucher la carte ou les heures ouvre le détail. **10 jours** conduit directement aux prévisions du lieu. Une station ouvre sa fiche neige.
@@ -54,7 +73,7 @@ Le fond vectoriel provient d’[OpenStreetMap](https://www.openstreetmap.org/cop
 
 Dans **Carte**, choisir la température, la pluie sur une heure, le vent moyen, les rafales, l’humidité, la pression ou la hauteur de neige au sol. Les couleurs couvrent la Haute-Savoie. Toucher un endroit affiche la valeur locale estimée. Le modèle Météo-France fourni par Open-Meteo est échantillonné en 132 points, puis interpolé sur le relief embarqué. Des gradients locaux corrigent l’effet de l’altitude sur la température. Les écarts entre les mesures et le modèle ajustent automatiquement la surface à proximité des stations, avec une influence qui diminue selon la distance, l’écart d’altitude et le décalage horaire.
 
-Les observations récentes des stations de Météo-France diffusées par LiveStation, des réseaux FFVL, Sensor.Community, METAR et des thermomètres à 2 m de Phénoclim alimentent le calcul. Le radar et les pluviomètres de MétéoSuisse donnent le cumul sur une heure, complété par la grille si nécessaire. Les pluviomètres de Haute-Savoie ajustent ce cumul lorsque dix mesures consécutives de six minutes sont disponibles. La carte indique son heure de validité, ses sources et le nombre de stations utilisées. Les services récupèrent une seule grille partagée pour les variables du département et la conservent sur trois heures. [Modèle Météo-France via Open-Meteo](https://open-meteo.com/en/docs/meteofrance-api) · [Phénoclim](https://spot.creamontblanc.org/programmes/phenoclim)
+La carte utilise les mesures récentes des réseaux décrits ci-dessus. Chaque variable dispose de son propre filtrage. La grille des températures part du modèle horaire Météo-France alors que les villes utilisent la prévision ponctuelle Open-Meteo au quart d’heure. Les estimations peuvent donc différer. Un marqueur de station affiche la mesure publiée. Le radar et les pluviomètres de MétéoSuisse donnent le cumul sur une heure, complété par la grille si nécessaire. Les pluviomètres de Haute-Savoie ajustent ce cumul lorsque dix mesures consécutives de six minutes sont disponibles. La carte indique son heure de validité, ses sources et le nombre de stations utilisées. Les services récupèrent une seule grille partagée pour les variables du département et la conservent sur trois heures. [Modèle Météo-France via Open-Meteo](https://open-meteo.com/en/docs/meteofrance-api) · [Phénoclim](https://spot.creamontblanc.org/programmes/phenoclim)
 
 **Neige au sol** associe les hauteurs des bulletins des domaines et des stations météo au modèle MétéoSuisse ICON-CH1 à environ 1 km, avec ICON-D2 en secours. Les 132 points de la grille sont complétés par 54 points dans les vallées. Les modèles sont interrogés à l’altitude native de leurs mailles. L’interpolation évalue la présence de neige entre terrains d’altitude comparable avant d’estimer son épaisseur. Chaque mesure de terrain confirme, réduit ou augmente localement l’épaisseur sur son étage d’altitude. Un sol nu laisse apparaître le fond de carte. L’échelle est graduée de 0 à 300 cm et le chiffre au toucher conserve les épaisseurs supérieures à trois mètres. [Modèle MétéoSuisse](https://open-meteo.com/en/docs/meteoswiss-api)
 

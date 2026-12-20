@@ -1,9 +1,9 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 25,
-  "versionName": "0.8.1",
-  "file": "Meteo74-0.8.1.apk",
-  "size": 9544403,
-  "sha256": "c1e66b072444be473c2b715fc000c14c65c0a30935ac02ca98849ab8f193eba9",
-  "notes": "Choisissez votre favori principal dans Gérer et consultez les six prochaines heures. Comparez les stations en liste ou sur la carte, puis ouvrez les pistes, la neige et les webcams depuis chaque fiche. Le mode sombre est disponible dans Paramètres."
+  "versionCode": 26,
+  "versionName": "0.8.2",
+  "file": "Meteo74-0.8.2.apk",
+  "size": 9560265,
+  "sha256": "bbbdefaf6bf58bc21799132214cbc4ec5acd6d53c02d5475e08bc1accd431f73",
+  "notes": "La température actuelle s’appuie sur les thermomètres récents, la distance et le relief. Consultez la source et l’heure du relevé depuis une commune ou ouvrez Carte → Stations. Les fiches ROMMA et Infoclimat sont dans Autres réseaux."
 }

@@ -190,21 +190,23 @@ test('An older depth report has less influence on today’s snow, including a ze
 });
 
 // Exercise the actual controller, terrain and field computation without using a live server.
-function mapSession(metric,respond){
+function mapSession(metric,respond,liveStations){
  const cache={'obs-metric':metric},calls=[],elements={},events={},clock={time:now};
  const $=id=>elements[id]??={style:{},appendChild(){}};
  const map={attributionControl:{setPrefix(){}},on(name,fn){events[name]=fn;},createPane:()=>({style:{}}),
-  fitBounds(){},invalidateSize(){},closePopup(){},removeLayer(){},getCenter(){},getZoom(){}};
+  fitBounds(){},invalidateSize(){},closePopup(){},removeLayer(){},getCenter(){},getZoom(){},setView(pos){this.center=pos;}};
  const pane=()=>({addTo(){return this;},clearLayers(){}});
  const popup={setLatLng(ll){this.point=ll;return this;},setContent(label){this.label=label;return this;},
   getLatLng(){return this.point;},openOn(){return this;},isOpen(){return true;}};
+ const marker={...pane(),bindPopup(label){this.label=label;return this;},openPopup(){return this;},
+  getPopup(){return {getContent:()=>this.label};},setPopupContent(label){this.label=label;}};
  const canvas={getContext:()=>({createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),putImageData(){}}),toDataURL:()=>''};
  const context={Date:class extends Date{static now(){return clock.time;}},ObservationField:F,MeteoMapPlaces:{attach(){}},
   AbortController,setInterval(fn){clock.tick=fn;},clearInterval(){delete clock.tick;},navigator:{onLine:true},
-  document:{hidden:false,createElement:()=>canvas},L:{map:()=>map,layerGroup:pane,imageOverlay:pane,geoJSON:pane,popup:()=>popup},
+  document:{hidden:false,createElement:()=>canvas},L:{map:()=>map,layerGroup:pane,imageOverlay:pane,geoJSON:pane,popup:()=>popup,circleMarker:()=>marker},
   fetch:async()=>({ok:true,arrayBuffer:async()=>bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length)})};
  require('node:vm').runInNewContext(fs.readFileSync(path.join(web,'observations.js'),'utf8'),context);
- const controller=context.MeteoObservations.create({$,icon:()=>'',escape:x=>x,service:{base:'https://test.invalid/'},
+ const controller=context.MeteoObservations.create({$,icon:()=>'',escape:x=>x,liveStations,service:{base:'https://test.invalid/'},
   storage:{get:(k,d)=>cache[k]??d,set:(k,v)=>cache[k]=v},fetchJSON:async(url,signal)=>{
    if(url.startsWith('assets/'))return {};
    const params=new URL(url).searchParams;
@@ -212,7 +214,7 @@ function mapSession(metric,respond){
    calls.push(call);
    return respond(call);
   }});
- return {controller,clock,cache,calls,$,popup,inspect:()=>events.click({latlng:{lat:place.lat,lng:place.lon}})};
+ return {controller,clock,cache,calls,$,popup,marker,map,inspect:()=>events.click({latlng:{lat:place.lat,lng:place.lon}})};
 }
 test('Missing snow does not inherit the temperature timestamp or block another grid within the hour',async()=>{
  let depth=null;
@@ -303,4 +305,78 @@ test('La Tête des Saix est commune aux Carroz et à Samoëns, les relevés nord
  const result=resortDepths(rows,points,area);
  assert.equal(result.length,2);
  assert.deepEqual(result.map(p=>p.values.snow).sort((a,b)=>a-b),[30,105]);
+});
+
+test('Une référence fraîche à la bonne altitude est conservée au point de mesure, y compris 0 °C',()=>{
+ const k=F.indexAt(place.lon,place.lat),alt=terrain[k]&32767;
+ const model=observationGrid(now),at=now+59*minute;
+ const ref={id:'mf-74',...place,alt,time:at,values:{temp:0}};
+ const run=sites=>F.analyze('temp',terrain,sites,model,null,at);
+ const raw=run([]).values[k];
+ assert.equal(run([ref]).values[k],0);
+ assert.equal(run([{...ref,tempUse:'indicative'}]).used,0);
+ assert.equal(run([{...ref,tempUse:'excluded'}]).used,0);
+ assert.equal(run([{...ref,id:'sc-99',values:{temp:22}}]).values[k],raw);
+ assert.equal(run([{...ref,tempUse:'local',values:{temp:22}}]).values[k],raw);
+ assert.equal(run([{...ref,alt:null}]).used,0);
+ assert.equal(run([{...ref,time:at+2*minute}]).used,0);
+ assert.equal(run([{...ref,time:at-60*minute}]).used,0);
+ assert.equal(run([{...ref,tempUse:'local',time:at-30*minute}]).used,0);
+ assert.ok(run([{...ref,time:now}]).values[k]>raw-1);
+ assert.ok(run([{...ref,time:at-30*minute}]).values[k]<raw-1);
+ assert.equal(run([{...ref,alt:alt+300}]).values[k],raw);
+});
+
+test('Les températures ne passent pas directement une crête ou une vallée encaissée',()=>{
+ const k=F.indexAt(place.lon,place.lat),y=Math.floor(k/F.grid.width),x=k%F.grid.width;
+ const dem=new Uint16Array(terrain.length).fill(32768+500);
+ const model=observationGrid(now);
+ const ref={id:'mf-74',lon:F.cols[x+6],lat:F.rows[y],alt:500,time:now,values:{temp:1}};
+ const run=()=>F.analyze('temp',dem,[ref],model,null,now);
+ assert.ok(run().values[k]<2);
+ for(const h of [780,220]){
+  dem[k+3]=32768+h;
+  assert.equal(run().values[k],6);
+  assert.equal(F.nearbyTemperature(F.cols[x],F.rows[y],dem,[ref],now),null);
+  const sparse=F.analyze('temp',dem,[ref],null,null,now);
+  assert.ok(Number.isNaN(sparse.values[k]));
+  assert.equal(sparse.values[k+6],1);
+ }
+});
+
+test('Le biais régional exige plusieurs références concordantes et reste borné',()=>{
+ const k=F.indexAt(place.lon,place.lat),y=Math.floor(k/F.grid.width),x=k%F.grid.width;
+ const dem=new Uint16Array(terrain.length).fill(32768+500);
+ const model=observationGrid(now);
+ const sites=[30,33,36,39].map(i=>({id:'mf-'+i,lon:F.cols[x+i],lat:F.rows[y],alt:500,time:now,values:{temp:-6}}));
+ const at=rows=>F.analyze('temp',dem,rows,model,null,now).values[k];
+ assert.equal(at(sites.slice(0,2)),6);
+ assert.equal(at(sites.map(s=>({...s,tempUse:'indicative'}))),6);
+ assert.equal(at(sites.map(s=>({...s,alt:1200}))),6);
+ assert.ok(at(sites)>=3&&at(sites)<6);
+});
+
+test('Le repère de la carte utilise le flux partagé et affiche la température mesurée avec sa source',async()=>{
+ const site={id:'mf-740',name:'Annecy',...place,alt:452,time:now,source:'Météo-France',values:{temp:-1.2}};
+ let snapshot={mode:'live',retrievedAt:now,stations:[site]};
+ const requests=[];
+ const shared={peek:()=>snapshot,get:async force=>{
+  requests.push(force);
+  snapshot={...snapshot,stations:[{...site,values:{temp:0}}]};
+  return snapshot;
+ }};
+ const session=mapSession('temp',({mode,time})=>{assert.equal(mode,'field');return observationGrid(time);},shared);
+ const {controller,marker,popup,clock,map,cache}=session;
+ controller.enter();await controller.refresh();
+ assert.equal(controller.focusStation({...site,tempUse:'excluded'}),false);
+ assert.equal(controller.focusStation(site),true);
+ assert.equal(map.center[0],place.lat);assert.equal(map.center[1],place.lon);
+ assert.match(marker.label,/Annecy.*452 m.*-1,2 °C.*Météo-France/);
+ session.inspect();assert.match(popup.label,/-1,2 °C/);
+ await controller.refresh(true);assert.deepEqual(requests,[true]);
+ assert.match(marker.label,/0 °C/);assert.match(popup.label,/0 °C/);
+ assert.equal(cache['obs-v1-live'],undefined);
+ clock.time+=91*minute;await clock.tick();
+ assert.match(marker.label,/indisponible/);
+ controller.leave();
 });

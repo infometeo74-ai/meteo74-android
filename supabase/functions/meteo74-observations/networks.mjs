@@ -1,4 +1,5 @@
-import {creaSites,creaReadings,dailyStations,mountainReports,combineDay,validDay} from './normalize.mjs';
+import {creaSites,creaReadings} from './crea-extra.mjs';
+import {dailyStations,mountainReports,combineDay,validDay} from './normalize.mjs';
 
 const frost='https://frost-server.monitoring.creamontblanc.org/FROST-Server/v1.1/Datastreams?';
 const dayMs=86400000;
