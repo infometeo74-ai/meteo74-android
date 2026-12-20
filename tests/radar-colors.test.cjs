@@ -64,3 +64,19 @@ test('European decoding handles canvas alpha rounding, transparency, undocumente
     assert.equal(europe.rates[decode(source).values[0]],7);
     assert.deepEqual(color(europe.rates[decode([255,255,255,255]).values[0]],false),color(5000,false));
 });
+test('Les neuf seuils ont une teinte constante, de part et d’autre de chaque borne',()=>{
+    for(const snow of [true,false]){
+        for(let i=0;i<colors.intensityBands.length;i++){
+            const start=Math.max(1,100*colors.intensityBands[i].from);
+            const end=Math.round((colors.intensityBands[i+1]?.from??120)*100)-1;
+            const expected=color(start,snow);
+            assert.equal(expected[3],245);
+            for(let k=start;k<=end;k++)assert.deepEqual(color(k,snow),expected);
+            if(i<8)assert.notDeepEqual(color(end+1,snow),expected);
+        }
+        assert.equal(color(NaN,snow)[3],0);
+        assert.equal(color(-1,snow)[3],0);
+        assert.deepEqual(color(99.6,snow),color(99,snow));
+        assert.deepEqual(color(99.49,snow),color(99,snow));
+    }
+});

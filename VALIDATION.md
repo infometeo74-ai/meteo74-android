@@ -1,3 +1,25 @@
+# Météo74 0.8.3
+
+20 décembre 2026. APK Android `fr.meteo74.android`, version 27, 9 568 956 octets. SHA-256 `e9b463c47a88a237a80f128e811ff93d3124a070682128720b7edbc3335ef37c`.
+
+## Radar et précipitations
+
+- Au point 45,86484° N et 6,72404° E, près de Saint-Gervais, le 20 décembre à 9 h 10, heure de Paris, les données RZC, OPERA et RainViewer donnaient respectivement 0,02, 0,24 et 0,40 mm/h après interpolation. Les anciennes infobulles France et Europe donnaient 0,19 et 0,42 mm/h. Avec la référence commune, on lit désormais 0,02 mm/h sur les trois vues. Les valeurs d’origine restent accessibles. Le point est défini au centre d’un pixel au zoom 9. Un décalage d’un pixel ou un autre zoom peut modifier l’arrondi.
+- Relecture de deux horaires, 9 h 10 et 9 h 40, sur un rectangle de 55 × 61 pixels dans le 74. Données réelles MétéoSuisse HDF5, OPERA et RainViewer. Chacune des 3 355 positions a été inspectée sur chaque image, avec et sans neige, dans le worker et dans le moteur de secours. Les 322 080 interrogations de la série principale correspondent à la couleur affichée. Les trois vues sont identiques en mode commun. En l’absence d’URL locale et en cas de réponse HTTP 503 du radar suisse, les données d’origine prennent le relais.
+- La carte des cumuls a été vérifiée séparément avec un fichier CPC du 20 décembre à 10 h 40. Sur le département, 1 781 mailles présentent un cumul positif et 18 381 un cumul nul. Le zéro et l’absence de mesure restent distincts au toucher.
+
+## Neige probable
+
+- Les 131 points demandés pour le 74 ont renvoyé une limite pluie-neige et une température humide pour les deux modèles ICON. Près de Chamonix à 10 h, sur un terrain estimé à 1 064 m, les quatre sommets de la maille du modèle suisse donnent par interpolation 1 939 m. Le point ajouté dans la vallée ramène la limite estimée à 1 047 m. Le modèle ponctuel donne 1 030 m. Cet essai compare des estimations et ne constitue pas un relevé de flocons.
+- Sur les 2 140 pixels avec écho dans la vue commune à 9 h 10, le calcul donne 506 pixels de pluie probable, 968 de transition et 666 de neige probable. La classification reste à confronter à des observations simultanées en vallée et en altitude.
+- Essais distincts avec CH1 indisponible, panne complète de la prévision et observations de station simulées. Vérification du repli ICON-EU et du maintien de l’intensité quand le type est inconnu. Une température contradictoire valide rend la phase incertaine. Les relevés périmés, futurs et indicatifs ne changent pas le rendu.
+
+## Contrôles de la version Android
+
+- Les 243 tests Node passent. La compilation de production et le contrôle de signature passent. Certificat identique à la 0.8.2, code de version supérieur et 239 fichiers embarqués identiques aux sources. Android Lint signale zéro erreur et les sept avertissements existants.
+- Tests Chromium sur les fichiers extraits de l’APK en 320 × 640, 393 × 844 et 740 × 950. Contrôle du cadrage et de l’heure en pause, de l’animation, du réglage commun, des teintes, de la rotation et des infobulles près des bords. L’installation et les performances sur un téléphone physique restent à vérifier.
+- Le service de mise à jour renvoie le manifeste 0.8.3. Téléchargement complet de 9 568 956 octets puis reprise depuis l’octet 9 000 000, avec 568 956 octets renvoyés. Les deux contrôles concordent avec l’APK signé et son fichier publié sur GitHub.
+
 # Météo74 0.8.2
 
 20 décembre 2026. APK Android `fr.meteo74.android`, version 26, 9 560 265 octets. SHA-256 `bbbdefaf6bf58bc21799132214cbc4ec5acd6d53c02d5475e08bc1accd431f73`.

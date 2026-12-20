@@ -4,6 +4,7 @@ const Field=root.ObservationField,{grid,metrics}=Field;
 const bounds=[[grid.south,grid.west],[grid.north,grid.east]];
 const domain=[[45.679,5.802],[46.411,7.048]];
 const formatter=new Intl.NumberFormat('fr-FR',{maximumFractionDigits:1});
+const amountFormatter=new Intl.NumberFormat('fr-FR',{maximumFractionDigits:2});
 const when=new Intl.DateTimeFormat('fr-FR',{timeZone:'Europe/Paris',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
 const clock=new Intl.DateTimeFormat('fr-FR',{timeZone:'Europe/Paris',hour:'2-digit',minute:'2-digit'});
 const stamp=t=>when.format(t).replace(' à ',' · ');
@@ -34,13 +35,22 @@ function colored(metric,values,confidence){
  return raster(px=>{
   for(let i=0;i<values.length;i++)if(Number.isFinite(values[i])){
    const c=Field.rgb(metric,values[i]),j=i*4;
+   if(!c)continue;
    px[j]=c[0];px[j+1]=c[1];px[j+2]=c[2];px[j+3]=metric==='snow'&&values[i]<.5?0:confidence?confidence[i]:values[i]===0?145:220;
   }
  });
 }
+// Keep traces wet and avoid rounding a value into the next colour band,
+// both in the popup and when reloading a cached accumulation.
+function rainHundredths(mm){
+ if(!Number.isFinite(mm)||mm<0)return 65535;
+ if(mm===0)return 0;
+ const n=Math.max(1,Math.min(65534,Math.round(mm*100)));
+ return mm<n/100&&metrics.rain.stops.includes(n/100)?n-1:n;
+}
 function compactRain(values){
  const bytes=new Uint8Array(values.length*2),view=new DataView(bytes.buffer);
- for(let i=0;i<values.length;i++)view.setUint16(i*2,Number.isFinite(values[i])?Math.min(65534,Math.round(values[i]*100)):65535,true);
+ for(let i=0;i<values.length;i++)view.setUint16(i*2,rainHundredths(values[i]),true);
  let raw='';for(let i=0;i<bytes.length;i+=4096)raw+=String.fromCharCode(...bytes.subarray(i,i+4096));
  return btoa(raw);
 }
@@ -110,6 +120,11 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
    const k=Field.indexAt(lng,lat);
    if(!field||k<0||!(terrain?.[k]&32768))return;
    const v=field.values[k],m=metrics[metric];
+   if(inRain()){
+    if(!Number.isFinite(v)||v<0)return 'Cumul indisponible ici';
+    const mm=v>0&&v<=Math.fround(.01)?'≤ 0,01':amountFormatter.format(rainHundredths(v)/100);
+    return m.label+'<br><b>'+mm+' '+m.unit+'</b>';
+   }
    if(metric==='temp'){
     const point=Field.nearbyTemperature(lng,lat,terrain,field.stations,Date.now());
     const estimated=Number.isFinite(v)?'Estimation à '+formatter.format(terrain[k]&32767)+' m<br><b>'+formatter.format(v)+' °C</b>':'Estimation indisponible ici';
@@ -185,8 +200,15 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
  }
  function key(){
   const m=metrics[metric],ticks=m.ticks;
-  const position=v=>{for(let i=1;i<ticks.length;i++)if(v<=ticks[i])return 100*(i-1+(v-ticks[i-1])/(ticks[i]-ticks[i-1]))/(ticks.length-1);return 100;};
   $('obs-key-name').textContent=m.label;$('obs-key-unit').textContent=m.unit;
+  if(inRain()){
+   const edge=i=>100*i/ticks.length+'%';
+   $('obs-scale').style.background='linear-gradient(to right,'+m.colors.map((c,i)=>c+' '+edge(i)+' '+edge(i+1)).join(',')+')';
+   $('obs-ticks').innerHTML=ticks.map((n,i)=>'<span style="flex:1;text-align:center">'+
+    (i===0?'&lt;'+formatter.format(ticks[1]):formatter.format(n)+(i===ticks.length-1?'+':''))+'</span>').join('');
+   return;
+  }
+  const position=v=>{for(let i=1;i<ticks.length;i++)if(v<=ticks[i])return 100*(i-1+(v-ticks[i-1])/(ticks[i]-ticks[i-1]))/(ticks.length-1);return 100;};
   $('obs-scale').style.background='linear-gradient(to right,'+m.colors.map((c,i)=>c+' '+position(m.stops[i])+'%').join(',')+')';
   $('obs-ticks').innerHTML=ticks.map(n=>'<span>'+formatter.format(n)+(metric==='snow'&&n===300?' +':'')+'</span>').join('');
  }
@@ -209,6 +231,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
    if(layer){map.removeLayer(layer);layer=null;}
    fieldKey=signature;field=model||acc||records.length?Field.analyze(metric,terrain,records,model,acc,now):null;
    if(field&&field.values.some(Number.isFinite))layer=L.imageOverlay(colored(metric,field.values,field.confidence),bounds,{pane:'obsField',opacity:.88,interactive:false,alt:'Carte en couleurs · '+metrics[metric].label}).addTo(map);
+   if(inRain()&&layer)layer.getElement().style.imageRendering='pixelated';
    if(popup?.isOpen())popup.setContent(pointLabel(popup.getLatLng())||'Donnée indisponible ici');
   }
   key();
@@ -219,7 +242,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
    const valid=acc?.time??model?.time??Math.max(0,...(field?.stations||records).map(s=>s.time||0));
    const days=[...new Set(records.map(s=>s.bulletinDay).filter(Boolean))].sort();
    const date=valid?stamp(valid):days.length?dayLabel(days.at(-1)):'';
-   caption=date?metrics[metric].label+' · '+date:busy?'Chargement de la carte…':'Données indisponibles';
+   caption=date?(inRain()?'Cumul sur 1 h':metrics[metric].label)+' · '+date:busy?'Chargement de la carte…':'Données indisponibles';
    const origin=field?.radar?'Radar et pluviomètres MétéoSuisse':field?.model?(metric==='snow'?(model.snowSource||'Modèle de neige')+' via Open-Meteo':'Modèle Météo-France via Open-Meteo'):n?'Estimation entre les stations':'';
    method=origin+(n&&origin?(field.model||field.radar?' · corrigé localement avec ':' · ')+stationText:'')+'.';
    if(metric==='temp'&&field?.stations?.length){
@@ -233,6 +256,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
     if(reports&&valid)method+=' Bulletins du '+days.map(dayLabel).join(' et du ')+'.';
    }
    if(!origin)method=busy?'Les données sont en cours de chargement.':'Aucune donnée pour ce filtre à cette heure.';
+   else if(inRain())method+=' Ici, le cumul sur 1 h est en mm. Le radar indique l’intensité en mm/h.';
   }
   $('obs-caption').textContent=caption;$('obs-method').textContent=method;
   const warnings=[];

@@ -1,10 +1,10 @@
 # Météo74 pour Android
 
-Version 0.8.2 · 20 décembre 2026 · `fr.meteo74.android`
+Version 0.8.3 · 20 décembre 2026 · `fr.meteo74.android`
 
 ## Installation et mises à jour
 
-[Télécharger Météo74 0.8.2 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.8.2.apk)
+[Télécharger Météo74 0.8.3 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.8.3.apk)
 
 Pour une première installation sur Android 7 ou plus récent, ouvre le lien depuis le téléphone, puis ouvre le fichier APK téléchargé et confirme l’installation. Si tu utilises Météo74 0.3.3 ou une version antérieure, installe cet APK par-dessus l’application pour conserver tes favoris.
 
@@ -119,17 +119,28 @@ L’onglet **Webcams** présente 118 vues dans 48 lieux de Haute-Savoie. Parmi l
 
 Ouvrir **Radar** pour lancer la relecture des deux dernières heures disponibles. Le bouton **Réglages** regroupe la vitesse de lecture (0,5×, 1×, 2× ou 4×) et l’opacité. La pause et le curseur restent sous la carte. La première image disponible s’affiche pendant le chargement. La lecture démarre automatiquement dès que la réserve d’images suffit pour la vitesse choisie. Un petit déplacement conserve les images déjà préparées. Après un grand déplacement ou un zoom, la carte prépare la nouvelle zone. La vitesse, l’option Neige et l’opacité sont mémorisées. L’onglet s’arrête lorsqu’on le quitte.
 
-Sur **Suisse & Alpes**, l’application lit les observations PRECIP de MétéoSuisse, espacées de cinq minutes sur une grille de 1 km. Les images restent calées sur la carte. Un fondu bref relie deux relevés consécutifs. Un trou dans les observations donne lieu à une coupe et la dernière image marque une pause avant la reprise de la boucle. L’horloge indique l’heure du relevé visible. Un appui sur la carte arrête la lecture sur ce relevé et donne son intensité en mm/h. La valeur vient de la cellule mesurée et les hachures repèrent les mesures absentes.
+### Comparer les précipitations
 
-Activer **Neige** pour distinguer en violet les précipitations probablement neigeuses sur le radar suisse. La limite pluie-neige horaire du modèle ICON-CH1 est interpolée à l’heure de chaque observation et comparée à l’altitude du terrain. Les couleurs représentent une intensité en équivalent eau. Si le modèle ou le terrain est indisponible, l’intensité reste visible et l’interface signale l’incertitude sur le type.
+Pendant la lecture, changer de zone retrouve le cadrage d’ensemble. En pause, le même geste conserve le centre, le zoom et l’heure la plus proche disponible. Le bouton de recentrage retrouve la vue d’ensemble. Un appui sur la carte arrête l’animation et affiche la source, l’heure et l’intensité du pixel sélectionné. Les images successives sont reliées par un fondu, sauf si un relevé manque. En pause, la valeur et la couleur proviennent de la même interpolation en mm/h, avant affichage au centième.
 
-Le mode **France** utilise les réflectivités maximales du composite OPERA produit par Météo-France pour EUMETNET, avec les radars français et ceux des pays voisins. La grille de 1 km est recadrée sur la France métropolitaine, Corse comprise. Les observations espacées de cinq minutes utilisent le même lecteur que le radar alpin. La carte s’ouvre sur la France continentale à un zoom ajusté à l’écran. Le bouton de recentrage retrouve ce cadrage. La réflectivité est convertie en intensité estimée avec la relation de Marshall–Palmer. L’option Neige compare la limite pluie-neige du modèle ICON-EU à l’altitude du terrain. Le service public de Météo74 prépare la grille depuis les GeoTIFF officiels et la transmet comprimée au téléphone.
+**Réglages → Même radar en Haute-Savoie** est activé par défaut. À l’intérieur du contour du 74, les vues France et Europe privilégient les données RZC de MétéoSuisse uniquement quand l’horodatage correspond exactement. Si le relevé manque, la vue conserve sa propre source. Décochez l’option pour comparer les produits d’origine.
 
-Le contour de la Haute-Savoie suit le tracé IGN. L’extérieur du département est légèrement assombri sous la couche de précipitations. Les noms des communes proviennent du fond OpenStreetMap.
+| Vue | Observations d’origine | Pas de temps |
+| --- | --- | --- |
+| Suisse & Alpes | MétéoSuisse PRECIP, grille de 1 km, intensité estimée au sol | 5 min |
+| France | Météo-France et EUMETNET OPERA, réflectivité maximale à 1 km, recadrée sur la métropole et la Corse par le service Météo74 | 5 min |
+| Europe | RainViewer, réflectivité décodée sur les tuiles d’origine. L’heure de la mosaïque peut différer des heures de mesure des radars | 10 min |
 
-Sur **Europe**, les observations de RainViewer sont espacées de dix minutes. Météo74 décode la réflectivité des tuiles originales à leur résolution native avant de convertir les valeurs en mm/h et de les interpoler. L’option Neige reprend le type identifié par le fournisseur. Si une couleur de phase est inconnue, l’intensité provient de la tuile sans distinction de phase. Un appui sur la carte affiche l’estimation à l’heure de l’observation choisie.
+La réflectivité est convertie en intensité par la relation de Marshall–Palmer. Les sources peuvent observer des intensités différentes. Les hachures des grilles suisse et française indiquent l’absence de mesure. Le contour suit le tracé IGN et le fond extérieur au département est légèrement assombri. Les neuf couleurs ont des seuils fixes, avec une transparence réglable commune aux trois vues. **Carte → Précipitations sur 1 h** reprend les mêmes couleurs pour le cumul en mm. Le radar indique une intensité instantanée en mm/h.
 
-Les trois cartes utilisent la même échelle à neuf seuils en mm/h, avec le même violet pour la neige probable. L’estimation en France et en Europe est un équivalent en eau déduit de la réflectivité radar. Deux sources peuvent observer des intensités différentes au même endroit. Le relief Mapzen se trouve sous les précipitations et le curseur règle leur opacité.
+### Neige probable
+
+Activez **Neige** pour afficher en violet les échos probablement neigeux, en équivalent eau. Touchez un écho pour consulter le diagnostic. En cas de transition ou de données insuffisantes, l’intensité conserve sa couleur ordinaire et le détail précise l’incertitude. La présence de flocons ne préjuge pas de la tenue au sol.
+
+- Les trois vues emploient dans le secteur du 74 une grille fixe de 96 points et 35 points supplémentaires ciblant les vallées et les départs de stations. Ces 131 points interrogent des modèles. Les thermomètres physiques sont comptés séparément. La limite pluie-neige et la température humide d’ICON-CH1 proviennent d’Open-Meteo. ICON-EU peut prendre le relais si les valeurs CH1 sont incomplètes. L’interpolation entre deux heures utilise les quatre points d’un même modèle. Le relief affine le poids des points de calcul des vallées à proximité, dans un rayon de 7 km et 450 m de dénivelé au maximum. Le relief embarqué est privilégié dans le département aux petits niveaux de zoom. Hors de ce secteur, la vue France utilise ICON-EU, la vue suisse interroge les modèles ICON et la vue Europe reprend le type de précipitations de RainViewer.
+- La [limite pluie-neige](https://meteofrance.com/meteo-a-z/la-limite-pluie-neige) est une altitude. Le calcul utilise directement le champ `snowfall_height`. La température humide du modèle à 2 m peut confirmer ou contredire le diagnostic si le terrain de référence est à moins de 300 m de dénivelé. Seule cette température reçoit un ajustement approximatif de 0,6 °C par 100 m.
+- Le téléphone conserve en mémoire les observations obtenues au cours des trois dernières heures. Seules les références disponibles à l’heure de l’image, datant au plus de 30 minutes, à 5 km et 150 m de dénivelé au maximum, interviennent dans le diagnostic local. Le relief départemental permet d’écarter un thermomètre de l’autre côté d’une crête. En présence d’humidité, la température humide est estimée par [relation psychrométrique](https://www.weather.gov/media/epz/wxcalc/rhTdFromWetBulb.pdf) avec une pression standard à l’altitude du capteur. Sans humidité, la température sèche peut signaler une contradiction.
+- Les marges de transition sont des choix d’affichage, sans garantie de précision. La marge habituelle de 100 m de part et d’autre de la limite s’élargit à 200 m sans température humide. Elle peut se réduire à 75 m en cas de signal thermique marqué, voire 40 m près d’un thermomètre concordant à moins de 2 km, 75 m de dénivelé et 15 min. Une contradiction entre le modèle et la température entraîne une transition incertaine. Sans modèle ou altitude utilisable sur le 74, le type est indéterminé.
 
 ## Météo locale
 

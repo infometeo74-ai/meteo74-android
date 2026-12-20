@@ -5,7 +5,7 @@ const player=fs.readFileSync(require.resolve('../app/src/main/assets/web/radar-p
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
 
 function setup(){
-    const state={now:Date.UTC(2026,11,20,10),calls:0,moves:0,requests:[],prepared:[]};
+    const state={now:Date.UTC(2026,11,20,10),calls:0,moves:0,requests:[],prepared:[],images:[]};
     const web=new Map(),node=()=>({
         style:{},dataset:{},setAttribute(k,v){this[k]=v;},addEventListener(){},appendChild(){},classList:{toggle(){}},
         getContext:()=>({clearRect(){}})
@@ -18,17 +18,18 @@ function setup(){
         getSize:()=>({x:320,y:480}),getPixelBounds:()=>({min:{x:0,y:0}}),getZoom:()=>9,unproject:()=>({})
     };
     const ctx={
-        URL,AbortController,Date:{now:()=>state.now},document:{createElement:node},
+        URL,AbortController,setTimeout,clearTimeout,Date:{now:()=>state.now},document:{createElement:node},
         L:{map:()=>map,circleMarker(){}},MeteoMapPlaces:{attach(){}},fetch:async()=>{throw Error();},
         RadarColors:{intensityBands:[]},RadarPlayback:{...require('../app/src/main/assets/web/radar-playback.js'),createPainter:()=>({clear(){}})},
         RadarRender:{engine:send=>message=>{
             if(message.type==='prepare')state.prepared.push(message.view);
             if(message.type==='frame'){
-                state.requests.push(message.frame.time);
+                state.requests.push(message.frame.time);state.images.push(message.frame);
                 send({type:state.imageError?'error':'frame',key:message.frame.time,id:message.id,image:{}});
             }
         }},
         setInterval(fn){state.poll=fn;},requestAnimationFrame:()=>1,cancelAnimationFrame(){},
+        FranceRadar:{loadFrames:async()=>state.times.map(time=>({url:'fr-'+time,time}))},
         SwissRadar:{loadFrames:async()=>{
             state.calls++;
             if(state.error)throw Error();
@@ -100,4 +101,35 @@ test('Europe ignores future, expired and duplicate observations',async()=>{
     s.europe={host:'https://tilecache.rainviewer.com',radar:{past:[now+600,now-86400,now,now,now-600].map(time=>({time,path:'/v2/radar/'+time}))}};
     s.requests=[];s.$('radar-europe').onclick();await flush();
     assert.deepEqual(s.requests,[now-600,now]);
+});
+
+test('En pause le cadrage reste fixe, la date la plus proche est choisie sans décaler la source locale',async()=>{
+    const s=setup(),t=s.now/1000;
+    s.times=[t-300,t];
+    s.radar.enter();await flush();
+    s.$('radar-play').onclick();
+    s.europe={host:'https://demo.rainviewer.com',radar:{past:[t-1200,t-600,t].map(time=>({time,path:'/v2/radar/'+time}))}};
+    s.images=[];s.$('radar-europe').onclick();await flush();
+    assert.equal(s.moves,1);
+    assert.equal(s.$('radar-range').value,t-600);
+    assert.equal(s.$('radar-play')['aria-pressed'],'false');
+    assert.equal(s.images[0].localUrl,undefined);
+    assert.equal(s.images[1].localUrl,'image-'+t);
+    assert.equal(s.prepared.at(-1).common,true);
+    s.$('radar-common').checked=false;s.$('radar-common').onchange();await flush();
+    assert.equal(s.prepared.at(-1).common,false);
+    s.images=[];s.$('radar-france').onclick();await flush();
+    assert.equal(s.moves,1);
+    assert.equal(s.$('radar-range').value,t-300);
+    assert.equal(s.images[0].localUrl,undefined);
+    s.$('radar-common').checked=true;s.$('radar-common').onchange();await flush();
+    assert.equal(s.images.at(-2).localUrl,'image-'+(t-300));
+    assert.equal(s.moves,1);
+});
+test('En lecture la vue complète reste disponible pour chaque pays',async()=>{
+    const s=setup();
+    s.radar.enter();await flush();s.$('radar-france').onclick();await flush();
+    assert.equal(s.moves,2);
+    assert.equal(s.$('radar-play')['aria-pressed'],'true');
+    assert.equal(s.prepared.at(-1).provider,'france');
 });

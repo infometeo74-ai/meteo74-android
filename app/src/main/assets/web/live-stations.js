@@ -85,6 +85,23 @@ function create({storage,fetchJSON,service,now=()=>Date.now(),online=()=>navigat
     loadTerrain=async()=>Field.terrain(await (await fetch('assets/observations-terrain.bin')).arrayBuffer())}){
     let snapshot=storage.get('obs-v1-live',null),active=null,terrain=null,loading;
     if(snapshot?.mode!=='live'||!Array.isArray(snapshot.stations)||!recent(snapshot.retrievedAt,90*minute,now()))snapshot=null;
+    // Keep at most three hours of reference observations in memory. A radar
+    // replay must never use today's newest temperature on an older image.
+    const history=new Map();
+    function capture(data){
+        const earliest=now()-180*minute;
+        for(const [key,s] of history)if(s.time<earliest)history.delete(key);
+        for(const s of data?.stations||[]){
+            if(!s?.id||!Number.isFinite(s.time)||s.time<earliest||s.time>now()+minute)continue;
+            const tempUse=Field.tempUse(s);
+            if(tempUse!=='reference'&&tempUse!=='excluded')continue;
+            const {id,time,name,source,lat,lon,alt}=s;
+            history.set(id+'/'+time,{id,time,name,source,lat,lon,alt,tempUse,values:{temp:s.values?.temp,humidity:s.values?.humidity}});
+        }
+        while(history.size>4000)history.delete(history.keys().next().value);
+    }
+    capture(snapshot);
+    function radarStations(){capture(snapshot);return Array.from(history.values());}
     function prepare(){
         if(!terrain&&!loading)loading=loadTerrain().then(data=>{terrain=data;}).catch(()=>{}).finally(()=>{loading=null;});
         return loading;
@@ -100,7 +117,7 @@ function create({storage,fetchJSON,service,now=()=>Date.now(),online=()=>navigat
                 !recent(next.retrievedAt,fresh+minute,now())||snapshot&&snapshot.retrievedAt>next.retrievedAt)
                 throw Error('Relevés indisponibles ou périmés');
             if(next!==snapshot){
-                snapshot=reconcile(next,snapshot,now());
+                snapshot=reconcile(next,snapshot,now());capture(snapshot);
                 storage.set('obs-v1-live',snapshot);
             }
             return snapshot;
@@ -112,7 +129,7 @@ function create({storage,fetchJSON,service,now=()=>Date.now(),online=()=>navigat
     function temperature(point,current){
         return resolve(point,current,snapshot?.stations,terrain,now());
     }
-    return {peek:()=>snapshot,get,suspend,temperature,prepare};
+    return {peek:()=>snapshot,get,suspend,temperature,prepare,radarStations};
 }
 const api={create,resolve,region};
 if(typeof module==='object'&&module.exports)module.exports=api;else root.MeteoLiveStations=api;

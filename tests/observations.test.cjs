@@ -4,6 +4,7 @@ const fs=require('node:fs'),path=require('node:path');
 const web=path.resolve(__dirname,'../app/src/main/assets/web');
 const server=path.resolve(__dirname,'../supabase/functions/meteo74-observations');
 const F=require(path.join(web,'observations-field.js'));
+const {intensityBands}=require(path.join(web,'radar-colors.js'));
 const R=require(path.join(web,'swiss-radar.js'));
 const area=require(path.join(server,'territory.json'));
 const now=Date.UTC(2026,10,25,22,0), place={lon:6.129,lat:45.899};
@@ -37,6 +38,18 @@ test('Outdoor sensors keep UTC, sea-level and station pressure distinct, and dis
  const sample={location:{latitude:place.lat,longitude:place.lon,id:22,indoor:0},timestamp:'2026-11-25 22:00:00',sensordatavalues:[{value_type:'pressure',value:'96000'},{value_type:'pressure_at_sealevel',value:'101200'},{value_type:'temperature',value:null},{value_type:'humidity',value:'75'}]};
  const items=sensors([sample,{...sample,location:{...sample.location,indoor:1,id:23}},{...sample,timestamp:'2026-11-25 19:59:59'}],area,now);
  assert.equal(items.length,1);assert.equal(items[0].time,now);assert.equal(items[0].alt,null);assert.deepEqual(items[0].values,{stationPressure:960,pressure:1012,humidity:75});
+});
+test('Hourly amounts use the radar rain bands, including the exact lower edge of each band',()=>{
+ assert.deepEqual(F.metrics.rain.stops,intensityBands.map(b=>b.from));
+ assert.deepEqual(F.metrics.rain.colors,intensityBands.map(b=>b.rain));
+ for(const [i,band] of intensityBands.entries()){
+  const expected=band.rain.slice(1).match(/../g).map(s=>parseInt(s,16));
+  assert.deepEqual(F.rgb('rain',band.from||.001),expected);
+  assert.deepEqual(F.rgb('rain',(intensityBands[i+1]?.from??150)-.001),expected);
+ }
+ for(const value of [0,-1,null,NaN,Infinity])assert.equal(F.rgb('rain',value),null);
+ assert.deepEqual(F.metrics.rainDay.stops,[0,1,5,10,20,40,70,120]);
+ assert.deepEqual(F.rgb('rainDay',120),[195,53,120]);
 });
 test('Hourly rain and snow preserve a measured zero and a missing value stays absent',async()=>{
  const {meteoFrance,mfTime}=await import(path.join(server,'normalize.mjs'));
@@ -190,7 +203,7 @@ test('An older depth report has less influence on today’s snow, including a ze
 });
 
 // Exercise the actual controller, terrain and field computation without using a live server.
-function mapSession(metric,respond,liveStations){
+function mapSession(metric,respond,liveStations,rainValues){
  const cache={'obs-metric':metric},calls=[],elements={},events={},clock={time:now};
  const $=id=>elements[id]??={style:{},appendChild(){}};
  const map={attributionControl:{setPrefix(){}},on(name,fn){events[name]=fn;},createPane:()=>({style:{}}),
@@ -200,10 +213,12 @@ function mapSession(metric,respond,liveStations){
   getLatLng(){return this.point;},openOn(){return this;},isOpen(){return true;}};
  const marker={...pane(),bindPopup(label){this.label=label;return this;},openPopup(){return this;},
   getPopup(){return {getContent:()=>this.label};},setPopupContent(label){this.label=label;}};
- const canvas={getContext:()=>({createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),putImageData(){}}),toDataURL:()=>''};
+ const canvas={getContext:()=>({createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),putImageData(img){map.pixels=img.data;}}),toDataURL:()=>''};
  const context={Date:class extends Date{static now(){return clock.time;}},ObservationField:F,MeteoMapPlaces:{attach(){}},
+  btoa,atob,setTimeout,clearTimeout,SwissRadar:{loadFrames:async()=>rainValues?[{time:clock.time/1000,url:'cpc.h5'}]:[]},
+  Worker:class{postMessage(){this.onmessage({data:{values:rainValues.buffer}});}terminate(){}},
   AbortController,setInterval(fn){clock.tick=fn;},clearInterval(){delete clock.tick;},navigator:{onLine:true},
-  document:{hidden:false,createElement:()=>canvas},L:{map:()=>map,layerGroup:pane,imageOverlay:pane,geoJSON:pane,popup:()=>popup,circleMarker:()=>marker},
+  document:{hidden:false,createElement:()=>canvas},L:{map:()=>map,layerGroup:pane,imageOverlay:()=>({...pane(),getElement:()=>map.image={style:{}}}),geoJSON:pane,popup:()=>popup,circleMarker:()=>marker},
   fetch:async()=>({ok:true,arrayBuffer:async()=>bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length)})};
  require('node:vm').runInNewContext(fs.readFileSync(path.join(web,'observations.js'),'utf8'),context);
  const controller=context.MeteoObservations.create({$,icon:()=>'',escape:x=>x,liveStations,service:{base:'https://test.invalid/'},
@@ -214,8 +229,35 @@ function mapSession(metric,respond,liveStations){
    calls.push(call);
    return respond(call);
   }});
- return {controller,clock,cache,calls,$,popup,marker,map,inspect:()=>events.click({latlng:{lat:place.lat,lng:place.lon}})};
+ return {controller,clock,cache,calls,$,popup,marker,map,inspect:(lng=place.lon,lat=place.lat)=>events.click({latlng:{lat,lng}})};
 }
+test('One-hour map, legend and popups distinguish dry, wet and unavailable cells through a cache reload',async()=>{
+ const values=new Float32Array(terrain.length).fill(NaN),k=F.indexAt(place.lon,place.lat);
+ values.set([0,NaN,.001,.099,.10,.299,.30],k);
+ const respond=({mode,time,now})=>mode==='field'?observationGrid(time):{mode,retrievedAt:now,stations:[]};
+ const fresh=mapSession('rain',respond,null,values),cached=mapSession('rain',respond);
+ for(const session of [fresh,cached]){
+  const {controller,$,map,popup,inspect}=session;
+  if(session===cached)cached.cache['obs-rain-v1']=fresh.cache['obs-rain-v1'];
+  controller.enter();await controller.refresh();
+  assert.match($('obs-key-name').textContent,/Cumul .*sur 1 h/);
+  assert.equal($('obs-key-unit').textContent,'mm');
+  assert.match($('obs-method').textContent,/intensité en mm\/h/);
+  assert.deepEqual($('obs-scale').style.background.match(/#[0-9a-f]{6}/g),intensityBands.map(b=>b.rain));
+  const ticks=Array.from($('obs-ticks').innerHTML.matchAll(/<span[^>]*>(.*?)<\/span>/g),m=>m[1]);
+  assert.deepEqual(ticks,['&lt;0,1','0,1','0,3','1','2','5','10','20','50+']);
+  assert.equal(map.image.style.imageRendering,'pixelated');
+  for(let i=0;i<7;i++){
+   const j=k+i;
+   inspect(F.cols[j%F.grid.width],F.rows[Math.floor(j/F.grid.width)]);
+   const color=F.rgb('rain',values[j]);
+   assert.deepEqual(Array.from(map.pixels.slice(4*j,4*j+4)),color?[...color,220]:[0,0,0,0]);
+   const mm=['0','indisponible','≤ 0,01','0,09','0,1','0,29','0,3'][i];
+   assert.ok(popup.label.includes(i===1?mm:'<b>'+mm+' mm</b>'),popup.label);
+  }
+  controller.leave();
+ }
+});
 test('Missing snow does not inherit the temperature timestamp or block another grid within the hour',async()=>{
  let depth=null;
  const report={id:'ski',...place,alt:terrain[F.indexAt(place.lon,place.lat)]&32767,values:{snow:0},time:null};

@@ -92,3 +92,17 @@ test('Une source momentanément absente garde son relevé daté, une températur
     assert.equal((await live.get(true)).stations.find(s=>s.id==='mf-1').tempUse,'excluded');
     assert.equal(live.temperature(point,current).kind,'model');
 });
+test('Le radar retrouve des relevés successifs, même à zéro, et oublie le passé après trois heures',async()=>{
+    const {live,advance,next}=client();
+    await live.get();
+    advance(7*minute);
+    next.retrievedAt+=7*minute;
+    next.stations=[site('mf-1',4,0,484,-6),site('sc-1',23),site('ff-2',17)];
+    await live.get(true);
+    assert.deepEqual(live.radarStations().map(s=>[s.tempUse,s.values.temp]),[['reference',0],['reference',4]]);
+    next.stations=[{...next.stations[0],tempUse:'excluded'}];
+    await live.get(true);
+    assert.equal(live.radarStations()[1].tempUse,'excluded');
+    advance(181*minute);
+    assert.deepEqual(live.radarStations(),[]);
+});

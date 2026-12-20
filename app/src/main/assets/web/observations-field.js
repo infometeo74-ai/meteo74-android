@@ -20,9 +20,13 @@ function indexAt(lon,lat){
  const x=Math.floor((lon-grid.west)/(grid.east-grid.west)*grid.width),y=Math.floor((merc(lat)-northY)/(southY-northY)*grid.height);
  return x>=0&&x<grid.width&&y>=0&&y<grid.height?y*grid.width+x:-1;
 }
+// Reuse the radar's numeric breaks and rain hues. This layer is a 60-minute
+// accumulation (mm), distinct from an instantaneous radar intensity (mm/h).
+const {intensityBands}=globalThis.RadarColors||require('./radar-colors.js');
+const rainStops=intensityBands.map(b=>b.from);
 const metrics={
  temp:{label:'Température',unit:'°C',short:'°',icon:'thermometer',radius:12,vertical:250,stops:[-20,-10,-5,0,5,10,15,20,25,30,38],colors:['#604995','#6276c8','#599fda','#8dd9eb','#7ed5bc','#75c77c','#c3d872','#f0cb66','#f39a51','#e46a4c','#a83956'],ticks:[-20,-10,0,10,20,30,38]},
- rain:{label:'Précipitations sur 1 h',brief:'Précipitations',unit:'mm',short:'',icon:'drop',radius:18,vertical:0,stops:[0,.2,1,2,5,10,20,40],colors:['#e6eeef','#b7e5e6','#78d0d8','#3eadd0','#3a80c6','#5e5cbd','#9146a6','#c33578'],ticks:[0,1,2,5,10,20,40]},
+ rain:{label:'Cumul de précipitations sur 1 h',brief:'Précipitations',unit:'mm',short:'',icon:'drop',radius:18,vertical:0,stops:rainStops,colors:intensityBands.map(b=>b.rain),ticks:rainStops},
  wind:{label:'Vent moyen',unit:'km/h',short:'',icon:'wind',radius:19,vertical:500,stops:[0,5,15,30,45,60,85,120],colors:['#d5e8e2','#acdcd3','#61c5ba','#66ad79','#debe66','#e29148','#c45261','#844c94'],ticks:[0,15,30,45,60,85,120]},
  gust:{label:'Rafales',unit:'km/h',short:'',icon:'wind',radius:19,vertical:500,stops:[0,10,25,45,65,90,120,160],colors:['#d5e8e2','#aadbd5','#63c3b4','#8fba78','#eac466','#e18d50','#b94f73','#72468b'],ticks:[0,25,45,65,90,120,160]},
  humidity:{label:'Humidité',unit:'%',short:'',icon:'drop',radius:22,vertical:750,stops:[0,20,40,60,80,100],colors:['#e4bd7c','#dfcb92','#c1d9af','#8bcab9','#57aaba','#4078a3'],ticks:[0,20,40,60,80,100]},
@@ -32,7 +36,7 @@ const metrics={
 Object.assign(metrics,{
  minTemp:{...metrics.temp,label:'Température minimale',brief:'T° mini'},
  maxTemp:{...metrics.temp,label:'Température maximale',brief:'T° maxi'},
- rainDay:{...metrics.rain,label:'Précipitations sur 24 h',brief:'Pluie 24 h',stops:[0,1,5,10,20,40,70,120],ticks:[0,5,10,20,40,70,120]},
+ rainDay:{...metrics.rain,label:'Précipitations sur 24 h',brief:'Pluie 24 h',stops:[0,1,5,10,20,40,70,120],colors:['#e6eeef','#b7e5e6','#78d0d8','#3eadd0','#3a80c6','#5e5cbd','#9146a6','#c33578'],ticks:[0,5,10,20,40,70,120]},
  windDay:{...metrics.wind,label:'Vent moyen quotidien',brief:'Vent moyen'},
  gustDay:{...metrics.gust,label:'Rafale maximale du jour',brief:'Rafale maxi'},
  reportTemp:{...metrics.temp,label:'Température au relevé de neige',brief:'T° au relevé'}
@@ -40,6 +44,10 @@ Object.assign(metrics,{
 for(const m of Object.values(metrics))m.rgb=m.colors.map(c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)));
 function rgb(metric,v){
  const {stops,rgb:colors}=metrics[metric];
+ if(metric==='rain'){
+  if(!Number.isFinite(v)||v<=0)return null;
+  for(let i=stops.length-1;i>=0;i--)if(v>=stops[i])return colors[i];
+ }
  if(v<=stops[0])return colors[0];
  for(let i=1;i<stops.length;i++)if(v<=stops[i]){
   const f=(v-stops[i-1])/(stops[i]-stops[i-1]);return colors[i].map((c,j)=>Math.round(colors[i-1][j]+(c-colors[i-1][j])*f));

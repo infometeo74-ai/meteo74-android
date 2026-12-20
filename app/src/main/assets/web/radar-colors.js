@@ -2,7 +2,13 @@
 (function(root){
 'use strict';
 const limit=(n,low,high)=>Math.max(low,Math.min(high,n));
-const mix=(a,b,t)=>a+(b-a)*t;
+// Round the interpolated observation once, for both the map and the value on tap.
+function hundredths(n){
+    if(!Number.isFinite(n)||n<0)return -1;
+    const value=Math.min(Math.round(n),65534);
+    // Keep an interpolated intensity just below a threshold in its true band.
+    return n+1e-8<value&&thresholds.has(value)?value-1:value;
+}
 // The map and its legend use the same intensity intervals (mm/h).
 const intensityBands=[
     {from:0,  rain:'#60c5e0',snow:'#c6a1ea'},
@@ -15,6 +21,7 @@ const intensityBands=[
     {from:20, rain:'#d54140',snow:'#521b70'},
     {from:50, rain:'#aa1d50',snow:'#431456'}
 ];
+const thresholds=new Set(intensityBands.map(b=>b.from*100));
 function palette(kind) {
     const table=new Uint8Array(12001*4);
     const colors=intensityBands.map(band=>[1,3,5].map(start=>parseInt(band[kind].slice(start,start+2),16)));
@@ -23,12 +30,8 @@ function palette(kind) {
     for(let i=1;i<=12000;i++){
         const rate=i/100;
         while(band+1<intensityBands.length&&rate>=intensityBands[band+1].from)band++;
-        const next=Math.min(band+1,intensityBands.length-1);
-        const t=next===band?0:(rate-intensityBands[band].from)/(intensityBands[next].from-intensityBands[band].from);
-        // Most of an interval retains its own hue; a short ramp softens the isoline.
-        const blend=.12*t+.88*limit((t-.86)/.14,0,1);
-        for(let c=0;c<3;c++)table[4*i+c]=Math.round(mix(colors[band][c],colors[next][c],blend));
-        table[4*i+3]=Math.round(140+105*Math.min(1,rate/.10));
+        table.set(colors[band],4*i);
+        table[4*i+3]=245;
     }
     return table;
 }
@@ -40,9 +43,9 @@ function reflectivityRate(dbz) {
 }
 function paint(rgba,index,rate,snow=false) {
     const colors=snow?snowColors:rainColors;
-    const value=limit(rate,0,12000),lo=Math.min(11999,Math.floor(value)),p=4*lo,t=value-lo;
-    for(let channel=0;channel<4;channel++)rgba[index+channel]=mix(colors[p+channel],colors[p+4+channel],t);
+    const p=4*limit(hundredths(rate),0,12000);
+    for(let channel=0;channel<4;channel++)rgba[index+channel]=colors[p+channel];
 }
-root.RadarColors={intensityBands,reflectivityRate,paint};
+root.RadarColors={intensityBands,reflectivityRate,paint,hundredths};
 if(typeof module==='object'&&module.exports)module.exports=root.RadarColors;
 })(globalThis);

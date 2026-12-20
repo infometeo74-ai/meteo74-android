@@ -1,9 +1,9 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 26,
-  "versionName": "0.8.2",
-  "file": "Meteo74-0.8.2.apk",
-  "size": 9560265,
-  "sha256": "bbbdefaf6bf58bc21799132214cbc4ec5acd6d53c02d5475e08bc1accd431f73",
-  "notes": "La température actuelle s’appuie sur les thermomètres récents, la distance et le relief. Consultez la source et l’heure du relevé depuis une commune ou ouvrez Carte → Stations. Les fiches ROMMA et Infoclimat sont dans Autres réseaux."
+  "versionCode": 27,
+  "versionName": "0.8.3",
+  "file": "Meteo74-0.8.3.apk",
+  "size": 9568956,
+  "sha256": "e9b463c47a88a237a80f128e811ff93d3124a070682128720b7edbc3335ef37c",
+  "notes": "Les trois radars utilisent les mêmes couleurs et privilégient MétéoSuisse en Haute-Savoie à heure égale. En pause, changez de vue sans perdre le cadrage. Activez Neige et touchez un écho pour voir la limite pluie-neige, la température humide et les relevés locaux disponibles."
 }

@@ -2,6 +2,7 @@
 (function (root) {
 'use strict';
 const colors=root.RadarColors||require('./radar-colors.js');
+const phaseModel=root.RadarPhase||require('./radar-phase.js');
 const world = 256;
 const missing = 65535;
 const limit = (n, low, high) => Math.max(low, Math.min(high, n));
@@ -19,9 +20,9 @@ function canvas(width,height) {
     const node=document.createElement('canvas'); node.width=width; node.height=height; return node;
 }
 function bitmap(node) { return node.transferToImageBitmap ? node.transferToImageBitmap() : node; }
-async function request(url,signal,read,headers) {
+async function request(url,signal,read,headers,timeout=18000) {
     const ctl=new AbortController(), abort=()=>ctl.abort(); aborted(signal);
-    signal.addEventListener('abort',abort,{once:true}); const timer=setTimeout(abort,18000);
+    signal.addEventListener('abort',abort,{once:true}); const timer=setTimeout(abort,timeout);
     try {
         // A forecast URL can stay identical for a whole day, unlike timestamped radar frames.
         const response=await fetch(url,{headers,signal:ctl.signal,credentials:'omit',referrerPolicy:'no-referrer',cache:read==='json'?'no-store':'default'});
@@ -77,12 +78,16 @@ function sampledRate(frame,coord,i) {
     if(near===absent)return -1;
     return table?table[near]:near;
 }
-function clockSample(row,time) {
-    const times=row?.hourly?.time??[],levels=row?.hourly?.snowfall_height??[];
-    let i=times.findIndex(t=>t>=time);if(i<0)return NaN;
-    if(times[i]===time)return Number.isFinite(levels[i])?levels[i]:NaN;
-    if(i===0||times[i]-times[i-1]>3700||!Number.isFinite(levels[i])||!Number.isFinite(levels[i-1]))return NaN;
-    return mix(levels[i-1],levels[i],(time-times[i-1])/(times[i]-times[i-1]));
+function clockSample(row,time,metric='snowfall_height'){
+    const times=row?.hourly?.time,levels=row?.hourly?.[metric];
+    if(!Array.isArray(times)||!Array.isArray(levels))return NaN;
+    const valid=n=>Number.isFinite(n)&&(metric==='snowfall_height'?n>=-3000&&n<=8000:n>=-70&&n<=55);
+    const i=times.findIndex(t=>Number.isFinite(t)&&t>=time);
+    if(i<0||!valid(levels[i]))return NaN;
+    if(times[i]===time)return levels[i];
+    const dt=times[i]-times[i-1];
+    if(!i||!Number.isFinite(times[i-1])||dt<=0||dt>3600||!valid(levels[i-1]))return NaN;
+    return mix(levels[i-1],levels[i],(time-times[i-1])/dt);
 }
 function coverageBounds(frame) {
     const positions=[];
@@ -102,13 +107,136 @@ function modelGrid(v,coverage,intervals=4) {
     return {west,south,nx,ny,step,nodes};
 }
 function modelAt(values,grid,lon,lat) {
-    if(lon<grid.west||lat<grid.south||lon>grid.west+(grid.nx-1)*grid.step||lat>grid.south+(grid.ny-1)*grid.step)return NaN;
-    const x=limit((lon-grid.west)/grid.step,0,grid.nx-1),y=limit((lat-grid.south)/grid.step,0,grid.ny-1),i=Math.min(Math.floor(x),grid.nx-2),j=Math.min(Math.floor(y),grid.ny-2),k=j*grid.nx+i;
-    return mix(mix(values[k],values[k+1],x-i),mix(values[k+grid.nx],values[k+grid.nx+1],x-i),y-j);
+    if(!grid||lon<grid.west||lat<grid.south||lon>grid.west+(grid.nx-1)*grid.step||lat>grid.south+(grid.ny-1)*grid.step)return NaN;
+    const x=(lon-grid.west)/grid.step,y=(lat-grid.south)/grid.step,i=Math.min(Math.floor(x),grid.nx-2),j=Math.min(Math.floor(y),grid.ny-2),k=j*grid.nx+i;
+    // Keep an exact, valid node even beside a missing cell. Do not bridge gaps.
+    const blend=(a,b,t)=>t===0?a:t===1?b:mix(a,b,t);
+    return blend(blend(values[k],values[k+1],x-i),blend(values[k+grid.nx],values[k+grid.nx+1],x-i),y-j);
+}
+const alpineBounds={west:5.75,east:7.125,south:45.625,north:46.5};
+function overlaps(a,b){return a.west<b.east&&a.east>b.west&&a.south<b.north&&a.north>b.south;}
+function alpineGrid(){
+    // The local geometry must not depend on the canvas size, zoom or surrounding radar network.
+    const {west,south}=alpineBounds,nx=12,ny=8,step=.125;
+    const nodes=Array.from({length:nx*ny},(_,i)=>({lon:west+i%nx*step,lat:south+Math.floor(i/nx)*step}));
+    // Fixed model sampling points at valley floors and resort bases. These
+    // are forecast queries, never counted or presented as weather stations.
+    const valleys=[
+        [45.92421,6.86308],[45.97794,6.92029],[45.88957,6.78886],[46.03346,6.93328],
+        [45.93117,6.76733],[45.93167,6.64033],[45.89044,6.70813],[45.80095,6.71985],
+        [45.85566,6.61802],[45.8333,6.57087],[45.89283,6.62667],[45.95242,6.73982],
+        [46.0765,6.7212],[46.04499,6.76665],[46.08145,6.68059],[46.02472,6.64447],
+        [46.00345,6.6916],[46.01133,6.5355],[46.0496,6.4937],[46.0795,6.43133],
+        [45.90313,6.42211],[45.94497,6.43496],[45.87975,6.40721],[45.7995,6.36767],
+        [46.17989,6.70192],[46.15674,6.66838],[46.22611,6.64139],[46.25583,6.81883],
+        [46.27565,6.72104],[46.29233,6.78121],[46.31633,6.66983],[46.20949,6.57648],
+        [46.24457,6.47124],[46.16857,6.46388],[46.1333,6.2667]
+    ];
+    const nearby=Array.from({length:nx*ny},()=>[]);
+    for(const [lat,lon] of valleys){
+        const idx=nodes.length;
+        nodes.push({lat,lon});
+        for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){
+            const cx=west+(x+.5)*step,cy=south+(y+.5)*step;
+            if(Math.abs(lon-cx)<=step/2+.095&&Math.abs(lat-cy)<=step/2+.064)nearby[y*nx+x].push(idx);
+        }
+    }
+    return {west,south,nx,ny,step,nodes,nearby};
+}
+function modelRow(row,n){
+    if(!Number.isFinite(row?.latitude)||!Number.isFinite(row.longitude)||Math.abs(row.latitude-n.lat)>.10||Math.abs(row.longitude-n.lon)>.15||
+        row.hourly_units?.time!=='unixtime'||!Array.isArray(row.hourly?.time))return null;
+    const result={elevation:row.elevation,models:[]};
+    for(const suffix of ['_meteoswiss_icon_ch1','_icon_eu','']){
+        const line='snowfall_height'+suffix,wet='wet_bulb_temperature_2m'+suffix;
+        if(row.hourly_units[line]!=='m'||!Array.isArray(row.hourly[line]))continue;
+        result.models.push({suffix,hourly:{time:row.hourly.time,snowfall_height:row.hourly[line],
+            wet_bulb_temperature_2m:row.hourly_units[wet]==='°C'?row.hourly[wet]:null}});
+    }
+    return result.models.length?result:null;
+}
+function atTime(grid,time){
+    if(!grid?.rows)return null;
+    const fields=[];
+    // Use all four nodes from the same model for a pixel, including on partial outages.
+    for(const suffix of ['_meteoswiss_icon_ch1','_icon_eu','']){
+        const rows=grid.rows.map(row=>row?.models.find(s=>s.suffix===suffix));
+        const lines=rows.map(row=>clockSample(row,time));
+        if(!lines.some(Number.isFinite))continue;
+        const wet=rows.map(row=>clockSample(row,time,'wet_bulb_temperature_2m'));
+        const heights=grid.rows.map(row=>Number.isFinite(row?.elevation)?row.elevation:NaN);
+        fields.push({lines,wet,heights,name:suffix==='_icon_eu'?'ICON-EU':suffix?'ICON-CH1':grid.name});
+    }
+    return {grid,fields};
+}
+// A summit model cell can overestimate the snow line down in an adjacent
+// valley. Give a same-valley sample more weight where it represents the terrain.
+// Compute the geometry once per view, independently of time and radar source.
+function valleyWeights(v,grid){
+    const field=root.ObservationField,cols=field?.grid.width;
+    const indexes=new Uint8Array(v.w*v.h),weights=new Float32Array(v.w*v.h);
+    const sites=grid.nodes.map((n,k)=>{
+        const z=grid.rows[k]?.elevation,r=field?.indexAt(n.lon,n.lat);
+        return {...n,z,x:r%cols,y:Math.floor(r/cols)};
+    });
+    for(let y=0;y<v.h;y++){
+        const lat=v.lat[y],row=Math.floor((lat-grid.south)/grid.step);
+        if(row<0||row>=grid.ny)continue;
+        for(let x=0;x<v.w;x++){
+            const lon=v.lon[x],col=Math.floor((lon-grid.west)/grid.step),i=y*v.w+x,alt=v.heights?.[i];
+            if(col<0||col>=grid.nx||!Number.isFinite(alt))continue;
+            for(const k of grid.nearby[row*grid.nx+col]){
+                const site=sites[k],dz=Math.abs(alt-site.z);
+                if(!Number.isFinite(site.z)||dz>=450)continue;
+                const d2=((lon-site.lon)*77.3)**2+((lat-site.lat)*111.2)**2;
+                if(d2>=49)continue;
+                const weight=(1-d2/49)**2*(1-(dz/450)**2)**2;
+                if(weight<=weights[i])continue;
+                if(v.dem&&field){
+                    const r=field.indexAt(lon,lat);
+                    if(r<0||field.separated(v.dem,site,r%cols,Math.floor(r/cols),alt))continue;
+                }
+                indexes[i]=k;weights[i]=weight;
+            }
+        }
+    }
+    return {indexes,weights};
+}
+function phaseAt(v,observation,i,detail=false){
+    const x=i%v.w,y=Math.floor(i/v.w),lon=v.lon[x],lat=v.lat[y],alt=v.heights?.[i];
+    const local=lon>=alpineBounds.west&&lon<=alpineBounds.east&&lat>=alpineBounds.south&&lat<=alpineBounds.north;
+    const model=local?observation.alpine:observation.wide;
+    if(!local&&v.provider==='europe'){
+        const code=observation.flags[i],kind=code===1?'snow':code===2?'rain':'unknown';
+        return detail?{kind,name:'RainViewer'}:kind;
+    }
+    if(model)for(const field of model.fields){
+        let line=modelAt(field.lines,model.grid,lon,lat);
+        if(!Number.isFinite(line))continue;
+        const z=modelAt(field.heights,model.grid,lon,lat);
+        // Only a terrain-representative 2 m temperature can corroborate the level.
+        // Never apply a lapse rate to the absolute snowfall height.
+        let wet=Math.abs(z-alt)<=300?modelAt(field.wet,model.grid,lon,lat)+.006*(z-alt):NaN;
+        if(local&&v.valley?.weights[i]){
+            const k=v.valley.indexes[i],weight=v.valley.weights[i];
+            if(Number.isFinite(field.lines[k])){
+                line=mix(line,field.lines[k],weight);
+                const dz=field.heights[k]-alt;
+                if(Math.abs(dz)<=300&&Number.isFinite(field.wet[k])){
+                    const nearWet=field.wet[k]+.006*dz;
+                    if(Number.isFinite(wet))wet=mix(wet,nearWet,weight);
+                    else if(weight>=.4)wet=nearWet;
+                }
+            }
+        }
+        const result=phaseModel.assess(line,alt,wet,observation.index,lon,lat,detail);
+        return detail?{...result,line,alt,name:field.name}:result;
+    }
+    return detail?{kind:'unknown',alt}:'unknown';
 }
 function engine(emit) {
     let view=null;
-    const frames=new Map(),terrainTiles=new Map(),euroTiles=new Map(),modelNodes=new Map();
+    const frames=new Map(),frenchFrames=new Map(),terrainTiles=new Map(),euroTiles=new Map(),modelNodes=new Map();
     const euroRequests=[];
     async function loadDemTile(t,signal) {
         if(terrainTiles.has(t.key))return terrainTiles.get(t.key);
@@ -133,6 +261,12 @@ function engine(emit) {
                 heights[y*v.w+x]=mix(mix(tile[k],tile[k+1],fx),mix(tile[k+256],tile[k+257],fx),fy);
             }
         }
+        await v.region;aborted(v.signal);
+        // Prefer the bundled departmental DEM over an averaged continental terrain tile.
+        if(v.dem)for(let y=0;y<v.h;y++)for(let x=0;x<v.w;x++){
+            const i=y*v.w+x;
+            if(v.mask[i]&&(z<=9||!Number.isFinite(heights[i])))heights[i]=v.dem[root.ObservationField.indexAt(v.lon[x],v.lat[y])]&32767;
+        }
         v.heights=heights;v.terrainOK=tiles.size===layout.tiles.length&&tiles.size>0;
         const node=canvas(v.w,v.h),ctx=node.getContext('2d'),pixels=ctx.createImageData(v.w,v.h),rgba=pixels.data;
         for(let y=1;y<v.h-1;y++){
@@ -146,72 +280,84 @@ function engine(emit) {
         }
         ctx.putImageData(pixels,0,0);const image=bitmap(node);emit({type:'terrain',id:v.id,image,complete:v.terrainOK},[image]);
     }
-    async function loadModel(v,data) {
-        const french=v.provider==='france',model=french?'icon_eu':'meteoswiss_icon_ch1';
-        const grid=modelGrid(v,coverageBounds(data),french?8:4);if(!grid)return;
-        const day=t=>new Date(t*1000).toISOString().slice(0,10),start=day(v.firstTime-3600),end=day(v.lastTime+3600),key=n=>model+'/'+Math.floor(v.lastTime/3600)+'/'+start+'/'+end+'/'+n.lat+'/'+n.lon;
+    async function loadModel(v,grid,models,name) {
+        if(!grid)return;
+        const hour=Math.floor(v.lastTime/3600),stamp=h=>new Date(h*3600000).toISOString().slice(0,13)+':00';
+        const key=n=>models+'/'+hour+'/'+n.lat+'/'+n.lon;
         const need=grid.nodes.filter(n=>v.renewModel||!modelNodes.has(key(n)));
+        const jobs=[];
         for(let offset=0;offset<need.length;offset+=35){
             const batch=need.slice(offset,offset+35);
-            const params=new URLSearchParams({latitude:batch.map(n=>n.lat).join(','),longitude:batch.map(n=>n.lon).join(','),models:model,hourly:'snowfall_height',timeformat:'unixtime',timezone:'GMT',start_date:start,end_date:end,cell_selection:'nearest'});
-            const data=await request('https://api.open-meteo.com/v1/forecast?'+params,v.signal,'json'),rows=Array.isArray(data)?data:[data];
-            aborted(v.signal);
-            for(let i=0;i<batch.length;i++){
-                const row=rows[i],n=batch[i];if(!row||row.hourly_units?.snowfall_height!=='m'||Math.abs(row.latitude-n.lat)>.1||Math.abs(row.longitude-n.lon)>.15)continue;
-                remember(modelNodes,key(n),row,180);
+            const params=new URLSearchParams({latitude:batch.map(n=>n.lat).join(','),longitude:batch.map(n=>n.lon).join(','),models,
+                hourly:'snowfall_height,wet_bulb_temperature_2m',timeformat:'unixtime',timezone:'GMT',
+                start_hour:stamp(hour-4),end_hour:stamp(hour+2),cell_selection:'nearest'});
+            jobs.push(request('https://api.open-meteo.com/v1/forecast?'+params,v.signal,'json',undefined,7000).then(data=>{
+                aborted(v.signal);
+                const rows=Array.isArray(data)?data:[data];
+                for(let i=0;i<batch.length;i++){
+                    const row=modelRow(rows[i],batch[i]);
+                    if(row)remember(modelNodes,key(batch[i]),row,420);
+                }
+            }));
+        }
+        await Promise.allSettled(jobs);aborted(v.signal);
+        grid.rows=grid.nodes.map(n=>modelNodes.get(key(n)));grid.name=name;
+        return grid;
+    }
+    let department;
+    async function localTerrain(v){
+        const field=root.ObservationField;
+        if(!field||!overlaps(corners(v),field.grid))return;
+        if(!department)department=field.terrain(await request('assets/observations-terrain.bin',v.signal,'arrayBuffer'));
+        aborted(v.signal);
+        const mask=new Uint8Array(v.w*v.h);
+        let covered=0;
+        for(let y=0;y<v.h;y++){
+            if(v.lat[y]<field.grid.south||v.lat[y]>field.grid.north)continue;
+            for(let x=0;x<v.w;x++){
+                const k=field.indexAt(v.lon[x],v.lat[y]);
+                if(k<0||!(department[k]&32768))continue;
+                mask[y*v.w+x]=1;covered++;
             }
         }
-        grid.rows=grid.nodes.map(n=>modelNodes.get(key(n)));v.model=grid;
+        if(covered){v.mask=mask;v.dem=department;}
+    }
+    async function localImage(frame,v){
+        if(!v.common||v.provider==='swiss'||!frame.localUrl)return null;
+        await v.region;
+        if(!v.mask)return null;
+        try{
+            const data=await loadSwiss({url:frame.localUrl},v,5000);aborted(v.signal);
+            if(v.localKey!==data.key){v.localCoord=gridCoordinates(data,v);v.localKey=data.key;}
+            return {data,coord:v.localCoord};
+        }catch{aborted(v.signal);return null;}
     }
     function prepare(options) {
-        view?.ctl.abort(); const ctl=new AbortController();const v={...options,ctl,signal:ctl.signal,samples:new Map()};view=v;
+        view?.ctl.abort();const ctl=new AbortController();const v={...options,ctl,signal:ctl.signal,samples:new Map()};view=v;
         const scale=world*2**v.z;v.lon=Float64Array.from({length:v.w},(_,i)=>longitude((v.left+(i+.5)*v.cssW/v.w)/scale));v.lat=Float64Array.from({length:v.h},(_,i)=>latitude((v.top+(i+.5)*v.cssH/v.h)/scale));
+        v.region=v.snow||v.common&&v.provider!=='swiss'?localTerrain(v).catch(()=>{}):Promise.resolve();
         v.relief=terrain(v).catch(()=>{if(!v.signal.aborted)emit({type:'terrainError',id:v.id});});
-
+        if(v.snow&&overlaps(corners(v),alpineBounds))v.alpine=loadModel(v,alpineGrid(),'meteoswiss_icon_ch1,icon_eu','ICON').catch(()=>null);
     }
-    async function loadSwiss(frame,v) {
+    async function loadSwiss(frame,v,timeout=18000) {
         if(frames.has(frame.url))return frames.get(frame.url);
-        const raw=await request(frame.url,v.signal,'arrayBuffer');aborted(v.signal);
+        const raw=await request(frame.url,v.signal,'arrayBuffer',undefined,timeout);aborted(v.signal);
         const data=SwissRadar.decode(raw,root.hdf5,root.proj4),packed=new Uint16Array(data.values.length);
         for(let i=0;i<packed.length;i++)packed[i]=Number.isFinite(data.values[i])?limit(Math.round(data.values[i]*100),0,65534):missing;
-        data.values=packed;return remember(frames,frame.url,data,27);
+        data.values=packed;return remember(frames,frame.url,data,26);
     }
     async function loadFrance(frame,v){
-        if(frames.has(frame.url))return frames.get(frame.url);
+        if(frenchFrames.has(frame.url))return frenchFrames.get(frame.url);
         const raw=await request(frame.url,v.signal,'arrayBuffer',FranceRadar.headers);aborted(v.signal);
-        return remember(frames,frame.url,FranceRadar.decode(raw,root.proj4),28);
+        return remember(frenchFrames,frame.url,FranceRadar.decode(raw,root.proj4),26);
     }
     async function observedFrame(frame,v){
         const french=v.provider==='france';
         const data=await (french?loadFrance:loadSwiss)(frame,v);aborted(v.signal);
-        if(v.snow){
-            v.modelJob??=loadModel(v,data).catch(()=>{});
-            await Promise.all([v.modelJob,v.relief]);aborted(v.signal);
-        }
+        if(v.snow)v.wide??=loadModel(v,modelGrid(v,coverageBounds(data),french?8:4),
+            french?'icon_eu':'meteoswiss_icon_ch1,icon_eu',french?'ICON-EU':'ICON').catch(()=>null);
         if(v.gridKey!==data.key){v.coord=gridCoordinates(data,v);v.gridKey=data.key;}
-        const levels=v.model?.rows.map(row=>clockSample(row,frame.time));
-        const modelAvailable=!!(v.snow&&levels&&v.heights);
-        const node=canvas(v.w,v.h),ctx=node.getContext('2d'),pixels=ctx.createImageData(v.w,v.h),rgba=pixels.data;
-        let known=0,wet=0;
-        for(let y=0;y<v.h;y++)for(let x=0;x<v.w;x++){
-            const i=y*v.w+x,k=4*i,rate=sampledRate(data,v.coord,i);
-            if(rate<0){
-                // Anchor coverage hatching in projected map pixels when the viewport is rebuilt after a pan.
-                const stripe=Math.floor(v.left+(x+.5)*v.cssW/v.w)+Math.floor(v.top+(y+.5)*v.cssH/v.h);
-                if((!french||v.coord.index[i]>=0)&&((stripe%13+13)%13)<2){rgba[k]=96;rgba[k+1]=108;rgba[k+2]=118;rgba[k+3]=70;}
-                continue;
-            }
-            if(rate===0)continue;
-            wet++;let snowy=false;
-            if(modelAvailable){
-                const elevation=v.heights[i],line=modelAt(levels,v.model,v.lon[x],v.lat[y]);
-                if(Number.isFinite(elevation)&&Number.isFinite(line)){known++;snowy=elevation>=line;}
-            }
-            colors.paint(rgba,k,rate,snowy);
-        }
-        ctx.putImageData(pixels,0,0);
-        const phaseReady=!v.snow||(modelAvailable&&levels.some(Number.isFinite)&&v.terrainOK&&known===wet);
-        return {image:bitmap(node),phaseReady};
+        return {data,coord:v.coord};
     }
     async function europeanTile(url,signal){
         if(euroTiles.has(url))return euroTiles.get(url);
@@ -273,50 +419,91 @@ function engine(emit) {
                 }
             }
         }));aborted(v.signal);
-        const data={width:geo.width,values,missing:EuropeRadar.unknown,rateTable:EuropeRadar.rates};
-        const node=canvas(v.w,v.h),ctx=node.getContext('2d'),pixels=ctx.createImageData(v.w,v.h),sample=new Uint8Array(v.w*v.h);
-        let phaseReady=true;
-        for(let i=0;i<sample.length;i++){
-            const pos=geo.near[i],code=sample[i]=values[pos],rate=sampledRate(data,geo.coord,i);
-            if(unresolvedPhase?.[pos])phaseReady=false;
-            if(rate>0)colors.paint(pixels.data,4*i,rate,!!(code&EuropeRadar.snowFlag));
+        return {data:{width:geo.width,values,missing:EuropeRadar.unknown,rateTable:EuropeRadar.rates},coord:geo.coord,near:geo.near,unresolvedPhase};
+    }
+    function commonRate(v,local,i){
+        if(!local||!v.mask[i])return -1;
+        return colors.hundredths(sampledRate(local.data,local.coord,i));
+    }
+    async function draw(frame,v){
+        const european=v.provider==='europe';
+        const [base,local]=await Promise.all([european?europe(frame,v):observedFrame(frame,v),localImage(frame,v)]);
+        aborted(v.signal);
+        const observation={local};
+        if(v.snow){
+            const [alpine,wide]=await Promise.all([v.alpine,v.wide,v.relief,v.region]);aborted(v.signal);
+            if(alpine)v.valley??=valleyWeights(v,alpine);
+            observation.alpine=atTime(alpine,frame.time);observation.wide=atTime(wide,frame.time);
+            observation.index=phaseModel.stationIndex(v.stations||[],frame.time,v.dem);
+            if(european)observation.flags=new Uint8Array(v.w*v.h);
         }
-        remember(v.samples,frame.time,sample,16);
+        // Keep only the screen samples of the European mosaic, never its full stitched tiles.
+        if(european)observation.rates=new Uint16Array(v.w*v.h);
+        else observation.base=base;
+        const node=canvas(v.w,v.h),ctx=node.getContext('2d'),pixels=ctx.createImageData(v.w,v.h),rgba=pixels.data;
+        let phaseReady=true,localUsed=false;
+        for(let y=0;y<v.h;y++)for(let x=0;x<v.w;x++){
+            const i=y*v.w+x,k=4*i;
+            const shared=commonRate(v,local,i);
+            const rate=shared>=0?shared:colors.hundredths(sampledRate(base.data,base.coord,i));
+            if(shared>=0)localUsed=true;
+            if(european)observation.rates[i]=rate<0?missing:rate;
+            if(rate<0){
+                const stripe=Math.floor(v.left+(x+.5)*v.cssW/v.w)+Math.floor(v.top+(y+.5)*v.cssH/v.h);
+                if(!european&&(v.provider==='swiss'||base.coord.index[i]>=0)&&((stripe%13+13)%13)<2){
+                    rgba[k]=96;rgba[k+1]=108;rgba[k+2]=118;rgba[k+3]=70;
+                }
+                continue;
+            }
+            if(rate===0)continue;
+            let snowy=false;
+            if(v.snow){
+                if(european){
+                    const pos=base.near[i],code=base.data.values[pos];
+                    if(code!==EuropeRadar.unknown&&code!==0&&!base.unresolvedPhase?.[pos])observation.flags[i]=code&EuropeRadar.snowFlag?1:2;
+                }
+                const phase=phaseAt(v,observation,i);
+                if(phase==='unknown')phaseReady=false;
+                snowy=phase==='snow';
+            }
+            colors.paint(rgba,k,rate,snowy);
+        }
+        remember(v.samples,frame.time,observation,26);
         ctx.putImageData(pixels,0,0);
-        return {image:bitmap(node),phaseReady};
+        return {image:bitmap(node),phaseReady,localUsed};
     }
     function sample(m,v){
-        let rate=null,phase=null;
         const i=limit(Math.floor(m.y*v.h),0,v.h-1)*v.w+limit(Math.floor(m.x*v.w),0,v.w-1);
-        if(v.provider==='europe'){
-            const code=v.samples.get(m.frame.time)?.[i];
-            if(code!==undefined&&code!==EuropeRadar.unknown){
-                rate=EuropeRadar.rates[code]/100;
-                if(code&EuropeRadar.snowFlag)phase='Neige probable';
-            }
-        }else{
-            const data=frames.get(m.frame.url);
-            const raw=data?SwissRadar.valueAt(data,m.lon,m.lat):NaN;
-            if(Number.isFinite(raw)&&raw!==(data.missing??missing))rate=(data.rateTable?data.rateTable[raw]:raw)/100;
-            if(v.snow&&rate>0&&v.model&&v.heights){
-                const levels=v.model.rows.map(row=>clockSample(row,m.frame.time)),line=modelAt(levels,v.model,m.lon,m.lat),alt=v.heights[i];
-                if(Number.isFinite(line)&&Number.isFinite(alt))phase=alt>=line?'Neige probable':'Pluie probable';
-            }
+        const observation=v.samples.get(m.frame.time);
+        let value=-1,source=v.provider,details=null;
+        if(observation){
+            const shared=commonRate(v,observation.local,i);
+            if(shared>=0){value=shared;source='swiss';}
+            else if(observation.base)value=colors.hundredths(sampledRate(observation.base.data,observation.base.coord,i));
+            else value=observation.rates[i];
+            if(value===missing)value=-1;
+            if(v.snow&&value>0)details=phaseAt(v,observation,i,true);
         }
-        emit({type:'sample',id:v.id,token:m.token,rate,phase,time:m.frame.time});
+        const phase={snow:'Neige probable',rain:'Pluie probable',transition:'Transition pluie-neige',unknown:'Type indéterminé'}[details?.kind]||null;
+        emit({type:'sample',id:v.id,token:m.token,rate:value<0?null:value/100,phase,details,source,time:m.frame.time});
     }
     async function handle(m) {
         if(m.type==='prepare'){prepare(m.view);return;}if(m.type==='stop'){view?.ctl.abort();view=null;return;}
         const v=view;if(!v||m.id!==v.id)return;
+        if(m.type==='catalog'){
+            if(m.stations)v.stations=m.stations;
+            for(const time of v.samples.keys())if(!m.times.includes(time))v.samples.delete(time);
+            return;
+        }
         if(m.type==='sample'){sample(m,v);return;}
         if(m.type==='frame')try{
-            const {image,phaseReady}=await (v.provider==='europe'?europe:observedFrame)(m.frame,v);
+            const {image,phaseReady,localUsed}=await draw(m.frame,v);
             if(v!==view||v.signal.aborted){image.close?.();return;}
-            emit({type:'frame',id:v.id,key:m.frame.time,image,phaseReady},[image]);
+            emit({type:'frame',id:v.id,key:m.frame.time,image,phaseReady,localUsed},[image]);
         }catch(e){if(v===view&&!v.signal.aborted)emit({type:'error',id:v.id,key:m.frame.time});}
     }
     return handle;
 }
-root.RadarRender={engine,clockSample,modelGrid,modelAt,coverageBounds,sampledRate,gridCoordinates,corners};
+root.RadarRender={engine,alpineGrid,valleyWeights,atTime,modelRow,phaseAt,clockSample,modelGrid,modelAt,coverageBounds,sampledRate,gridCoordinates,corners};
 if(typeof module==='object'&&module.exports)module.exports=root.RadarRender;
 })(globalThis);
