@@ -1,9 +1,9 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 34,
-  "versionName": "0.9.0",
-  "file": "Meteo74-0.9.0.apk",
-  "size": 9600003,
-  "sha256": "d58349684a3118043df9091d67dfa0a5ee83b9d57c5647fca5fd8c376280e826",
-  "notes": "Radar • Le fond de carte reste visible sous les nuages. Les voiles sont presque transparents, les nuages deviennent blancs puis gris selon leur épaisseur estimée. La projection continue en cas de retard satellite. Contraste et intensité réglables."
+  "versionCode": 35,
+  "versionName": "0.9.1",
+  "file": "Meteo74-0.9.1.apk",
+  "size": 9600239,
+  "sha256": "8db8c56b95e5fff580d4eb2306bf21dcd029afb9b027578fb5f317db24f74f9c",
+  "notes": "Radar • Le fond de carte reste visible sous les nuages. Les voiles sont presque transparents, les nuages deviennent blancs puis gris selon leur épaisseur estimée. La projection continue en cas de retard satellite. Contraste et intensité réglables. Reprise de la lecture améliorée après un zoom."
 }

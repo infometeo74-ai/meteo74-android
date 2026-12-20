@@ -85,3 +85,38 @@ test('Le fond reste sans texte et les communes très proches sont espacées sur 
     assert.ok(points[0].y+parseFloat(points[0].style.top)+parseFloat(points[0].style.lineHeight)<250);
     assert.ok(points[0].x+parseFloat(points[0].style.left)>0);
 });
+
+test('Le fond du radar réserve ses tuiles 2D avant le dessin et garde le rappel Leaflet', async () => {
+    const order = [], coords = {z:10,x:528,y:364}, map = {};
+    let layer;
+    const canvas = {
+        getContext(mode, options) {
+            assert.equal(mode, '2d');
+            assert.equal(options.willReadFrequently, true);
+            order.push('contexte');
+        }
+    };
+    const createTile = function (position, done) {
+        assert.equal(this, layer);
+        assert.equal(position, coords);
+        queueMicrotask(() => { order.push('dessin'); done(null, canvas); });
+        return canvas;
+    };
+    const context = {
+        protomapsL:{PolygonSymbolizer:class {}, LineSymbolizer:class {},
+            leafletLayer:() => ({createTile,addTo(target){ assert.equal(target, map); layer=this; }})}
+    };
+    vm.runInNewContext(fs.readFileSync(path.join(directory, '../../map-places.js'), 'utf8'), context);
+    context.MeteoMapPlaces.basemap(map, 'base');
+    assert.equal(layer.createTile.length, 2);
+    const tile = layer.createTile(coords, (err, drawn) => {
+        assert.equal(err, null);
+        assert.equal(drawn, canvas);
+        order.push('prête');
+    });
+    assert.equal(tile, canvas);
+    await nextTurn();
+    assert.deepEqual(order, ['contexte','dessin','prête']);
+    context.MeteoMapPlaces.basemap(map, 'tilePane');
+    assert.equal(layer.createTile, createTile);
+});

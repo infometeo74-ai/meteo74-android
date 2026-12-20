@@ -1,3 +1,25 @@
+# Météo74 0.9.1
+
+20 décembre 2026. APK Android `fr.meteo74.android`, version 35, 9 600 239 octets. SHA-256 `8db8c56b95e5fff580d4eb2306bf21dcd029afb9b027578fb5f317db24f74f9c`.
+
+## Reprise après un zoom
+
+La carte du radar prépare les tuiles vectorielles sur un canevas 2D qui privilégie le processeur. Cela laisse davantage de temps au moteur graphique pour animer les nuages et les précipitations. Les données, les symboles géographiques et le calcul des nuages de la 0.9.0 sont conservés.
+
+Le test rejoue les ressources extraites des deux APK dans Chromium avec WebGL logiciel SwiftShader, sur une fenêtre de 393 × 844 pixels. Il met la lecture en pause dans les Alpes, passe du zoom 10 au zoom 11 puis revient au zoom 10, déplace le curseur et redémarre la lecture à 4×. Un passage satellite manque et les données de nuages ont vingt minutes de retard. La mesure commence à la reprise et dure environ dix secondes.
+
+| Version | Retours en début de boucle | Plus long intervalle entre deux affichages |
+| --- | ---: | ---: |
+| 0.9.0 | 0 | 6 750 ms |
+| 0.9.1, essai 1 | 2 | 17 ms |
+| 0.9.1, essai 2 | 2 | 33 ms |
+
+Ces mesures caractérisent le scénario reproduit sur ce moteur de test. Elles ne garantissent pas la cadence sur un téléphone physique.
+
+- 313 tests Node réussis. Analyse Android avec 0 erreur et 7 avertissements préexistants. Alignement et certificat vérifiés, 246 ressources embarquées identiques aux sources.
+- Les contrôles de jour sur 320, 393 et 740 pixels et de nuit sur 393 pixels retrouvent la projection au dernier relevé. L’opacité maximale des nuages est de 74,9 % sur les quatre écrans testés.
+- Même fichier par GitHub et depuis le service de mise à jour. La reprise à 9 000 000 octets a fourni 600 239 octets avec le statut HTTP 206.
+
 # Météo74 0.9.0
 
 20 décembre 2026. APK Android `fr.meteo74.android`, version 34, 9 600 003 octets. SHA-256 `d58349684a3118043df9091d67dfa0a5ee83b9d57c5647fca5fd8c376280e826`.

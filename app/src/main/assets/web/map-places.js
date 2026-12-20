@@ -38,12 +38,24 @@
             {...line('boundaries', '#969b9f', (z, f) => +f.props.admin_level <= 2 ? 1.2 : 0.65),
                 filter:(z, f) => Number(f.props.admin_level) <= (z < 7 ? 2 : 6)}
         ];
-        leafletLayer({
+        const layer = leafletLayer({
             url:'https://vector.openstreetmap.org/shortbread_v1/{z}/{x}/{y}.mvt',
             pane, maxDataZoom:14, levelDiff:1, backgroundColor:'#eff0e9',
             paintRules:rules, labelRules:[], updateWhenIdle:true,
             attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-        }).addTo(map);
+        });
+        // The vector tile renderer draws many paths asynchronously. Ask
+        // for a CPU-backed tile before the first path, leaving the GPU
+        // available for the radar and cloud animations during zooms.
+        const createTile = layer.createTile;
+        if (pane === 'base' && typeof createTile === 'function') {
+            layer.createTile = function(coords, done) {
+                const tile = createTile.call(this, coords, done);
+                tile.getContext?.('2d', {willReadFrequently:true});
+                return tile;
+            };
+        }
+        layer.addTo(map);
     }
 
     function detailCells(bounds) {
