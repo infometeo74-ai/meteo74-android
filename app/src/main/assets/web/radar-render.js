@@ -79,16 +79,25 @@ function gridCoordinates(frame,v) {
     }
     return coord;
 }
-function sampledRate(frame,coord,i) {
+function masked(bits,index){return bits&&(bits[index>>3]&(1<<(index&7)));}
+function sampledRate(frame,coord,i,raw=false) {
     const k=coord.index[i];if(k<0)return -1;
     const x=coord.fx[i],y=coord.fy[i],w=frame.width,d=frame.values, absent=frame.missing??missing;
-    const a=d[k],b=d[k+1],c=d[k+w],e=d[k+w+1];
+    let a=d[k],b=d[k+1],c=d[k+w],e=d[k+w+1];
+    const bits=!raw&&frame.hidden;
+    if(bits){
+        if(masked(bits,k))a=0;
+        if(masked(bits,k+1))b=0;
+        if(masked(bits,k+w))c=0;
+        if(masked(bits,k+w+1))e=0;
+    }
     const table=frame.rateTable;
     if(a!==absent&&b!==absent&&c!==absent&&e!==absent){
         if(table)return mix(mix(table[a],table[b],x),mix(table[c],table[e],x),y);
         return mix(mix(a,b,x),mix(c,e,x),y);
     }
-    const near=d[k+(x>=.5?1:0)+(y>=.5?w:0)];
+    const index=k+(x>=.5?1:0)+(y>=.5?w:0);
+    const near=masked(bits,index)?0:d[index];
     if(near===absent)return -1;
     return table?table[near]:near;
 }
@@ -575,6 +584,7 @@ function qualityAt(grid,i){
     let all=0,trusted=0;
     for(let n=0;n<4;n++){
         const j=k+(n&1)+(n>1?w:0),q=quality[j];
+        if(masked(data.hidden,j))continue;
         const part=data.rateTable[values[j]]*(n&1?x:1-x)*(n>1?y:1-y);
         if(q<=100){all+=part;trusted+=part*q;}
     }
@@ -586,6 +596,7 @@ const gridRate=(grid,i)=>grid?colors.hundredths(sampledRate(grid.data,grid.coord
 function inGrid(grid,i){return !!grid&&grid.coord.index[i]>=0;}
 function engine(emit) {
     let view=null;
+    const clutterMasks=new WeakMap();
     const frames=new Map(),frenchFrames=new Map(),terrainTiles=new Map(),euroTiles=new Map(),modelNodes=new Map();
     const euroRequests=[];
     async function loadDemTile(t,signal) {
@@ -727,6 +738,13 @@ function engine(emit) {
             }
         }else data=await loadSwiss(frame,v);
         aborted(v.signal);
+        if(french&&v.filter!==false&&FranceRadar.clutterMask){
+            // Share only the immutable scan and its small mask across
+            // views. Switching back to raw must also restore motion inputs.
+            if(!clutterMasks.has(data))clutterMasks.set(data,FranceRadar.clutterMask(data));
+            const hidden=clutterMasks.get(data);
+            if(hidden)data={...data,hidden};
+        }
         if(v.snow&&!v.wide)v.wide=loadModel(v,modelGrid(v,coverageBounds(data),french?8:4),
             french?'icon_eu':'meteoswiss_icon_ch1,icon_eu',french?'ICON-EU':'ICON').catch(()=>null);
         // Alternating the two OPERA crops needs at most two projection
@@ -1037,6 +1055,10 @@ function engine(emit) {
             if(onGrid){
                 value=gridRate(grid,pos);
                 if(info.source==='france'){
+                    if(grid.data.hidden){
+                        const raw=colors.hundredths(sampledRate(grid.data,grid.coord,pos,true));
+                        if(raw>value&&value>=0)info.unfiltered=raw/100;
+                    }
                     if(value>0)info.quality=qualityAt(grid,pos);
                     info.compare=!!m.compare&&exact&&m.lon>=2&&m.lon<=13&&m.lat>=43&&m.lat<=50;
                 }

@@ -25,10 +25,19 @@
         });
         const greens = new Set(['wood', 'forest', 'park', 'nature_reserve', 'grass', 'meadow', 'orchard']);
         const major = new Set(['motorway', 'trunk', 'primary']);
+        const radar=pane==='base'&&map.getContainer?.().id==='map';
+        function water(z,f){
+            if(f.props.kind==='glacier')return '#e8eeed';
+            // A pond the size of one radar dot should not look like rain.
+            // Use the area of the whole feature, not the clipped tile.
+            const area=f.props.way_area;
+            const small=radar&&f.props.kind==='water'&&z<=10&&area>0&&area*4**(z-8)<3200000;
+            return small?'#aab9ba':'#68aec4';
+        }
         const rules = [
             polygon('land', (z, f) => greens.has(f.props.kind) ? '#d5dfd4' : '#e1e4dc'),
             polygon('ocean', '#91c3d4'),
-            polygon('water_polygons', (z, f) => f.props.kind === 'glacier' ? '#e8eeed' : '#68aec4'),
+            polygon('water_polygons', water),
             line('water_lines', '#80b4c5', z => z < 11 ? 0.8 : 1.4),
             polygon('buildings', '#d5d6cf'),
             {...line('streets', '#d1d1c9', z => z < 10 ? 0.6 : 1.1),

@@ -1,9 +1,9 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 43,
-  "versionName": "0.9.9",
-  "file": "Meteo74-0.9.9.apk",
-  "size": 12501416,
-  "sha256": "339cac329641dc9f7249e1521ee69c7fdf87c62dfb569c0357a320e0d48a070b",
-  "notes": "Radar • La carte s’arrête au relâchement du doigt. Mouvement des précipitations stabilisé après un zoom ou un déplacement, fondu à très fort zoom et reprise plus douce des images en retard."
+  "versionCode": 44,
+  "versionName": "0.10.0",
+  "file": "Meteo74-0.10.0.apk",
+  "size": 12503200,
+  "sha256": "f36f88fa51e4c32043591863c5538cea57c0bea43ec01c3e08664d75894b6631",
+  "notes": "Radar • Filtrage automatique des très faibles échos isolés sur les trois cartes OPERA. Les petits étangs se distinguent mieux de la pluie. Touchez la carte pour lire la valeur d’origine ou désactivez le filtre dans les réglages du radar."
 }

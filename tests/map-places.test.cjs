@@ -132,6 +132,26 @@ test('Un appui sur le nom décalé dans le radar interroge le col, le sommet ou 
     }
 });
 
+test('Sur le radar, les étangs ponctuels se distinguent des échos faibles',()=>{
+    let rules;
+    const context={protomapsL:{
+        PolygonSymbolizer:class{constructor(options){Object.assign(this,options);}},LineSymbolizer:class{},
+        leafletLayer:options=>({addTo(){rules=options.paintRules;}})
+    }};
+    vm.runInNewContext(fs.readFileSync(path.join(directory,'../../map-places.js'),'utf8'),context);
+    function water(id){
+        context.MeteoMapPlaces.basemap({getContainer:()=>({id})},'base');
+        return rules.find(r=>r.dataLayer==='water_polygons').symbolizer.fill;
+    }
+    const radar=water('map'),other=water('obs-map');
+    const pond={props:{kind:'water',way_area:123000}};
+    assert.notEqual(radar(8,pond),other(8,pond));
+    assert.equal(radar(13,pond),other(13,pond));
+    for(const kind of ['water','glacier','river']){
+        const lake={props:{kind,way_area:200000000}};
+        assert.equal(radar(8,lake),other(8,lake));
+    }
+});
 test('Le fond du radar réserve ses tuiles 2D avant le dessin et garde le rappel Leaflet', async () => {
     const order = [], coords = {z:10,x:528,y:364}, map = {createPane:()=>({style:{}}),getContainer:()=>({id:'obs-map'})};
     let layer;

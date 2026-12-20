@@ -1,3 +1,22 @@
+# Météo74 0.10.0
+
+20 décembre 2026. APK Android `fr.meteo74.android`, version 44, 12 503 200 octets. SHA-256 `f36f88fa51e4c32043591863c5538cea57c0bea43ec01c3e08664d75894b6631`.
+
+## Petits échos dispersés
+
+Le rejeu de 15 h 19 entre Lyon et Bourg-en-Bresse montre à la fois de petits étangs fixes sur le fond OSM et des taches de précipitations très faibles. Les petits plans d’eau restent visibles dans une couleur moins bleue sur les vues éloignées du radar. Le filtre agit uniquement sur la grille OPERA avant interpolation. La valeur d’origine reste disponible au toucher.
+
+Le filtre examine les traces de 0,01 à 0,04 mm/h. Il conserve celles situées à deux cellules ou moins d’une donnée manquante ou d’un écho supérieur, celles entourées d’au moins 16 cellules humides sur 25, les noyaux de 8 cellules humides sur 9 et les bandes continues sur au moins sept colonnes ou lignes. Il conserve une marge de six cellules aux bords de la grille. Les positions et heures des cas de test ne participent pas au calcul. L’indice de qualité seul ne déclenche aucun rejet.
+
+### Contrôles sur l’APK signé
+
+- À 15 h 19 sur la Dombes, 16 petites taches isolées dans la version précédente et une dans la nouvelle. Mesure sur le calque de précipitations, en excluant le fond. Centre 46,003° N, 5,430° E, zoom 8,4, zone de contrôle de 181 × 249 pixels. Les groupes sont comptés sur l’ensemble de la couche par voisinage à huit directions avec une opacité minimale de 64 sur 255. Le décompte retient les groupes de 24 à 525 pixels qui touchent la zone.
+- De 15 h 10 à 15 h 25, les 31 étapes affichées sont distinctes et sans image vide. Les trois vues avec la même source OPERA et le même cadrage donnent des calques de précipitations identiques. Les 40 contrôles de manipulation passent. L’heure et le centre restent fixes pendant les bascules. La désactivation rétablit le rendu radar de la 0.9.9 et persiste au rechargement. Un appui à 15 h 15 près de 46,32448° N, 5,02215° E indique la trace filtrée de 0,01 mm/h.
+- Sur 94 relevés, 62 831 des 23 915 403 cellules humides de métropole sont masquées (0,263 %). Aucune ne dépasse 0,04 mm/h. Aucune valeur brute, donnée manquante ou information de qualité n’est modifiée. Les 510 lectures aux 34 sites alpins sont identiques.
+- Sur 597 heures avec précipitations mesurées en station, le calcul comparatif de cumul radar au même point change quatre fois, de moins de 0,004 mm. Aucun cumul non nul ne tombe à zéro. Cette comparaison utilise les relevés d’une seule journée. Elle ne démontre pas que tous les échos masqués sont parasites. Une trace de bruine ou de neige très localisée peut être filtrée.
+
+Les essais mobiles ont été réalisés avec Chromium en émulation tactile, sans appareil physique. Les 415 tests automatisés passent. Gradle et Android Lint terminent sans erreur avec sept avertissements existants. Les 251 fichiers embarqués correspondent aux sources. La signature est identique à celle de la 0.9.9.
+
 # Météo74 0.9.9
 
 20 décembre 2026. APK Android `fr.meteo74.android`, version 43, 12 501 416 octets. SHA-256 `339cac329641dc9f7249e1521ee69c7fdf87c62dfb569c0357a320e0d48a070b`.

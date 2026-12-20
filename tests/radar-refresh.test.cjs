@@ -243,6 +243,24 @@ test('En pause le cadrage et la mesure OPERA sont conservés entre deux mosaïqu
     assert.equal(s.swissCalls,0);
     assert.equal(s.moves,1);
 });
+test('Le filtre OPERA est actif par défaut, réversible et mémorisé sans recadrage',async()=>{
+    const s=setup();
+    s.radar.enter();await flush();
+    assert.equal(s.prepared.at(-1).filter,true);
+    const moves=s.moves;
+    await s.toggle('filter',false);
+    assert.equal(s.prepared.at(-1).filter,false);
+    assert.equal(s.moves,moves);
+    const next=setup(s.saved);
+    next.radar.enter();await flush();
+    assert.equal(next.$('radar-filter').checked,false);
+    await next.toggle('filter',true);
+    assert.equal(next.prepared.at(-1).filter,true);
+    await next.toggle('common',false);
+    assert.equal(next.$('radar-filter').disabled,true);
+    next.$('radar-france').onclick();await flush();
+    assert.equal(next.$('radar-filter').disabled,false);
+});
 test('En lecture la vue complète reste disponible pour chaque pays',async()=>{
     const s=setup();
     s.radar.enter();await flush();s.$('radar-france').onclick();await flush();
