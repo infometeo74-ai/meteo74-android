@@ -1,3 +1,40 @@
+# Météo74 0.9.5
+
+20 décembre 2026. APK Android `fr.meteo74.android`, version 39, 9 604 251 octets. SHA-256 `4c829b132ed68ddff008917213efcd4c0eb64a1c77129499b7295b6d09ac9628`.
+
+## Choix de la référence des précipitations
+
+L’application utilise OPERA seul en vue France. Par défaut, la même grille définit les intensités et les horaires dans les trois vues sur sa zone de couverture. Le produit suisse RZC reste consultable séparément. La version intermédiaire 0.9.4 a servi à vérifier le changement de source. La mise à jour 0.9.5 inclut aussi les corrections de continuité.
+
+Les chiffres du tableau sont des erreurs absolues moyennes sur des cumuls horaires, en mm. Les mesures proviennent des [pluviomètres de Météo-France](https://www.data.gouv.fr/datasets/donnees-climatologiques-de-base-horaires) le 20 décembre 2026. Pour chaque station et chaque heure, le calcul retient les douze observations de H + 5 min à H + 60 min, espacées de cinq minutes. Il intègre les intensités estimées au point de mesure. Les comparaisons exigent douze valeurs disponibles pour chacune des trois méthodes.
+
+| Échantillon, heure de Paris | RZC | OPERA | Croisement 0.9.3 |
+| --- | ---: | ---: | ---: |
+| 1 h à 6 h, hors Haute-Savoie, 1 072 couples station et heure | 0,169 | 0,251 | 0,195 |
+| Parmi eux, 296 cumuls positifs | 0,540 | 0,612 | 0,530 |
+| Parmi eux, 92 cumuls d’au moins 1 mm | 1,146 | 0,926 | 0,991 |
+| 1 h à 6 h, Haute-Savoie, 107 cumuls positifs | 0,651 | 0,632 | 0,647 |
+| 13 h à 14 h, hors Haute-Savoie, 35 postes, données provisoires | 0,066 | 0,374 | 0,147 |
+
+Les 1 072 cumuls du matin proviennent de 240 postes sur 18 départements à moins de 170 km d’une antenne suisse participante. Les données horaires sont provisoires (RR1, QRR1 égal à 9). Pour l’après-midi, les dix mesures de six minutes par poste proviennent de [LiveStation](https://meteo.kstl.fr/fr/legal). Cette méthode de sommation a redonné les mêmes valeurs que le cumul horaire officiel sur 288 comparaisons matinales.
+
+Sur 776 heures sèches, au seuil radar de 0,1 mm sur une heure, OPERA donne 209 fausses alertes, le croisement 142 et RZC 69. Sur les 296 cumuls positifs, les trois méthodes manquent respectivement 25, 43 et 106 cas. À 170 km ou plus des antennes, sur 123 cumuls positifs hors Haute-Savoie, RZC en manque 121 et OPERA 47.
+
+Le croisement a aidé sur certains cumuls positifs. Le gain varie selon l’échantillon. OPERA offre une référence commune à l’échelle de la France et peut surestimer les faibles pluies. Ces essais sur une seule journée ne permettent pas d’établir quelle source est la plus précise en toute saison. L’indice de qualité à zéro est fréquent et ne vaut pas absence d’écho.
+
+## Couverture et continuité
+
+- **Grille.** Sur 17 paires OPERA, les 28 288 000 cellules communes aux deux formats fournissent les mêmes codes de réflectivité. Les deux fichiers correspondent à la même observation. Le service a également restitué les deux formats sur le dernier horaire disponible et sur un horaire sorti de la boucle, avec 1 664 000 cellules identiques dans chaque paire.
+- **Lacunes.** Sur 83 images du 20 décembre et 549 173 centres de cellules dans le contour métropolitain, 335 absences sur 45 581 359 se situent toutes en Corse. Ce comptage porte sur le code de donnée absente. Il ne repère pas un éventuel faux zéro du fournisseur. En masquant 230 087 valeurs connues à moins de 15 km des lacunes, la médiane des huit voisins produit une erreur absolue moyenne de 0,71 mm/h. Les lacunes restent signalées.
+- **Cohérence.** Rejeu des quatre observations du 20 décembre de 13 h 25 à 13 h 40 dans Chromium mobile sur les ressources extraites de l’APK signé. Les 112 lectures concordent avec un décodage indépendant du produit national. Les 320 421 pixels contrôlés à chaque horaire dans la zone commune sont identiques entre les trois vues à cadrage égal. Près de Reignier, à 46,14° N et 6,22° E, le relevé de 13 h 35 donne 0,39 mm/h sur les trois cartes. Les 28 lectures supplémentaires sans WebGL, avec le format national et MétéoSuisse indisponible, concordent également.
+- **Lecture.** Panne des deux formats OPERA de 13 h 30, téléchargement lent, nouvel essai lent et sélection manuelle d’un relevé en attente. Les quatre scénarios passent. La lecture saute de 13 h 25 à 13 h 35 sans créer de relevé fictif. La réponse tardive retrouve sa place sans retour en arrière. L’heure choisie en pause est respectée à réception.
+- **Europe.** Tests de perte d’une tuile, de repli sur la résolution de 256 pixels à la même heure, de phase indéterminée, de blocage réseau et d’épuisement du budget de requêtes. Les essais utilisent des tuiles contrôlées. Les mosaïques externes, stations, tuiles de relief et modèles sont partiellement simulés dans le rejeu mobile.
+- **Neige.** Sur 31 pas de 30 secondes, aucune inversion de couleur sur les pixels testés dont le diagnostic reste stable entre deux mesures. Treize scénarios graphiques supplémentaires sur relief synthétique. Le test porte sur le rendu et ne valide pas la limite pluie-neige au sol.
+
+## Distribution
+
+341 tests Node réussis. Construction Android et analyse statique sans erreur, sept avertissements. Vérification du certificat de mise à jour, des 246 fichiers embarqués, de l’identité des fichiers téléchargés sur GitHub et depuis le service de mise à jour, et de la reprise à 9 000 000 octets. Essais mobiles en émulation, sans installation sur un téléphone physique.
+
 # Météo74 0.9.3
 
 20 décembre 2026. APK Android `fr.meteo74.android`, version 37, 9 605 211 octets. SHA-256 `45ad573a17e7e6010d29d4c578562479e1d935ddb534bd430c5183d5e889103d`.

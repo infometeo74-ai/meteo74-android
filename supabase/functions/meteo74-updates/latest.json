@@ -1,9 +1,9 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 37,
-  "versionName": "0.9.3",
-  "file": "Meteo74-0.9.3.apk",
-  "size": 9605211,
-  "sha256": "45ad573a17e7e6010d29d4c578562479e1d935ddb534bd430c5183d5e889103d",
-  "notes": "Radar • Correction de la coupure au centre de la France. Le bleu des pluies faibles est plus soutenu. Pendant l’animation, le violet de la neige probable suit le relief pendant que les précipitations se déplacent."
+  "versionCode": 39,
+  "versionName": "0.9.5",
+  "file": "Meteo74-0.9.5.apk",
+  "size": 9604251,
+  "sha256": "4c829b132ed68ddff008917213efcd4c0eb64a1c77129499b7295b6d09ac9628",
+  "notes": "Radar • Une seule référence OPERA pour la France et les trois cartes par défaut. Les images en retard ne bloquent plus la lecture. En Europe, les tuiles valides restent visibles. Comparaison séparée avec MétéoSuisse au toucher."
 }

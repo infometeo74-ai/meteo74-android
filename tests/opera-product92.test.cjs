@@ -27,7 +27,7 @@ async function setup(t,main,backup){
         requests.push(url);
         return new Response(null,{status:503});
     });
-    await import('../supabase/functions/meteo74-radar-france/index.ts?scenario='+main.length);
+    await import('../supabase/functions/meteo74-radar-france/index.ts?scenario='+encodeURIComponent(t.name));
     return {get:path=>handler(new Request('https://example.test/meteo74-radar-france/'+path)),requests,listings};
 }
 
@@ -55,4 +55,26 @@ test('OPERA complète les deux heures par les seules échéances manquantes du s
         assert.equal((await get(hole+'.fusion.bin')).status,503);
         assert.equal((await get(stamp+'.fusion.bin')).status,503);
         assert.deepEqual(requests,[alternate+'/'+key(hole),primary+'/'+key(hole),primary+'/'+key(stamp),alternate+'/'+key(stamp)]);
+    });
+
+test('Une image sortie de la boucle reste lisible à son heure, sans rouvrir le catalogue',
+    {skip:!process.features.typescript}, async t=>{
+        const {get,requests,listings}=await setup(t,times.slice(1),[]);
+        const previous=stamp-7500;
+        assert.equal((await get(previous+'.bin')).status,503);
+        assert.deepEqual(requests,[primary+'/'+key(previous),alternate+'/'+key(previous)]);
+        assert.equal(listings.length,0);
+        for(const invalid of [previous+1,stamp-11100,stamp+600]){
+            assert.equal((await get(invalid+'.fusion.bin')).status,404);
+        }
+        assert.equal(requests.length,2);
+    });
+
+test('Une panne de liste ne bloque pas la recherche du fichier daté sur les deux miroirs',
+    {skip:!process.features.typescript}, async t=>{
+        const {get,requests}=await setup(t,[],[]);
+        const when=stamp-300;
+        assert.equal((await get(when+'.fusion.bin')).status,503);
+        assert.deepEqual(requests,[primary+'/'+key(when),alternate+'/'+key(when)]);
+        assert.equal((await get('frames')).status,503);
     });

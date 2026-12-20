@@ -5,11 +5,13 @@ const playback=require('../app/src/main/assets/web/radar-playback.js');
 const player=fs.readFileSync(require.resolve('../app/src/main/assets/web/radar-player.js'),'utf8');
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
 const period=playback.observationDuration;
+const national=time=>'fr/'+time+'.bin';
+const extended=time=>'fr/'+time+'.fusion.bin';
 
 // Run the real player and its animation clock. Only the map, I/O and GPU are doubles.
 // Wall time (catalogues) and display time (RAF) can advance independently.
 function setup(withSatellite=false){
-    const s={now:Date.UTC(2026,11,20,10),elapsed:1000,requests:[],prepared:[],closed:[],renders:[]};
+    const s={now:Date.UTC(2026,11,20,10),elapsed:1000,requests:[],prepared:[],closed:[],renders:[],quality:new Set(),swissCalls:0};
     s.times=Array.from({length:9},(_,i)=>s.now/1000-(8-i)*300);
     const elements=new Map(),raf=new Map(),timeouts=new Map();
     let sequence=0;
@@ -31,10 +33,10 @@ function setup(withSatellite=false){
         setInterval(fn){s.poll=fn;},
         setTimeout(fn){timeouts.set(++sequence,fn);return sequence;},clearTimeout:id=>timeouts.delete(id),
         requestAnimationFrame(fn){raf.set(++sequence,fn);return sequence;},cancelAnimationFrame:id=>raf.delete(id),
-        SwissRadar:{loadFrames:async()=>s.times.map(time=>({url:'ch-'+time,time}))},
+        SwissRadar:{loadFrames:async()=>{s.swissCalls++;return s.times.map(time=>({url:'ch-'+time,time}));}},
         FranceRadar:{loadFrames:async()=>{
             if(s.hold)await s.hold;
-            return (s.franceTimes||s.times).map(time=>({url:'fr-'+time,operaUrl:'local-'+time,time}));
+            return s.times.map(time=>({url:national(time),operaUrl:s.quality.has(time)?extended(time):undefined,time}));
         }},
         RadarColors:{intensityBands:[]},
         RadarPlayback:{...playback,createPainter:()=>({
@@ -46,7 +48,7 @@ function setup(withSatellite=false){
             const key=m.frame.time;
             s.requests.push(m.frame);
             const finish=()=>send(s.fails?.(m.frame)?{type:'error',key,id:m.id}:{
-                type:'frame',key,id:m.id,serial:m.serial,regional:true,paired:!!m.frame.operaUrl,
+                type:'frame',key,id:m.id,serial:m.serial,
                 image:{close(){s.closed.push(key);}}});
             if(s.defer?.(m.frame))s.finish=finish;
             else finish();
@@ -120,22 +122,23 @@ test('Un décalage de catalogue de cinq minutes conserve le fondu et les images 
     assert.equal(Number(s.range.max),added);
 });
 
-test('Un complément OPERA tardif ne relance pas le reste de la séquence',async()=>{
-    const s=setup(),missing=s.times[6];
-    s.franceTimes=s.times.filter(t=>t!==missing);
+test('La grille OPERA étendue tardive remplace uniquement le relevé national de même heure',async()=>{
+    const s=setup(),target=s.times[6];
     await s.start();
     for(let i=0;i<10;i++)await s.tick(period/8);
     const before=s.renders.at(-1);
-    assert.equal(s.requests.find(f=>f.time===missing).operaUrl,undefined);
+    assert.equal(s.requests.find(f=>f.time===target).operaUrl,national(target));
     let arrive;
-    s.requests.length=0;s.franceTimes=s.times;
+    s.requests.length=0;s.quality.add(target);
     s.hold=new Promise(resolve=>{arrive=resolve;});
     s.now+=300000;s.poll();await flush();await s.expire();
+    assert.deepEqual(s.requests,[]);
     arrive();await flush();
     const cursor=await s.tick(period/8),after=s.renders.at(-1);
     assert.equal(s.prepared.length,1);
-    assert.deepEqual(s.requests.map(f=>[f.time,f.operaUrl]),[[missing,'local-'+missing]]);
-    assert.ok(s.closed.every(t=>t===missing));
+    assert.deepEqual(s.requests.map(f=>[f.time,f.url,f.operaUrl,f.nationalUrl]),[[target,extended(target),extended(target),national(target)]]);
+    assert.deepEqual(s.closed,[target]);
+    assert.equal(s.swissCalls,0);
     assert.deepEqual([after.a,after.b],[before.a,before.b]);
     assert.ok(after.fade>before.fade&&after.fade<.5);
     assert.ok(Math.abs(cursor-before.a-300*3/8)<=1);
@@ -143,11 +146,11 @@ test('Un complément OPERA tardif ne relance pas le reste de la séquence',async
 
 test('La paire affichée reste visible pendant le remplacement de son premier relevé',async()=>{
     const s=setup(),current=s.times[1],next=s.times[2];
-    s.franceTimes=s.times.filter(t=>t!==current);
     await s.start();
     for(let i=0;i<10;i++)await s.tick(period/8);
     s.defer=f=>f.time===current;
-    s.franceTimes=s.times;s.now+=300000;s.poll();await flush();
+    s.quality.add(current);s.now+=300000;s.poll();await flush();
+    assert.equal(s.requests.at(-1).url,extended(current));
     assert.ok(Math.abs(await s.tick(period/8)-current-300*3/8)<=1);
     assert.deepEqual(s.closed,[]);
     s.finish();await flush();
@@ -155,6 +158,24 @@ test('La paire affichée reste visible pendant le remplacement de son premier re
     assert.equal(await s.tick(period/8),current+150);
     const {a,b,fade}=s.renders.at(-1);
     assert.deepEqual([a,b,fade],[current,next,.5]);
+});
+
+test('Un échec de la grille étendue conserve la mesure nationale et relance uniquement la dernière image',async()=>{
+    const s=setup(),latest=s.times.at(-1);
+    await s.start();s.latest.onclick();await s.tick();
+    s.requests.length=0;s.quality.add(latest);
+    s.fails=f=>f.url===extended(latest);
+    s.now+=300000;s.poll();await flush();
+    assert.equal(await s.tick(),latest);
+    assert.deepEqual(s.requests.map(f=>f.url),[extended(latest)]);
+    assert.deepEqual(s.closed,[]);
+    s.fails=null;s.now+=60000;s.poll();await flush();
+    assert.deepEqual(s.requests.map(f=>f.url),[extended(latest),extended(latest)]);
+    assert.deepEqual(s.closed,[latest]);
+    assert.equal(s.prepared.length,1);
+    assert.equal(await s.tick(),latest);
+    assert.equal(s.play['aria-pressed'],'false');
+    assert.equal(s.swissCalls,0);
 });
 
 test('Une lacune et le retour en début de boucle ne fabriquent aucun instant intermédiaire',async()=>{
@@ -170,19 +191,24 @@ test('Une lacune et le retour en début de boucle ne fabriquent aucun instant in
 });
 
 for(const delayed of [false,true]){
-    test('Un complément tardif récupère une image principale en échec '+(delayed?'après':'avant')+' son arrivée',async()=>{
+    test('La grille étendue récupère un relevé national en échec '+(delayed?'après':'avant')+' son arrivée',async()=>{
         const s=setup(),missing=s.times[6];
         let arrive;
-        s.franceTimes=[missing];
-        s.hold=new Promise(resolve=>{arrive=resolve;});
-        s.fails=f=>f.time===missing&&!f.operaUrl;
+        s.fails=f=>f.url===national(missing);
         if(delayed)s.defer=s.fails;
-        s.enter();await flush();await s.expire();
-        assert.deepEqual(s.requests.filter(f=>f.time===missing).map(f=>f.operaUrl),[undefined]);
+        s.enter();await flush();
+        s.quality.add(missing);
+        s.hold=new Promise(resolve=>{arrive=resolve;});
+        s.now+=300000;s.poll();await flush();await s.expire();
+        assert.deepEqual(s.requests.filter(f=>f.time===missing).map(f=>f.operaUrl),[national(missing)]);
         arrive();await flush();
-        if(delayed){s.finish();await flush();}
+        if(delayed){
+            assert.equal(s.requests.length,s.times.length);
+            s.finish();await flush();
+        }
         assert.equal(s.prepared.length,1);
-        assert.deepEqual(s.requests.slice(s.times.length).map(f=>[f.time,f.operaUrl]),[[missing,'local-'+missing]]);
+        assert.deepEqual(s.requests.slice(s.times.length).map(f=>[f.time,f.operaUrl]),[[missing,extended(missing)]]);
+        assert.equal(s.swissCalls,0);
     });
 }
 
@@ -218,3 +244,26 @@ test('Le zoom garde la lecture et libère les anciennes images quand la nouvelle
     s.play.onclick();
     assert.equal(s.closed.length,s.times.length);
 });
+
+for(const i of [0,1]){
+    test('Un téléchargement lent ne bloque pas la boucle ni le retour à l’heure exacte · position '+i,async()=>{
+        const s=setup(),late=s.times[i];
+        s.defer=f=>f.time===late;
+        s.enter();await flush();await s.expire();
+        const seen=new Set();
+        for(let step=0;step<40;step++){
+            seen.add(await s.tick(period/8));
+            const {a,b,fade}=s.renders.at(-1);
+            assert.notEqual(a,late);
+            if(fade>0)assert.equal(b-a,300);
+        }
+        assert.ok(seen.size>8);
+        assert.ok(!seen.has(late));
+        const before=s.renders.at(-1);
+        s.finish();await flush();await s.tick();
+        assert.deepEqual(s.renders.at(-1),before);
+        for(let step=0;step<100;step++)await s.tick(period/8);
+        assert.ok(s.renders.some(frame=>frame.a===late));
+        assert.equal(s.requests.filter(f=>f.time===late).length,1);
+    });
+}

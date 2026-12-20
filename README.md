@@ -1,10 +1,10 @@
 # Météo74 pour Android
 
-Version 0.9.3 · 20 décembre 2026 · `fr.meteo74.android`
+Version 0.9.5 · 20 décembre 2026 · `fr.meteo74.android`
 
 ## Installation et mises à jour
 
-[Télécharger Météo74 0.9.3 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.9.3.apk)
+[Télécharger Météo74 0.9.5 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.9.5.apk)
 
 Pour une première installation sur Android 7 ou plus récent, ouvre le lien depuis le téléphone, puis ouvre le fichier APK téléchargé et confirme l’installation. Si tu utilises Météo74 0.3.3 ou une version antérieure, installe cet APK par-dessus l’application pour conserver tes favoris.
 
@@ -119,7 +119,11 @@ L’onglet **Webcams** présente 118 vues dans 48 lieux de Haute-Savoie. Parmi l
 
 Ouvrir **Radar** pour lancer la relecture des deux dernières heures disponibles. Le bouton **Réglages** regroupe la vitesse de lecture (0,5×, 1×, 2× ou 4×) et l’opacité. La pause et le curseur restent sous la carte. La première image disponible s’affiche pendant le chargement. La lecture démarre automatiquement quand plusieurs observations consécutives sont prêtes. Une vitesse élevée demande davantage d’images d’avance pour réduire les arrêts pendant la lecture. Selon la connexion, la préparation peut donc prendre quelques secondes. Un petit déplacement conserve les images déjà préparées. Après un grand déplacement ou un zoom, la carte prépare la nouvelle zone. La vitesse, l’option Neige et l’opacité sont mémorisées. L’onglet s’arrête lorsqu’on le quitte.
 
-Les actualisations habituelles conservent les images communes et le temps de lecture quand les deux horaires affichés restent disponibles. Un relevé complémentaire tardif peut remplacer sa seule image. Un changement de vue, de cadrage, de réglage ou de modèle de neige peut demander une nouvelle préparation.
+Une actualisation conserve les images communes et la position de lecture. En lecture automatique, si une image attend plus de 1,2 seconde et que deux autres sont prêtes, la boucle peut sauter le relevé en retard. Le téléchargement continue. Le relevé réintègre sa place dès réception. Il n’y a pas de fondu entre des observations séparées par une lacune. En pause, le curseur permet de demander précisément un relevé en cours de chargement. Le badge précise l’heure demandée. La fiche de mesure attend l’image correspondante.
+
+En cas d’indisponibilité du catalogue lors d’un changement de vue, la dernière liste OPERA obtenue dans la session peut servir à retrouver les observations encore disponibles. Un message signale l’échec d’actualisation. Les données de plus de 30 minutes sont signalées quand le dernier relevé lui-même est ancien. Une observation de plus de trois heures est exclue du catalogue de secours. Le service peut relire le fichier d’origine sur les deux miroirs si l’heure vient de sortir de la boucle.
+
+En Europe, chaque tuile manquante est traitée séparément. Si disponible, la même tuile sans information de phase, puis la résolution de 256 pixels à la même heure peuvent compléter les données. En l’absence de la seconde mosaïque dans une zone, la lecture ponctuelle conserve l’heure de la première. Les hachures distinguent une donnée absente d’un secteur sans écho.
 
 ### Superposer les nuages
 
@@ -149,29 +153,23 @@ Dans les Alpes, le sol enneigé et les nuages peuvent tous deux apparaître clai
 
 ### Comparer les précipitations
 
-Les trois cartes partagent les mêmes heures de référence à cinq minutes d’intervalle. Elles prennent les deux dernières heures des relevés MétéoSuisse et OPERA. Une source manquante ne décale jamais l’autre pour créer une paire. Si seule la mosaïque européenne est accessible, la vue Europe retrouve son pas de dix minutes.
+Par défaut, **Suisse & Alpes**, **France** et **Europe** utilisent le même composite OPERA dans la zone qu’il couvre. La vue France conserve toujours cette source. L’application n’ajoute aucune pondération entre les intensités OPERA et MétéoSuisse. Les résultats des [comparaisons avec les pluviomètres](VALIDATION.md) dépendent du lieu et de l’intensité de la pluie.
 
-Touchez la carte pour arrêter la lecture sur le relevé le plus proche. Météo74 projette les coordonnées du toucher dans chaque grille d’origine et interpole les intensités en mm/h avant de les comparer. Le point et sa fiche restent visibles quand vous changez de carte en pause. Aux mêmes coordonnées, pour la même heure et les mêmes données disponibles, le chiffre et la couleur du point restent les mêmes. En vue d’ensemble un pixel peut représenter plusieurs kilomètres. Le fond de précipitations autour du point dépend donc du zoom.
+Touchez la carte pour arrêter la lecture sur le relevé le plus proche. Météo74 projette les coordonnées du toucher dans la grille d’origine et interpole les intensités en mm/h. En pause, le point et sa fiche restent visibles quand vous changez de carte. Avec les réglages par défaut, le chiffre et la couleur du point restent les mêmes pour des coordonnées, un horaire et des données identiques. En vue d’ensemble un pixel peut représenter plusieurs kilomètres. Le fond de précipitations autour du point dépend donc du zoom.
 
 Pendant la lecture, le passage à une autre vue recadre la carte et reprend au relevé le plus proche. Le bouton de recentrage retrouve la vue d’ensemble. Le symbole ≈ désigne un instant estimé. Une image manquante interrompt le mouvement et une courte pause marque le retour en début de boucle.
 
-Les deux options de comparaison sont activées à la première ouverture de cette version, y compris si l’ancien mode limité au département était désactivé. Les choix suivants sont mémorisés dans **Réglages du radar**.
+Les choix suivants sont mémorisés dans **Réglages du radar**.
 
 - **Fondu du radar** rend les couleurs progressives entre les neuf repères de la légende, pour la pluie comme pour la neige. Les faibles intensités sont plus transparentes. L’animation utilise toute la durée entre deux images, à vitesse constante. Quand la forme des échos le permet, le lecteur estime leur déplacement local en comparant les intensités dans les deux sens. Si le déplacement est incertain ou si WebGL ou le traitement en arrière-plan sont indisponibles, les deux images se fondent progressivement. En pause, seule une image datée reste visible. Décochez pour retrouver les aplats et le fondu court.
-- **Mêmes intensités sur les trois cartes** donne la priorité aux observations communes. Décochez pour retrouver les sources d’origine et suspendre le croisement.
-- **Croiser MétéoSuisse et OPERA** compare les observations partout où les deux grilles se recouvrent, y compris de part et d’autre de la frontière. Une pression sur un écho montre les deux intensités, les écarts importants ou la source unique. Couper ce réglage seul rétablit la priorité suisse sur les images de même date.
+- **OPERA sur les trois cartes** est activé par défaut. Décochez pour utiliser MétéoSuisse sur Suisse & Alpes et RainViewer sur Europe. Un choix de sources locales déjà enregistré reste valable.
+- **Comparer au toucher** est désactivé par défaut. Activez cette option puis touchez la zone de recouvrement pour consulter aussi l’intensité MétéoSuisse au même endroit et au même horaire. La carte et son animation restent inchangées. Un horaire décalé, une panne ou un point sans mesure donnent la mention « indisponible ». L’ancien réglage de croisement est ignoré.
 
-À moins de 80 km d’une antenne suisse participante, OPERA corrige une partie de l’écart avec la valeur suisse en cas d’accord. La pondération maximale est de 25 %. Elle diminue selon l’indice de qualité local et l’écart relatif entre les deux valeurs. Pour deux intensités positives, si le rapport de la plus faible à la plus forte vaut r, la pondération est de 0,25 × max(0, (3r − 1) / 2) × qualité. Une mesure nulle d’un seul côté, un rapport d’au moins trois entre les intensités ou une qualité OPERA nulle conservent la référence suisse. Si cette dernière manque, OPERA peut prendre le relais. Une lacune des deux produits laisse la source native disponible si possible.
+Le catalogue OPERA fixe les heures communes, à cinq minutes d’intervalle sur les deux dernières heures disponibles. Le fichier nommé historiquement `.fusion.bin` contient uniquement la réflectivité maximale OPERA et son indice qualité, sur 1 440 × 1 300 cellules de 1 km. Si ce fichier manque, l’application essaie le recadrage national `.bin` du même relevé, sans indice qualité. Une case sans observation reste indisponible. Un indice qualité à zéro sur un écho déclenche un avertissement au toucher.
 
-Plus loin, les échos faibles ou bas peuvent ne plus être détectés par les radars suisses. Pour éviter une coupure au milieu d’une bande de pluie, Météo74 passe progressivement du résultat local à OPERA entre 80 et 170 km de l’antenne suisse participante la plus proche. La liste provient des identifiants [WMO](https://opendatadocs.meteoswiss.ch/de/d-radar-data/d5-polar-3d-radar-products) du fichier RZC. En l’absence de liste, l’application utilise les cinq sites connus. Les coordonnées proviennent du tableau 3.1 du [rapport 284 de MétéoSuisse](https://www.meteoswiss.admin.ch/dam/jcr%3Abb6c4226-fd02-48df-a63b-cd2485eb1f72/technical-report-284.pdf).
+RainViewer complète la vue Europe en dehors de la grille OPERA. Dans ce secteur, la valeur à mi-chemin entre deux mosaïques espacées de dix minutes est estimée en mm/h et identifiée au toucher. Si la mosaïque suivante manque, la dernière disponible garde son heure et peut être affichée pendant dix minutes.
 
-Pour une distance d en kilomètres dans cette plage, la part du résultat local vaut u² × (3 − 2u), avec u = (170 − d) / 90. Le complément vient d’OPERA. À partir de 170 km, OPERA prend entièrement le relais s’il est disponible. Un indice qualité nul et une absence de données sont distingués. Le détail indique les écarts et la qualité faible. Les seuils de distance sont des choix de calcul de Météo74, vérifiés sur les raccords du 20 décembre 2026. Si un seul produit est disponible, il conserve sa valeur sans extrapolation.
-
-Les trois bleus des pluies faibles sont plus foncés. La palette du radar, du repère et de la légende est commune. Les seuils en mm/h et l’opacité choisie restent inchangés.
-
-Le service envoie la réflectivité maximale et son indice de qualité sur 1 440 × 1 300 cellules de 1 km dans un seul fichier OPERA compressé. Le téléphone conserve la réflectivité complète, et la qualité sur le secteur de recouvrement avec une marge. Les fichiers des éditions précédentes restent disponibles. Les deux produits peuvent partager certains radars et leurs fenêtres de mesure diffèrent. Les pondérations sont empiriques. Voir [le contrôle sur pluviomètres](VALIDATION.md).
-
-RainViewer complète la vue Europe hors des grilles disponibles. Hors de ces grilles uniquement, la valeur à mi-chemin entre deux mosaïques espacées de dix minutes est estimée en mm/h et identifiée au toucher. Si la mosaïque suivante manque, la dernière disponible garde son heure et peut être affichée pendant dix minutes. Ces valeurs ne participent jamais au croisement.
+Avec l’option **OPERA sur les trois cartes** désactivée, les sources sont les suivantes.
 
 | Vue | Observations d’origine | Pas de temps |
 | --- | --- | --- |

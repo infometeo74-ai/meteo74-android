@@ -15,6 +15,12 @@ let catalog: {at:number,items:Map<number,string>} | null = null;
 let listing: Promise<Map<number,string>> | null = null;
 
 function stamp(t:number) { return new Date(t*1000).toISOString().slice(0,16).replace(/[-:]/g,""); }
+// An Android client may still be playing an announced scan when the next
+// one pushes it out of the two-hour catalogue. Both archives use this key.
+function archiveURL(time:number) {
+  const s=stamp(time);
+  return mirrors[0]+"/"+s.slice(0,4)+"/"+s.slice(4,6)+"/"+s.slice(6,8)+"/OPERA/COMP/OPERA@"+s+"@0@DBZH.tiff";
+}
 async function discover(now:number) {
   const start=now-10800, hours=new Set<string>();
   for(let t=Math.floor(start/3600)*3600;t<=now;t+=3600)hours.add(stamp(t).slice(0,11));
@@ -84,11 +90,23 @@ Deno.serve(async req=>{
   const file=/^(\d{10})(\.74|\.fusion)?\.bin$/.exec(path);
   if(path!=="frames"&&!file)return new Response(null,{status:404,headers:cors});
   try{
-    const items=await available();
-    if(!file)return Response.json({times:[...items.keys()],quality74:true,qualityFusion:true},{headers:{...cors,"Cache-Control":"public, max-age=45"}});
-    const time=Number(file[1]),url=items.get(time);
-    if(!url)return new Response(null,{status:404,headers:cors});
-    const products=await prepare(time,url);
+    if(!file){
+      const items=await available();
+      return Response.json({times:[...items.keys()],quality74:true,qualityFusion:true},{headers:{...cors,"Cache-Control":"public, max-age=45"}});
+    }
+    const time=Number(file[1]),age=Math.floor(Date.now()/1000)-time;
+    if(time%300!==0||age < -60||age>10800)return new Response(null,{status:404,headers:cors});
+    const cached=frames.get(time)??pending.get(time);
+    let url=catalog?.items.get(time);
+    if(!cached&&!url){
+      if(age>=7200)url=archiveURL(time);
+      else{
+        try{url=(await available()).get(time);}
+        catch{url=archiveURL(time);}
+      }
+    }
+    const products=cached?await cached:url?await prepare(time,url):null;
+    if(!products)return new Response(null,{status:404,headers:cors});
     let bytes=products.fusion;
     if(file[2]!==".fusion"){
       products.legacy??=legacyProducts(products.fusion).catch(error=>{delete products.legacy;throw error;});

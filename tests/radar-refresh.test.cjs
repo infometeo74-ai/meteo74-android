@@ -3,40 +3,51 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs'),vm=require('node:vm');
 const player=fs.readFileSync(require.resolve('../app/src/main/assets/web/radar-player.js'),'utf8');
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
+const national=time=>'fr/'+time+'.bin';
+const extended=time=>'fr/'+time+'.fusion.bin';
+const rainCatalog=times=>({host:'https://demo.rainviewer.com',radar:{past:times.map(time=>({time,path:'/v2/radar/'+time}))}});
 
-function setup(){
-    const state={now:Date.UTC(2026,11,20,10),calls:0,moves:0,requests:[],prepared:[],images:[]};
+function setup(preferences={}){
+    const state={now:Date.UTC(2026,11,20,10),franceCalls:0,swissCalls:0,rainCalls:0,moves:0,requests:[],prepared:[],images:[],samples:[]};
+    const timers=new Map();
+    let timerId=0;
     const web=new Map(),node=()=>({
         style:{},dataset:{},setAttribute(k,v){this[k]=v;},addEventListener(){},appendChild(){},classList:{toggle(){}},
         getContext:()=>({clearRect(){}})
     });
     const $=id=>{if(!web.has(id))web.set(id,node());return web.get(id);};
     const map={
-        on(){},closePopup(){},invalidateSize(){},createPane:node,getPane:node,
+        on(event,fn){if(event==='click')state.inspect=fn;},closePopup(){},invalidateSize(){},createPane:node,getPane:node,
         setView(){state.moves++;return this;},fitBounds(){state.moves++;},
         attributionControl:{setPrefix(){},addAttribution(){}},
-        getSize:()=>({x:320,y:480}),getPixelBounds:()=>({min:{x:0,y:0}}),getZoom:()=>9,unproject:()=>({})
+        getSize:()=>({x:320,y:480}),getPixelBounds:()=>({min:{x:0,y:0}}),getZoom:()=>9,
+        unproject:([x,y])=>({x,y}),latLngToLayerPoint:p=>p,project:()=>({x:160,y:240})
     };
     const ctx={
-        URL,AbortController,setTimeout:(fn,ms)=>state.hold&&ms===3000?setImmediate(fn):setTimeout(fn,ms),clearTimeout,Date:{now:()=>state.now},document:{createElement:node},
-        L:{map:()=>map,circleMarker(){}},MeteoMapPlaces:{attach(){}},fetch:async()=>{throw Error();},
-        RadarColors:{intensityBands:[]},RadarPlayback:{...require('../app/src/main/assets/web/radar-playback.js'),createPainter:()=>({clear(){}})},
+        URL,AbortController,Date:{now:()=>state.now},document:{createElement:node},
+        setTimeout(fn,ms){timers.set(++timerId,{fn,ms});return timerId;},clearTimeout:id=>timers.delete(id),
+        L:{map:()=>map,circleMarker(){},DomUtil:{setPosition(){}}},MeteoMapPlaces:{attach(){}},fetch:async()=>{throw Error();},
+        RadarColors:{intensityBands:[]},RadarPlayback:{...require('../app/src/main/assets/web/radar-playback.js'),createPainter:()=>({clear(){},show(){}})},
         RadarRender:{engine:send=>message=>{
             if(message.type==='prepare')state.prepared.push(message.view);
+            if(message.type==='sample')state.samples.push(message);
             if(message.type==='frame'){
                 state.requests.push(message.frame.time);state.images.push(message.frame);
                 send({type:state.imageError?'error':'frame',key:message.frame.time,id:message.id,image:{}});
             }
         }},
-        setInterval(fn){state.poll=fn;},requestAnimationFrame:()=>1,cancelAnimationFrame(){},
+        setInterval(fn){state.poll=fn;},requestAnimationFrame(fn){state.tick=fn;return 1;},cancelAnimationFrame(){},
         FranceRadar:{loadFrames:async()=>{
+            state.franceCalls++;
             if(state.hold)await state.hold;
             if(state.franceError)throw Error();
-            return (state.franceTimes||state.times).map(time=>({url:'fr-'+time,operaUrl:'local-'+time,time}));
+            return (state.franceTimes||state.times).map(time=>({
+                url:national(time),operaUrl:state.crop74===time?'fr/'+time+'.74.bin':extended(time),time
+            }));
         }},
         SwissRadar:{loadFrames:async()=>{
-            state.calls++;
-            if(state.error)throw Error();
+            state.swissCalls++;
+            if(state.swissError)throw Error();
             return state.times.map(time=>({url:'image-'+time,time}));
         }}
     };
@@ -44,7 +55,18 @@ function setup(){
     vm.runInNewContext(player,ctx);
     state.times=[state.now/1000-300,state.now/1000];
     state.$=$;state.saved={};
-    state.radar=ctx.MeteoRadar.create({$,place:()=>null,storage:{get:(_,v)=>v,set(k,v){state.saved[k]=v;}},icon:()=>'',fetchJSON:async()=>state.europe});
+    state.radar=ctx.MeteoRadar.create({$,place:()=>null,storage:{get:(k,v)=>preferences[k]??v,set(k,v){state.saved[k]=v;}},icon:()=>'',
+        fetchJSON:async()=>{state.rainCalls++;return state.europe;}
+    });
+    state.toggle=async(key,checked)=>{
+        const el=$('radar-'+key);
+        el.checked=checked;el.onchange();await flush();
+        assert.equal(state.saved['radar.'+key],checked);
+    };
+    state.expire=async ms=>{
+        for(const [id,timer] of timers)if(timer.ms===ms){timers.delete(id);timer.fn();}
+        await flush();
+    };
     return state;
 }
 
@@ -54,10 +76,11 @@ test('radar resumes on the current catalogue without downloading obsolete frames
     assert.deepEqual(s.requests,s.times);
     s.$('radar-play').onclick();
     s.radar.suspend();s.now+=4*3600000;s.poll();await flush();
-    assert.equal(s.calls,1);
+    assert.equal(s.franceCalls,1);
     s.times=[s.now/1000-300,s.now/1000];s.requests=[];
     s.radar.resume();s.radar.resume();await flush();
-    assert.equal(s.calls,2);
+    assert.equal(s.franceCalls,2);
+    assert.equal(s.swissCalls,0);
     assert.deepEqual(s.requests,s.times);
     assert.equal(s.moves,1);
     assert.equal(s.$('radar-range').max,s.now/1000);
@@ -80,11 +103,11 @@ test('a repeated radar catalogue ages visibly, rejects time regressions and reco
     s.times=[last-600];s.now+=60000;s.poll();await flush();
     assert.equal(s.$('radar-range').max,last);
     assert.match(s.$('radar-message').textContent,/Actualisation du radar impossible/);
-    s.radar.suspend();s.error=true;s.now+=4*3600000;s.radar.resume();await flush();
+    s.radar.suspend();s.franceError=true;s.now+=4*3600000;s.radar.resume();await flush();
     assert.equal(s.$('radar-time').textContent,'—');
     assert.equal(s.$('retry-radar').hidden,false);
     assert.equal(s.requests.length,2);
-    s.error=false;s.now+=60000;s.times=[s.now/1000];s.poll();await flush();
+    s.franceError=false;s.now+=60000;s.times=[s.now/1000];s.poll();await flush();
     assert.equal(s.$('radar-range').max,s.now/1000);
     assert.equal(s.$('retry-radar').hidden,true);
     assert.doesNotMatch(s.$('radar-message').textContent,/anciennes|impossible/);
@@ -102,37 +125,39 @@ test('unavailable frames are retried even when the list does not change',async()
 test('Europe ignores future, expired and duplicate observations',async()=>{
     const s=setup(),now=s.now/1000;
     s.radar.enter();await flush();
-    s.europe={host:'https://tilecache.rainviewer.com',radar:{past:[now+600,now-86400,now,now,now-600].map(time=>({time,path:'/v2/radar/'+time}))}};
-    s.$('radar-common').checked=false;s.$('radar-common').onchange();await flush();
+    s.europe=rainCatalog([now+600,now-86400,now,now,now-600]);
+    await s.toggle('common',false);
     s.requests=[];s.$('radar-europe').onclick();await flush();
     assert.deepEqual(s.requests,[now-600,now]);
 });
 
-test('En pause le cadrage et la mesure régionale sont conservés entre deux mosaïques',async()=>{
+test('En pause le cadrage et la mesure OPERA sont conservés entre deux mosaïques',async()=>{
     const s=setup(),t=s.now/1000;
     s.times=[t-300,t];
     s.radar.enter();await flush();
     s.$('radar-play').onclick();
-    s.europe={host:'https://demo.rainviewer.com',radar:{past:[t-1200,t-600,t].map(time=>({time,path:'/v2/radar/'+time}))}};
+    s.europe=rainCatalog([t-1200,t-600,t]);
     s.images=[];s.$('radar-europe').onclick();await flush();
     assert.equal(s.moves,1);
     assert.equal(s.$('radar-range').value,t-300);
     assert.equal(s.$('radar-play')['aria-pressed'],'false');
-    assert.equal(s.images[0].localUrl,'image-'+(t-300));
-    assert.equal(s.images[0].operaUrl,'local-'+(t-300));
+    assert.equal(s.images[0].localUrl,undefined);
+    assert.equal(s.images[0].operaUrl,extended(t-300));
     assert.ok(s.images[0].url.endsWith('/'+(t-600)));
     assert.ok(s.images[0].nextUrl.endsWith('/'+t));
-    assert.equal(s.images[1].localUrl,'image-'+t);
+    assert.equal(s.images[1].operaUrl,extended(t));
     assert.equal(s.prepared.at(-1).common,true);
-    s.$('radar-common').checked=false;s.$('radar-common').onchange();await flush();
+    await s.toggle('common',false);
     assert.equal(s.prepared.at(-1).common,false);
     assert.equal(s.$('radar-range').value,t-600);
     s.images=[];s.$('radar-france').onclick();await flush();
     assert.equal(s.moves,1);
     assert.equal(s.$('radar-range').value,t-300);
-    assert.equal(s.images[0].localUrl,undefined);
-    s.$('radar-common').checked=true;s.$('radar-common').onchange();await flush();
-    assert.equal(s.images.at(-2).localUrl,'image-'+(t-300));
+    assert.equal(s.images[0].url,extended(t-300));
+    assert.equal(s.images[0].operaUrl,extended(t-300));
+    await s.toggle('common',true);
+    assert.equal(s.images.length,2);
+    assert.equal(s.swissCalls,0);
     assert.equal(s.moves,1);
 });
 test('En lecture la vue complète reste disponible pour chaque pays',async()=>{
@@ -143,77 +168,175 @@ test('En lecture la vue complète reste disponible pour chaque pays',async()=>{
     assert.equal(s.prepared.at(-1).provider,'france');
 });
 
-test('Seules les images de même date sont croisées dans les trois vues',async()=>{
-    const s=setup(),t=s.now/1000;
-    s.franceTimes=[t-600,t];
-    s.radar.enter();await flush();
-    assert.equal(s.prepared[0].fusion,true);
-    assert.equal(s.prepared[0].blend,true);
-    assert.equal(s.images[0].operaUrl,'local-'+(t-600));
-    assert.equal(s.images[0].url,undefined);
-    assert.equal(s.images[1].operaUrl,undefined);
-    assert.equal(s.images[1].url,'image-'+(t-300));
-    assert.equal(s.images[2].operaUrl,'local-'+t);
-    s.images=[];s.$('radar-france').onclick();await flush();
-    assert.equal(s.images[0].localUrl,undefined);
-    assert.equal(s.images[1].localUrl,'image-'+(t-300));
-    assert.equal(s.images[1].url,undefined);
-    assert.equal(s.images[2].localUrl,'image-'+t);
-    assert.equal(s.images[2].url,'fr-'+t);
-    assert.equal(s.images[2].operaUrl,'local-'+t);
-    s.europe={host:'https://demo.rainviewer.com',radar:{past:[t-600,t].map(time=>({time,path:'/v2/radar/'+time}))}};
-    s.images=[];s.$('radar-europe').onclick();await flush();
-    assert.equal(s.images[0].localUrl,undefined);
-    assert.equal(s.images[0].operaUrl,'local-'+(t-600));
-    assert.equal(s.images[1].localUrl,'image-'+(t-300));
-    assert.equal(s.images[1].operaUrl,undefined);
-    assert.equal(s.images[2].localUrl,'image-'+t);
-    assert.equal(s.images[2].operaUrl,'local-'+t);
-    assert.match(s.images[1].url,/rainviewer/);
+
+test('Seuls les relevés OPERA définissent les heures et la grille nationale dans les trois vues',async()=>{
+    const s=setup({'radar.fusion':true}),t=s.now/1000;
+    // Swiss and European catalogues both contain the missing timestamp.
+    s.franceTimes=[t-600,t];s.crop74=t-600;
+    s.europe=rainCatalog([t-600,t-300,t]);
+    s.swissError=true;
+    for(const provider of ['swiss','france','europe']){
+        s.images=[];
+        if(provider==='swiss')s.radar.enter();
+        else s.$('radar-'+provider).onclick();
+        await flush();
+        assert.equal(s.prepared.at(-1).provider,provider);
+        assert.equal(s.prepared.at(-1).cadence,300);
+        assert.deepEqual(s.images.map(f=>f.time),s.franceTimes);
+        // A departmental crop cannot replace the national layer.
+        assert.deepEqual(s.images.map(f=>f.operaUrl),[national(t-600),extended(t)]);
+        assert.deepEqual(s.images.map(f=>f.nationalUrl),[undefined,national(t)]);
+        for(const f of s.images){
+            assert.equal(f.localUrl,undefined);
+            if(provider==='europe')assert.match(f.url,/rainviewer/);
+            else assert.equal(f.url,f.operaUrl);
+        }
+        assert.equal(s.$('radar-compare').checked,false);
+        assert.equal(s.swissCalls,0);
+        assert.equal(s.rainCalls,provider==='europe'?1:0);
+    }
 });
-test('Les réglages du fondu et du croisement sont indépendants et conservent la pause',async()=>{
+
+test('Le fondu, la grille commune et la comparaison au toucher restent indépendants en pause',async()=>{
     const s=setup();
     s.radar.enter();await flush();s.$('radar-play').onclick();
-    const toggle=async(key,checked)=>{
-        const el=s.$('radar-'+key);
-        el.checked=checked;el.onchange();await flush();
-        assert.equal(s.saved['radar.'+key],checked);
-    };
-    await toggle('blend',false);
-    assert.equal(s.prepared.at(-1).fusion,true);
+    await s.toggle('blend',false);
     assert.equal(s.prepared.at(-1).blend,false);
-    await toggle('common',false);
-    assert.equal(s.$('radar-fusion').disabled,true);
+    const count=s.images.length;
+    const touch=async()=>{
+        s.tick(1000);
+        s.inspect({latlng:{lat:45.99,lng:5.81}});
+        await flush();
+        return s.samples.at(-1);
+    };
+    const first=await touch();
+    assert.equal(first.compare,false);
+    assert.equal(first.frame.operaUrl,extended(s.times[0]));
+    await s.toggle('compare',true);
+    assert.equal(s.samples.length,1);
+    assert.match(s.$('radar-source').innerHTML,/MétéoSuisse/);
+    const second=await touch();
+    assert.equal(second.compare,true);
+    assert.equal(second.frame,first.frame);
+    await s.toggle('compare',false);
+    assert.equal((await touch()).compare,false);
+    assert.equal(s.images.length,count);
+    assert.equal(s.swissCalls,0);
+    await s.toggle('common',false);
+    assert.equal(s.swissCalls,1);
     assert.equal(s.images.at(-1).operaUrl,undefined);
-    await toggle('common',true);
-    assert.equal(s.$('radar-fusion').checked,true);
-    await toggle('fusion',false);
-    assert.equal(s.images.at(-1).operaUrl,undefined);
+    assert.equal(s.images.at(-1).url,'image-'+s.times.at(-1));
+    await s.toggle('common',true);
+    assert.equal(s.images.at(-1).url,extended(s.times.at(-1)));
     assert.equal(s.prepared.at(-1).common,true);
-    await toggle('blend',true);
-    assert.equal(s.prepared.at(-1).fusion,false);
+    await s.toggle('blend',true);
+    assert.equal(s.prepared.at(-1).blend,true);
     assert.equal(s.$('radar-play')['aria-pressed'],'false');
     assert.equal(s.moves,1);
 });
-test('Un échec du catalogue OPERA laisse le radar suisse disponible et réessayable',async()=>{
+
+test('La vue France conserve OPERA même si les sources d’origine et la comparaison sont activées',async()=>{
+    const s=setup({'radar.common':false,'radar.compare':true});
+    s.radar.enter();await flush();
+    assert.equal(s.swissCalls,1);
+    assert.equal(s.franceCalls,0);
+    s.swissError=true;s.images=[];
+    s.$('radar-france').onclick();await flush();
+    assert.equal(s.$('radar-compare').checked,true);
+    assert.deepEqual(s.images.map(f=>f.url),s.times.map(extended));
+    assert.equal(s.franceCalls,1);
+    assert.equal(s.swissCalls,1);
+    assert.equal(s.rainCalls,0);
+});
+
+test('Un échec OPERA est signalé sans afficher une autre source et permet de réessayer',async()=>{
     const s=setup();
     s.franceError=true;s.radar.enter();await flush();
+    s.$('radar-france').onclick();await flush();
+    assert.deepEqual(s.requests,[]);
+    assert.equal(s.swissCalls,0);
+    assert.equal(s.rainCalls,0);
+    assert.match(s.$('radar-message').textContent,/OPERA indisponible/);
+    assert.equal(s.$('retry-radar').hidden,false);
+    s.franceError=false;await s.$('retry-radar').onclick();await flush();
     assert.deepEqual(s.requests,s.times);
-    assert.equal(s.images[0].operaUrl,undefined);
-    s.franceError=false;s.radar.refresh();await flush();
-    assert.equal(s.images.at(-1).operaUrl,'local-'+s.times.at(-1));
+    assert.equal(s.images.at(-1).operaUrl,extended(s.times.at(-1)));
+    assert.equal(s.$('retry-radar').hidden,true);
 });
-test('Un catalogue tardif complète la vue active sans rétablir un ancien réglage',async()=>{
+
+test('Un catalogue OPERA tardif ne réactive pas la grille commune après sa désactivation',async()=>{
     for(const disabled of [true,false]){
         const s=setup();
         let done;
         s.hold=new Promise(resolve=>{done=resolve;});
-        s.radar.enter();await flush();await flush();
-        assert.deepEqual(s.requests,s.times);
-        assert.equal(s.images[0].operaUrl,undefined);
-        if(disabled){s.$('radar-fusion').checked=false;s.$('radar-fusion').onchange();await flush();}
+        s.radar.enter();await flush();await s.expire(3000);
+        assert.deepEqual(s.requests,[]);
+        assert.equal(s.swissCalls,0);
+        if(disabled)await s.toggle('common',false);
         done();await flush();
-        assert.equal(s.images.at(-1).operaUrl,disabled?undefined:'local-'+s.times.at(-1));
+        assert.deepEqual(s.requests,s.times);
+        assert.equal(s.images.at(-1).url,disabled?'image-'+s.times.at(-1):extended(s.times.at(-1)));
+        assert.equal(s.swissCalls,disabled?1:0);
         assert.equal(s.moves,1);
     }
+});
+
+test('Europe démarre sur OPERA puis complète le fond si RainViewer arrive en retard',async()=>{
+    for(const leave of [false,true]){
+        const s=setup(),t=s.now/1000;
+        let done;
+        s.europe=new Promise(resolve=>{done=resolve;});
+        s.radar.enter();await flush();s.$('radar-play').onclick();
+        s.images=[];s.$('radar-europe').onclick();await flush();await s.expire(3000);
+        assert.deepEqual(s.images.map(f=>f.time),s.times);
+        assert.deepEqual(s.images.map(f=>f.operaUrl),s.times.map(extended));
+        assert.ok(s.images.every(f=>f.url===undefined));
+        if(leave){s.$('radar-france').onclick();await flush();}
+        s.images=[];
+        done(rainCatalog([t-600,t]));await flush();
+        if(leave){
+            assert.deepEqual(s.images,[]);
+            assert.equal(s.prepared.at(-1).provider,'france');
+        }else{
+            assert.equal(s.prepared.length,2);
+            assert.deepEqual(s.images.map(f=>f.operaUrl),s.times.map(extended));
+            assert.deepEqual(s.images.map(f=>f.mosaicTime),[t-600,t]);
+            assert.ok(s.images[0].nextUrl.endsWith('/'+t));
+        }
+        assert.equal(s.swissCalls,0);
+        assert.equal(s.$('radar-range').value,t-300);
+        assert.equal(s.$('radar-play')['aria-pressed'],'false');
+        assert.equal(s.moves,1);
+    }
+});
+
+test('Une liste OPERA trouée conserve uniquement les observations déjà reçues dans le créneau',async()=>{
+    const s=setup(),t=s.now/1000;
+    s.times=[t-900,t-600,t-300,t];
+    s.radar.enter();await flush();
+    s.images=[];s.now+=300000;
+    s.franceTimes=[t-600,t,t+300];s.poll();await flush();
+    assert.deepEqual(s.images.map(f=>f.time),[t+300]);
+    assert.equal(s.$('radar-range').min,t-600);
+    assert.equal(s.$('radar-range').max,t+300);
+    s.franceTimes=[t-600,t-300,t,t+300];s.now+=300000;s.poll();await flush();
+    assert.deepEqual(s.images.map(f=>f.time),[t+300]);
+    assert.equal(s.swissCalls,0);
+});
+
+test('Changement de cadrage pendant une panne du catalogue, puis expiration du cache',async()=>{
+    const s=setup();
+    s.radar.enter();await flush();
+    s.franceError=true;
+    s.images=[];s.$('radar-france').onclick();await flush();
+    assert.equal(s.franceCalls,1);
+    assert.deepEqual(s.images.map(f=>f.operaUrl),s.times.map(extended));
+    s.images=[];s.now+=300000;s.$('radar-swiss').onclick();await flush();
+    assert.equal(s.franceCalls,2);
+    assert.deepEqual(s.images.map(f=>f.operaUrl),s.times.map(extended));
+    assert.match(s.$('radar-message').textContent,/Actualisation du radar impossible/);
+    s.images=[];s.now+=10800000;s.$('radar-france').onclick();await flush();
+    assert.deepEqual(s.images,[]);
+    assert.match(s.$('radar-message').textContent,/OPERA indisponible/);
+    assert.equal(s.swissCalls,0);
 });

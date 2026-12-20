@@ -3,16 +3,6 @@
 'use strict';
 const COLLECTION='https://data.geo.admin.ch/api/stac/v1/collections/ch.meteoschweiz.ogd-radar-precip';
 const clean=s=>String(s??'').replace(/\\x00/g,'').replace(/\0/g,'');
-// LV95 metres, MeteoSwiss Technical Report 284, table 3.1 (LV03 + offsets).
-const antennas={
- '06661':[2681201,1237604],'06699':[2497057,1142408],'06768':[2707957,1099762],
- '06726':[2603687,1135476],'06776':[2779700,1189790]
-};
-function activeSites(nodes){
- const names=[...clean(nodes).matchAll(/WMO:(\d{5})\b/g)];
- // Older files occasionally omit the optional list of contributing nodes.
- return names.length?names.map(m=>antennas[m[1]]).filter(Boolean):Object.values(antennas);
-}
 function timestamp(name,product="RZC"){
  const pattern=product==='CPC'?/^cpc(\d{2})(\d{3})(\d{2})(\d{2})[a-z0-9]*_00060\.001\.h5$/i:/^rzc(\d{2})(\d{3})(\d{2})(\d{2})[a-z0-9]*\.[a-z0-9]+\.h5$/i;
  const m=pattern.exec(name);
@@ -56,15 +46,9 @@ function decode(buffer,hdf5,proj4,product="RZC"){
  const raw=dataset.value,values=new Float32Array(raw.length),gain=Number(what.gain),offset=Number(what.offset);
  if(!Number.isFinite(gain)||!Number.isFinite(offset))throw Error('Échelle radar invalide');
  for(let i=0;i<raw.length;i++)values[i]=raw[i]===what.undetect?0:!Number.isFinite(raw[i])||raw[i]===what.nodata?NaN:raw[i]*gain+offset;
- let sites;
- if(product==='RZC'&&x0===2255000&&y0===1480000&&dx===1000&&dy===1000){
-  let nodes;
-  try{nodes=f.get('how').attrs.nodes;}catch{/* Optional ODIM metadata. */}
-  sites=activeSites(nodes);
- }
- return {width,height,dx,dy,x0,y0,projection,values,sites,key:[width,height,dx,dy,x0,y0,clean(where.projdef)].join('|')};
+ return {width,height,dx,dy,x0,y0,projection,values,key:[width,height,dx,dy,x0,y0,clean(where.projdef)].join('|')};
 }
 function cell(frame,longitude,latitude){const [e,n]=frame.projection.forward([longitude,latitude]);const col=Math.floor((e-frame.x0)/frame.dx),row=Math.floor((frame.y0-n)/frame.dy);return col<0||row<0||col>=frame.width||row>=frame.height?-1:row*frame.width+col;}
 function valueAt(frame,longitude,latitude){const i=cell(frame,longitude,latitude);return i<0?NaN:frame.values[i];}
-return {timestamp,framesFromItems,loadFrames,decode,cell,valueAt,activeSites};
+return {timestamp,framesFromItems,loadFrames,decode,cell,valueAt};
 });

@@ -1,22 +1,19 @@
 /* Météo74 radar playback. Network and raster preparation are independent of the animation clock. */
 (function(root){
 'use strict';
-// The three maps share the clock of the two measurement grids. RainViewer
-// is a dated background outside those grids, never a third vote in a blend.
-function sharedFrames(provider,native,swiss,france,now){
-    const ch=new Map(swiss.map(f=>[f.time,f.url])),fr=new Map(france.map(f=>[f.time,f]));
-    const times=[...new Set([...ch.keys(),...fr.keys()])].filter(t=>t>=now-10800&&t<=now+60).sort((a,b)=>a-b);
-    if(!times.length)return native;
-    return times.filter(t=>t>=times.at(-1)-7200).slice(-25).map(time=>{
-        const national=fr.get(time),operaUrl=national?.operaUrl||national?.url;
-        const f={time,operaUrl,localUrl:provider==='swiss'?undefined:ch.get(time)};
-        if(provider==='swiss')f.url=ch.get(time);
-        else if(provider==='france'){
-            // Only download one OPERA product, even on the France map.
-            f.url=operaUrl?.endsWith('.fusion.bin')?operaUrl:national?.url;
-        }else{
-            const prev=native.find(m=>m.time===time-300),next=native.find(m=>m.time===time+300);
-            const item=native.find(m=>m.time===time)||native.filter(m=>m.time<time&&time-m.time<=600).at(-1);
+// OPERA supplies both the observation times and the intensity. A Swiss
+// measurement or a mosaic timestamp must never insert a partial France scan.
+function sharedFrames(provider,mosaics,france,now){
+    const times=france.filter(f=>f.time>=now-10800&&f.time<=now+60);
+    return times.filter(f=>f.time>=times.at(-1).time-7200).slice(-25).map(({time,url,operaUrl})=>{
+        // .fusion.bin is the historical filename of the single extended
+        // OPERA grid with its quality band. .74.bin covers only one department.
+        const primary=operaUrl?.endsWith('.fusion.bin')?operaUrl:url;
+        const f={time,operaUrl:primary,nationalUrl:primary===url?undefined:url};
+        if(provider!=='europe')f.url=primary;
+        else{
+            const prev=mosaics.find(m=>m.time===time-300),next=mosaics.find(m=>m.time===time+300);
+            const item=mosaics.find(m=>m.time===time)||mosaics.filter(m=>m.time<time&&time-m.time<=600).at(-1);
             if(item){f.url=item.url;f.mosaicTime=item.time;}
             if(prev&&next&&item===prev)f.nextUrl=next.url;
         }
@@ -27,22 +24,27 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
     const speeds=[.5,1,2,4], storedSpeed=Number(storage.get('radar.speed',1));
     let speed=speeds.includes(storedSpeed)?storedSpeed:1, snow=storage.get('radar.snow',false)===true;
     const storedOpacity=Number(storage.get('radar.opacity',.75));let opacity=storedOpacity>=.2&&storedOpacity<=1?storedOpacity:.75;
-    // The old opt-out applied to the departmental overlay only. Enable the
-    // new cross-border product once, then honour the user's choice.
-    if(!storage.get('radar.crossBorder',false)){
-        storage.set('radar.common',true);storage.set('radar.fusion',true);storage.set('radar.crossBorder',true);
-    }
+    // No saved 'radar.fusion' value can reactivate numerical blending.
     let common=storage.get('radar.common',true)!==false,comparisonTime=null;
-    let blend=storage.get('radar.blend',true)!==false,fusion=storage.get('radar.fusion',true)!==false;
-    const crossing=()=>common&&fusion;
+    let blend=storage.get('radar.blend',true)!==false,compare=storage.get('radar.compare',false)===true;
+    const usesOpera=()=>common||provider==='france';
     const catalogs={swiss:{list:[],at:0},france:{list:[],at:0}};
-    let nativeFrames=[];
-    const cadence=()=>provider==='europe'&&(!crossing()||!frames.some(f=>f.localUrl||f.operaUrl))?600:300;
+    let mosaics=[];
+    const cadence=()=>provider==='europe'&&!common?600:300;
     let map,marker,paint,shade,painter,clouds,paintView,shadeView,worker,local,metaAbort,view;
     let provider='swiss',frames=[],active=false,suspended=false,wants=true,metadataAt=0,metaSeq=0,sequence=0;
     let index=0,progress=0,raf=0,lastTick=null,buffering=true,sampleToken=0,terrainFailed=false,serial=0,lastLabel=null;
     let franceOverview=false,framing=false,metadataFailed=false,messageTime=null;
     const ready=new Map(),pending=new Map(),failed=new Set(),dirty=new Set();
+    const deadlines=new Map(),delayed=new Set();
+    // Keep an outstanding download alive. Only automatic playback may pass
+    // it, and only if there are at least two real observations to replay.
+    const passLate=()=>wants&&ready.size>=2&&!preview;
+    const skipped=time=>failed.has(time)||passLate()&&delayed.has(time);
+    function clearDeadline(time){
+        if(deadlines.has(time))clearTimeout(deadlines.get(time));
+        deadlines.delete(time);delayed.delete(time);
+    }
     const ui=(id,value)=>{if($(id).textContent!==value)$(id).textContent=value;};
     const visible=()=>active&&!suspended&&!document.hidden;
     const timeFormat=new Intl.DateTimeFormat('fr-FR',{timeZone:'Europe/Paris',hour:'2-digit',minute:'2-digit'});
@@ -51,14 +53,14 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
     const latestAge=()=>Date.now()/1000-frames.at(-1)?.time;
     function catalogDue(){
         const age=Date.now()-metadataAt;
-        const retry=metadataFailed||failed.size>0||latestAge()>1800||!!ready.get(frames.at(-1)?.time)?.partial;
+        const retry=metadataFailed||failed.size>0||latestAge()>1800||retryFrame(ready.get(frames.at(-1)?.time));
         return !metadataAt||age<0||age>=(retry?60000:300000);
     }
     function controls(){
         $('radar-play').innerHTML=icon(wants?'pause':'play');$('radar-play').setAttribute('aria-label',wants?'Mettre en pause':'Lancer l’animation');
         $('radar-play').setAttribute('aria-pressed',String(wants));$('radar-play').disabled=!frames.length;
         $('radar-common').checked=common;$('radar-blend').checked=blend;
-        $('radar-fusion').checked=crossing();$('radar-fusion').disabled=!common;
+        $('radar-compare').checked=compare;
         $('radar-range').disabled=frames.length<2;$('radar-speed').value=String(speed);$('radar-snow').checked=snow;$('radar-opacity').value=String(Math.round(opacity*100));
     }
     function legend(){
@@ -80,9 +82,10 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
             france:'<a href="https://www.eumetnet.eu/observations/weather-radar-network/">Météo-France · EUMETNET OPERA</a>'+(snow?' · <a href="https://open-meteo.com/">Open-Meteo</a>':''),
             europe:'<a href="https://www.rainviewer.com/">RainViewer</a>'
         };
-        $('radar-source').innerHTML=sources[provider]+(provider!=='swiss'&&common?' · MétéoSuisse':'')+
-            (crossing()&&provider!=='france'?' · <a href="https://eumetnet.github.io/openradardata-documentation/1-ORD-API-overview/">OPERA</a>':'')+
-            (provider==='europe'&&snow?' · <a href="https://open-meteo.com/">Open-Meteo</a>':'');
+        $('radar-source').innerHTML=(usesOpera()?sources.france:sources[provider])+
+            (common&&provider==='europe'?' · '+sources.europe:'')+
+            (compare&&usesOpera()?' · MétéoSuisse (lecture séparée)':'')+
+            (!common&&provider==='europe'&&snow?' · <a href="https://open-meteo.com/">Open-Meteo</a>':'');
     }
     function messages(time=frames[index]?.time){
         if(!frames.length)return;
@@ -91,17 +94,19 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
         if(metadataFailed)notes.push('Actualisation du radar impossible.');
         if(latestAge()>1800)notes.push('Données anciennes · dernière observation du '+dated.format(frames.at(-1).time*1000)+'.');
         if(failed.size)notes.push('Certaines images sont indisponibles.');
+        if(delayed.size&&passLate())notes.push('La lecture continue pendant le chargement des images en retard.');
         if(terrainFailed)notes.push('Relief partiellement indisponible.');
         if(current?.partial)notes.push('Couverture partielle à cette heure.');
+        if(current?.reduced)notes.push('Détail réduit sur une partie de la mosaïque européenne.');
+        if(current?.nationalOnly)notes.push('Grille nationale OPERA sans indice de qualité.');
         if(snow&&current?.phaseReady===false)notes.push('Type de précipitations indisponible sur une partie de la carte.');
         notes.push(cadence()===600?'Mosaïque toutes les 10 min. Les heures de mesure peuvent varier.':'Relevés toutes les 5 min. Les hachures indiquent une absence de données.');
-        if(provider==='europe'&&crossing()&&current){
+        if(provider==='europe'&&common&&current){
             if(current.interpolated)notes.push('Hors couverture, estimation entre deux mosaïques.');
             else if(current.mosaicTime!==time&&current.mosaicTime)notes.push('Hors couverture, mosaïque de '+clock(current.mosaicTime)+'.');
         }
-        if(crossing()&&current?.regional){
-            notes.push(current.paired?'MétéoSuisse et OPERA sont comparés là où les deux couvrent le même point.':'Croisement indisponible à cette heure.');
-        }else if(!crossing())notes.push(common?'Priorité à MétéoSuisse. Croisement désactivé.':'Sources séparées. Les intensités peuvent différer.');
+        if(usesOpera())notes.push('Intensité estimée avec OPERA seul sur sa grille.');
+        else notes.push('Source d’origine de cette vue. Les valeurs peuvent différer.');
         notes.push(snow?'Violet si neige probable. Touchez un écho pour voir la limite ou une transition incertaine.':'Touchez la carte pour lire l’intensité.');
         if(blend&&wants)notes.push('≈ Entre deux relevés, le mouvement est estimé. La pause affiche le relevé le plus proche.');
         if(!wants&&comparisonTime&&comparisonTime!==time)notes.push('Relevé de '+clock(comparisonTime)+' indisponible. Heure affichée · '+clock(time)+'.');
@@ -160,6 +165,7 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
     function closeImages(keep=false){
         if(!keep)dropPreview();
         for(const data of ready.values())data.image.close?.();
+        for(const t of deadlines.keys())clearDeadline(t);
         ready.clear();pending.clear();failed.clear();dirty.clear();
     }
     function previewCovers(g){
@@ -192,27 +198,31 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
         if(!keep){lastTick=null;buffering=true;}
         const stations=snow?liveStations?.radarStations?.()||[]:[];
         const motion=!!(worker&&blend&&painter.motionAvailable?.());
-        const g={...geom,id:++sequence,provider,snow,common,blend,motion,fusion:crossing(),cadence:cadence(),stations,renewModel,firstTime:frames[0].time,lastTime:frames[frames.length-1].time};view=g;
+        const g={...geom,id:++sequence,provider,snow,common,blend,motion,cadence:cadence(),stations,renewModel,firstTime:frames[0].time,lastTime:frames[frames.length-1].time};view=g;
         send({type:'prepare',view:g});pump();schedule();if(!fromCatalog)clouds?.prepare(g);
     }
     function pump(){
         if(!visible()||!view)return;
         const budget=wants?frames.length:Math.min(3,frames.length);
         // Missing frames take priority over upgrades of already visible observations.
-        for(let pass=0;pass<2&&pending.size<3;pass++)for(let d=0;d<budget&&pending.size<3;d++){
+        const slots=3+(wants?Math.min(2,delayed.size):0);
+        for(let pass=0;pass<2&&pending.size<slots;pass++)for(let d=0;d<budget&&pending.size<slots;d++){
             const f=frames[(index+d)%frames.length];
             if(!f||pending.has(f.time)||failed.has(f.time))continue;
             if(pass===0?ready.has(f.time):!dirty.has(f.time))continue;
             dirty.delete(f.time);pending.set(f.time,f);
+            if(!ready.has(f.time))deadlines.set(f.time,setTimeout(()=>{
+                if(pending.get(f.time)!==f||!visible())return;
+                delayed.add(f.time);pump();messages();schedule();
+            },1200));
             send({type:'frame',id:view.id,frame:f,serial:++serial});
         }
     }
-    function retryFrame(data,f){
-        return data&&(data.partial||data.regional&&crossing()&&!data.paired&&f.operaUrl&&(provider==='swiss'||f.localUrl));
-    }
+    function retryFrame(data){return !!(data?.partial||data?.nationalOnly||data?.reduced);}
     function updateFrames(list,byTime,retry=false){
         if(preview&&list.some(f=>!preview.images.has(f.time)||!sameFrame(f,byTime.get(f.time))))dropPreview();
         const keep=new Set(list.map(f=>f.time));
+        for(const key of deadlines.keys())if(!keep.has(key))clearDeadline(key);
         for(const [key,data] of ready)if(!keep.has(key)){data.image.close?.();ready.delete(key);}
         for(const t of dirty)if(!keep.has(t))dirty.delete(t);
         for(const f of list){
@@ -224,7 +234,7 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
         send({type:'catalog',id:view.id,times:[...keep],stations:snow?liveStations?.radarStations?.():null});
         view.firstTime=list[0].time;view.lastTime=list.at(-1).time;pump();schedule();
     }
-    function nextIndex(from){for(let d=1;d<frames.length;d++){const j=(from+d)%frames.length;if(!failed.has(frames[j].time))return j;}return from;}
+    function nextIndex(from){for(let d=1;d<frames.length;d++){const j=(from+d)%frames.length;if(!skipped(frames[j].time))return j;}return from;}
     function showReading(m){
         // Keep the map fixed for comparisons. On small screens the reading can
         // be taller than half the map, so fit it between the controls instead.
@@ -255,26 +265,16 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
     }
     function popup(m){
         const d=m.details,source=m.source||provider;
-        const product={swiss:'MétéoSuisse',france:'OPERA',europe:'Mosaïque RainViewer',fusion:'Radars croisés'}[source];
+        const product={swiss:'MétéoSuisse',france:'OPERA',europe:'Mosaïque RainViewer'}[source];
         let value='Mesure indisponible',dot='';
         if(m.rate===0)value=source==='swiss'?'Aucune précipitation détectée':'Aucun écho visible';
         else if(m.rate>0){
             value='≈ '+C.fmt(m.rate,2)+' mm/h';
             dot='<i style="background:'+RadarColors.tint(100*m.rate,d?.kind==='snow',blend)+'"></i>';
         }
-        const pair=m.comparison,rows=['<b>'+dot+value+'</b>',(m.interpolated?'Estimation RainViewer':product)+' · '+clock(m.time)];
-        if(pair?.status==='single'){
-            rows.push('Une seule source');
-        }else if(pair&&Math.max(pair.swiss,pair.france)>0){
-            if(pair.status==='gap')rows.push('<span class="radar-contrast">Écart entre radars</span>');
-            else if(pair.status==='quality')rows.push('Qualité OPERA faible');
-            else if(pair.status==='range'||pair.status==='remote'){
-                rows.push(pair.status==='remote'?'Radar suisse éloigné':'Poids suisse réduit à distance');
-                if(pair.quality===0)rows.push('Qualité OPERA faible');
-            }
-            const line=(name,v)=>'<span class="radar-pair">'+name+' <em>'+C.fmt(v,2)+' mm/h</em></span>';
-            rows.push(line('MétéoSuisse',pair.swiss)+line('OPERA',pair.france));
-        }
+        const rows=['<b>'+dot+value+'</b>',(m.interpolated?'Estimation RainViewer':product)+' · '+clock(m.time)];
+        if(m.quality===0)rows.push('<span class="radar-contrast">Qualité OPERA faible</span>');
+        if(m.compare)rows.push('<span class="radar-pair">MétéoSuisse <em id="radar-other-rate">…</em></span>');
         if(m.phase)rows.push('<strong>'+escape(m.phase)+'</strong>');
         if(Number.isFinite(d?.line))rows.push('Limite '+escape(d.name)+' ≈ '+C.fmt(Math.round(d.line/50)*50)+' m');
         if(Number.isFinite(d?.alt))rows.push('Terrain ≈ '+C.fmt(Math.round(d.alt/10)*10)+' m');
@@ -287,13 +287,19 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
     function receive(m){
         if(!m||m.type==='ready')return;
         if(!view||m.id!==view.id||!visible()){m.image?.close?.();return;}
+        if(m.type==='comparison'){
+            if(m.token!==sampleToken||!readingOpen)return;
+            const label=$('radar-other-rate');
+            if(label)label.textContent=m.rate==null?'indisponible':C.fmt(m.rate,2)+' mm/h';
+            return;
+        }
         if(m.type==='sample'){
             if(m.token!==sampleToken||!sampleLocation)return;
             showReading(m);return;
         }
         if(m.type==='terrain'){shade.width=view.w;shade.height=view.h;shade.getContext('2d').drawImage(m.image,0,0);m.image.close?.();shadeView=view;position(shade,shadeView);terrainFailed=!m.complete;messages();return;}
         if(m.type==='terrainError'){terrainFailed=true;messages();return;}
-        pending.delete(m.key);
+        clearDeadline(m.key);pending.delete(m.key);
         if(!frames.some(frame=>frame.time===m.key)){m.image?.close?.();pump();return;}
         if(m.type==='frame'){
             const old=ready.get(m.key);
@@ -328,7 +334,7 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
         let count=0;
         for(let d=0;d<frames.length;d++){
             const time=frames[(index+d)%frames.length].time;
-            if(failed.has(time))continue;
+            if(skipped(time))continue;
             if(!ready.has(time))break;
             count++;
         }
@@ -345,11 +351,22 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
     }
     function tick(now){
         raf=0;if(!visible()||!frames.length||!view)return;
-        const count=frames.length-failed.size,remaining=count-ready.size;
+        if(passLate()&&delayed.has(frames[index].time)){
+            index=nextIndex(index);progress=0;lastTick=null;buffering=true;
+        }
+        const count=frames.length-failed.size-(passLate()?delayed.size:0),remaining=count-ready.size;
         if(preview&&(!wants||!remaining||bufferedAhead()>=Math.min(count,4)))dropPreview();
         let segment=pair();
         if(!segment.a||wants&&progress>0&&segment.connected&&!segment.b){
-            if(remaining>0){lastLabel=null;ui('radar-badge','Préparation · '+ready.size+'/'+count);}
+            if(remaining>0){
+                lastLabel=null;
+                if(!wants){
+                    const target=clock(segment.f.time),range=$('radar-range');
+                    range.value=segment.f.time;
+                    range.setAttribute('aria-valuetext','Chargement du relevé de '+target);
+                    ui('radar-badge','Chargement de '+target+'…');
+                }else ui('radar-badge','Préparation · '+ready.size+'/'+count);
+            }
             lastTick=null;return; // A worker message wakes the player.
         }
         if(wants&&count>1&&!segment.b)buffering=true;
@@ -411,7 +428,7 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
     function readPoint(i){
         renewReading=false;
         const pt=map.project(sampleLocation,view.z);
-        send({type:'sample',id:view.id,token:++sampleToken,frame:frames[i],lon:sampleLocation.lng,lat:sampleLocation.lat,
+        send({type:'sample',id:view.id,token:++sampleToken,frame:frames[i],compare,lon:sampleLocation.lng,lat:sampleLocation.lat,
             x:(pt.x-view.left)/view.cssW,y:(pt.y-view.top)/view.cssH});
     }
     function inspect(e){
@@ -426,7 +443,7 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
         for(const id of ['radar-time','radar-first','radar-last'])ui(id,'—');
         controls();
     }
-    // Supplementary observations must not hold up an otherwise available radar.
+    // Optional layers must not delay the primary observation indefinitely.
     async function bounded(task,ms){
         let timer;
         try{return await Promise.race([task,new Promise(resolve=>{timer=setTimeout(resolve,ms);})]);}
@@ -434,20 +451,34 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
     }
     async function radarList(name,signal,force){
         const cache=catalogs[name],seq=metaSeq;
-        if(!force&&cache.list.length&&Date.now()-cache.at<180000&&Date.now()>=cache.at)return cache.list;
+        if(!force&&!frames.length&&cache.list.length&&Date.now()-cache.at<60000&&Date.now()>=cache.at)return cache.list;
         const service=name==='swiss'?SwissRadar:FranceRadar;
-        const list=await service.loadFrames(fetchJSON,signal);
+        let list=await service.loadFrames(fetchJSON,signal);
         if(!list.length||list.at(-1).time<cache.list.at(-1)?.time)throw Error('Catalogue en retard');
+        if(name==='france'&&cache.list.length){
+            // A partial listing can omit an observation already rendered.
+            // Only keep those exact observations inside the new two-hour loop.
+            const start=Math.max(list[0].time,list.at(-1).time-7200);
+            const retained=cache.list.filter(f=>f.time>=start&&ready.has(f.time)&&!list.some(item=>item.time===f.time));
+            if(retained.length)list=[...list,...retained].sort((a,b)=>a.time-b.time);
+        }
         if(!signal.aborted&&seq===metaSeq){cache.list=list;cache.at=Date.now();}
         return list;
     }
-    function matchSources(list){
-        if(crossing())return sharedFrames(provider,list,catalogs.swiss.list,catalogs.france.list,Date.now()/1000);
-        const ch=new Map(catalogs.swiss.list.map(f=>[f.time,f.url]));
-        return list.map(f=>({time:f.time,url:f.url,localUrl:common&&provider!=='swiss'?ch.get(f.time):undefined}));
+    async function europeanList(signal){
+        const data=await fetchJSON('https://api.rainviewer.com/public/weather-maps.json',signal,18000),host=new URL(data.host);
+        if(host.protocol!=='https:'||!(host.hostname==='rainviewer.com'||host.hostname.endsWith('.rainviewer.com')))throw Error();
+        const now=Date.now()/1000,unique=new Map();
+        for(const f of data.radar?.past||[]){
+            if(Number.isInteger(f?.time)&&f.time>=now-10800&&f.time<=now+60&&/^\/v2\/radar\/[a-zA-Z0-9_-]+$/.test(f.path))
+                unique.set(f.time,{time:f.time,url:host.origin+f.path});
+        }
+        const list=[...unique.values()].sort((a,b)=>a.time-b.time).slice(-13);
+        if(!list.length||list.at(-1).time<mosaics.at(-1)?.time)throw Error('Mosaïques indisponibles');
+        return list;
     }
     function sameFrame(a,b){
-        return a.time===b?.time&&a.url===b.url&&a.localUrl===b.localUrl&&a.operaUrl===b.operaUrl&&
+        return a.time===b?.time&&a.url===b.url&&a.nationalUrl===b.nationalUrl&&a.operaUrl===b.operaUrl&&
             a.mosaicTime===b.mosaicTime&&a.nextUrl===b.nextUrl;
     }
     function applyList(list,force=false){
@@ -457,7 +488,7 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
             const old=(!wants?comparisonTime:null)??frames[index]?.time??comparisonTime,oldNext=frames[nextIndex(index)]?.time;
             const byTime=new Map(frames.map(f=>[f.time,f])),first=list[0].time,last=list[list.length-1].time;
             const renewModel=force&&snow;
-            const reuse=view&&view.common===common&&view.fusion===crossing()&&view.blend===blend&&view.snow===snow&&!renewModel&&!(force&&terrainFailed)&&
+            const reuse=view&&view.common===common&&view.blend===blend&&view.snow===snow&&!renewModel&&!(force&&terrainFailed)&&
                 !(snow&&Math.floor(last/3600)!==Math.floor(view.lastTime/3600));
             failed.clear();frames=list;index=old?nearest(old):0;
             if(wants)comparisonTime=null;
@@ -477,62 +508,54 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
         metaAbort?.abort();const controller=new AbortController();metaAbort=controller;const seq=++metaSeq;
         if(!view){ui('radar-badge','Chargement du radar…');ui('radar-message','Préparation de l’animation…');}$('retry-radar').hidden=true;
         try{
-            let list;
-            const partners=Promise.allSettled([
-                provider!=='swiss'&&common?radarList('swiss',controller.signal,force):null,
-                provider!=='france'&&crossing()?radarList('france',controller.signal,force):null
-            ]);
-            const waitForPartners=bounded(partners,3000);
+            const {signal}=controller;
             const readings=snow&&liveStations?bounded(liveStations.get(force),3000):null;
-            let unavailable=false;
-            try{
-                if(provider!=='europe')list=await radarList(provider,controller.signal,true);
-                else{
-                    const data=await fetchJSON('https://api.rainviewer.com/public/weather-maps.json',controller.signal,18000),host=new URL(data.host);
-                    if(host.protocol!=='https:'||!(host.hostname==='rainviewer.com'||host.hostname.endsWith('.rainviewer.com')))throw Error();
-                    const now=Date.now()/1000,unique=new Map();
-                    for(const f of data.radar?.past||[]){
-                        if(Number.isInteger(f?.time)&&f.time>=now-10800&&f.time<=now+60&&/^\/v2\/radar\/[a-zA-Z0-9_-]+$/.test(f.path))
-                            unique.set(f.time,{time:f.time,url:host.origin+f.path});
-                    }
-                    list=[...unique.values()].sort((a,b)=>a.time-b.time).slice(-13);
-                }
-            }catch(e){
-                if(!crossing()||controller.signal.aborted)throw e;
-                list=nativeFrames;unavailable=true;
-            }
-            const [complete]=await Promise.all([waitForPartners,readings]);
-            if(seq!==metaSeq||!visible())return;
-            if(!unavailable&&(!list.length||list.at(-1).time<nativeFrames.at(-1)?.time)){
-                if(!crossing())throw Error('Catalogue en retard');
-                list=nativeFrames;unavailable=true;
-            }
-            nativeFrames=list;
-            list=matchSources(nativeFrames);
-            if(!list.length&&!complete){
-                await partners;
+            // France is never held up by a Swiss comparison, and uses no
+            // mosaic even when a corresponding OPERA observation is absent.
+            const background=provider==='europe'?europeanList(signal).catch(()=>null):null;
+            const early=background&&common?bounded(background,3000):null;
+            let list,lateBackground;
+            if(usesOpera()){
+                const national=await radarList('france',signal,force);
+                const readyMosaics=await early;
                 if(seq!==metaSeq||!visible())return;
-                list=matchSources(nativeFrames);
+                if(readyMosaics)mosaics=readyMosaics;
+                list=sharedFrames(provider,mosaics,national,Date.now()/1000);
+                if(background&&!readyMosaics)lateBackground=late=>{
+                    if(!late||seq!==metaSeq||!visible())return;
+                    mosaics=late;
+                    if(!frames.length)return;
+                    const updated=sharedFrames(provider,mosaics,national,Date.now()/1000);
+                    if(updated.length)applyList(updated);
+                };
+            }else if(provider==='swiss')list=await radarList('swiss',signal,force);
+            else{
+                list=await background;
+                if(!list?.length)throw Error('Mosaïques indisponibles');
+                if(seq!==metaSeq||!visible())return;
+                mosaics=list;
             }
+            await readings;
+            if(seq!==metaSeq||!visible())return;
             if(!list.length||list.at(-1).time<Date.now()/1000-10800||list.at(-1).time<frames.at(-1)?.time)throw Error();
-            metadataAt=Date.now();metadataFailed=unavailable;
+            metadataAt=Date.now();metadataFailed=false;
             applyList(list,force);
+            // Apply the late background only after the OPERA catalogue has
+            // been accepted, even when station readings are still pending.
+            if(lateBackground)background.then(lateBackground);
             clouds?.prepare(view,force);
             messages();
-            // Start the main radar promptly. A slower catalogue can still join the
-            // current sequence, without changing its time, playback state or area.
-            if(!complete)partners.then(()=>{
-                if(seq!==metaSeq||!visible()||!frames.length)return;
-                const updated=matchSources(nativeFrames);
-                if(!updated.length||updated.length===frames.length&&updated.every((f,i)=>sameFrame(f,frames[i])))return;
-                applyList(updated);clouds?.prepare(view);
-                messages();
-            });
         }catch(e){
             if(!controller.signal.aborted&&seq===metaSeq&&visible()){
                 metadataAt=Date.now();metadataFailed=true;
                 discardExpired();
-                if(!frames.length)fail('Radar indisponible');
+                if(!frames.length&&usesOpera()){
+                    // A change of scale must not lose the last dated sequence
+                    // merely because the catalogue is temporarily unreachable.
+                    const saved=sharedFrames(provider,mosaics,catalogs.france.list,Date.now()/1000);
+                    if(saved.length){applyList(saved);clouds?.prepare(view,false);}
+                }
+                if(!frames.length)fail(usesOpera()?'OPERA indisponible':'Radar indisponible');
                 else{
                     if(!view)prepare();
                     messages();$('retry-radar').hidden=false;
@@ -568,15 +591,15 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
             }
         }finally{framing=false;}
     }
-    function changeSource(name){
-        if(name===provider)return;
+    function changeSource(name,settings=false){
+        if(name===provider&&!settings)return;
         if(frames.length&&(wants||comparisonTime==null))comparisonTime=frames[displayedIndex()]?.time;
         renewReading=!wants&&(readingOpen||renewReading);
-        nativeFrames=[];
+        mosaics=[];
         cancelWork(true);map.closePopup();provider=name;metadataAt=0;metadataFailed=false;frames=[];index=0;progress=0;paintView=null;painter.clear();
         shadeView=null;shade.getContext('2d').clearRect(0,0,shade.width,shade.height);
         ui('radar-time','—');ui('radar-first','—');ui('radar-last','—');
-        franceOverview=false;$('view-radar').dataset.zone=name;map.invalidateSize({pan:false});if(wants)frameZone();
+        franceOverview=false;$('view-radar').dataset.zone=name;map.invalidateSize({pan:false});if(wants&&!settings)frameZone();
         legend();controls();metadata();
     }
     function refresh(){return resume(true);}
@@ -598,27 +621,19 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
         if(snow&&liveStations)await bounded(liveStations.get(),2500);
         if(id===view?.id)prepare(true);
     };
-    function changeLayer(){
-        map?.closePopup();++sampleToken;controls();legend();
-        const updated=matchSources(nativeFrames);
-        if(!updated.length){metadata(true);return;}
-        const before=view;
-        applyList(updated);
-        if(before===view)prepare(true);
-        messages();
-        if((common&&provider!=='swiss'&&!catalogs.swiss.list.length)||
-            (crossing()&&provider!=='france'&&!catalogs.france.list.length)){
-            metadataAt=0;metadata();
-        }
-    }
     $('radar-blend').onchange=()=>{
-        blend=$('radar-blend').checked;storage.set('radar.blend',blend);changeLayer();
+        blend=$('radar-blend').checked;storage.set('radar.blend',blend);
+        map?.closePopup();++sampleToken;controls();legend();prepare(true);messages();
     };
     $('radar-common').onchange=()=>{
-        common=$('radar-common').checked;storage.set('radar.common',common);changeLayer();
+        common=$('radar-common').checked;storage.set('radar.common',common);
+        if(provider==='france'){controls();legend();messages();}
+        else changeSource(provider,true);
     };
-    $('radar-fusion').onchange=()=>{
-        fusion=$('radar-fusion').checked;storage.set('radar.fusion',fusion);changeLayer();
+    $('radar-compare').onchange=()=>{
+        compare=$('radar-compare').checked;storage.set('radar.compare',compare);
+        controls();legend();
+        if(readingOpen&&view&&!wants)readPoint(index);
     };
     $('radar-opacity').oninput=e=>{opacity=Number(e.target.value)/100;storage.set('radar.opacity',opacity);if(paint){paint.style.opacity=opacity;legend();}};
     $('recenter').onclick=frameZone;$('retry-radar').onclick=refresh;

@@ -100,8 +100,8 @@ html[data-theme=dark] #view-radar .play-button{background:var(--blue);color:var(
 
 #radar-panel{max-height:92vh;max-height:92dvh;overflow-y:auto}
 #radar-panel .radar-reference input:disabled+span{opacity:.55}
-#map .radar-popup .radar-reading .radar-pair{display:flex;justify-content:space-between;gap:8px;font-size:12px;font-variant-numeric:tabular-nums}
-#map .radar-popup .radar-reading .radar-pair em{font-style:normal;font-weight:600}
+#map .radar-popup .radar-reading .radar-pair{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 6px;font-size:12px;font-variant-numeric:tabular-nums}
+#map .radar-popup .radar-reading .radar-pair em{min-width:6.5em;text-align:right;font-style:normal;font-weight:600}
 #map .radar-popup .radar-reading .radar-pair + br{display:none}
 #map .radar-popup .radar-reading .radar-contrast{font-weight:600}
 
