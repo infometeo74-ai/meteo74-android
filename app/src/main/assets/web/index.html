@@ -6,6 +6,10 @@
  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://www.larochesurforon.fr https://ville-sciez.fr https://*.rainviewer.com; connect-src 'self' https://vector.openstreetmap.org https://www.lescontamines.net https://api.skaping.com https://skaping.s3.gra.io.cloud.ovh.net https://www.trinum.com https://api.open-meteo.com https://seasonal-api.open-meteo.com https://geocoding-api.open-meteo.com https://geo.api.gouv.fr https://photon.komoot.io https://bepcgggpdtxwaifiyrah.supabase.co https://api.rainviewer.com https://*.rainviewer.com https://data.geo.admin.ch https://s3.amazonaws.com; frame-src 'none'; worker-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'">
  <title>Météo74</title>
  <link rel="stylesheet" href="vendor/leaflet.css"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="snow.css"><link rel="stylesheet" href="observations.css"><link rel="stylesheet" href="forecast-map.css">
+ <link rel="stylesheet" href="theme.css"><link rel="stylesheet" href="home.css">
+ <link rel="stylesheet" href="radar-options.css"><link rel="stylesheet" href="webcam-stations.css">
+ <link rel="stylesheet" href="snow-directory.css"><link rel="stylesheet" href="snow-detail.css">
+ <script src="theme.js" defer></script><script src="home.js" defer></script><script src="radar-options.js" defer></script>
  <script src="vendor/leaflet.js" defer></script><script src="vendor/protomaps-leaflet.js" defer></script><script src="map-places.js" defer></script><script src="core.js" defer></script><script src="forecast-clouds.js" defer></script><script src="forecast-temperature.js" defer></script><script src="forecast-model.js" defer></script><script src="forecast-map.js" defer></script><script src="vendor/hdf5.js" defer></script><script src="vendor/proj4.js" defer></script><script src="swiss-radar.js" defer></script><script src="radar-colors.js" defer></script><script src="service.js" defer></script><script src="france-radar.js" defer></script><script src="europe-radar.js" defer></script><script src="radar-render.js" defer></script><script src="radar-playback.js" defer></script><script src="radar-player.js" defer></script><script src="location.js" defer></script><script src="snow-stations.js" defer></script><script src="snow.js" defer></script><script src="observations-field.js" defer></script><script src="observations.js" defer></script><script src="webcam-catalog.js" defer></script><script src="webcams.js" defer></script><script src="weather-store.js" defer></script><script src="app.js" defer></script>
 </head>
 <body>
@@ -19,11 +23,22 @@
     <button class="place-action" data-add><span data-icon="plus"></span>Ajouter une ville</button>
     <button class="place-action" data-stations><span data-icon="mountain"></span>Ajouter une station</button>
    </div>
-   <div id="home-tools" class="home-tools" hidden><button data-add><span data-icon="plus"></span>Ajouter une ville</button><button data-stations><span data-icon="mountain"></span>Ajouter une station</button><button id="manage-places"><span data-icon="star"></span>Gérer</button></div>
-   <div id="home-cards" class="place-cards"></div>
+   <div id="home-cards" hidden>
+    <div id="home-primary" class="place-cards"></div>
+    <section id="home-outlook" hidden aria-labelledby="outlook-title">
+     <div class="section-title"><h2 id="outlook-title">Prochaines heures</h2><button id="home-forecast" class="text-button">10 jours<span data-icon="chevron"></span></button></div>
+     <button id="home-hourly" type="button" aria-label="Voir la météo heure par heure"></button>
+    </section>
+    <div id="home-tools" class="home-actions">
+     <h2>Mes favoris</h2><button id="manage-places" class="text-button">Gérer</button>
+     <button id="home-add" aria-label="Ajouter un lieu"><span data-icon="plus"></span></button>
+    </div>
+    <div id="home-others" class="place-cards"></div>
+    <button id="home-invite" hidden>Ajouter un autre lieu <span data-icon="plus"></span></button>
+   </div>
   </section>
   <section id="view-detail" class="view" hidden>
-   <button id="back-places" class="text-button back-places"><span data-icon="chevron"></span>Aujourd’hui</button>
+   <button id="back-places" class="text-button back-places"><span data-icon="chevron"></span>Accueil</button>
    <div id="detail-card"></div>
    <div class="section-title"><h2>Les prochaines heures</h2><button class="text-button" data-view="forecast">10 jours</button></div>
    <div id="hourly" class="hourly-scroll"><p class="empty-text">Chargement des prévisions…</p></div>
@@ -32,18 +47,34 @@
    <button class="radar-teaser" data-view="radar"><span class="radar-ring" data-icon="radar"></span><span><strong>Où sont les précipitations ?</strong><small>Consulter le radar animé · 2 dernières heures</small></span><span data-icon="chevron"></span></button>
 
   </section>
-  <section id="view-radar" class="view" hidden>
-   <div class="section-title page-heading"><div><h1>Radar des précipitations</h1></div><button id="recenter" class="icon-button" aria-label="Recentrer la carte" data-icon="locate"></button></div>
-   <div class="radar-providers" aria-label="Source du radar"><button id="radar-swiss" class="active" aria-pressed="true">Suisse &amp; Alpes</button><button id="radar-france" aria-pressed="false">France</button><button id="radar-europe" aria-pressed="false">Europe</button></div>
-   <div class="radar-tools">
+  <section id="view-radar" class="view" aria-label="Radar des précipitations" hidden>
+   <div class="radar-bar">
+    <h1>Radar</h1>
     <label class="snow-control"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 2v20M3.4 7l17.2 10M3.4 17L20.6 7M9 4.5l3 2 3-2M9 19.5l3-2 3 2M4.3 10.2l.4-3.5 3.2-1.4M16.2 18.7l3.1-1.5.4-3.4M4.2 13.7l.6 3.5 3 1.4M16.2 5.4l3.1 1.4.4 3.4"/></svg> Neige <input type="checkbox" id="radar-snow" aria-label="Distinguer la neige probable"><span class="switch-track" aria-hidden="true"></span></label>
-    <label class="speed-control" for="radar-speed">Vitesse <select id="radar-speed" aria-label="Vitesse de lecture"><option value="0.5">0,5 ×</option><option value="1" selected>1 ×</option><option value="2">2 ×</option><option value="4">4 ×</option></select></label>
+    <button id="radar-settings" aria-haspopup="dialog" aria-controls="radar-panel" aria-expanded="false">
+     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg>
+     Réglages
+    </button>
    </div>
-   <div class="map-card"><div id="map" role="region" aria-label="Carte des précipitations"></div><span class="map-badge" id="radar-badge">Chargement du radar…</span><button id="retry-radar" class="map-retry" hidden>Réessayer</button></div>
+   <dialog id="radar-panel" aria-labelledby="radar-panel-title">
+    <div class="dialog-heading"><h2 id="radar-panel-title">Réglages du radar</h2><button class="icon-button close-dialog" aria-label="Fermer les réglages" data-icon="close"></button></div>
+    <label class="speed-control" for="radar-speed">Vitesse de lecture <select id="radar-speed" aria-label="Vitesse de lecture"><option value="0.5">0,5 ×</option><option value="1" selected>1 ×</option><option value="2">2 ×</option><option value="4">4 ×</option></select></label>
+    <div class="radar-options">
+     <label for="radar-opacity">Opacité du radar</label>
+     <output id="radar-opacity-value" for="radar-opacity">75 %</output>
+     <input id="radar-opacity" type="range" min="20" max="100" value="75">
+    </div>
+   </dialog>
+   <div class="radar-providers" role="group" aria-label="Source du radar"><button id="radar-swiss" class="active" aria-pressed="true">Suisse &amp; Alpes</button><button id="radar-france" aria-pressed="false">France</button><button id="radar-europe" aria-pressed="false">Europe</button></div>
+   <div class="map-card">
+    <div id="map" role="region" aria-label="Carte des précipitations"></div>
+    <button id="recenter" class="icon-button" aria-label="Recentrer la carte" data-icon="locate"></button>
+    <span class="map-badge" id="radar-badge">Chargement du radar…</span>
+    <button id="retry-radar" class="map-retry" hidden>Réessayer</button>
+   </div>
    <div class="radar-controls"><button id="radar-play" class="play-button" aria-label="Animer les deux dernières heures" data-icon="play" disabled></button><div class="timeline"><div class="timeline-labels"><span id="radar-first">—</span><strong id="radar-time">—</strong><span id="radar-last">—</span></div><input type="range" id="radar-range" min="0" max="0" value="0" aria-label="Heure de l’image radar" disabled></div></div>
    <div id="radar-legend" class="radar-legend"></div>
    <p id="radar-message" class="small-note">Préparation de l’animation…</p>
-   <div class="radar-options"><label for="radar-opacity">Visibilité du radar</label><input id="radar-opacity" type="range" min="20" max="100" value="75" aria-label="Opacité du radar"></div>
    <p id="radar-source" class="small-note"></p>
   </section>
   <section id="view-map" class="view" aria-label="Cartes météo en couleurs de la Haute-Savoie" hidden>
@@ -88,52 +119,103 @@
    <div id="daily-list" class="daily-list"><p class="empty-text">Chargement des prévisions…</p></div><p class="small-note">Touchez un jour pour voir son détail. La fiabilité diminue avec l’échéance.</p>
   </section>
   <section id="view-webcams" class="view" hidden>
-   <header class="obs-heading"><div><p>Haute-Savoie</p><h1>Webcams</h1></div></header>
+   <button id="cam-back" class="back-places text-button" hidden><span data-icon="chevron"></span><span id="cam-back-label"></span></button>
+   <header class="obs-heading"><div><p id="cam-scope">Haute-Savoie</p><h1>Webcams</h1></div><button id="cam-switch" hidden></button></header>
+   <p id="cam-nearby" hidden>Ces vues montrent les environs. Les pistes de la station ne sont pas forcément visibles.</p>
    <div class="search-field cam-search"><span data-icon="search"></span><input id="cam-search" type="search" placeholder="Ville, station ou point de vue" aria-label="Rechercher une webcam" autocomplete="off"></div>
-   <div class="cam-tools"><label>Secteur <select id="cam-area"></select></label><small id="cam-count" role="status"></small></div>
+   <div class="cam-tools"><label id="cam-area-label">Secteur <select id="cam-area"></select></label><small id="cam-count" role="status"></small></div>
    <div class="cam-grid" id="cam-grid"></div>
    <div class="cam-empty" id="cam-empty" hidden><p>Aucune webcam pour cette recherche.</p><button class="text-button" id="cam-reset">Afficher toutes les webcams</button></div>
   </section>
   <section id="view-snow" class="view" hidden>
    <div id="snow-directory">
-    <header class="snow-heading"><h1>Neige &amp; stations</h1></header>
-    <div class="snow-tabs" role="group" aria-label="Pratique"><button data-ski="alpin" aria-pressed="true">Ski alpin</button><button data-ski="fond" aria-pressed="false">Ski de fond</button></div>
-    <div id="snow-map-host"></div>
-    <div class="search-field snow-search"><span data-icon="search"></span><input id="snow-search" type="search" placeholder="Rechercher une station" aria-label="Rechercher une station ou un secteur" autocomplete="off"></div>
+    <header class="snow-heading"><h1>Neige &amp; stations</h1><button id="snow-layout" aria-controls="snow-map-host snow-groups"><span data-icon="map"></span>Carte</button></header>
+    <div class="search-field snow-search"><span data-icon="search"></span><input id="snow-search" type="search" placeholder="Station ou secteur" aria-label="Rechercher une station ou un secteur" autocomplete="off"></div>
+    <div class="snow-tabs" role="group" aria-label="Pratique"><button data-ski="alpin" aria-pressed="true"><span data-icon="mountain"></span>Ski alpin</button><button data-ski="fond" aria-pressed="false"><span data-icon="tracks"></span>Ski de fond</button></div>
+    <div class="snow-selectors" role="group" aria-label="Filtrer les stations">
+     <button id="snow-favorites" aria-pressed="false"><span data-icon="star"></span>Favoris</button>
+     <button id="snow-open" aria-pressed="false"><span data-icon="tracks"></span>Pistes ouvertes</button>
+     <label><span data-icon="pin"></span>Secteur<select id="snow-region" aria-label="Secteur géographique"></select></label>
+    </div>
+    <div class="snow-result"><strong id="snow-count" role="status"></strong><small id="snow-checked"></small></div>
+    <div id="snow-map-host" hidden></div>
     <div id="snow-groups"></div>
-    <p id="snow-empty" class="empty-text" role="status" hidden>Aucune station ne correspond à cette recherche.</p>
+    <div id="snow-empty" class="empty-text" hidden><p id="snow-empty-message" role="status"></p><button id="snow-reset" class="text-button">Effacer les filtres</button></div>
    </div>
    <div id="snow-detail" hidden>
-    <button id="snow-back" class="back-places text-button"><span data-icon="chevron"></span><span id="snow-back-label">Stations</span></button>
-    <header class="snow-heading"><small id="snow-domain"></small><h1 id="snow-name" tabindex="-1"></h1><button class="snow-pin" id="snow-pin" aria-pressed="false"><span data-icon="star"></span><span id="snow-pin-label">Ajouter à l’accueil</span></button></header>
-    <label id="snow-area-wrap" class="snow-area" hidden>Secteur <select id="snow-area"></select></label>
+    <div class="snow-actions">
+     <button id="snow-back" class="back-places text-button"><span data-icon="chevron"></span><span id="snow-back-label">Stations</span></button>
+     <button id="snow-webcams" class="text-button"><span data-icon="camera"></span>Webcams</button>
+     <button class="snow-pin" id="snow-pin" aria-pressed="false"><span data-icon="star"></span><span id="snow-pin-label" hidden>Ajouter à l’accueil</span></button>
+    </div>
+    <header class="snow-heading">
+     <h1 id="snow-name" tabindex="-1"></h1>
+     <div class="snow-location">
+      <label id="snow-area-wrap" class="snow-area" hidden><span data-icon="pin"></span>Météo · <select id="snow-area" aria-label="Secteur météo"></select><span data-icon="chevron"></span></label>
+      <span id="snow-domain"></span><small id="snow-time"></small>
+     </div>
+    </header>
     <article class="snow-conditions">
      <div class="snow-levels" id="snow-levels" aria-label="Altitude des prévisions" role="group"></div>
-     <div id="snow-current"></div>
+     <div id="snow-current" hidden></div>
     </article>
-    <section class="snow-section"><h2>Neige et pistes</h2><div class="snow-panel" id="snow-report" aria-live="polite"></div>
+    <div id="snow-pages" role="group" aria-label="Rubriques de la station">
+     <button data-snow-page="summary" aria-pressed="true">Résumé</button>
+     <button data-snow-page="runs" aria-pressed="false">Pistes</button>
+     <button data-snow-page="depth" aria-pressed="false">Neige</button>
+     <button data-snow-page="days" aria-pressed="false">5 jours</button>
+    </div>
+    <div id="snow-report" aria-live="polite"></div>
+    <section id="snow-forecast" class="snow-panel" hidden>
+     <h2>Les 5 prochains jours</h2>
+     <p id="snow-forecast-place" class="snow-note"></p>
+     <div id="snow-days"></div>
     </section>
-    <section class="snow-section"><h2>Les 5 prochains jours</h2><div class="snow-panel" id="snow-days"></div></section>
    </div>
    <footer class="weather-credits snow-credits"><details><summary>Sources et repères</summary><p>Météo et neige modélisée · <a href="https://open-meteo.com/">Open-Meteo</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. En alpin, chaque secteur indique son départ et le haut de ses pistes. Le signe ≈ indique une altitude arrondie d’après le tracé des pistes et le relief IGN. <span id="summit-credit"></span> <a href="https://www.data.gouv.fr/datasets/ensemble-des-donnees-sur-les-domaines-skiables-alpins-de-haute-savoie">DDT de Haute-Savoie</a>, Licence Ouverte. Repères nordiques · <a href="https://www.haute-savoie-nordic.com/ou-pratiquer/">Haute-Savoie Nordic</a>, offices de tourisme et <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>. Altitudes nordiques arrondies d’après le relief <a href="https://open-meteo.com/en/docs/elevation-api">Copernicus DEM / Open-Meteo</a>.</p><p>Ouvertures et neige · exploitants, offices de tourisme, Explore Nordic France, Alpes du Léman, Intermaps, Lumiplan, Skionlive, Skiinfo et Bergfex. Données de <a href="https://liftradar.eu/fr/api">LiftRadar (liftradar.eu)</a> adaptées pour Météo74, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. La liste est vérifiée toutes les 30 minutes. Chaque domaine publie à son rythme. Une piste prévue est comptée à part. Sur place, suivez les indications de l’exploitant.</p></details></footer>
   </section>
-  <footer id="weather-credits" class="weather-credits" hidden><details><summary>Sources et licences</summary><p>Données météo <a href="https://open-meteo.com/">Open-Meteo</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Les conditions actuelles sont estimées par les modèles.</p></details></footer>
+  <footer id="weather-credits" class="weather-credits" hidden> <div id="weather-source" class="weather-source" hidden><a href="https://open-meteo.com/">Open-Meteo</a></div><details><summary>Sources et licences</summary><p>Données météo <a href="https://open-meteo.com/">Open-Meteo</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Les conditions actuelles sont estimées par les modèles.</p></details></footer>
  </main>
  <template id="weather-card">
   <article class="weather-hero">
-   <div class="hero-top"><div class="card-heading"><small data-field="following" hidden>⌖ Ma position</small><h2 data-field="town"></h2></div><span data-field="date"></span></div>
+   <div class="weather-scene"><div class="hero-top"><div class="card-heading"><small data-field="following" hidden>⌖ Ma position</small><h2 data-field="town"></h2></div><span data-field="date"></span></div>
    <div class="hero-main"><div><div class="temperature" data-field="temperature">—</div><h3 data-field="condition">Chargement…</h3><p class="feels" data-field="feels"></p></div><div class="hero-symbol" data-field="symbol"></div></div>
+    <span class="hero-range" data-field="bounds" hidden></span>
+   </div>
    <div class="hero-stats"><div><span data-icon="wind"></span><span><b data-field="wind">—</b><small>Vent</small></span></div><div><span data-icon="drop"></span><span><b data-field="humidity">—</b><small>Humidité</small></span></div><div><span data-icon="thermometer"></span><span><b data-field="range">—</b><small>Min. / max.</small></span></div></div>
   </article>
  </template>
  <nav class="bottom-nav" aria-label="Navigation principale">
- <div id="weather-source" class="weather-source" hidden><a href="https://open-meteo.com/">Open-Meteo</a></div>
-<button data-view="now" class="active" aria-current="page"><span data-icon="sun"></span><span>Aujourd’hui</span></button><button data-view="map"><span data-icon="map"></span><span>Carte</span></button><button data-view="radar"><span data-icon="radar"></span><span>Radar</span></button><button data-view="forecast"><span data-icon="calendar"></span><span>Prévisions</span></button><button data-view="snow"><span data-icon="mountain"></span><span>Neige</span></button><button data-view="webcams"><span data-icon="camera"></span><span>Webcams</span></button></nav>
+<button data-view="now" class="active" aria-current="page"><span data-icon="sun"></span><span>Accueil</span></button><button data-view="map"><span data-icon="map"></span><span>Carte</span></button><button data-view="radar"><span data-icon="radar"></span><span>Radar</span></button><button data-view="forecast"><span data-icon="calendar"></span><span>Prévisions</span></button><button data-view="snow"><span data-icon="mountain"></span><span>Neige</span></button><button data-view="webcams"><span data-icon="camera"></span><span>Webcams</span></button></nav>
 
- <dialog id="places-dialog" aria-labelledby="places-heading"><div class="dialog-heading"><h2 id="places-heading">Lieux sur l’accueil</h2><button class="icon-button close-dialog" aria-label="Fermer" data-icon="close"></button></div><div id="favorites-list"></div></dialog>
+ <dialog id="add-dialog" aria-labelledby="add-title">
+  <div class="dialog-heading"><h2 id="add-title">Ajouter à l’accueil</h2><button class="icon-button close-dialog" aria-label="Fermer" data-icon="close"></button></div>
+  <div class="add-options">
+   <button class="place-action" data-follow><span data-icon="locate"></span>Ma position</button>
+   <button class="place-action" data-add><span data-icon="pin"></span>Une commune</button>
+   <button class="place-action" data-stations><span data-icon="mountain"></span>Une station</button>
+  </div>
+ </dialog>
+ <dialog id="places-dialog" aria-labelledby="places-heading"><div class="dialog-heading"><h2 id="places-heading">Lieux sur l’accueil</h2><button class="icon-button close-dialog" aria-label="Fermer" data-icon="close"></button></div><label class="layout-switch"><input id="home-full" type="checkbox">Grandes cartes pour tous les favoris</label>
+ <p class="order-note">Le premier lieu apparaît en grand. Utilisez les flèches pour changer l’ordre.</p>
+ <div id="favorites-list"></div><button id="manage-add" class="place-action"><span data-icon="plus"></span>Ajouter un lieu</button></dialog>
  <dialog id="search-dialog"><div class="dialog-heading"><h2>Choisir une commune</h2><button class="icon-button close-dialog" aria-label="Fermer" data-icon="close"></button></div><div class="search-field"><span data-icon="search"></span><input id="search-input" type="search" placeholder="Commune ou code postal" autocomplete="off" aria-label="Rechercher une commune"></div><button class="search-result search-position" id="search-follow" data-follow><span data-icon="locate"></span><b>Ma position</b></button><div id="search-results" class="search-results" aria-live="polite"></div></dialog>
  <dialog id="cam-dialog" class="cam-dialog"><div class="dialog-heading"><div><h2 id="cam-title"></h2><small id="cam-location"></small></div><button class="icon-button close-dialog" aria-label="Fermer" data-icon="close"></button></div>
   <div class="cam-full"><img id="cam-large" alt="Vue de la webcam sélectionnée" hidden></div><p id="cam-time" role="status"></p><div class="cam-actions"><a id="cam-credit" href="https://www.lac-annecy.com/webcams/">Webcam officielle</a><button id="cam-retry" class="text-button">Actualiser l’image</button></div></dialog>
- <dialog id="about-dialog"><div class="dialog-heading"><h2>Paramètres</h2><button class="icon-button close-dialog" aria-label="Fermer" data-icon="close"></button></div><div class="about-body"><img src="assets/logo.jpg" alt="Météo74" class="about-logo"><p><strong>Votre météo en Haute-Savoie.</strong><br>Version Android 0.8.0</p><a id="app-update" class="update-button" href="meteo74://updates"><span data-icon="refresh"></span><span>Rechercher une mise à jour<small>Téléchargement dans l’application</small></span><span data-icon="chevron"></span></a><details id="artwork-collection" class="artwork-collection"><summary>Collection de pictogrammes</summary><div id="artwork-gallery" class="artwork-gallery"></div></details><p>Collection illustrée Météo74 · 113 situations météo.</p><h3>Les données</h3><p>Températures actuelles estimées et prévisions : <a href="https://open-meteo.com/">Open-Meteo</a>, modèles météorologiques. Ce ne sont pas des relevés de station. Données sous <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p><p>Radar suisse : <a href="https://opendatadocs.meteoswiss.ch/d-radar-data/d1-precipitation-radar-products">Source : MétéoSuisse</a>, produit RZC (intensité en mm/h), données ouvertes sous CC BY. Grille de 1 km, nouvelles données toutes les 5 minutes. Projection et couleurs adaptées par Météo74. La lecture enchaîne les observations à leur position mesurée. En mode Neige, la limite pluie-neige du modèle ICON-CH1, obtenue via Open-Meteo, est comparée à l’altitude du terrain là où le radar détecte des précipitations.</p><p>Radar France · <a href="https://www.eumetnet.eu/observations/weather-radar-network/">Météo-France et membres EUMETNET, composite OPERA</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Réflectivité maximale toutes les cinq minutes. Neige probable selon la limite pluie-neige ICON-EU (DWD / Open-Meteo) et le relief. Limite départementale : <a href="https://www.data.gouv.fr/datasets/contours-administratifs">Contours administratifs, IGN / Etalab</a>, édition 2025, <a href="https://www.etalab.gouv.fr/licence-ouverte-open-licence/">Licence Ouverte</a>.</p><p>Radar Europe : <a href="https://www.rainviewer.com/">RainViewer</a>. Images passées et distinction pluie-neige de RainViewer. En France et en Europe, Météo74 estime l’intensité en mm/h à partir de la réflectivité et applique l’échelle du radar suisse. Le relief provient des <a href="https://registry.opendata.aws/terrain-tiles/">Terrain Tiles de Mapzen</a> (<a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">sources altimétriques</a>).</p><p>Communes : <a href="https://www.geonames.org/">GeoNames</a> via Open-Meteo. Cartographie © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>. Carte interactive <a href="https://leafletjs.com/">Leaflet</a>, projection <a href="https://github.com/proj4js/proj4js">Proj4js</a>, lecture HDF5 <a href="https://github.com/usnistgov/jsfive">jsfive</a>.</p><h3>Sans réseau</h3><p>L’application garde les dernières prévisions consultées et leur date. Une connexion est nécessaire pour obtenir de nouvelles prévisions et afficher le radar.</p><h3>Votre localisation</h3><p>Le favori « Ma position » actualise la météo quand vous utilisez l’application. Retirez-le depuis « Gérer » sur l’accueil pour arrêter sa localisation. Le nom de la commune est recherché via l’API Découpage administratif en France ou Photon (OpenStreetMap) ailleurs. Les coordonnées de la commune ou de votre position sont transmises aux services météo pour afficher les données. Aucun compte, aucune publicité et aucun suivi publicitaire.</p><h3>Vigilance officielle</h3><p><a href="https://vigilance.meteofrance.fr/fr/haute-savoie">Consulter la vigilance Météo-France pour la Haute-Savoie</a></p><p><a href="https://www.facebook.com/Meteo74/">Retrouver la page Facebook Météo74</a></p></div></dialog>
+ <dialog id="about-dialog"><div class="dialog-heading"><h2>Paramètres</h2><button class="icon-button close-dialog" aria-label="Fermer" data-icon="close"></button></div><div class="about-body">
+   <svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs>
+    <filter id="logo-night" color-interpolation-filters="sRGB">
+     <feColorMatrix values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  -6 -6 -6 18 0"/>
+    </filter>
+   </defs></svg>
+   <fieldset class="theme-switch">
+    <legend>Apparence</legend>
+    <div>
+     <label><input type="radio" name="app-theme" value="system" checked><span>Système</span></label>
+     <label><input type="radio" name="app-theme" value="light"><span>Clair</span></label>
+     <label><input type="radio" name="app-theme" value="dark"><span>Sombre</span></label>
+    </div>
+   </fieldset>
+   <img src="assets/logo.jpg" alt="Météo74" class="about-logo"><p><strong>Votre météo en Haute-Savoie.</strong><br>Version Android 0.8.1</p><a id="app-update" class="update-button" href="meteo74://updates"><span data-icon="refresh"></span><span>Rechercher une mise à jour<small>Téléchargement dans l’application</small></span><span data-icon="chevron"></span></a><details id="artwork-collection" class="artwork-collection"><summary>Collection de pictogrammes</summary><div id="artwork-gallery" class="artwork-gallery"></div></details><p>Collection illustrée Météo74 · 113 situations météo.</p><h3>Les données</h3><p>Températures actuelles estimées et prévisions : <a href="https://open-meteo.com/">Open-Meteo</a>, modèles météorologiques. Ce ne sont pas des relevés de station. Données sous <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p><p>Radar suisse : <a href="https://opendatadocs.meteoswiss.ch/d-radar-data/d1-precipitation-radar-products">Source : MétéoSuisse</a>, produit RZC (intensité en mm/h), données ouvertes sous CC BY. Grille de 1 km, nouvelles données toutes les 5 minutes. Projection et couleurs adaptées par Météo74. La lecture enchaîne les observations à leur position mesurée. En mode Neige, la limite pluie-neige du modèle ICON-CH1, obtenue via Open-Meteo, est comparée à l’altitude du terrain là où le radar détecte des précipitations.</p><p>Radar France · <a href="https://www.eumetnet.eu/observations/weather-radar-network/">Météo-France et membres EUMETNET, composite OPERA</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Réflectivité maximale toutes les cinq minutes. Neige probable selon la limite pluie-neige ICON-EU (DWD / Open-Meteo) et le relief. Limite départementale : <a href="https://www.data.gouv.fr/datasets/contours-administratifs">Contours administratifs, IGN / Etalab</a>, édition 2025, <a href="https://www.etalab.gouv.fr/licence-ouverte-open-licence/">Licence Ouverte</a>.</p><p>Radar Europe : <a href="https://www.rainviewer.com/">RainViewer</a>. Images passées et distinction pluie-neige de RainViewer. En France et en Europe, Météo74 estime l’intensité en mm/h à partir de la réflectivité et applique l’échelle du radar suisse. Le relief provient des <a href="https://registry.opendata.aws/terrain-tiles/">Terrain Tiles de Mapzen</a> (<a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">sources altimétriques</a>).</p><p>Communes : <a href="https://www.geonames.org/">GeoNames</a> via Open-Meteo. Cartographie © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>. Carte interactive <a href="https://leafletjs.com/">Leaflet</a>, projection <a href="https://github.com/proj4js/proj4js">Proj4js</a>, lecture HDF5 <a href="https://github.com/usnistgov/jsfive">jsfive</a>.</p><h3>Sans réseau</h3><p>L’application garde les dernières prévisions consultées et leur date. Une connexion est nécessaire pour obtenir de nouvelles prévisions et afficher le radar.</p><h3>Votre localisation</h3><p>Le favori « Ma position » actualise la météo quand vous utilisez l’application. Retirez-le depuis « Gérer » sur l’accueil pour arrêter sa localisation. Le nom de la commune est recherché via l’API Découpage administratif en France ou Photon (OpenStreetMap) ailleurs. Les coordonnées de la commune ou de votre position sont transmises aux services météo pour afficher les données. Aucun compte, aucune publicité et aucun suivi publicitaire.</p><h3>Vigilance officielle</h3><p><a href="https://vigilance.meteofrance.fr/fr/haute-savoie">Consulter la vigilance Météo-France pour la Haute-Savoie</a></p><p><a href="https://www.facebook.com/Meteo74/">Retrouver la page Facebook Météo74</a></p></div></dialog>
  <div id="toast" role="status" class="toast" hidden></div>
 </body></html>

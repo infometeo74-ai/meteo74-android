@@ -175,7 +175,62 @@ function photo(camera,large=false){
     }
     return 'https://www.trinum.com/ibox/ftpcam/'+id+'.jpg';
 }
-const api={cameras,photo};
+// A station and a webcam don't necessarily use the same name. Select by
+// catalogue identity, not a substring (in particular the two Plaine-Joux).
+// A pair narrows a town down to one named view. Order sets the leading card.
+const stationViews={
+    'montriond-ardent':['Montriond','Avoriaz'],
+    'bellevaux-hirmentaz':['Bellevaux'],
+    'les-haberes':['Habère-Poche','Bellevaux'],
+    'les-carroz-daraches':['Les Carroz'],
+    'praz-de-lyssommand':['Praz de Lys','Sommand'],
+    'le-semnoz':['Semnoz'],
+    'chamonix-mont-blanc':[['Chamonix','Le Brévent'],'Argentière','Vallorcine','Chamonix'],
+    'passy-plaine-joux':['Passy'],
+    'fond-plateau-dagy':['Saint-Sigismond'],
+    'fond-plateau-de-beauregard':[['La Clusaz','Plateau de Beauregard'],['Manigod','Col de la Croix Fry']],
+    'fond-plateau-de-solaison':['Brison'],
+    'fond-les-confins':[['La Clusaz','Plateau des Confins']],
+    'fond-le-grand-bornand':[['Le Grand-Bornand','Vallée du Bouchet · auberge nordique']],
+    'fond-haut-giffre':[['Samoëns','Col de Joux Plane'],['Morillon','Lac Bleu'],'Sixt-Fer-à-Cheval'],
+    'fond-megeve-la-livraz':[['Megève','La Livraz']]
+};
+// These public views show the surrounding area. Never attribute a nearby
+// village, alpine piste or mountain panorama to the ski trail itself.
+const surroundingViews={
+    'bellevaux-la-chevrerie':[['Saint-Jean-d’Aulps','Roc d’Enfer'],'Bellevaux'],
+    'lullin-col-du-feu':['Bellevaux','Habère-Poche'],
+    'le-saleve-la-croisette':['Salève'],
+    'montmin-col-de-la-forclaz':['Talloires','Doussard'],
+    'mont-saxonnex':['Brison','Le Reposoir'],
+    'romme':['Le Reposoir','Saint-Sigismond'],
+    'cordon':['Combloux',['Megève','Sommet du Jaillet']],
+    'fond-bellevaux-les-mouilles':['Bellevaux'],
+    'fond-plaine-joux-les-brasses':['Les Brasses'],
+    'fond-vallee-de-chamonix':[['Chamonix','Centre-ville'],'Argentière','Vallorcine'],
+    'fond-la-chapelle-dabondance':['La Chapelle-d’Abondance'],
+    'fond-la-chapelle-rambaud':['La Roche-sur-Foron'],
+    'fond-les-contamines-montjoie':['Les Contamines-Montjoie'],
+    'fond-les-gets':['Les Gets'],
+    'fond-les-moises':['Habère-Poche','Bellevaux'],
+    'fond-morzineavoriaz':['Morzine','Avoriaz'],
+    'fond-orange':['La Roche-sur-Foron'],
+    'fond-praz-de-lyssommand':['Praz de Lys','Sommand'],
+    'fond-le-saleve':['Salève'],
+    'fond-le-semnoz':['Semnoz'],
+    'fond-val-de-tamie':['La Sambuy']
+};
+function forStation(station){
+    const nearby=Object.hasOwn(surroundingViews,station.id);
+    const places=nearby?surroundingViews[station.id]:stationViews[station.id]||[station.name];
+    const views=new Set();
+    for(const place of places){
+        const [town,title]=Array.isArray(place)?place:[place];
+        for(const c of cameras)if(c.town===town&&(!title||c.title===title))views.add(c);
+    }
+    return {views:[...views],nearby};
+}
+const api={cameras,photo,forStation};
 if(typeof module==='object'&&module.exports)module.exports=api;
 else root.MeteoWebcamCatalog=api;
 })(globalThis);

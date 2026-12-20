@@ -1,0 +1,92 @@
+/* Shared UI colors. Data colors on maps, radar and webcams remain unchanged. */
+:root{
+ --paper:#f2f6fb;--surface:#fff;--soft:#e7f3fd;--accent-soft:#d9ecfd;
+ --ink:#102f48;--muted:#567086;--blue:#1167a8;--primary:#1167a8;
+ --line:#dfe8f0;--success:#087b64;--warning:#986011;
+ --shadow:0 6px 22px #1939570e;
+ color-scheme:light;
+}
+html[data-theme=dark]{
+ --paper:#0e1b29;--surface:#182b3d;--soft:#233e55;--accent-soft:#274c6a;
+ --ink:#f0f6ff;--muted:#b2c7d9;--blue:#80cbff;--primary:#196da9;
+ --line:#365069;--success:#65dab6;--warning:#ffcb7d;
+ --shadow:0 6px 22px #0002;
+ color-scheme:dark;
+}
+.theme-switch{border:none;min-width:0;margin:16px 0 20px;padding:0}
+.theme-switch legend{font-size:15px;font-weight:650;padding:0;margin:0 0 7px}
+.theme-switch>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;padding:4px;background:var(--paper);border:1px solid var(--line);border-radius:16px}
+.theme-switch label{position:relative;cursor:pointer;min-width:0}
+.theme-switch input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+.theme-switch span{display:grid;place-items:center;min-height:44px;font-weight:650;font-size:clamp(12px,3.8vw,14px);border-radius:12px}
+.theme-switch input:checked+span{background:var(--primary);color:white}
+.theme-switch input:focus-visible+span{outline:2px solid var(--blue);outline-offset:2px}
+html[data-theme=dark] :is(.brand,.about-logo){mix-blend-mode:normal;filter:url(#logo-night)}
+html[data-theme=dark] a{color:var(--blue)}
+html[data-theme=dark] :is(input,textarea)::placeholder{color:var(--muted);opacity:1}
+html[data-theme=dark] :is(button,input,select,summary,a):focus-visible{outline-color:var(--blue)}
+html[data-theme=dark] :is(dialog,.bottom-nav,.artwork-gallery figure,.favorite-row,.favorite-toggle,.place-action,.hour-card,.detail-card,.chart-card,.daily-list,.map-retry,.map-badge,.cam-card,.obs-map-card,.obs-center,.obs-key,.obs-filters button,.fm-periods button){
+ background:var(--surface);border-color:var(--line);color:var(--ink)
+}
+html[data-theme=dark] dialog::backdrop{background:#010a17a8}
+html[data-theme=dark] :is(.artwork-collection,.weather-source,.range-track,.cam-image,.cam-full){background:var(--paper)}
+html[data-theme=dark] :is(.search-field,.location-button,.place-action.primary,.radar-teaser,.daily-extra,.hour-card:first-child,.cam-tools select,.speed-control select,.favorite-row .icon-button,.map-card){
+ background:var(--soft);border-color:var(--line);color:var(--ink)
+}
+html[data-theme=dark] .icon-button{background-color:var(--soft)}
+html[data-theme=dark] .top-actions .icon-button{background:transparent}
+html[data-theme=dark] :is(.icon-button:active,.bottom-nav .active>span:first-child){background:var(--accent-soft)}
+html[data-theme=dark] :is(.bottom-nav button,.weather-source a,.search-field .icon,.radar-teaser small,.footer-note,.daily-extra-grid,.hero-top,.feels,.hero-stats small,.data-caption,.weather-unavailable,.scale-row b,.scale-caption span,.obs-ticks,.obs-caption p,.obs-key-head span,.cam-tools small,.cam-dialog p,.cam-dialog small,.cam-image,.cam-full,.cam-text>span,.cam-text time,.fm-fill,.fm-ticks,.fm-uncertainty),
+html[data-theme=dark] #fm-status{color:var(--muted)}
+html[data-theme=dark] :is(.bottom-nav .active,.rain-prob,.hero-stats .icon,.detail-label .icon,.radar-ring,.favorite-choose>span:first-child,.obs-heading p,.fm-heading p){color:var(--blue)}
+html[data-theme=dark] :is(.search-result,.daily-row+.daily-row,.hero-stats,.radar-ring){border-color:var(--line)}
+html[data-theme=dark] .toast{background:var(--ink);color:var(--paper)}
+html[data-theme=dark] .notice{background:#41311e;color:#ffe0b0;border-color:#785833}
+html[data-theme=dark] .favorite-toggle[aria-pressed=true]{background:#533c1d;color:#ffd685;border-color:#96703a}
+html[data-theme=dark] .weather-hero{background:linear-gradient(130deg,#1d3e59,#1b4e74);border-color:var(--line)}
+html[data-theme=dark] .weather-hero.is-night{background:linear-gradient(130deg,#192b47,#243959)}
+html[data-theme=dark] .weather-hero::before{background:#ffffff0b}
+html[data-theme=dark] .temp-chart line{stroke:var(--line)}
+html[data-theme=dark] .temp-chart :is(path,circle){stroke:var(--blue)}
+html[data-theme=dark] .temp-chart circle{fill:var(--surface)}
+
+/* Maps keep their own labeled color scale. Controls and popups use the app theme. */
+html[data-theme=dark] :is(.radar-providers,.fm-bands,.fm-view-tabs){background:var(--surface)}
+html[data-theme=dark] :is(.radar-providers,.fm-bands,.fm-view-tabs) button{color:var(--muted)}
+html[data-theme=dark] :is(.radar-providers,.fm-bands,.fm-view-tabs) button:is(.active,[aria-pressed=true]),
+html[data-theme=dark] :is(.obs-filters,.fm-periods) button[aria-pressed=true]{background:var(--primary);border-color:var(--primary);color:white}
+html[data-theme=dark] :is(.obs-caption strong,.cam-text>b,.snow-control,.speed-control){color:var(--ink)}
+html[data-theme=dark] #obs-alert{color:var(--warning)}
+html[data-theme=dark] .snow-control svg{color:#d0adff}
+html[data-theme=dark] .switch-track{background:#617990}
+html[data-theme=dark] .snow-control input:checked+.switch-track{background:#9468cc}
+html[data-theme=dark] #fm-low,html[data-theme=dark] .daily-range>span:first-child,html[data-theme=dark] .leaflet-popup-content .fm-low{color:#8ac8ff}
+html[data-theme=dark] #fm-high,html[data-theme=dark] .daily-range>span:last-child,html[data-theme=dark] .leaflet-popup-content .fm-high{color:#ffa799}
+html[data-theme=dark] #fm-low[aria-pressed=true]{background:#1b3d5a;border-color:#4f8abc}
+html[data-theme=dark] #fm-high[aria-pressed=true]{background:#4b2d35;border-color:#ae6c70}
+html[data-theme=dark] :is(#forecast-map,#obs-map,#map){background-color:#223545;border-color:var(--line)}
+html[data-theme=dark] :is(.leaflet-tile-pane,.leaflet-base-pane){filter:brightness(.7) saturate(.75)}
+html[data-theme=dark] .leaflet-forecastTerrain-pane{filter:brightness(.76)}
+html[data-theme=dark] :is(.leaflet-popup-content-wrapper,.leaflet-popup-tip,.leaflet-control-attribution,.leaflet-control-zoom a){color:var(--ink);background:var(--surface);border-color:var(--line)}
+html[data-theme=dark] :is(#forecast-map,#obs-map) :is(.leaflet-control-zoom a,.leaflet-control-attribution){color:var(--ink)}
+html[data-theme=dark] :is(.fm-tip-cloud,.fm-tip-period){color:var(--muted)}
+html[data-theme=dark] .resort-choices button{color:var(--blue)}
+
+/* Shared parts of the ski bulletin and detail pages. */
+html[data-theme=dark] :is(.snow-group,.snow-panel,.snow-area select,.snow-pin,.snow-filter input,.snow-filter select){
+ background:var(--surface);border-color:var(--line)
+}
+html[data-theme=dark] :is(.snow-levels,.snow-tabs,.snow-previous,.snow-extra-day,.snow-grades div,.snow-metrics.snow-quality,.snow-row:active,.snow-pin[aria-pressed=true]){background:var(--soft)}
+html[data-theme=dark] :is(.snow-tabs,.snow-levels) button{color:var(--muted)}
+html[data-theme=dark] :is(.snow-tabs,.snow-levels) button[aria-pressed=true]{color:white;background:var(--primary)}
+html[data-theme=dark] :is(.snow-depths small,.snow-line small,.snow-context,.snow-note,.snow-extra-day small,.snow-grades span,.snow-weather-strip small,.snow-routes h4,.snow-group summary .icon,.snow-row>.icon,.snow-row .snow-preview-extra>small){color:var(--muted)}
+html[data-theme=dark] :is(.snow-depths strong,.snow-routes summary,.snow-previous summary,.snow-row .snow-preview-temp){color:var(--blue)}
+html[data-theme=dark] .snow-grades span::before{outline:1px solid #ffffff60}
+html[data-theme=dark] .snow-metrics .snow-future{color:var(--warning)}
+html[data-theme=dark] .snow-metrics progress{background:var(--line)}
+html[data-theme=dark] .snow-metrics progress::-webkit-progress-bar{background:var(--line)}
+html[data-theme=dark] .snow-metrics progress::-webkit-progress-value{background:var(--success)}
+html[data-theme=dark] :is(.snow-state,.snow-preview-extra>span){color:var(--muted);background:var(--soft)}
+html[data-theme=dark] :is(.snow-state,.snow-preview-extra>span).snow-open{color:var(--success);background:#143e3c}
+html[data-theme=dark] :is(.snow-state,.snow-preview-extra>span):is(.snow-planned,.snow-partial,.snow-delayed){color:var(--warning);background:#46341b}
+html[data-theme=dark] :is(.snow-state,.snow-preview-extra>span):is(.snow-closed,.snow-stopped){color:#ffb5ab;background:#482d36}

@@ -94,11 +94,39 @@ test('Liste actualisée sur place, cache de prévisions distinct et secours si l
     assert.equal(store.get(base).at,s.now);
     assert.equal(store.get(base).value.dailyAt,initial);
     assert.match($('.snow-preview-extra').innerHTML,/37 cm/);
-    assert.equal(s.mounts,1);
+    assert.equal(s.mounts,0);
     s.empty=true;await view.refresh(true);
     assert.match($('.snow-preview-extra').innerHTML,/37 cm/);
     assert.match($('.snow-preview-extra').innerHTML,/enregistré/);
+    assert.equal(s.mounts,0);
+    $('snow-layout').onclick();
+    assert.equal(store.get('snow.layout'),'map');
     assert.equal(s.mounts,1);
+    await view.refresh(true);
+    assert.equal(s.mounts,1);
+    $('snow-layout').onclick();
+    assert.equal(store.get('snow.layout'),'list');
+});
+
+test('Le filtre des pistes ouvertes suit les bulletins et le changement de jour sans rouvrir la liste',async()=>{
+    const {view,state:s,$}=setup();
+    view.enter();await flush();
+    $('snow-open').onclick();
+    assert.equal($('snow-count').textContent,'1 station');
+    s.extra={trails:{open:0,total:7,planned:3},lifts:{open:2,total:2}};
+    s.now+=60000;
+    await view.refresh(true);
+    assert.equal($('snow-count').textContent,'0 stations');
+    assert.equal($('snow-empty').hidden,false);
+    s.extra={trails:{open:2,total:7}};
+    s.now+=60000;
+    await view.refresh(true);
+    assert.equal($('snow-count').textContent,'1 station');
+    s.now+=86400000;
+    await view.refresh(true);
+    assert.equal($('snow-count').textContent,'0 stations');
+    $('snow-reset').onclick();
+    assert.equal($('snow-count').textContent,'1 station');
 });
 
 test('La reprise relance les requêtes annulées et ignore les réponses tardives',async()=>{

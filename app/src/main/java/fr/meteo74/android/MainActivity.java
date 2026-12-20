@@ -3,6 +3,7 @@ package fr.meteo74.android;
 import android.Manifest;
 import android.app.Activity;
 import android.content.Intent;
+import android.content.res.Configuration;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
@@ -23,6 +24,10 @@ import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.webkit.WebViewAssetLoader;
+import androidx.webkit.WebMessageCompat;
+import androidx.webkit.WebViewCompat;
+import androidx.webkit.WebViewFeature;
+import java.util.Collections;
 
 public class MainActivity extends Activity {
     private static final String ORIGIN = "https://appassets.androidplatform.net";
@@ -37,9 +42,7 @@ public class MainActivity extends Activity {
         // WebView does not reliably inset its HTML viewport with View.setPadding.
         // Insets belong to a native parent, so fixed HTML elements also stay safe.
         FrameLayout safeArea = new FrameLayout(this);
-        safeArea.setBackgroundColor(0xFFF5F8FB);
         web = new WebView(this);
-        web.setBackgroundColor(0xFFF5F8FB);
         safeArea.addView(web,new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.MATCH_PARENT));
         ViewCompat.setOnApplyWindowInsetsListener(safeArea,(view,insets) -> {
             Insets bars=insets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
@@ -49,9 +52,20 @@ public class MainActivity extends Activity {
         });
         setContentView(safeArea);
         ViewCompat.requestApplyInsets(safeArea);
-        WindowInsetsControllerCompat controller=WindowCompat.getInsetsController(getWindow(),safeArea);
-        controller.setAppearanceLightStatusBars(true);
-        controller.setAppearanceLightNavigationBars(true);
+        applyAppearance(safeArea,getPreferences(MODE_PRIVATE).getString("theme","system"));
+        // Android WebView may inherit light mode from the Activity. Accept only
+        // the embedded app's top-level document and the three appearance choices.
+        if(WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+            WebViewCompat.addWebMessageListener(web,"Meteo74Appearance",Collections.singleton(ORIGIN),
+                (view,message,origin,mainFrame,reply) -> {
+                    if(!mainFrame||message.getType()!=WebMessageCompat.TYPE_STRING)return;
+                    String choice=message.getData();
+                    if(!"system".equals(choice)&&!"dark".equals(choice)&&!"light".equals(choice))return;
+                    boolean dark=applyAppearance(safeArea,choice);
+                    getPreferences(MODE_PRIVATE).edit().putString("theme",choice).apply();
+                    if("system".equals(choice))reply.postMessage(dark?"dark":"light");
+                });
+        }
         updater=new AppUpdater(this);
         WebSettings settings = web.getSettings();
         settings.setUserAgentString(settings.getUserAgentString() + " Meteo74/" + UpdateConfig.VERSION_NAME + " (fr.meteo74.android)");
@@ -91,6 +105,22 @@ public class MainActivity extends Activity {
             @Override public void onGeolocationPermissionsHidePrompt() { pendingGeo=null; pendingOrigin=null; }
         });
         web.loadUrl(ORIGIN+"/assets/web/index.html");
+    }
+    private boolean applyAppearance(FrameLayout safeArea,String choice) {
+        boolean night=(getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;
+        boolean dark="dark".equals(choice)||("system".equals(choice)&&night);
+        int color=dark?0xFF0E1B29:0xFFF2F6FB;
+        safeArea.setBackgroundColor(color);
+        web.setBackgroundColor(color);
+        if(Build.VERSION.SDK_INT<35) {
+            getWindow().setStatusBarColor(color);
+            // Before API 26 the navigation buttons always remain white.
+            getWindow().setNavigationBarColor(Build.VERSION.SDK_INT<26?0xFF0E1B29:color);
+        }
+        WindowInsetsControllerCompat bars=WindowCompat.getInsetsController(getWindow(),safeArea);
+        bars.setAppearanceLightStatusBars(!dark);
+        bars.setAppearanceLightNavigationBars(!dark);
+        return dark;
     }
     @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] results) {
         super.onRequestPermissionsResult(code,permissions,results);

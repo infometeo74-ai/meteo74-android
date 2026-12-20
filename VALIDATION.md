@@ -1,3 +1,15 @@
+# Météo74 0.8.1
+
+20 décembre 2026. APK Android `fr.meteo74.android`, version 25, 9 544 403 octets. SHA-256 `c1e66b072444be473c2b715fc000c14c65c0a30935ac02ca98849ab8f193eba9`.
+
+- Compilation Android de production et vérification de la signature réussies. Le certificat correspond à celui de la version 0.8.0. Les 232 fichiers embarqués correspondent aux sources.
+- Les 187 tests Node passent. Android Lint indique zéro erreur et sept avertissements existants concernant deux versions de bibliothèques, quatre libellés de mise à jour et l’activation de JavaScript dans la vue Android.
+- Avec les fichiers extraits de l’APK sous Chromium à 320, 393 et 740 px, les favoris existants sont conservés. Le réordonnancement, le choix des grandes cartes et la station principale persistent au rechargement. Le retour depuis les prévisions ou le radar restaure le défilement dans les deux axes. Le retour depuis les webcams restaure les pistes filtrées ou la prévision à cinq jours.
+- Les scénarios de rafraîchissement simulés vérifient une mesure de 0 cm, un changement de compteur d’ouverture, un bulletin plus ancien reçu après le nouveau, la pluie sous ciel couvert, une coupure réseau et la reprise.
+- Les 62 fiches et leurs quatre rubriques ont été parcourues à 320 et 393 px avec des bulletins enregistrés. La liste a aussi été vérifiée à 334, 355 et 740 px. Les images du radar et des webcams sont simulées dans ces scénarios.
+- Le manifeste distant indique la version 25. Le fichier complet fourni par le service de mise à jour est identique à la copie GitHub. La reprise HTTP à partir de l’octet 9 000 000 renvoie les 544 403 octets attendus.
+- L’installation sur un appareil physique, l’apparence des barres système Android et la disponibilité instantanée de chaque caméra restent à vérifier sur le terrain.
+
 # Météo74 0.8.0
 
 20 décembre 2026. APK Android `fr.meteo74.android`, version 24, 9 518 992 octets. SHA-256 `3893bda96cc1c7254366bea7a80316fdcf768ad06092e7c57da16e9d77d53212`. Le certificat de signature correspond à la 0.7.9. Les 222 fichiers embarqués et l’alignement de l’APK ont été vérifiés. Les téléchargements depuis GitHub et le service intégré sont identiques. La reprise à 9 000 000 octets a fourni les 518 992 derniers octets avec le statut HTTP 206.

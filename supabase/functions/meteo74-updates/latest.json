@@ -1,9 +1,9 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 24,
-  "versionName": "0.8.0",
-  "file": "Meteo74-0.8.0.apk",
-  "size": 9518992,
-  "sha256": "3893bda96cc1c7254366bea7a80316fdcf768ad06092e7c57da16e9d77d53212",
-  "notes": "Neige et stations : horaires, pistes ouvertes par couleur, remontées et ouvertures prévues. Recherche par nom et par état, nouveaux bulletins nordiques, relevés par altitude, dernières chutes et dates de saison."
+  "versionCode": 25,
+  "versionName": "0.8.1",
+  "file": "Meteo74-0.8.1.apk",
+  "size": 9544403,
+  "sha256": "c1e66b072444be473c2b715fc000c14c65c0a30935ac02ca98849ab8f193eba9",
+  "notes": "Choisissez votre favori principal dans Gérer et consultez les six prochaines heures. Comparez les stations en liste ou sur la carte, puis ouvrez les pistes, la neige et les webcams depuis chaque fiche. Le mode sombre est disponible dans Paramètres."
 }

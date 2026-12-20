@@ -1,0 +1,104 @@
+/* A station keeps its forecast point and bulletin filters across panels. */
+#snow-detail{--station-edge:clamp(11px,3.8vw,18px)}
+.snow-actions{display:flex;align-items:center;gap:6px;min-height:44px}
+.snow-actions .text-button,.snow-actions .snow-pin{display:flex;align-items:center;justify-content:center;gap:6px;font-size:14px;min-height:44px;margin:0;color:var(--blue)}
+.snow-actions #snow-back{margin-right:auto}
+.snow-actions .icon{width:19px;height:19px}
+#snow-detail .snow-pin{width:44px;border:0;background:none;color:var(--muted);padding:0}
+#snow-detail .snow-pin[aria-pressed=true]{color:#cc8214}
+#snow-detail .snow-pin[aria-pressed=true] .icon{fill:#ffb82c}
+#snow-detail .snow-pin .icon{width:24px;height:24px}
+#snow-detail .snow-heading{margin:2px 0 6px}
+#snow-name{font-weight:730;font-size:clamp(22px,6.1vw,27px);letter-spacing:-.7px;line-height:1.16;outline:none}
+.snow-location{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:28px;color:var(--muted);margin-top:2px}
+#snow-domain{font-size:13px;font-weight:550;line-height:1.3}
+#snow-time{color:var(--muted);flex:none;font-size:12px;margin:0 2px 0 auto}
+#snow-area-wrap{display:flex;min-width:0;gap:5px;margin:0;position:relative;font-size:14px;font-weight:650;color:var(--blue);white-space:nowrap;min-height:42px}
+#snow-area-wrap .icon{width:16px;height:16px;flex-shrink:0}
+#snow-area-wrap>span:last-child .icon{transform:rotate(90deg)}
+#snow-area{appearance:none;display:block;min-width:0;max-width:100%;border:0;background:none;color:inherit;padding:0;field-sizing:content;text-overflow:ellipsis}
+#snow-detail .snow-conditions{padding:0;border:none;background:none;overflow:hidden;border-radius:18px}
+#snow-levels{position:relative;display:flex;isolation:isolate;overflow:hidden;background:linear-gradient(112deg,#ddf2ff,#a7d7f9);border-radius:18px;gap:0;padding:0}
+#snow-levels::before{content:"";position:absolute;inset:auto 0 0;height:65%;background:url(assets/alpes.svg) center bottom / 100% 100% no-repeat;opacity:.29;z-index:-1}
+#snow-levels button{min-width:0;min-height:104px;flex:1 1 0;display:flex;flex-direction:column;justify-content:flex-start;background:none;padding:11px 0 0;text-align:left;color:var(--ink);border-radius:0;font-weight:640;box-shadow:none;outline-offset:-3px}
+#snow-levels button+button{border-left:1px solid #ffffff80}
+#snow-levels .snow-place,#snow-levels .snow-degrees,#snow-levels .snow-sky{display:flex;justify-content:space-between;gap:4px;align-items:center;align-self:stretch;padding:0 var(--station-edge)}
+#snow-levels .snow-place{font-size:14px}
+.snow-place small{font-size:12px;font-weight:480}
+.snow-degrees strong{font-size:clamp(27px,8.5vw,36px);font-weight:710;letter-spacing:-.8px;line-height:1}
+.snow-degrees .weather-icon{height:clamp(43px,13vw,60px);width:clamp(47px,15vw,70px)}
+#snow-levels .snow-sky{margin-top:auto;min-height:31px;background:#dcecf9;font-weight:600;font-size:13px;line-height:1.25;padding-block:6px;flex:1;overflow-wrap:anywhere}
+#snow-levels [aria-pressed=true] .snow-sky{background:#e8f4fd;box-shadow:inset 0 -3px var(--blue)}
+.snow-sky .icon{transform:rotate(90deg);height:14px;width:14px;flex-shrink:0}
+[aria-expanded=true] .snow-sky .icon{transform:rotate(-90deg)}
+.snow-old{align-self:stretch;color:var(--warning);background:var(--surface);padding:5px var(--station-edge);font-size:11px}
+#snow-current{padding:10px var(--station-edge) 12px;background:var(--surface)}
+#snow-current .snow-context{gap:4px;flex-wrap:wrap;font-size:12px;line-height:1.5;color:var(--muted)}
+#snow-current .snow-context b{font-weight:650;color:var(--ink)}
+#snow-current .snow-weather-strip{border-color:var(--line);margin:7px 0 0;padding-top:7px}
+#snow-current .snow-weather-strip small{color:var(--muted)}
+#snow-pages{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-bottom:1px solid var(--line);margin:6px 0 12px;position:sticky;top:0;background:var(--paper);z-index:2}
+#snow-pages button{font-size:14px;font-weight:650;color:var(--muted);position:relative;min-height:44px;padding:8px 0}
+#snow-pages button[aria-pressed=true]{color:var(--blue)}
+#snow-pages button[aria-pressed=true]::after{content:"";position:absolute;inset:auto 6px -1px;height:4px;border-radius:4px;background:var(--blue)}
+#snow-detail[data-panel=summary] :is(.snow-routes,.snow-full-caption,.snow-depth-full.has-readings),
+#snow-detail[data-panel=days] #snow-current .snow-note,
+#snow-detail[data-panel=runs] :is(.snow-depth-preview,.snow-depth-full,.snow-link,.snow-summary-scope),
+#snow-detail[data-panel=depth] :is(.snow-opening,.snow-depth-preview){display:none}
+#snow-report .snow-block,#snow-forecast{background:var(--surface);border:none;box-shadow:0 2px 0 #173e540b;padding:14px var(--station-edge);border-radius:18px}
+#snow-report .snow-block+.snow-block{margin-top:12px}
+#snow-detail[data-panel=depth] #snow-report .snow-depth-full{margin-top:0}
+#snow-report .snow-block h3,#snow-forecast h2{font-size:18px;font-weight:710;line-height:1.3;letter-spacing:-.4px;margin:0 0 9px}
+#snow-forecast-place{margin:0 0 15px}
+#snow-report .snow-block h3 small{font-size:12px;letter-spacing:0;font-weight:480;color:var(--muted)}
+#snow-detail .snow-note{color:var(--muted)}
+#snow-report .snow-opening .snow-metrics small{font-size:13px;font-weight:600}
+#snow-report .snow-opening .snow-metrics strong{font-size:clamp(20px,6.4vw,27px);letter-spacing:-.7px;line-height:1.45}
+#snow-detail .snow-future{color:var(--warning)}
+#snow-report .snow-grades{margin:10px 0 0}
+#snow-report .snow-grades div{background:var(--paper);padding:6px 1px}
+#snow-report .snow-grades span{font-size:12px;color:var(--ink)}
+#snow-report .snow-grades strong{font-size:15px}
+#snow-report .snow-link,#snow-report .snow-depth-preview h3 button{display:flex;align-items:center;gap:4px;color:var(--blue);font-size:14px;font-weight:650;min-height:44px}
+#snow-report .snow-link{width:100%;justify-content:space-between;padding:0;margin:3px 0 -10px}
+#snow-report .snow-link .icon,#snow-report .snow-depth-preview .icon,.snow-sources .icon{width:17px;height:17px;flex-shrink:0}
+#snow-report .snow-depth-preview h3{margin:-8px 0 3px}
+#snow-report .snow-depth-preview h3 button{font-size:13px}
+#snow-report .snow-depth-preview .snow-depths>div{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(61px,auto);gap:10px;align-items:center;min-height:40px;padding-block:6px}
+#snow-report .snow-depth-preview .snow-depths>div:last-child{padding-bottom:1px}
+#snow-report .snow-depth-preview .snow-depths span{display:flex;align-items:center;gap:7px;font-size:14px;font-weight:640}
+.snow-depth-preview .icon{color:var(--blue)}
+.snow-depth-preview .snow-depths small{font-size:13px;color:var(--muted);margin:0}
+#snow-report .snow-depths strong{color:var(--blue);text-align:right}
+#snow-report .snow-depth-full .snow-depths>div{font-size:14px;padding-block:10px}
+#snow-report .snow-depths small,#snow-report .snow-line small{color:var(--muted)}
+.snow-sources{margin:9px 3px 0}
+.snow-sources summary{list-style:none;display:flex;align-items:center;min-height:44px;gap:8px;font-size:13px;font-weight:580;cursor:pointer;color:var(--muted)}
+.snow-sources summary::-webkit-details-marker{display:none}
+.snow-sources summary .icon:last-child{margin-left:auto}
+.snow-sources[open] summary .icon:last-child{transform:rotate(90deg)}
+.snow-sources p+p{margin-top:4px}
+#snow-report .snow-filter{margin-top:14px}
+#snow-report .snow-filter input{flex:1 0 100%;font-size:16px}
+#snow-report .snow-filter select{flex:1 1 120px;font-size:14px}
+#snow-report .snow-filter :is(input,select){min-height:44px;background:var(--paper);color:var(--ink);border-color:var(--line)}
+#snow-report .snow-line{min-height:45px}
+#snow-report .snow-routes h4{font-size:16px;color:var(--ink);margin-top:16px}
+#snow-report .snow-checked{color:var(--warning)}
+html[data-theme=dark] #snow-levels{background:linear-gradient(120deg,#1b3955,#224c70)}
+html[data-theme=dark] #snow-levels .snow-sky{background:#1b344c}
+html[data-theme=dark] #snow-levels [aria-pressed=true] .snow-sky{background:#204867}
+html[data-theme=dark] #snow-levels button+button{border-color:#ffffff30}
+html[data-theme=dark] #snow-report .snow-grades div{background:var(--soft)}
+@media(max-width:359px){
+ #snow-levels .snow-place{font-size:13px;flex-wrap:wrap}
+ #snow-levels .snow-place small{font-size:11px}
+ #snow-levels .snow-sky{font-size:12px}
+ #snow-pages button{font-size:13px}
+ #snow-report .snow-opening .snow-metrics small{font-size:12px}
+ #snow-report .snow-grades{grid-template-columns:repeat(auto-fit,minmax(58px,1fr));gap:4px}
+ #snow-report .snow-grades span{font-size:11px}
+ #snow-report .snow-grades strong{font-size:14px}
+ #snow-report .snow-depth-preview .snow-depths>div{gap:5px}
+ .snow-depth-preview .snow-depths small{font-size:12px}
+}

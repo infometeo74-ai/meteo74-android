@@ -3,7 +3,7 @@
 const minute=60000;
 const formatter=new Intl.DateTimeFormat('fr-FR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Paris'});
 
-function create({$,icon,escape,openDialog,catalog,normalize}){
+function create({$,icon,escape,openDialog,catalog,normalize,backToStation}){
     const {cameras,photo}=catalog;
     const grid=$('cam-grid'),area=$('cam-area'),search=$('cam-search'),dialog=$('cam-dialog');
     const cmp=new Intl.Collator('fr',{sensitivity:'base',numeric:true});
@@ -12,6 +12,8 @@ function create({$,icon,escape,openDialog,catalog,normalize}){
     const entries=cameras.map((camera,id)=>({
         camera,id,text:searchText([camera.town,camera.title,camera.area].join(' '))
     })).sort((a,b)=>cmp.compare(a.camera.town,b.camera.town)||cmp.compare(a.camera.title,b.camera.title));
+    const byCamera=new Map(entries.map(entry=>[entry.camera,entry]));
+    let origin=null,stationOnly=false;
     area.innerHTML='<option value="">Toute la Haute-Savoie</option>'+groups.map(g=>'<option>'+escape(g)+'</option>').join('');
 
     const cache=new Map(),pending=new Map(),nearby=new Set(),queue=new Map();
@@ -128,7 +130,8 @@ function create({$,icon,escape,openDialog,catalog,normalize}){
         if(!visible)return;
         forgetCards();
         const terms=searchText(search.value).split(' ').filter(Boolean);
-        const list=entries.filter(({camera,text})=>(!area.value||camera.area===area.value)&&terms.every(t=>text.includes(t)));
+        const pool=stationOnly?origin.entries:entries;
+        const list=pool.filter(({camera,text})=>(!area.value||camera.area===area.value)&&terms.every(t=>text.includes(t)));
         const places=new Set(list.map(item=>item.camera.town)).size;
         $('cam-count').textContent=list.length+' webcam'+(list.length>1?'s':'')+(places?' · '+places+' lieu'+(places>1?'x':''):'');
         grid.innerHTML=list.map(({camera:c,id})=>
@@ -183,10 +186,32 @@ function create({$,icon,escape,openDialog,catalog,normalize}){
         }
     }
 
+    // A station shortcut is temporary. Keep the previous gallery search and
+    // sector separate from the views reached from the station's detail page.
+    function clearOrigin(){
+        if(!origin)return;
+        area.value=origin.area;search.value=origin.search;
+        origin=null;stationOnly=false;
+    }
+    function showGallery(restrict){
+        stationOnly=!!(restrict&&origin);
+        if(origin){area.value='';search.value='';}
+        $('cam-back').hidden=!origin||!backToStation;
+        $('cam-back-label').textContent=origin?.name||'';
+        $('cam-scope').textContent=stationOnly?(origin.nearby?'Aux alentours':'Secteur de la station'):'Haute-Savoie';
+        $('cam-switch').hidden=!origin;
+        $('cam-switch').textContent=stationOnly?'Toutes les webcams':'Vues du secteur';
+        $('cam-nearby').hidden=!stationOnly||!origin.nearby;
+        $('cam-area-label').hidden=stationOnly;
+        search.placeholder=stationOnly?'Filtrer les points de vue':'Ville, station ou point de vue';
+        render();
+    }
+    $('cam-back').onclick=()=>{if(origin)backToStation?.();};
+    $('cam-switch').onclick=()=>showGallery(!stationOnly);
     search.addEventListener('input',()=>render());
     area.onchange=()=>render();
     grid.onclick=e=>{const button=e.target.closest('[data-camera]');if(button)detail(Number(button.dataset.camera));};
-    $('cam-reset').onclick=()=>{area.value='';search.value='';render();};
+    $('cam-reset').onclick=()=>{area.value='';search.value='';showGallery(false);};
     $('cam-retry').onclick=()=>{if(active!==null)detail(active,true);};
     dialog.addEventListener('close',()=>{if(!dialog.open){revision++;active=null;detach($('cam-large'));}});
     function suspend(){
@@ -196,7 +221,15 @@ function create({$,icon,escape,openDialog,catalog,normalize}){
         pending.clear();
     }
     return {
-        enter(){visible=true;suspended=false;render();},
+        enter(station){
+            clearOrigin();
+            if(station&&catalog.forStation){
+                const {views,nearby}=catalog.forStation(station);
+                origin={name:station.name,nearby,entries:views.map(camera=>byCamera.get(camera)).filter(Boolean),
+                    area:area.value,search:search.value};
+            }
+            visible=true;suspended=false;showGallery(!!origin);
+        },
         suspend,
         refresh(force=false){
             if(!visible||document.hidden)return;
@@ -213,6 +246,7 @@ function create({$,icon,escape,openDialog,catalog,normalize}){
         },
         leave(){
             visible=false;suspend();forgetCards();grid.replaceChildren();
+            clearOrigin();
             cache.clear();
             if(dialog.open)dialog.close();
         }

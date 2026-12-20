@@ -63,13 +63,32 @@ const currentValid = cur => Number.isFinite(cur?.time) && cur.time*1000<=Date.no
 const recentWeather = entry => recent(entry,20*minute) && currentValid(entry.value?.current);
 const delayed = r => r?.stale||!!r?.checked_at&&!(Date.parse(r.checked_at)>Date.now()-90*minute&&Date.parse(r.checked_at)<=Date.now()+minute);
 const todayReport = r => r?.date===stampDay(Date.now())&&!delayed(r);
+function upperReading(points){
+    // Compare snow depths at the highest reported altitude, never by amount.
+    // Generic high/low bulletins may have no numeric altitude at all.
+    const named=points.find(p=>/^(haut des pistes|haut station|sommet|maximum du domaine|cote 2000)$/i.test(normalize(p.name||'')));
+    const highest=points.reduce((best,p)=>Number.isFinite(p.altitude)&&(!best||p.altitude>best.altitude)?p:best,null);
+    return named||highest||points.at(-1);
+}
+function hasOpenTrails(r){
+    return todayReport(r)&&!['closed','planned','stopped','delayed'].includes(r.areaStatus)&&
+        [r.trails,r.km].some(stat=>present(stat?.open)&&stat.open>0);
+}
 const reportTTL = row => row?.value?.stale?5*minute:15*minute;
 function freshBulletin(r) {
     if (!r?.date || r.date>stampDay(Date.now())) return false;
     const age=Date.now()-Date.parse(r.date+'T12:00:00Z');
     return Number.isFinite(age) && age>=-86400000 && age<=3*86400000;
 }
-function create({$,C,storage,icon,weather,escape:esc,fetchJSON,catalog,service,isPinned,pinStation,goHome,observations}) {
+// A named sector can have its own upper measurement (for example Brévent).
+// Fall back to the resort's extremes, always showing where the snow was read.
+function depthPair(data,sector){
+    if(data.length<=2)return data;
+    const point=sector.points[1],name=normalize(sector.name||'');
+    const top=point&&name&&data.find(p=>normalize(p.name||'')===name&&Number.isFinite(p.altitude)&&Math.abs(point[2]-p.altitude)<=100);
+    return [data[0],top&&top!==data[0]?top:data.at(-1)];
+}
+function create({$,C,storage,icon,weather,escape:esc,fetchJSON,catalog,service,isPinned,pinStation,goHome,observations,openWebcams}) {
     function checkedLabel(r) {
         const t=Date.parse(r?.checked_at);
         return Number.isFinite(t)?'Dernière vérification le '+C.date(t/1000,zone,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+'.':'';
@@ -151,41 +170,58 @@ function create({$,C,storage,icon,weather,escape:esc,fetchJSON,catalog,service,i
         }catch{if(!ctl.signal.aborted)summaryError=true;}
         finally{if(summaryRequest===ctl){
             summaryRequest=null;
-            if(active&&!selected)$('snow-groups').querySelectorAll('details[open] [data-station]').forEach(paintPreview);
+            if(active&&!selected)showResults();
             else if(selected)paintReport();
         }}
+    }
+    function compactStat(stat){
+        if(!stat)return '<span class="ski-count ski-empty">—</span>';
+        const title=stat.key==='km'?'Kilomètres':stat.key==='trails'?'Pistes':'Remontées';
+        const info=[title,stat.value,stat.planned].filter(Boolean).join(' · ');
+        const complete=present(stat.open)&&stat.total>0&&stat.open<=stat.total;
+        return '<span class="ski-count'+(stat.open>0?' snow-open':'')+'" role="img" aria-label="'+esc(info)+'">'+
+            '<strong>'+esc(stat.value.replaceAll(' / ','/')||'—')+'</strong>'+
+            (complete?'<progress aria-hidden="true" max="'+Number(stat.total)+'" value="'+stat.open+'"></progress>':'')+
+            (stat.planned?'<small>'+esc(stat.planned).replace(' ','\n')+'</small>':'')+'</span>';
+    }
+    function compactDepth(r,cur,s){
+        const points=measurements(r);
+        const point=upperReading(points);
+        const estimated=!point&&estimate(cur)!==null;
+        if(!point&&!estimated)return '<span class="ski-depth ski-empty">—</span>';
+        const label=p=>number(p.cm)+' cm'+(Number.isFinite(p.altitude)?' à '+number(p.altitude)+' m':p.name?' · '+p.name:'');
+        const cm=estimated?estimate(cur):point.cm;
+        const place=estimated?number(s.areas[0].points[0][2])+' m':
+            Number.isFinite(point.altitude)?number(point.altitude)+' m':point.name;
+        const info=estimated?number(cm)+' cm estimés à '+place:points.map(label).join(', ');
+        const old=point&&snowDate(r)!==stampDay(Date.now());
+        return '<span class="ski-depth'+(estimated?' ski-estimate':'')+'" role="img" aria-label="'+
+            esc(info+(old?' · '+formatDate(snowDate(r)):''))+'"><strong>'+number(cm)+'</strong>'+
+            (estimated?'<small>estimés</small>':'')+(place?'<small>'+esc(place)+'</small>':'')+
+            (old?'<small class="ski-old">'+esc(snowDate(r).slice(5).split('-').reverse().join('/'))+'</small>':'')+'</span>';
     }
     function paintPreview(button) {
         const s=byId.get(button.dataset.station),cur=getWeather(s.areas[0].points[0])?.value?.current;
         const fresh=currentValid(cur);
         const temp=button.querySelector('.snow-preview-temp');
         temp.innerHTML=fresh&&Number.isFinite(cur.temperature_2m)?weather(cur.weather_code,!!cur.is_day,cur.cloud_cover,cur.precipitation,cur)+'<b>'+Math.round(cur.temperature_2m)+'°</b>':'';
-        const r=bestReport(s),parts=[];
-        const chip=(sym,label,style='')=>'<span class="'+style+'">'+icon(sym)+esc(label)+'</span>';
-        const points=measurements(r);
-        for(const pt of points.length>1?[points[0],points.at(-1)]:points){
-            const where=Number.isFinite(pt.altitude)?' à '+number(pt.altitude)+' m':pt.name?' · '+pt.name:'';
-            parts.push(chip('snowflake',number(pt.cm)+' cm'+where));
-        }
-        if(points.length&&snowDate(r)!==stampDay(Date.now()))parts.push(chip('calendar',formatDate(snowDate(r))));
-        const cm=estimate(cur);
-        if(!points.length&&cm!==null)parts.push(chip('snowflake',number(cm)+' cm estimés à '+number(s.areas[0].points[0][2])+' m','snow-estimate'));
-        if(todayReport(r)){
-            const label=labelFor(stateLabels,r.areaStatus);
-            if(label)parts.push(chip('mountain',label,'snow-'+r.areaStatus));
-            for(const stat of openings(r)){
-                const name=stat.key==='km'?'':stat.key==='trails'?'Pistes':'Remontées';
-                const title=name?name+' · ':'';
-                const amounts=[stat.value+(stat.value&&!name?' ouverts':''),stat.planned].filter(Boolean).join(' · ');
-                const value=title+amounts;
-                parts.push(chip(stat.key==='lifts'?'mountain':'tracks',value,stat.open>0?'snow-open':stat.value?'snow-neutral':'snow-planned'));
-            }
-        }
-        if(r?.seasonStart>stampDay(Date.now()))parts.push(chip('calendar','Ouverture prévue le '+formatDate(r.seasonStart)));
-        const extra=button.querySelector('.snow-preview-extra');
-        if(delayed(r))parts.push('<small>'+esc(checkedLabel(r)||'Bulletin enregistré')+'</small>');
-        else if(summaryError)parts.push('<small>'+(r?.date?'Bulletin enregistré du '+esc(formatDate(r.date)):'Bulletin indisponible')+'</small>');
-        extra.innerHTML=parts.join('')||'<small>'+(r?.date&&!todayReport(r)?'Bulletin du '+esc(formatDate(r.date)):s.report?'Enneigement et ouverture non communiqués':'Bulletin non publié')+'</small>';
+        const r=bestReport(s),today=todayReport(r),nordic=s.kind==='fond';
+        const counts=today?openings(r):[],stat=key=>counts.find(x=>x.key===key);
+        const state=today&&labelFor(stateLabels,r.areaStatus);
+        const notes=[];
+        if(!nordic&&state)notes.push(state);
+        if(nordic&&stat('lifts'))notes.push(['Remontées',stat('lifts').value,stat('lifts').planned].filter(Boolean).join(' · '));
+        if(stat('km'))notes.push([stat('km').value&&stat('km').value+' ouverts',stat('km').planned].filter(Boolean).join(' · '));
+        if(r?.seasonStart>stampDay(Date.now()))notes.push('Ouverture prévue le '+formatDate(r.seasonStart));
+        if(delayed(r))notes.push(checkedLabel(r)||'Bulletin enregistré');
+        else if(summaryError)notes.push(r?.date?'Bulletin enregistré du '+formatDate(r.date):'Bulletin indisponible');
+        else if(!counts.length&&!state&&!notes.length&&!summaryRequest)notes.push(
+            r?.date&&!today?'Bulletin du '+formatDate(r.date):s.report?'État non communiqué':'Bulletin non publié');
+        const nordicLabel=state&&(labelFor({partial:'Partiel',planned:'Prévu',delayed:'Retardé'},r.areaStatus)||state);
+        const status=nordic?'<span class="ski-state'+(state?' snow-'+r.areaStatus:'')+'" role="img" aria-label="'+
+            esc(state||'État non communiqué')+'">'+esc(nordicLabel||'—')+'</span>':compactStat(stat('lifts'));
+        button.querySelector('.snow-preview-extra').innerHTML=compactStat(stat('trails'))+status+compactDepth(r,cur,s)+
+            (notes.length?'<small class="ski-notice">'+esc(notes.join(' · '))+'</small>':'');
     }
     async function bulletin(s, signal, force=false) {
         const cache=getReport(s);
@@ -261,28 +297,95 @@ function create({$,C,storage,icon,weather,escape:esc,fetchJSON,catalog,service,i
         },{rootMargin:'90px 0px'});
         nodes.forEach(n=>observer.observe(n));
     }
+    const filters={favorites:false,open:false};
+    // A new search expands its matches. Returning from a station keeps the
+    // user's collapsed sectors so that restoring the scroll offset is stable.
+    const foldedMatches=new Set();
+    function changeFilters(){foldedMatches.clear();directory();}
+    let mapMode=storage.get('snow.layout','list')==='map',lastResult='';
+    $('snow-region').innerHTML='<option value="">Tous les secteurs</option>'+regions.map((name,i)=>
+        '<option value="'+i+'">'+esc(name)+'</option>').join('');
+    function showResults(force=false){
+        const query=$('snow-search').value.trim(),region=$('snow-region').value;
+        const filtered=!!query||region!==''||filters.favorites||filters.open;
+        const shown=stations.filter(s=>s.kind===kind&&(region===''||s.region===Number(region))&&
+            (!filters.favorites||isPinned(s.id))&&(!filters.open||hasOpenTrails(bestReport(s)))&&matches(s,regions[s.region],query));
+        const count=shown.length;
+        $('snow-count').textContent=count+(kind==='alpin'?(count===1?' station':' stations'):(count===1?' site nordique':' sites nordiques'))+
+            (region!==''&&(mapMode||!count)?' · '+regions[Number(region)]:'');
+        const latest=Math.max(0,...shown.map(s=>Date.parse(bestReport(s)?.checked_at)||0));
+        $('snow-checked').textContent=summaryError?(summary?.at?'Bulletins enregistrés':'Bulletins indisponibles'):latest&&latest<=Date.now()+minute?
+            (stampDay(latest)===stampDay(Date.now())?'Vérifié à '+C.date(latest/1000,zone,{hour:'2-digit',minute:'2-digit'}):
+            'Vérifié le '+C.date(latest/1000,zone,{day:'numeric',month:'short'})):summaryRequest?'Actualisation…':'';
+        $('snow-empty').hidden=!!count;
+        if(!count)$('snow-empty-message').textContent=filters.open&&summaryRequest?'Recherche des ouvertures…':
+            filters.open?'Aucune piste ouverte confirmée avec ces filtres.':
+            filters.favorites?'Aucun favori pour cette sélection. Utilisez l’étoile pour en ajouter.':'Aucune station ne correspond à cette recherche.';
+        const result=shown.map(s=>s.id).join(',');
+        if(!force&&result===lastResult){
+            if(!mapMode)$('snow-groups').querySelectorAll('details[open] [data-station]').forEach(paintPreview);
+            return;
+        }
+        lastResult=result;
+        $('snow-groups').hidden=mapMode||!count;
+        $('snow-map-host').hidden=!mapMode||!count;
+        if(mapMode){
+            if(count)observations.resorts(shown,s=>detail(s),filtered?result:'');
+            else observations.leave();
+            return;
+        }
+        $('snow-groups').innerHTML=regionOrder.map(i=>{
+            const rows=shown.filter(s=>s.region===i).sort((a,b)=>a.name.localeCompare(b.name,'fr'));
+            if (!rows.length) return '';
+            const cards=rows.map(s=>'<div class="ski-line">'+
+                '<button class="ski-star" data-pin-ski="'+s.id+'" aria-label="Favori sur l’accueil · '+esc(s.name)+'" aria-pressed="'+isPinned(s.id)+'">'+icon('star')+'</button>'+
+                '<button class="snow-row" data-station="'+s.id+'"><span class="snow-row-copy"><b>'+esc(s.name)+'</b><small>'+esc(rangeLabel(s))+'</small>'+
+                '<span class="snow-preview-temp"></span></span><span class="snow-preview-extra"></span></button></div>').join('');
+            const labels='<div class="ski-head" aria-hidden="true"><span>Station</span><span>Pistes</span><span>'+
+                (kind==='alpin'?'Remontées':'État')+'</span><span>Neige<br>en cm</span></div>';
+            const open=filtered?!foldedMatches.has(i):expanded[kind].has(i);
+            return '<details class="snow-group" data-region="'+i+'"'+(open?' open':'')+'><summary><span>'+esc(regions[i])+'</span><small>'+rows.length+'</small>'+icon('chevron')+'</summary>'+labels+cards+'</details>';
+        }).join('');
+        for(const g of $('snow-groups').querySelectorAll('details'))g.ontoggle=()=>{
+            if(!active||mapMode||selected||!g.isConnected)return;
+            const id=Number(g.dataset.region);
+            if(filtered){
+                if(g.open)foldedMatches.delete(id);else foldedMatches.add(id);
+            }else if(g.open)expanded[kind].add(id);else expanded[kind].delete(id);
+            watchVisible();
+        };
+        watchVisible();
+    }
     function directory() {
         selected=null;
         $('summit-credit').replaceChildren();
         resetRequests();$('snow-detail').hidden=true;$('snow-directory').hidden=false;
-        const query=$('snow-search').value.trim();
-        const shown=stations.filter(s=>s.kind===kind && matches(s,regions[s.region],query));
         for(const tab of document.querySelectorAll('[data-ski]'))tab.setAttribute('aria-pressed',String(tab.dataset.ski===kind));
-        $('snow-empty').hidden=shown.length>0;
-        $('snow-groups').innerHTML=regionOrder.map(i=>{
-            const rows=shown.filter(s=>s.region===i).sort((a,b)=>a.name.localeCompare(b.name,'fr'));
-            if (!rows.length) return '';
-            const cards=rows.map(s=>'<button class="snow-row" data-station="'+s.id+'"><span class="snow-row-copy"><b>'+esc(s.name)+'</b><small>'+esc(rangeLabel(s))+'</small></span><span class="snow-preview-temp"></span>'+icon('chevron')+'<span class="snow-preview-extra"></span></button>').join('');
-            return '<details class="snow-group" data-region="'+i+'"'+(query||expanded[kind].has(i)?' open':'')+'><summary><span>'+esc(regions[i])+'</span><small>'+rows.length+'</small>'+icon('chevron')+'</summary><div>'+cards+'</div></details>';
-        }).join('');
-        for (const g of $('snow-groups').querySelectorAll('details'))g.ontoggle=()=>{
-            if(!active || selected || !g.isConnected)return;
-            if(!query){const id=Number(g.dataset.region);if(g.open)expanded[kind].add(id);else expanded[kind].delete(id);}
-            watchVisible();
-        };
-        observations.resorts(shown,s=>detail(s),query);loadSummaries();watchVisible();
+        $('snow-layout').innerHTML=mapMode?'<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Liste':icon('map')+'Carte';
+        $('snow-favorites').setAttribute('aria-pressed',String(filters.favorites));
+        $('snow-open').setAttribute('aria-pressed',String(filters.open));
+        $('snow-region').setAttribute('data-filtered',String($('snow-region').value!==''));
+        loadSummaries();
+        showResults(true);
     }
     const metric=(title,value)=>'<div><small>'+esc(title)+'</small><strong>'+esc(value)+'</strong></div>';
+    let panel='summary',showWeather=false;
+    function showPanel(key,focus=false){
+        panel=['summary','runs','depth','days'].includes(key)?key:'summary';
+        $('snow-detail').setAttribute('data-panel',panel);
+        $('snow-report').hidden=panel==='days';
+        $('snow-forecast').hidden=panel!=='days';
+        for(const tab of document.querySelectorAll('#snow-pages [data-snow-page]')){
+            const on=tab.dataset.snowPage===panel;
+            tab.setAttribute('aria-pressed',String(on));
+            if(focus&&on)tab.focus({preventScroll:true});
+        }
+        // A sticky tab bar stays at y=0 even after scrolling far down the piste list.
+        // Anchor the new section to the end of the weather panel.
+        const pages=$('snow-pages');
+        if(focus&&pages.getBoundingClientRect?.().top<=0)
+            window.scrollBy(0,pages.previousElementSibling.getBoundingClientRect().bottom);
+    }
     function weatherStrip(cur){
         if(!cur)return '';
         const data=[['Ressenti',cur.apparent_temperature,'°'],['Humidité',cur.relative_humidity_2m,' %'],
@@ -304,28 +407,44 @@ function create({$,C,storage,icon,weather,escape:esc,fetchJSON,catalog,service,i
         }
         return cells.length?'<div class="snow-extra-day">'+cells.join('')+'</div>':'';
     }
+    function levelCard(a,pt,i){
+        const cur=getWeather(pt)?.value?.current;
+        const caption=a.points.length===1?'Site nordique':i?'Sommet':'Départ';
+        const altitude=(i&&a.approx?'≈ ':'')+number(pt[2])+' m';
+        const condition=cur?C.condition(cur.weather_code,cur.is_day===1,cur.cloud_cover,cur.precipitation,cur).label:
+            loadingWeather?'Chargement…':'Indisponible';
+        const temp=Number.isFinite(cur?.temperature_2m)?Math.round(cur.temperature_2m)+'°':'—';
+        const image=cur?weather(cur.weather_code,cur.is_day===1,cur.cloud_cover,cur.precipitation,cur):'';
+        const stamp=cur&&!currentValid(cur)?'<small class="snow-old">'+esc(C.date(cur.time,zone,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))+'</small>':'';
+        const on=i===level;
+        return '<button data-level="'+i+'" aria-pressed="'+on+'" aria-expanded="'+(on&&(showWeather||weatherError))+'" aria-controls="snow-current">'+
+            '<span class="snow-place"><b>'+caption+'</b><small>'+altitude+'</small></span>'+
+            '<span class="snow-degrees"><strong>'+temp+'</strong>'+image+'</span>'+
+            '<span class="snow-sky">'+esc(condition)+icon('chevron')+'</span>'+stamp+'</button>';
+    }
     function paintConditions() {
         if (!selected)return;
         const a=selected.areas[area],p=a.points[level];
         const row=getWeather(p)?.value,cur=row?.current;
         const stale=cur && !currentValid(cur);
         const controls=$('snow-levels');
-        controls.innerHTML=a.points.map((pt,i)=>'<button data-level="'+i+'" aria-pressed="'+(i===level)+'">'+(a.points.length===1?'Repère météo':i?'Sommet des pistes':'Départ')+' · '+(i&&a.approx?'≈ ':'')+number(pt[2])+' m</button>').join('');
-        if (a.points.length===1){controls.firstElementChild.disabled=true;controls.firstElementChild.classList.add('single');}
+        controls.innerHTML=a.points.map((pt,i)=>levelCard(a,pt,i)).join('');
+        $('snow-time').textContent=cur&&!stale?'À '+C.clock(cur.time,zone):stale?'Météo enregistrée':'';
         const source=catalog.summitSources[a.reference];
         const credit=$('summit-credit');credit.replaceChildren();
         if(source){const link=document.createElement('a');link.href=source;link.textContent='Référence du secteur';credit.append(link,document.createTextNode('. '));}
-        const condition=cur?C.condition(cur.weather_code,cur.is_day===1,cur.cloud_cover,cur.precipitation,cur).label:'';
         const value=Number.isFinite(cur?.temperature_2m)?Math.round(cur.temperature_2m)+'°':'—';
-        const picture=cur?weather(cur.weather_code,cur.is_day===1,cur.cloud_cover,cur.precipitation,cur):'';
         const status=cur?(stale?'Dernières données · ':'')+C.date(cur.time,zone,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):
             loadingWeather?'Chargement de la météo…':'Météo indisponible';
-        $('snow-current').innerHTML='<div class="snow-current"><div><strong>'+value+'</strong><b>'+esc(condition)+'</b></div>'+picture+'</div>'+weatherStrip(cur)+'<div class="snow-context"><span>'+esc(level?a.summit:a.landmark)+'</span><span>'+esc(status)+'</span></div>';
+        const pointName=level?a.summit:a.landmark;
+        const retry='<button class="text-button" data-snow-retry="weather">Réessayer</button>';
+        const err=weatherError?'<p class="snow-note">Actualisation météo indisponible. '+retry+'</p>':'';
+        $('snow-current').hidden=!showWeather&&!weatherError;
+        $('snow-current').innerHTML='<div class="snow-context"><b>'+esc(pointName)+' · '+value+'</b><span>'+esc(status)+'</span></div>'+weatherStrip(cur)+err;
+        $('snow-forecast-place').textContent=pointName+' · '+(level&&a.approx?'≈ ':'')+number(p[2])+' m';
         const daily=row?.daily;
         const expandedDays=new Set([...($('snow-days').querySelectorAll?.('details[open]')||[])].map(el=>el.dataset.day));
         const ids=(daily?.time||[]).map((t,i)=>({t,i})).filter(({t})=>stampDay(t*1000)>=stampDay(Date.now()));
-        const retry='<button class="text-button" data-snow-retry="weather">Réessayer</button>';
-        const err=weatherError?'<p class="snow-note">Actualisation météo indisponible. '+retry+'</p>':'';
         $('snow-days').innerHTML=ids.length?'<div class="snow-day-legend"><span>Jour</span><span>Min. / max.</span><span>Neige prévue</span></div>'+ids.map(({t,i})=>{
             const lo=daily.temperature_2m_min?.[i],hi=daily.temperature_2m_max?.[i],cm=daily.snowfall_sum?.[i];
             const sky=daily.sky?.[i],code=daily.weather_code?.[i];
@@ -370,11 +489,17 @@ function create({$,C,storage,icon,weather,escape:esc,fetchJSON,catalog,service,i
                 (x.planned?'<small class="snow-future">'+esc(x.planned)+'</small>':'')+'</div>';
         }).join('');
         const listed=counts.filter(x=>x.listed).map(x=>x.key==='lifts'?'remontées':'pistes');
-        return '<h3>Ouvertures'+badge+'</h3>'+
+        const published=Date.parse(r.publishedAt);
+        const stamp=r.dateKind!=='consulted'&&published<=Date.now()&&stampDay(published)===r.date?C.clock(published/1000,zone):'';
+        const sectorCount=new Set(r.routes?.map(x=>x.sector).filter(Boolean)).size;
+        const summary=[sectorCount>1?sectorCount+' secteurs':'',stamp?'Bulletin à '+stamp:''].filter(Boolean).join(' · ');
+        return '<h3>Ouvertures'+(badge||!summary?badge:'<small>'+esc(summary)+'</small>')+'</h3>'+
             (cells?'<div class="snow-metrics">'+cells+'</div>':'')+
             difficultyCounts(r)+(r.hours?'<p class="snow-hours">Horaires · '+esc(r.hours)+'</p>':'')+
+            (selected.kind==='fond'&&r.scope?'<div class="snow-summary-scope">'+note(r.scope)+'</div>':'')+
+            '<div class="snow-full-caption">'+
             (listed.length?note('Décompte limité aux '+listed.join(' et ')+' du bulletin.'):'')+
-            caption(r.date,r.publisher,r.scope,r.dateKind==='consulted',r.publishedAt);
+            caption(r.date,r.publisher,r.scope,r.dateKind==='consulted',r.publishedAt)+'</div>';
     }
     function pastOpenings(r){
         const previous=r?.lastOpening;
@@ -397,6 +522,16 @@ function create({$,C,storage,icon,weather,escape:esc,fetchJSON,catalog,service,i
         const start=r?.seasonStart>=now?'Ouverture prévue le '+formatDate(r.seasonStart):'';
         const end=r?.seasonEnd>=now?'Fin de saison prévue le '+formatDate(r.seasonEnd):'';
         return planned+note([start,end].filter(Boolean).join(' · '));
+    }
+    function shortDepths(r,data){
+        const label=data.length+' relevé'+(data.length>1?'s':'');
+        const date=snowDate(r),day=date===stampDay(Date.now())?'':' · '+formatDate(date);
+        const rows=depthPair(data,selected.areas[area]).map(pt=>{
+            const alt=Number.isFinite(pt.altitude)?number(pt.altitude)+' m':'';
+            return '<div><span>'+icon('snowflake')+esc(pt.name||'Neige au sol')+'</span><small>'+alt+'</small><strong>'+number(pt.cm)+' cm</strong></div>';
+        }).join('');
+        return '<section class="snow-block snow-depth-preview"><h3>Neige au sol<button class="text-button" data-snow-page="depth">'+
+            esc(label+day)+icon('chevron')+'</button></h3><div class="snow-depths">'+rows+'</div></section>';
     }
     function snowConditions(r){
         const depthDate=snowDate(r),recent=freshBulletin({date:depthDate});
@@ -442,7 +577,7 @@ function create({$,C,storage,icon,weather,escape:esc,fetchJSON,catalog,service,i
             if(!rows.length)return '';
             const title=type==='trails'?'Pistes':'Remontées';
             titles.push(title.toLowerCase());
-            return '<section><h4>'+title+' · '+rows.length+'</h4>'+rows.map(x=>{
+            return '<section data-type="'+type+'"><h4>'+title+' · '+rows.length+'</h4>'+rows.map(x=>{
                 const key=labelFor(routeLabels,x.status)?x.status:'unknown';
                 const info=[x.sector,labelFor(difficulties,x.difficulty)||x.difficulty,present(x.lengthKm)?number(x.lengthKm)+' km':'',x.hours].filter(Boolean);
                 return '<div class="snow-line" data-status="'+key+'"><span>'+esc(x.name)+
@@ -453,28 +588,32 @@ function create({$,C,storage,icon,weather,escape:esc,fetchJSON,catalog,service,i
         if(!groups)return '';
         const states=[['','Tous les états'],['open','Ouvertes'],['planned','Prévues'],['closed','Fermées'],
             ['delayed','Retardées'],['stopped','À l’arrêt'],['unknown','Non communiqué']];
-        const search=routes.length>6?'<div class="snow-filter"><input type="search" aria-label="Rechercher une piste ou une remontée" placeholder="Rechercher" value="'+
-            esc(old?.querySelector('input')?.value||'')+'"><select aria-label="Filtrer par état">'+
+        const search=routes.length>6?'<div class="snow-filter"><input type="search" aria-label="Rechercher une piste ou une remontée" placeholder="Piste, remontée, secteur…" value="'+
+            esc(old?.querySelector('input')?.value||'')+'"><select aria-label="Filtrer par état" data-filter="state">'+
             states.filter(([key])=>!key||routes.some(r=>(labelFor(routeLabels,r.status)?r.status:'unknown')===key))
-                .map(([key,title])=>'<option value="'+key+'"'+(key===old?.querySelector('select')?.value?' selected':'')+'>'+title+'</option>').join('')+
-            '</select></div>':'';
-        return '<details class="snow-routes"'+(old?.open?' open':'')+'><summary>Détail des '+titles.join(' et ')+'</summary>'+
-            search+groups+'<p class="snow-note" hidden>Aucun résultat pour ce filtre.</p></details>';
+                .map(([key,title])=>'<option value="'+key+'"'+(key===old?.querySelector('[data-filter=state]')?.value?' selected':'')+'>'+title+'</option>').join('')+
+            '</select>'+(titles.length>1?'<select aria-label="Filtrer par équipement" data-filter="type">'+
+                [['','Tout'],['trails','Pistes'],['lifts','Remontées']].map(([key,title])=>'<option value="'+key+'"'+
+                    (key===old?.querySelector('[data-filter=type]')?.value?' selected':'')+'>'+title+'</option>').join('')+'</select>':'')+'</div>':'';
+        return '<div class="snow-routes" aria-label="Détail des '+titles.join(' et ')+'">'+search+groups+
+            '<p class="snow-note" hidden>Aucun résultat pour ce filtre.</p></div>';
     }
     function filterRoutes(){
         const box=$('snow-report').querySelector('.snow-routes');
         if(!box)return;
-        const status=box.querySelector('select')?.value;
+        const status=box.querySelector('[data-filter=state]')?.value;
+        const type=box.querySelector('[data-filter=type]')?.value;
         const words=normalize(box.querySelector('input')?.value||'').split(' ');
         let count=0;
         for(const group of box.querySelectorAll('section')){
             let shown=0;
             for(const row of group.querySelectorAll('.snow-line')){
                 const text=normalize(row.firstElementChild.textContent);
-                row.hidden=!!(status&&row.dataset.status!==status)||!words.every(w=>text.includes(w));
+                row.hidden=!!(type&&group.dataset.type!==type)||!!(status&&row.dataset.status!==status)||!words.every(w=>text.includes(w));
                 if(!row.hidden)shown++;
             }
             group.hidden=!shown;count+=shown;
+            group.querySelector('h4').textContent=(group.dataset.type==='trails'?'Pistes':'Remontées')+' · '+shown;
         }
         box.querySelector('p').hidden=!!count;
     }
@@ -504,9 +643,26 @@ function create({$,C,storage,icon,weather,escape:esc,fetchJSON,catalog,service,i
         const activeInput=report.querySelector('.snow-filter input');
         const focus=activeInput&&activeInput===document.activeElement;
         const oldHistory=report.querySelector('.snow-previous')?.open;
-        report.innerHTML='<section class="snow-block">'+main+schedule(r)+(routes.length?routeDetails(routes):'')+'</section>'+
-            '<section class="snow-block">'+snowConditions(r)+'</section>'+
-            (footer?'<p class="snow-note snow-checked">'+esc(footer)+(error?' <button class="text-button" data-snow-retry="report">Réessayer</button>':'')+'</p>':'')+reportCredits(r?.credits);
+        const oldSources=report.querySelector('.snow-sources')?.open;
+        const points=measurements(r);
+        const names=[['trails','pistes'],['lifts','remontées']].filter(([type])=>routes.some(x=>x.type===type)).map(v=>v[1]);
+        const viewRuns=names.length?'<button class="text-button snow-link" data-snow-page="runs">Voir les '+names.join(' et ')+icon('chevron')+'</button>':'';
+        const dates=schedule(r);
+        const upcoming=r?.plan?.through>=stampDay(Date.now())||r?.seasonStart>=stampDay(Date.now());
+        const credits=reportCredits(r?.credits);
+        const sources=credits||footer||selected.domain?'<details class="snow-sources"'+(oldSources?' open':'')+'><summary>'+icon('info')+
+            'Sources et heures de mise à jour'+icon('chevron')+'</summary>'+
+            (footer&&!error?note(footer):'')+note(selected.domain)+
+            (liveCounts(r)?caption(r.date,r.publisher,r.scope,r.dateKind==='consulted',r.publishedAt):'')+
+            (points.length?caption(snowDate(r),r.snowPublisher??r.publisher,null,snowKind(r)==='consulted',snowPublishedAt(r)):'')+
+            credits+'</details>':'';
+        report.innerHTML='<section class="snow-block snow-opening">'+main+
+            (dates?'<div class="'+(liveCounts(r)&&!upcoming?'snow-full-caption':'')+'">'+dates+'</div>':'')+
+            viewRuns+(routes.length?routeDetails(routes):'')+'</section>'+
+            (points.length?shortDepths(r,points):'')+
+            '<section class="snow-block snow-depth-full'+(points.length?' has-readings':'')+'">'+snowConditions(r)+'</section>'+
+            (error?'<p class="snow-note snow-checked">'+esc(footer)+' <button class="text-button" data-snow-retry="report">Réessayer</button></p>':'')+
+            sources;
         const history=report.querySelector('.snow-previous');
         if(history&&oldHistory)history.open=true;
         filterRoutes();
@@ -542,19 +698,38 @@ function create({$,C,storage,icon,weather,escape:esc,fetchJSON,catalog,service,i
         $('snow-pin').setAttribute('aria-label',pinned?'Retirer de l’accueil':'Ajouter à l’accueil');
     }
     $('snow-pin').onclick=()=>{if(selected){pinStation(selected.id);paintPin();}};
-    function detail(s,home=false) {
+    function detail(s,home=false,saved=null) {
         if(!home)listY=window.scrollY;
         observations.leave();
-        fromHome=home;resetRequests();selected=s;area=0;level=0;
-        $('snow-back-label').textContent=home?'Aujourd’hui':'Stations';paintPin();
+        fromHome=home;resetRequests();selected=s;
+        area=s.areas[saved?.area]?saved.area:0;
+        level=s.areas[area].points[saved?.level]?saved.level:0;
+        showWeather=!!saved?.showWeather;
+        $('snow-back-label').textContent=home?'Accueil':'Stations';paintPin();
+        $('snow-webcams').hidden=!openWebcams;
         $('snow-directory').hidden=true;$('snow-detail').hidden=false;
         $('snow-name').textContent=s.name;$('snow-domain').textContent=s.domain;
+        $('snow-domain').hidden=s.areas.length>1||!s.domain||s.domain===s.name;
         $('snow-area-wrap').hidden=s.areas.length<2;
         $('snow-area').innerHTML=s.areas.map((a,i)=>'<option value="'+i+'">'+esc(a.name)+'</option>').join('');
+        $('snow-area').value=String(area);
         loadingReport=false;loadingWeather=false;weatherError=false;reportError=false;
-        $('snow-report').replaceChildren();paintConditions();
+        showPanel(saved?.panel);
+        $('snow-days').replaceChildren();$('snow-report').replaceChildren();paintConditions();
         loadWeather(s,lifetime.signal,false);loadReport(s,lifetime.signal,false);
-        window.scrollTo(0,0);$('snow-name').focus({preventScroll:true});
+        if(saved){
+            listY=saved.listY;
+            const report=$('snow-report');
+            for(const [selector,value] of [['.snow-filter input',saved.query],['[data-filter=state]',saved.status],['[data-filter=type]',saved.type]]){
+                const control=report.querySelector(selector);
+                if(control&&value)control.value=value;
+            }
+            filterRoutes();
+            for(const d of $('snow-days').querySelectorAll?.('details')||[])d.open=saved.days?.includes(d.dataset.day);
+            const sources=report.querySelector('.snow-sources');if(sources)sources.open=saved.sources;
+            const previous=report.querySelector('.snow-previous');if(previous)previous.open=saved.previous;
+        }
+        window.scrollTo(0,saved?.scroll||0);$('snow-name').focus({preventScroll:true});
     }
     function back() {
         if (!selected) return false;
@@ -563,15 +738,45 @@ function create({$,C,storage,icon,weather,escape:esc,fetchJSON,catalog,service,i
         directory();$('snow-groups').querySelector('[data-station="'+id+'"]')?.focus({preventScroll:true});window.scrollTo(0,listY);return true;
     }
     $('snow-back').onclick=back;
-    $('snow-search').oninput=directory;
+    $('snow-search').oninput=changeFilters;
+    $('snow-region').onchange=changeFilters;
+    $('snow-layout').onclick=()=>{
+        mapMode=!mapMode;
+        if(!mapMode)observations.leave();
+        storage.set('snow.layout',mapMode?'map':'list');
+        directory();
+    };
+    $('snow-favorites').onclick=()=>{filters.favorites=!filters.favorites;changeFilters();};
+    $('snow-open').onclick=()=>{filters.open=!filters.open;changeFilters();};
+    $('snow-reset').onclick=()=>{
+        $('snow-search').value='';$('snow-region').value='';
+        filters.favorites=false;filters.open=false;changeFilters();
+    };
     for(const tab of document.querySelectorAll('[data-ski]'))tab.onclick=()=>{
         if(kind===tab.dataset.ski)return;
-        kind=tab.dataset.ski;storage.set('snow.kind',kind);directory();
+        kind=tab.dataset.ski;storage.set('snow.kind',kind);changeFilters();
     };
-    $('snow-groups').onclick=e=>{const b=e.target.closest('[data-station]');if(b)detail(byId.get(b.dataset.station));};
-    $('snow-levels').onclick=e=>{const b=e.target.closest('[data-level]');if(b){level=Number(b.dataset.level);paintConditions();$('snow-levels').children[level].focus({preventScroll:true});}};
+    $('snow-groups').onclick=e=>{
+        const pin=e.target.closest('[data-pin-ski]');
+        if(pin){
+            const id=pin.dataset.pinSki;pinStation(id);
+            if(filters.favorites)directory();
+            else pin.setAttribute('aria-pressed',String(isPinned(id)));
+            return;
+        }
+        const b=e.target.closest('[data-station]');if(b)detail(byId.get(b.dataset.station));
+    };
+    $('snow-levels').onclick=e=>{
+        const b=e.target.closest('[data-level]');if(!b)return;
+        const next=Number(b.dataset.level);
+        showWeather=next===level?!showWeather:panel!=='days';
+        level=next;paintConditions();$('snow-levels').children[level].focus({preventScroll:true});
+    };
+    $('snow-webcams').onclick=()=>{if(selected)openWebcams?.(selected);};
     $('snow-area').onchange=()=>{area=Number($('snow-area').value);level=0;paintConditions();};
     $('snow-detail').onclick=e=>{
+        const tab=e.target.closest('[data-snow-page]');
+        if(tab){showPanel(tab.dataset.snowPage,true);return;}
         const b=e.target.closest('[data-snow-retry]');if(!b||!selected)return;
         if(b.dataset.snowRetry==='report'&&!loadingReport)loadReport(selected,lifetime.signal,true);
         if(b.dataset.snowRetry==='weather'&&!loadingWeather)loadWeather(selected,lifetime.signal,true);
@@ -602,6 +807,13 @@ function create({$,C,storage,icon,weather,escape:esc,fetchJSON,catalog,service,i
         const top=s.kind==='alpin'?s.areas.reduce((b,a)=>a.points[1][2]>b.points[1][2]?a:b):null;
         stat('range',top?'Sommet':'Altitude',top?(top.approx?'≈ ':'')+number(top.points[1][2])+' m':number(base[2])+' m','mountain');
         node.querySelector('.card-hit').setAttribute('aria-label','Ouvrir la fiche de '+s.name+' · '+field('following').textContent);
+        node.classList.toggle('stale-data',!!cur&&cached);
+        const trail=today&&r.trails;
+        const opening=trail&&present(trail.open)?openCount(trail)+' pistes ouvertes':
+            current?current.title+' · '+current.value:status||'Ouverture non communiquée';
+        const place=measured&&Number.isFinite(measured.altitude)?number(measured.altitude)+' m':measured?.name;
+        return {current:cur,opening,depth:present(depth)?number(depth)+' cm':'—',
+            where:!present(depth)?'Neige':!measured?'Estimation':snowDate(r)===stampDay(Date.now())?(place||depthLabel):depthLabel};
     }
     function stopHome(){homeRequest?.controller.abort();homeRequest=null;}
     async function loadHome(rows,force,update){
@@ -644,6 +856,22 @@ function create({$,C,storage,icon,weather,escape:esc,fetchJSON,catalog,service,i
         request.task=Promise.all([temps(),counts(),counts()]);
         try{await request.task;}finally{if(homeRequest===request)homeRequest=null;}
     }
+    function snapshot(){
+        if(!selected)return {id:null,listY:window.scrollY};
+        const report=$('snow-report');
+        return {id:selected.id,home:fromHome,area,level,showWeather,panel,listY,scroll:window.scrollY,
+            query:report.querySelector('.snow-filter input')?.value,
+            status:report.querySelector('[data-filter=state]')?.value,
+            type:report.querySelector('[data-filter=type]')?.value,
+            days:[...($('snow-days').querySelectorAll?.('details[open]')||[])].map(d=>d.dataset.day),
+            sources:report.querySelector('.snow-sources')?.open,
+            previous:report.querySelector('.snow-previous')?.open};
+    }
+    function restore(saved){
+        active=true;
+        if(saved&&byId.has(saved.id)){detail(byId.get(saved.id),saved.home,saved);return;}
+        listY=saved?.listY||0;fromHome=false;directory();window.scrollTo(0,listY);
+    }
     function suspend(){
         stopHome();
         summaryRequest?.abort();summaryRequest=null;
@@ -652,7 +880,7 @@ function create({$,C,storage,icon,weather,escape:esc,fetchJSON,catalog,service,i
     }
     return {
         enter(id){active=true;if(byId.has(id)){detail(byId.get(id),true);return;}fromHome=false;directory();window.scrollTo(0,listY);},
-        paintHome,loadHome,stopHome,
+        paintHome,loadHome,stopHome,snapshot,restore,
         suspend,
         leave(){active=false;observations.leave();suspend();if(!selected)listY=window.scrollY;resetRequests();selected=null;},
         async refresh(force=false){
@@ -662,13 +890,14 @@ function create({$,C,storage,icon,weather,escape:esc,fetchJSON,catalog,service,i
                 // Keep search, expanded groups, scroll position and map state during periodic refresh.
                 attempted.clear();
                 if(force)visible.forEach(b=>forcePreview.add(b.dataset.station));
-                return Promise.all([observations.refresh(force),loadSummaries(force),previews()]);
+                showResults();
+                return Promise.all([mapMode&&observations.refresh(force),loadSummaries(force),!mapMode&&previews()]);
             }
             return Promise.all([!loadingWeather&&loadWeather(selected,lifetime.signal,force),
                 !loadingReport&&loadReport(selected,lifetime.signal,force)]);
         },back
     };
 }
-const api={create,normalize,matches,forecastURL,freshBulletin};
+const api={create,normalize,matches,forecastURL,freshBulletin,upperReading,hasOpenTrails};
 if(typeof module==='object'&&module.exports)module.exports=api;else root.MeteoSnow=api;
 })(globalThis);

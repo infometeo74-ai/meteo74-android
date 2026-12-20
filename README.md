@@ -1,10 +1,10 @@
 # Météo74 pour Android
 
-Version 0.8.0 · 20 décembre 2026 · `fr.meteo74.android`
+Version 0.8.1 · 20 décembre 2026 · `fr.meteo74.android`
 
 ## Installation et mises à jour
 
-[Télécharger Météo74 0.8.0 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.8.0.apk)
+[Télécharger Météo74 0.8.1 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.8.1.apk)
 
 Pour une première installation sur Android 7 ou plus récent, ouvre le lien depuis le téléphone, puis ouvre le fichier APK téléchargé et confirme l’installation. Si tu utilises Météo74 0.3.3 ou une version antérieure, installe cet APK par-dessus l’application pour conserver tes favoris.
 
@@ -36,7 +36,11 @@ Le sélecteur propose les prévisions jusqu’à J10 et les tendances de J11 à 
 
 ## Accueil et favoris
 
-Les villes, la position suivie et les stations de ski apparaissent dans une liste de grandes tuiles qui défile verticalement. Une commune ouvre ses prévisions horaires et à dix jours. Une station ouvre sa fiche neige. Depuis **Ajouter une station**, choisir une fiche puis **Ajouter à l’accueil**. L’étoile de la fiche et le bouton **Gérer** permettent de retirer une station. Les tuiles de stations peuvent aussi constituer tout l’accueil.
+La première carte présente le lieu principal. Pour une commune ou **Ma position**, elle est suivie des six prochaines heures disponibles. Toucher la carte ou les heures ouvre le détail. **10 jours** conduit directement aux prévisions du lieu. Une station ouvre sa fiche neige.
+
+Le bouton **+** permet d’ajouter une commune, la position du téléphone ou une station. L’étoile d’une station fonctionne depuis la liste comme depuis la fiche. Dans **Gérer**, les flèches déplacent les favoris, y compris les stations de ski. Le premier de la liste devient le lieu principal. Cocher **Grandes cartes pour tous les favoris** pour retrouver la présentation détaillée. Les favoris et leur ordre sont conservés sur le téléphone.
+
+Dans **Paramètres → Apparence**, le choix par défaut **Système** suit le téléphone. **Clair** et **Sombre** permettent de choisir une apparence fixe. La météo de nuit reste identifiée par les pictogrammes et le ciel de la carte.
 
 **Ma position** figure également dans le sélecteur. Elle occupe une seule tuile. La localisation démarre sur demande, suit les déplacements pendant l’utilisation et reprend au retour dans l’application. Les communes précédemment enregistrées restent disponibles après la mise à jour. La source Open-Meteo est indiquée une fois pour la liste.
 
@@ -70,7 +74,11 @@ L’onglet **Neige** réunit 40 stations et accès de ski alpin et 22 sites de s
 
 Les 40 fiches alpines distinguent 49 secteurs de prévision. Chaque secteur a un point de départ et un sommet de pistes nommé, avec ses propres coordonnées et son altitude. Le catalogue conserve la référence de chaque sommet. Le signe ≈ distingue les hauteurs déterminées à partir des tracés de pistes de la DDT et du relief IGN. Les sites nordiques utilisent un point météo identifié. Les deux pratiques disposent de cinq jours de prévisions.
 
-En haut de la liste, la carte de neige utilise les mêmes données que l’onglet Carte. Les flocons ouvrent les fiches des stations. Les stations proches partagent un bouton à cette échelle et se séparent en zoomant. La pratique et la recherche filtrent à la fois les flocons et la liste. Chaque ligne indique la température au départ, les hauteurs publiées avec les altitudes correspondantes et les ouvertures communiquées. La liste charge en une seule requête les résumés des bulletins enregistrés.
+Le bouton **Carte** passe de la liste à la carte de neige et le bouton **Liste** revient aux lignes par secteur. L’application mémorise ce choix. La recherche, la pratique, les favoris, le secteur et le filtre **Pistes ouvertes** s’appliquent aux deux vues. Les flocons sur la carte ouvrent les fiches des stations. Les points proches se séparent en zoomant.
+
+La liste compare la température au départ, les ouvertures et la neige au point de mesure le plus haut disponible. Sur l’accueil, la carte d’une station privilégie le relevé le plus proche de l’altitude du départ. Les hauteurs peuvent donc différer. La rubrique **Neige** de la fiche donne les relevés par altitude. Une absence de données est distincte d’une mesure à zéro.
+
+Chaque fiche regroupe **Résumé**, **Pistes**, **Neige** et **5 jours**. Pour le ski alpin, le départ et le sommet apparaissent côte à côte. Toucher un niveau affiche les détails météo correspondants. Le bouton **Webcams** ouvre les vues associées à la station. Le retour depuis les webcams restaure la rubrique et les filtres de la fiche.
 
 Ouvrir une station pour consulter les pistes par difficulté et les remontées. Le détail se filtre par nom, secteur et état. Les ouvertures prévues restent distinctes des ouvertures confirmées. La portée du décompte est précisée quand le bulletin regroupe plusieurs secteurs ou décrit seulement une partie du domaine. Les longueurs des boucles nordiques ne sont pas additionnées car elles peuvent partager le même tracé.
 
@@ -84,13 +92,13 @@ La rubrique **Neige au sol** affiche les relevés par altitude, leur date, la qu
 
 ## Webcams
 
-L’onglet **Webcams** présente 118 vues dans 48 lieux de Haute-Savoie. Rechercher une commune, une station ou un point de vue, ou choisir l’un des sept secteurs. Les vignettes se chargent au défilement. Toucher une image pour ouvrir la vue du diffuseur dans l’application et consulter sa date lorsqu’elle est publiée. [Thonon Léman Tourisme](https://www.thonon-leman-tourisme.com/organiser-son-sejour/informations-utiles/webcams/) · [Téléphérique du Salève](https://www.telepherique-du-saleve.com/webcam/) · [Cluses Arve & montagnes](https://www.cluses-montagnes-tourisme.com/nos-stations/webcams/)
+L’onglet **Webcams** présente 118 vues dans 48 lieux de Haute-Savoie. Parmi les 62 fiches de ski, 41 proposent des vues associées directement au site et 21 indiquent **Aux alentours**. Ces dernières peuvent montrer les environs sans montrer les pistes. Rechercher une commune, une station ou un point de vue, ou choisir l’un des sept secteurs. Les vignettes se chargent au défilement. Toucher une image pour ouvrir la vue du diffuseur dans l’application et consulter sa date lorsqu’elle est publiée. [Thonon Léman Tourisme](https://www.thonon-leman-tourisme.com/organiser-son-sejour/informations-utiles/webcams/) · [Téléphérique du Salève](https://www.telepherique-du-saleve.com/webcam/) · [Cluses Arve & montagnes](https://www.cluses-montagnes-tourisme.com/nos-stations/webcams/)
 
 [Neige et stations](artwork/neige-stations.png) · [Galerie des webcams](artwork/webcams.png)
 
 ## Radar
 
-Ouvrir **Radar** pour lancer la relecture des deux dernières heures disponibles. Régler la vitesse à 0,5×, 1×, 2× ou 4×, mettre en pause ou choisir une image avec le curseur. La première image disponible s’affiche pendant le chargement. La lecture démarre automatiquement dès que la réserve d’images suffit pour la vitesse choisie. Un petit déplacement conserve les images déjà préparées. Après un grand déplacement ou un zoom, la carte prépare la nouvelle zone. La vitesse, l’option Neige et l’opacité sont mémorisées. L’onglet s’arrête lorsqu’on le quitte.
+Ouvrir **Radar** pour lancer la relecture des deux dernières heures disponibles. Le bouton **Réglages** regroupe la vitesse de lecture (0,5×, 1×, 2× ou 4×) et l’opacité. La pause et le curseur restent sous la carte. La première image disponible s’affiche pendant le chargement. La lecture démarre automatiquement dès que la réserve d’images suffit pour la vitesse choisie. Un petit déplacement conserve les images déjà préparées. Après un grand déplacement ou un zoom, la carte prépare la nouvelle zone. La vitesse, l’option Neige et l’opacité sont mémorisées. L’onglet s’arrête lorsqu’on le quitte.
 
 Sur **Suisse & Alpes**, l’application lit les observations PRECIP de MétéoSuisse, espacées de cinq minutes sur une grille de 1 km. Les images restent calées sur la carte. Un fondu bref relie deux relevés consécutifs. Un trou dans les observations donne lieu à une coupe et la dernière image marque une pause avant la reprise de la boucle. L’horloge indique l’heure du relevé visible. Un appui sur la carte arrête la lecture sur ce relevé et donne son intensité en mm/h. La valeur vient de la cellule mesurée et les hachures repèrent les mesures absentes.
 

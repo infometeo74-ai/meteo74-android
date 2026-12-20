@@ -1,0 +1,98 @@
+/* One touch opens the station. The adjacent star only changes the home favorites. */
+#snow-directory{
+  --ski-star:42px;
+  --ski-cols:minmax(0,1fr) 16% 22% 19%;
+  --ski-green:var(--success,#087b64);
+  --ski-card:var(--surface,#fff);
+  --ski-soft:var(--soft,#e6f0f8);
+}
+#snow-directory .snow-heading{display:flex;align-items:center;justify-content:space-between;gap:4px;margin:6px 0 12px}
+#snow-directory h1{font-size:clamp(20px,6.1vw,25px);letter-spacing:-.6px}
+#snow-layout,#snow-directory .snow-tabs button,.snow-selectors>button,.snow-selectors>label{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  font-weight:650;line-height:1.2;min-height:42px;
+}
+#snow-layout{background:var(--ski-soft);color:var(--blue);border-radius:13px;font-size:14px;min-width:94px;padding:8px 13px}
+#snow-layout .icon,#snow-directory .snow-tabs .icon{width:20px;height:20px}
+#snow-directory .snow-search{background:var(--ski-card);margin:0 0 11px;border-color:var(--line)}
+#snow-directory .snow-search:focus-within{border-color:var(--blue)}
+#snow-directory .snow-search input{font-size:16px;padding:12px 0}
+#snow-directory input::placeholder{color:var(--muted)}
+#snow-directory .snow-tabs{background:var(--ski-soft)}
+#snow-directory .snow-tabs button{font-size:15px;color:var(--ink)}
+#snow-directory .snow-tabs [aria-pressed=true]{background:#1269a6;color:#fff;box-shadow:none}
+.snow-selectors{display:flex;gap:6px;margin:11px 0 13px}
+.snow-selectors>button,.snow-selectors>label{
+  flex:1 0 auto;padding:5px 7px;border-radius:22px;border:1px solid var(--line);background:var(--ski-card);
+  color:var(--ink);font-size:13px;letter-spacing:-.2px;cursor:pointer;position:relative;
+}
+.snow-selectors .icon{width:16px;height:16px;color:var(--muted)}
+.snow-selectors select{position:absolute;inset:0;width:100%;height:100%;color:var(--ink);background:var(--ski-card);opacity:0;cursor:pointer}
+.snow-selectors label:focus-within{outline:2px solid var(--blue);outline-offset:1px}
+.snow-selectors [aria-pressed=true],.snow-selectors label:has([data-filtered=true]){color:var(--blue);border-color:var(--blue);background:var(--ski-soft)}
+.snow-selectors [aria-pressed=true] .icon,.snow-selectors label:has([data-filtered=true]) .icon{color:inherit;stroke-width:2.4}
+.snow-selectors [aria-pressed=true] .icon{fill:currentColor}
+.snow-result{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:4px;margin:0 2px 10px}
+.snow-result strong{font-size:16px}
+.snow-result small{font-size:12px;color:var(--muted)}
+#snow-directory .snow-group{background:var(--ski-card);font-variant-numeric:tabular-nums}
+#snow-directory .snow-group summary{min-height:46px;padding:9px 13px;font-size:14px}
+#snow-directory .snow-group summary small{background:var(--ski-soft);border-radius:16px;padding:3px 7px;line-height:1.2}
+.ski-head,#snow-directory .snow-row{display:grid;grid-template-columns:var(--ski-cols);align-items:center;text-align:center;gap:0}
+.ski-head{padding-left:var(--ski-star);text-align:center;min-height:35px;background:var(--paper);font-size:11.5px;line-height:1.18;font-weight:650;color:var(--muted)}
+.ski-head span:first-child{text-align:left}
+.ski-head span:nth-child(3){letter-spacing:-.4px}
+.ski-line{display:grid;grid-template-columns:var(--ski-star) minmax(0,1fr);align-items:stretch;border-top:1px solid var(--line)}
+.ski-star{display:flex;align-items:center;justify-content:center;color:var(--muted);padding:0}
+.ski-star .icon{width:20px;height:20px}
+.ski-star[aria-pressed=true] .icon{color:#d7900e;fill:#ffb626}
+#snow-directory .snow-row{padding:9px 0;min-height:75px;border:0;color:var(--ink);overflow-wrap:anywhere;line-height:1.24}
+#snow-directory .snow-row:active,.ski-star:active{background:var(--ski-soft)}
+#snow-directory .snow-row-copy{text-align:left;padding-right:4px}
+#snow-directory .snow-row-copy>b{font-size:14px;letter-spacing:-.25px;font-weight:700;hyphens:auto}
+#snow-directory .snow-row-copy small{color:var(--muted);font-size:11.5px;line-height:1.15}
+#snow-directory .snow-preview-temp{font-size:14px;color:var(--ink);min-height:21px}
+#snow-directory .snow-preview-temp b{font-size:13px;font-weight:650}
+#snow-directory .snow-preview-temp .weather-icon{width:24px;height:22px}
+#snow-directory .snow-preview-extra{display:contents;color:inherit}
+#snow-directory .snow-preview-extra>span{display:block;color:var(--ink);background:none;padding:0 2px;font:inherit;min-width:0}
+#snow-directory .ski-count strong{display:block;font-size:14px;letter-spacing:-.45px}
+#snow-directory .ski-count small,#snow-directory .ski-old{font-size:11px;color:var(--warning,#885100);line-height:1.25}
+.ski-count progress{display:block;appearance:none;border:0;height:5px;width:min(78%,64px);background:var(--ski-soft);border-radius:5px;overflow:hidden;margin:6px auto 0}
+.ski-count progress::-webkit-progress-bar{background:var(--ski-soft)}
+.ski-count progress::-webkit-progress-value{background:var(--ski-green);border-radius:5px}
+.ski-count progress::-moz-progress-bar{background:var(--ski-green)}
+#snow-directory .ski-head span,#snow-directory .ski-state{overflow-wrap:normal}
+#snow-directory .snow-preview-extra .ski-state{font-size:11px;hyphens:auto;font-weight:650}
+#snow-directory .snow-preview-extra .ski-state.snow-open{color:var(--ski-green)}
+#snow-directory .snow-preview-extra .ski-state.snow-partial,#snow-directory .snow-preview-extra .ski-state.snow-planned{color:var(--warning,#885100)}
+#snow-directory .ski-depth strong{display:block;color:var(--blue);font-size:16px}
+#snow-directory .ski-estimate strong,#snow-directory .snow-preview-extra .ski-empty{color:var(--muted)}
+#snow-directory .ski-depth small{font-size:11px;line-height:1.2}
+#snow-directory .ski-notice{grid-column:1/-1;text-align:left;font-size:11.5px;line-height:1.3;padding-right:6px;color:var(--muted);margin-top:5px}
+#snow-directory #snow-map-host #obs-map{height:clamp(270px,44dvh,520px)}
+#snow-empty .text-button{margin-top:12px;min-height:44px}
+@media(max-width:440px){
+  #snow-directory .ski-count small{font-size:clamp(10px,3vw,11px);white-space:pre-line;overflow-wrap:normal;line-height:1.15;letter-spacing:-.25px}
+}
+@media(max-width:375px){
+  #snow-directory{--ski-star:37px;--ski-cols:minmax(0,1fr) 16.8% 23.8% 20%}
+  #snow-layout{min-width:78px;font-size:13px;padding:7px}
+  .snow-selectors{gap:4px}
+  .snow-selectors>button,.snow-selectors>label{padding:4px;gap:3px;font-size:12px}
+  .snow-selectors .icon{width:14px;height:14px}
+  #snow-directory .snow-row-copy>b{font-size:13px}
+  #snow-directory .ski-count strong{font-size:12.5px}
+  .ski-head{font-size:10.5px}
+  #snow-directory .snow-row-copy small,#snow-directory .ski-depth small{font-size:10.5px}
+}
+@media(max-width:332px){
+  .snow-selectors .icon{display:none}
+  .ski-head span:nth-child(3){font-size:10px}
+}
+@media(min-width:580px){
+  #snow-directory{--ski-star:52px}
+  #snow-directory .snow-row-copy>b,#snow-directory .ski-count strong{font-size:16px}
+  #snow-directory .ski-depth strong{font-size:18px}
+  #snow-directory .ski-depth small,#snow-directory .snow-row-copy small,.ski-head{font-size:13px}
+}

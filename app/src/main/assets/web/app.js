@@ -1,4 +1,4 @@
-/* Météo74 · Android 0.8.0 · Interface embarquée, données publiques en ligne. */
+/* Météo74 · Android 0.8.1 · Interface embarquée, données publiques en ligne. */
 (()=>{'use strict';
 const C=window.MeteoCore,$=id=>document.getElementById(id);
 const PRESETS=[{name:'Reignier-Ésery',latitude:46.13333,longitude:6.26667,admin2:'Haute-Savoie'},{name:'Annecy',latitude:45.8992,longitude:6.1294,admin2:'Haute-Savoie'},{name:'Annemasse',latitude:46.1944,longitude:6.2377,admin2:'Haute-Savoie'},{name:'Thonon-les-Bains',latitude:46.3705,longitude:6.4798,admin2:'Haute-Savoie'},{name:'Chamonix',latitude:45.9237,longitude:6.8694,admin2:'Haute-Savoie'},{name:'Sallanches',latitude:45.936,longitude:6.632,admin2:'Haute-Savoie'}];
@@ -62,12 +62,19 @@ const entries=()=>[...(state.following?[{key:'location',place:state.position}]:[
 const stationsById=new Map(SnowStations.stations.map(s=>[s.id,s]));
 const savedStations=storage.get('snow.favorites',[]);
 state.stationIds=Array.isArray(savedStations)?[...new Set(savedStations.filter(id=>stationsById.has(id)))]:[];
-const homeEntries=()=>[...entries(),...state.stationIds.map(id=>({key:'ski:'+id,station:stationsById.get(id)}))];
+const home=MeteoHome.create({$,C,escape,icon,weather});
+state.order=storage.get('home.order',[]);
+state.fullCards=storage.get('home.full',false)===true;
+const homeEntries=()=>MeteoHome.ordered([...entries(),...state.stationIds.map(id=>({key:'ski:'+id,station:stationsById.get(id)}))],state.order);
+function storeOrder(keys){
+    state.order=keys;
+    storage.set('home.order',keys);
+}
 function pinStation(id){
     if(!stationsById.has(id))return;
     const remove=state.stationIds.includes(id);
     state.stationIds=remove?state.stationIds.filter(k=>k!==id):[...state.stationIds,id];
-    storage.set('snow.favorites',state.stationIds);renderPlaces();
+    storage.set('snow.favorites',state.stationIds);storeOrder(homeEntries().map(e=>e.key));renderPlaces();
     toast(stationsById.get(id).name+(remove?' retiré de l’accueil':' ajouté à l’accueil'));
 }
 const homeNodes=new Map();
@@ -80,7 +87,9 @@ function makeCard(key,clickable) {
     if(clickable){
         const hit=document.createElement('button');
         hit.type='button';hit.className='card-hit';hit.dataset.key=key;
-        node.append(hit);
+        const panel=document.createElement('div');
+        panel.className='compact-panel';
+        node.append(panel,hit);
     }
     return node;
 }
@@ -95,6 +104,11 @@ function paintCard(node,entry,record) {
     const d=record?.data,c=d?.current,a=d?.daily,di=d?todayIndex(d):-1;
     const stale=d&&(errors.has(C.placeKey(p))||Date.now()/1000-c.time>1800||c.time>Date.now()/1000+60);
     node.classList.toggle('is-night',c?.is_day===0);
+    node.classList.toggle('stale-data',!!stale);
+    node.dataset.sky=MeteoHome.sky(c);
+    const bounds=field('bounds');
+    bounds.hidden=di<0||!C.finite(a.temperature_2m_min[di])||!C.finite(a.temperature_2m_max[di]);
+    bounds.textContent=bounds.hidden?'':'↓ '+C.fmt(a.temperature_2m_min[di])+'°  ↑ '+C.fmt(a.temperature_2m_max[di])+'°';
     field('date').textContent=c?(stale?'Données du ':'')+C.date(c.time,d.timezone,{day:'numeric',month:'short'})+' · '+C.clock(c.time,d.timezone):'';
     field('temperature').innerHTML=(c?C.fmt(c.temperature_2m):'—')+'<sup>°</sup>';
     field('condition').textContent=c?C.condition(c.weather_code,c.is_day!==0,c.cloud_cover,c.precipitation,c).label:!p?'Recherche de la position…':errors.get(C.placeKey(p))||'Chargement…';
@@ -107,26 +121,33 @@ function paintCard(node,entry,record) {
 function paintHomeEntry(entry) {
     const node=homeNodes.get(entry.key);
     if(!node)return;
-    if(entry.station)winter.paintHome(node,entry.station);
-    else paintCard(node,entry,entry.place&&cached(entry.place));
+    const record=entry.place&&cached(entry.place);
+    let status;
+    if(entry.station){
+        status=winter.paintHome(node,entry.station);
+        node.dataset.sky=MeteoHome.sky(status.current);
+    }else paintCard(node,entry,record);
+    if(node.classList.contains('compact'))home.compact(node,entry,status);
+    if(node.parentNode===$('home-primary'))home.renderHourly(entry,record?.data);
 }
 function renderPlaces() {
     const list=homeEntries(), live=new Set(list.map(e=>e.key));
     for(const [k,node] of homeNodes)if(!live.has(k)){node.remove();homeNodes.delete(k);}
-    const container=$('home-cards');
     list.forEach((e,i)=>{
         let node=homeNodes.get(e.key);
         if(!node){node=makeCard(e.key,true);homeNodes.set(e.key,node);}
-        if(container.children[i]!==node)container.insertBefore(node,container.children[i]||null);
+        const container=$(i?'home-others':'home-primary'),position=Math.max(0,i-1);
+        node.classList.toggle('compact',i>0&&!state.fullCards);
+        node.classList.toggle('ski-hero',!!e.station);
+        if(container.children[position]!==node)container.insertBefore(node,container.children[position]||null);
         paintHomeEntry(e);
     });
     $('home-empty').hidden=list.length>0;
-    $('home-tools').hidden=!list.length;
-    $('favorites-list').innerHTML=list.length?list.map(e=>{
-        const label=e.key==='location'?'Ma position':e.station?.name||e.place.name;
-        const sub=e.station?(e.station.kind==='fond'?'Ski de fond':'Ski alpin'):e.key==='location'?e.place?.name||'Position du téléphone':e.place.admin2||e.place.country||'Commune enregistrée';
-        return '<div class="favorite-row"><button class="favorite-choose" data-open="'+e.key+'"><span>'+icon(e.station?'mountain':e.key==='location'?'locate':'pin')+'</span><span><b>'+escape(label)+'</b><small>'+escape(sub)+'</small></span></button><button class="icon-button" data-delete="'+e.key+'" aria-label="Retirer '+escape(label)+'">'+icon('trash')+'</button></div>';
-    }).join(''):'<button class="place-action" data-add>Ajouter une ville</button>';
+    $('home-cards').hidden=!list.length;
+    $('home-others').classList.toggle('is-compact',!state.fullCards);
+    $('home-invite').hidden=list.length!==1;
+    $('home-full').checked=state.fullCards;
+    $('favorites-list').innerHTML=list.map((e,i)=>home.controls(e,i,list.length)).join('');
     updateCredits();
 }
 function updateCredits(){
@@ -153,9 +174,33 @@ function openEntry(key){
 }
 $('home-cards').onclick=e=>{const b=e.target.closest('[data-key]');if(b)openEntry(b.dataset.key);};
 $('manage-places').onclick=()=>openDialog('places-dialog');
+$('home-add').onclick=$('home-invite').onclick=$('manage-add').onclick=()=>{
+    if($('places-dialog').open)closeDialog($('places-dialog'));
+    openDialog('add-dialog');
+};
+$('home-full').onchange=e=>{
+    state.fullCards=e.target.checked;storage.set('home.full',state.fullCards);renderPlaces();
+};
+$('home-forecast').onclick=e=>{
+    const chosen=entries().find(item=>item.key===e.currentTarget.dataset.place);
+    if(!chosen?.place)return;
+    selectEntry(chosen);radar.placeChanged();
+    switchView('forecast');
+    $('forecast-local').scrollIntoView({block:'start'});
+};
 $('favorites-list').onclick=e=>{
     const b=e.target.closest('button');if(!b)return;
     if(b.dataset.open){closeDialog($('places-dialog'));openEntry(b.dataset.open);return;}
+    if(b.dataset.move){
+        const {id,move}=b.dataset;
+        storeOrder(MeteoHome.move(homeEntries(),id,move));
+        renderPlaces();
+        const row=[...$('favorites-list').querySelectorAll('[data-move]')].find(el=>el.dataset.id===id&&el.dataset.move===move);
+        const focus=row?.disabled?row.closest('.favorite-row').querySelector('[data-move]:not(:disabled)'):row;
+        focus?.focus({preventScroll:true});focus?.scrollIntoView({block:'nearest'});
+        if(state.view==='now')loadHome();
+        return;
+    }
     const key=b.dataset.delete;if(!key)return;
     if(key.startsWith('ski:')){pinStation(key.slice(4));if(!homeEntries().length)closeDialog($('places-dialog'));return;}
     if(key==='location'){
@@ -163,6 +208,7 @@ $('favorites-list').onclick=e=>{
         storage.set('follow-position',false);storage.remove('last-position');
     }else state.favorites=state.favorites.filter(p=>C.placeKey(p)!==key);
     storage.set('favorites',state.favorites);
+    storeOrder(homeEntries().map(e=>e.key));
     const next=activeEntry();
     if(next)selectEntry(next);else{state.place=null;state.selectedLocation=false;storage.remove('place');storage.remove('selected-location');}
     renderPlaces();radar.placeChanged();
@@ -246,9 +292,38 @@ function renderDaily(d,di){const a=d.daily,tz=d.timezone,sc=C.scale([...a.temper
  const co=C.condition(code,true,total,a.precipitation_sum?.[i],sky);
  const left=sc&&C.finite(lo)?Math.max(0,100*sc.ratio(lo)):0,range=sc&&C.finite(lo)&&C.finite(hi)?Math.max(3,100*(hi-lo)/(sc.high-sc.low)):0;
  return '<details class="daily-row" data-time="'+t+'"><summary aria-label="'+escape(C.date(t,tz,{weekday:'long',day:'numeric',month:'long'})+', '+co.label+', '+C.fmt(lo)+' à '+C.fmt(hi)+' degrés')+'"><span class="daily-date"><b>'+(i===di?'Aujourd’hui':i===di+1&&di>=0?'Demain':C.date(t,tz,{weekday:'long'}))+'</b><small>'+C.date(t,tz,{day:'numeric',month:'short'})+'</small></span>'+weather(code,true,total,a.precipitation_sum?.[i],sky)+'<span class="rain-prob">'+C.fmt(a.precipitation_probability_max[i])+' %</span><span class="daily-range"><span>'+C.fmt(lo)+'°</span><span class="range-track"><span class="range-fill" style="left:'+left+'%;width:'+range+'%"></span></span><span>'+C.fmt(hi)+'°</span></span></summary><div class="daily-extra"><strong>'+co.label+'</strong><div class="daily-extra-grid"><span>Pluie / neige : '+C.fmt(a.precipitation_sum[i],1)+' mm</span><span>UV maximum : '+C.fmt(a.uv_index_max[i],1)+'</span><span>Vent max. : '+C.fmt(a.wind_speed_10m_max[i])+' km/h</span><span>Rafales : '+C.fmt(a.wind_gusts_10m_max[i])+' km/h</span><span>Lever : '+C.clock(a.sunrise[i],tz)+'</span><span>Coucher : '+C.clock(a.sunset[i],tz)+'</span></div></div></details>';}).join('')||'<p class="empty-text">Actualisez les prévisions.</p>';}
-function switchView(view,stationId){
+// Tabs are siblings. Preserve the drill-down that launched a secondary view.
+let returnPoint=null;
+function goBack(){
+    if(state.view==='snow'&&winter.back())return true;
+    if(state.view==='now')return false;
+    const point=returnPoint;
+    returnPoint=null;
+    if(point&&point.view!==state.view){
+        if(point.view==='detail'){
+            const chosen=entries().find(item=>item.key===point.key);
+            if(!chosen?.place){switchView('now');return true;}
+            selectEntry(chosen);radar.placeChanged();
+        }
+        switchView(point.view,null,{restore:point});
+        if(point.view==='detail'){
+            $('hourly').scrollLeft=point.left;
+            window.scrollTo(0,point.y);
+        }
+        return true;
+    }
+    switchView('now');return true;
+}
+function switchView(view,stationId,options={}){
     if(!['now','detail','map','radar','forecast','snow','webcams'].includes(view))return;
     const before=state.view;
+    if(options.restore||view==='now'||view==='detail'||view===returnPoint?.view)returnPoint=null;
+    else if(before==='detail'&&view!==before){
+        returnPoint={view:before,key:activeEntry()?.key,y:window.scrollY,left:$('hourly').scrollLeft};
+    }else if(before==='snow'&&view!==before){
+        const snapshot=winter.snapshot();
+        if(snapshot?.id)returnPoint={view:'snow',snapshot};
+    }
     if(before==='snow'&&view!=='snow')winter.leave();
     if(before==='webcams'&&view!=='webcams')webcams.leave();
     if(before==='forecast'&&view!=='forecast')forecastMap.leave();
@@ -268,8 +343,11 @@ function switchView(view,stationId){
     if(view==='now'){renderPlaces();loadHome();}else if(view==='detail'||view==='forecast')loadFocus();
     updateCredits();
     window.scrollTo(0,view==='now'&&before!=='now'?state.homeScroll:0);
-    if(view==='snow')winter.enter(stationId);
-    if(view==='webcams')webcams.enter();
+    if(view==='snow'){
+        if(options.restore?.snapshot)winter.restore(options.restore.snapshot);
+        else winter.enter(stationId);
+    }
+    if(view==='webcams')webcams.enter(options.station);
 }
 document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{
     const fromDetail=state.view==='detail'&&b.closest('#view-detail')&&b.dataset.view==='forecast';
@@ -285,6 +363,7 @@ function openSearch(){
     $('search-input').value='';state.searchSeq++;showResults(suggestedPlaces());openDialog('search-dialog');
 }
 document.addEventListener('click',e=>{
+    if(e.target.closest('#add-dialog [data-stations],#add-dialog [data-add],#add-dialog [data-follow]'))closeDialog($('add-dialog'));
     if(e.target.closest('[data-stations]'))switchView('snow');
     if(e.target.closest('[data-add]'))openSearch();
     if(e.target.closest('[data-follow]'))startFollowing();
@@ -295,7 +374,7 @@ function showResults(list){
         const p=list[+b.dataset.result];
         if(!state.favorites.some(f=>equal(f,p))){
             if(entries().length>=12){toast('Limite de 12 favoris atteinte.');return;}
-            state.favorites.push(p);storage.set('favorites',state.favorites);
+            state.favorites.push(p);storage.set('favorites',state.favorites);storeOrder(homeEntries().map(e=>e.key));
         }
         selectEntry({key:C.placeKey(p),place:p});
         closeDialog($('search-dialog'));renderPlaces();radar.placeChanged();switchView(state.view==='forecast'?'forecast':'now');
@@ -320,14 +399,15 @@ const locationWatch=MeteoLocation.create({fetchJSON,onPosition(p){
 function startFollowing(){
     if(!state.following&&entries().length>=12){toast('Limite de 12 favoris atteinte.');return;}
     if($('search-dialog').open)closeDialog($('search-dialog'));
+    if(!state.following)storeOrder(['location',...homeEntries().map(x=>x.key)]);
     state.following=true;state.geoDenied=false;state.geoMessage='';storage.set('follow-position',true);
     selectEntry({key:'location',place:state.position});
     renderPlaces();switchView('now');window.scrollTo(0,0);locationWatch.start(true);
 }
 const observations=MeteoObservations.create({$,icon,escape,fetchJSON,storage,service:MeteoService});
 const forecastMap=MeteoForecastMap.create({$,C,fetchJSON,storage});
-const webcams=MeteoWebcams.create({$,icon,escape,openDialog,catalog:MeteoWebcamCatalog,normalize:C.normalizeSearch});
-const winter=MeteoSnow.create({$,C,storage,icon,weather,escape,fetchJSON,catalog:SnowStations,service:MeteoService,observations,isPinned:id=>state.stationIds.includes(id),pinStation,goHome:()=>switchView('now')});
+const webcams=MeteoWebcams.create({$,icon,escape,openDialog,catalog:MeteoWebcamCatalog,normalize:C.normalizeSearch,backToStation:goBack});
+const winter=MeteoSnow.create({$,C,storage,icon,weather,escape,fetchJSON,catalog:SnowStations,service:MeteoService,observations,isPinned:id=>state.stationIds.includes(id),pinStation,goHome:()=>switchView('now'),openWebcams:station=>switchView('webcams',null,{station})});
 const radar=MeteoRadar.create({$,C,storage,icon,escape,fetchJSON,place:()=>activeEntry()?.place||null});
 let paused=true,timer,manual;
 function finishManualRefresh(){
@@ -380,8 +460,7 @@ function resume(){
 }
 window.meteoApp={back(){
     const d=document.querySelector('dialog[open]');if(d){closeDialog(d);return true;}
-    if(state.view==='snow'&&winter.back())return true;
-    if(state.view!=='now'){switchView('now');return true;}return false;
+    return goBack();
 },pause,resume};
 document.addEventListener('visibilitychange',()=>document.hidden?pause():resume());
 window.addEventListener('offline',()=>{if(state.view!=='map'&&homeEntries().length)notice('Sans réseau · dernières prévisions enregistrées.');});
