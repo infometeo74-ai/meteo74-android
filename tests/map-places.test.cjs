@@ -58,13 +58,13 @@ test('Le fond reste sans texte et les communes très proches sont espacées sur 
         protomapsL:{PolygonSymbolizer:class {},LineSymbolizer:class {},
             leafletLayer:options => ({addTo(){basemap=options;}})},
         L:{layerGroup:() => ({addTo:() => ({clearLayers(){points.length=0;}})}),divIcon:opts => opts,
-            marker:(coord,{icon}) => ({addTo(){points.push({...project(coord),name:icon.html.textContent});}})},
+            marker:(coord,{icon}) => ({addTo(){points.push({...project(coord),name:icon.html.textContent,style:icon.html.style});}})},
         document:{createElement:() => ({style:{},getContext:() => ({measureText:s => ({width:s.length*7})})})},
         requestAnimationFrame:fn => {queueMicrotask(fn);return 1;},
         fetch:async () => ({ok:true,json:() => ({places:rows,packs:[]})})
     };
     vm.runInNewContext(fs.readFileSync(path.join(directory, '../../map-places.js'), 'utf8'), context);
-    context.MeteoMapPlaces.attach(map);
+    const refresh=context.MeteoMapPlaces.attach(map);
     await nextTurn();
     assert.equal(basemap.labelRules.length, 0);
     assert.ok(basemap.paintRules.length > 0);
@@ -73,4 +73,15 @@ test('Le fond reste sans texte et les communes très proches sont espacées sur 
     for (const [i, point] of points.entries()) {
         for (const other of points.slice(i+1)) assert.ok(point.distanceTo(other) >= 46);
     }
+
+    // At the right edge, keep the full name above the cloud timestamp.
+    container.id='map';
+    const badge={id:'radar-cloud-status',getBoundingClientRect:()=>({left:211,right:310,top:250,bottom:275,width:99})};
+    container.querySelectorAll=selector=>selector.includes('#radar-cloud-status')?[badge]:[];
+    rows.splice(0,rows.length,['Saint-Gervais-les-Bains',1750,9750,4,5000]);
+    refresh();
+    await nextTurn();
+    assert.equal(points[0].name,'Saint-Gervais-les-Bains');
+    assert.ok(points[0].y+parseFloat(points[0].style.top)+parseFloat(points[0].style.lineHeight)<250);
+    assert.ok(points[0].x+parseFloat(points[0].style.left)>0);
 });

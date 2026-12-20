@@ -1,9 +1,9 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 30,
-  "versionName": "0.8.6",
-  "file": "Meteo74-0.8.6.apk",
-  "size": 9587741,
-  "sha256": "2497d5ba149cc216cc7cda43ea4ebd58f86b425e183428b66651d0e4671ef8ac",
-  "notes": "Radar • Activez Nuages pour voir la couverture satellite animée avec la pluie et la neige sur les trois vues. Réglez son opacité indépendamment. En pause ou en cas de retard, l’heure réelle du satellite reste visible."
+  "versionCode": 31,
+  "versionName": "0.8.7",
+  "file": "Meteo74-0.8.7.apk",
+  "size": 9588073,
+  "sha256": "8de4b815797811e8a0d95d2dd4acd8bc2265b85a213e1cab0a1e0472af91cb35",
+  "notes": "Radar • Le fond de carte s’assombrit uniquement sous les nuages. Le relief reste visible, la pluie et la neige gardent leurs couleurs. Les noms des villes évitent l’heure du satellite et le bouton de recentrage."
 }

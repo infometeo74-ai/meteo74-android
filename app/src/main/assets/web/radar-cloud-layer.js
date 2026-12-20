@@ -19,7 +19,7 @@ function create({$,storage,map,node,position,clock,current,visible,schedule}){
         slider.value=String(percent);slider.setAttribute('aria-valuetext',percent+' %');
         $('radar-cloud-opacity-value').textContent=percent+' %';
         node.style.opacity=opacity;
-        $('map').style.setProperty('--cloud-base',String(1-.35*opacity));
+        $('map').style.setProperty('--cloud-opacity',String(opacity));
     }
     function announce(text,description){
         if(status.textContent!==text)status.textContent=text;

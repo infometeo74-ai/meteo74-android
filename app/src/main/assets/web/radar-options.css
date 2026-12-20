@@ -118,8 +118,12 @@ html[data-theme=dark] #view-radar .play-button{background:var(--blue);color:var(
 #radar-panel #radar-cloud-opacity{grid-column:1/-1;min-height:44px;max-width:none}
 #radar-panel .radar-options+.radar-options{padding-top:2px;padding-bottom:4px}
 #view-radar .cloud-layer{isolation:isolate;overflow:hidden}
-#map.has-clouds .leaflet-base-pane{filter:brightness(var(--cloud-base))}
-html[data-theme=dark] #map.has-clouds .leaflet-base-pane{filter:brightness(.7) saturate(.75) brightness(var(--cloud-base))}
+/* Keep clear land darker than even the faintest cloud tint. Only the map
+   and hillshade change, never the radar, labels or satellite pixels. */
+#map.has-clouds{background-color:#79858c}
+#map.has-clouds .leaflet-base-pane{filter:brightness(calc(.69 - .2 * var(--cloud-opacity)))}
+html[data-theme=dark] #map.has-clouds .leaflet-base-pane{filter:brightness(calc(.53 - .14 * var(--cloud-opacity))) saturate(.75)}
+#map.has-clouds .relief-layer{opacity:.40}
 #radar-cloud-status{left:auto;right:10px;font-variant-numeric:tabular-nums}
 #view-radar.with-clouds .map-badge{max-width:46%;font-size:11px;padding:6px 8px;line-height:1.2}
 #view-radar #radar-cloud-message{margin:16px 0 0;color:var(--muted);line-height:1.45}

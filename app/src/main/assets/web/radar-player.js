@@ -97,7 +97,8 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
         const chosen=place(),p=chosen||{latitude:46.02,longitude:6.38};map=L.map('map',{minZoom:4,maxZoom:14,zoomSnap:.05,zoomAnimation:false,fadeAnimation:false}).setView([p.latitude,p.longitude],8);
         for(const [name,z] of [['base',200],['relief',300],['clouds',310],['department',320],['radar',350]]){const pane=map.createPane(name);pane.style.zIndex=z;pane.style.pointerEvents='none';}
         map.attributionControl.setPrefix(false);
-        MeteoMapPlaces.attach(map,'base');
+        const refreshPlaces=MeteoMapPlaces.attach(map,'base');
+        if(refreshPlaces)$('radar-clouds').addEventListener('change',refreshPlaces);
         map.attributionControl.addAttribution('Relief <a href="https://registry.opendata.aws/terrain-tiles/">Mapzen</a>');
         paint=surface(map.getPane('radar'),'precip-layer','div');paint.style.opacity=opacity;painter=RadarPlayback.createPainter(paint);shade=surface(map.getPane('relief'),'relief-layer');
         clouds=root.RadarCloudLayer?.create({$,storage,map,position,clock,current:()=>view,visible,schedule,

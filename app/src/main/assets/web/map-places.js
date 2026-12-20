@@ -95,9 +95,13 @@
                 return [b.left-origin.left-3, b.top-origin.top-3, b.right-origin.left+3, b.bottom-origin.top+3];
             });
             const wrapper = container.parentElement;
-            for (const button of wrapper.querySelectorAll('.obs-center, #radar-badge, #retry-radar')) {
+            for (const button of wrapper.querySelectorAll('.obs-center, #recenter, #radar-badge, #radar-cloud-status, #retry-radar')) {
                 const b = button.getBoundingClientRect();
-                if (b.width) occupied.push([b.left-origin.left-2,b.top-origin.top-2,b.right-origin.left+2,b.bottom-origin.top+2]);
+                if (!b.width) continue;
+                // Reserve space for the longer satellite timestamp throughout
+                // playback, without moving town names whenever the time changes.
+                const width = button.id === 'radar-cloud-status' ? Math.max(b.width, Math.min(132, size.x*.46)) : b.width;
+                occupied.push([b.right-origin.left-width-2,b.top-origin.top-2,b.right-origin.left+2,b.bottom-origin.top+2]);
             }
             // A ski-station marker stays tappable and its icon cannot cover a town name.
             for (const marker of container.querySelectorAll('.resort-marker')) {
@@ -132,6 +136,8 @@
                 measure.font = weight + ' ' + fontSize + 'px system-ui, sans-serif';
                 const w = Math.ceil(measure.measureText(name).width), h = fontSize + 3;
                 const offsets = [[8,-h/2],[-8-w,-h/2],[-w/2,-h-7],[-w/2,7],[15,-h/2],[-15-w,-h/2]];
+                // Near the radar controls a long name may fit diagonally.
+                if (container.id === 'map') offsets.push([-w-5,-h-6],[5,-h-6],[-w-5,6],[5,6]);
                 for (const [dx, dy] of offsets) {
                     const box = [px+dx-7,py+dy-5,px+dx+w+7,py+dy+h+5];
                     if (box[0]<1 || box[1]<1 || box[2]>size.x-1 || box[3]>size.y-1 || occupied.some(b => touches(box,b))) continue;

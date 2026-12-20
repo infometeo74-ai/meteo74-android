@@ -1,10 +1,10 @@
 # Météo74 pour Android
 
-Version 0.8.6 · 20 décembre 2026 · `fr.meteo74.android`
+Version 0.8.7 · 20 décembre 2026 · `fr.meteo74.android`
 
 ## Installation et mises à jour
 
-[Télécharger Météo74 0.8.6 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.8.6.apk)
+[Télécharger Météo74 0.8.7 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.8.7.apk)
 
 Pour une première installation sur Android 7 ou plus récent, ouvre le lien depuis le téléphone, puis ouvre le fichier APK téléchargé et confirme l’installation. Si tu utilises Météo74 0.3.3 ou une version antérieure, installe cet APK par-dessus l’application pour conserver tes favoris.
 
@@ -124,6 +124,8 @@ Les actualisations habituelles conservent les images communes et le temps de lec
 ### Superposer les nuages
 
 Activez **Nuages** en haut de la carte pour afficher la couverture satellite sous la pluie et la neige, dans les vues **Suisse & Alpes**, **France** et **Europe**. Le curseur **Réglages → Opacité des nuages** agit séparément de celui des précipitations. L’application mémorise ces choix. Les nuages sont désactivés à la première installation. Dans ce cas, le téléphone ne demande aucune donnée satellite.
+
+Le fond de carte s’assombrit automatiquement quand la couverture nuageuse est visible. Le relief reste discret pour mieux distinguer les nuages peu contrastés en montagne. La carte retrouve sa luminosité habituelle dès que les nuages sont désactivés ou indisponibles. L’intensité des précipitations et la palette restent inchangées.
 
 Les images Meteosat sont espacées de 15 minutes. Entre deux observations consécutives, le symbole **≈** signale une estimation. Le radar et les nuages suivent la même horloge. Le lecteur estime le déplacement des masses nuageuses quand les images le permettent et utilise un fondu dans les autres cas. En pause, chaque couche retrouve son observation la plus proche. Les deux heures peuvent donc différer.
 

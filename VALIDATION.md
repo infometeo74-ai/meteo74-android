@@ -1,3 +1,25 @@
+# Météo74 0.8.7
+
+20 décembre 2026. APK Android `fr.meteo74.android`, version 31, 9 588 073 octets. SHA-256 `8de4b815797811e8a0d95d2dd4acd8bc2265b85a213e1cab0a1e0472af91cb35`.
+
+## Lisibilité des nuages sur le radar
+
+Les deux versions affichent le même secteur de Haute-Savoie à 393 × 844 pixels dans Chromium, avec les images Meteosat et MétéoSuisse archivées du 20 décembre, le fond OpenStreetMap et le relief Mapzen. L’opacité reste à 78 % pour les nuages et à 75 % pour les précipitations.
+
+L’écart ci-dessous est la différence de luminosité médiane sur une échelle de 0 à 255 entre les zones nuageuses et dégagées. Le calcul exclut les textes, les commandes, les bords, les précipitations et les zones intermédiaires. Il décrit ces deux scènes. La luminosité d’un écran physique peut modifier le rendu perçu.
+
+| Heure de Paris | Thème | 0.8.6 | 0.8.7 |
+| --- | --- | ---: | ---: |
+| 9 h 30 | Clair | 25,4 | 54,8 |
+| 9 h 45 | Clair | 29,0 | 57,2 |
+| 9 h 30 | Sombre | 56,2 | 71,2 |
+| 9 h 45 | Sombre | 59,3 | 73,0 |
+
+- Trois largeurs de 320, 393 et 740 pixels vérifiées sur les fichiers extraits de l’APK. Le radar retrouve son fond habituel dès que les nuages disparaissent. Sur le plus petit écran, Saint-Gervais-les-Bains tient au-dessus de l’heure satellite.
+- Lecture avec et sans WebGL, trois sources radar, neige, retard satellite, pause et modification séparée des opacités contrôlés dans Chromium. Aucun essai sur téléphone physique.
+- 288 tests Node réussis. Analyse Android avec 0 erreur et 7 avertissements. Alignement et signature vérifiés. Même certificat que la version 0.8.6 et 244 ressources embarquées identiques aux sources.
+- APK identiques sur GitHub et dans le service de mise à jour. La reprise à 9 000 000 octets a fourni les 588 073 octets restants avec le statut HTTP 206.
+
 # Météo74 0.8.6
 
 20 décembre 2026. APK Android `fr.meteo74.android`, version 30, 9 587 741 octets. SHA-256 `2497d5ba149cc216cc7cda43ea4ebd58f86b425e183428b66651d0e4671ef8ac`.
