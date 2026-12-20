@@ -1,3 +1,27 @@
+# Météo74 0.8.4
+
+20 décembre 2026. APK Android `fr.meteo74.android`, version 28, 9 572 184 octets. SHA-256 `ed8fe7dfd7515580a2d5052697d27d35b5e3e6e35a5e68268eff578cc54fa75f`.
+
+## Comparer les sources et le rendu
+
+Extraits de précipitations à 45,86484° N et 6,72404° E près de Saint-Gervais. Le tableau donne les intensités au point central en mm/h et le nombre de nuances sur une image de 55 × 61 pixels au zoom 9. L’option de croisement est active dans les deux rendus.
+
+| Heure de Paris | RZC | OPERA | Indice OPERA interpolé | Valeur affichée | Aplats | Fondu |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 h 30 | 1,03 | 0,89 | 1,000 | 1,00 | 2 | 122 |
+| 3 h 00 | 1,25 | 1,39 | 0,303 | 1,26 | 2 | 212 |
+
+- À 1 h 30, 2 524 pixels se prêtent au croisement. Pour les 798 pixels de qualité OPERA nulle ou absente et les 33 présentant une divergence marquée, la valeur suisse reste inchangée. À 3 h, le faible indice OPERA au centre limite son influence.
+- Les fichiers Web extraits de l’APK ont servi à reproduire 466 rendus, soit 1 563 430 lectures de pixels, répétitions comprises. Les comparaisons portent sur le rendu principal et celui de secours, les trois sources, la neige, le retour aux paliers et les pannes simulées. Les 124 comparaisons en configuration historique correspondent à la 0.8.3. Dans la fenêtre frontalière, les 1 390 pixels extérieurs au département conservent leur source d’origine.
+- Sur le service en ligne, les 14 336 codes de réflectivité reçus pour le 74 correspondent au même rectangle du produit national à la même heure. L’indice de qualité occupe une seconde bande. Les deux produits sont issus du même fichier OPERA. La mosaïque européenne ne participe pas à la pondération.
+- Ces contrôles vérifient la cohérence des cartes et des chiffres. Ils ne mesurent pas l’erreur par rapport aux précipitations au sol. L’effet du croisement doit être évalué sur des épisodes plus nombreux avec des pluviomètres et des durées de cumul alignées.
+
+## Contrôles de la version Android
+
+- Les 263 tests Node passent. La compilation de production, la vérification de signature et le contrôle de l’alignement réussissent. Certificat identique à la 0.8.3, code de version supérieur et 239 fichiers embarqués identiques aux sources. Android Lint signale zéro erreur et les sept avertissements existants.
+- Essais Chromium mobile en 320 × 640, 393 × 844 et 740 × 950 sur les fichiers extraits. Les contrôles portent sur le défilement tactile du détail, les bords de carte, le cadrage en pause, la rotation, les réglages indépendants et les pannes de chaque source. Pas d’installation sur un appareil Android physique.
+- Le service de mise à jour renvoie le manifeste 0.8.4. Le téléchargement de 9 572 184 octets et la reprise depuis l’octet 9 000 000 avec 572 184 octets reçus correspondent au fichier signé publié sur GitHub.
+
 # Météo74 0.8.3
 
 20 décembre 2026. APK Android `fr.meteo74.android`, version 27, 9 568 956 octets. SHA-256 `e9b463c47a88a237a80f128e811ff93d3124a070682128720b7edbc3335ef37c`.

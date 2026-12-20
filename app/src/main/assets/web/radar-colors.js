@@ -22,7 +22,7 @@ const intensityBands=[
     {from:50, rain:'#aa1d50',snow:'#431456'}
 ];
 const thresholds=new Set(intensityBands.map(b=>b.from*100));
-function palette(kind) {
+function palette(kind,blend=false) {
     const table=new Uint8Array(12001*4);
     const colors=intensityBands.map(band=>[1,3,5].map(start=>parseInt(band[kind].slice(start,start+2),16)));
     table.set(colors[0]); // A genuinely dry sample has zero alpha.
@@ -30,22 +30,42 @@ function palette(kind) {
     for(let i=1;i<=12000;i++){
         const rate=i/100;
         while(band+1<intensityBands.length&&rate>=intensityBands[band+1].from)band++;
-        table.set(colors[band],4*i);
-        table[4*i+3]=245;
+        if(!blend||band===colors.length-1)table.set(colors[band],4*i);
+        else{
+            // Interpolate in intensity space between the exact legend colours.
+            // No spatial filter: a dry or missing neighbour stays transparent.
+            const from=band===0?.01:intensityBands[band].from,to=intensityBands[band+1].from;
+            const t=(rate-from)/(to-from);
+            for(let c=0;c<3;c++)table[4*i+c]=Math.round(colors[band][c]*(1-t)+colors[band+1][c]*t);
+        }
+        table[4*i+3]=blend&&i<10?Math.round(75+170*Math.sqrt(i/10)):245;
     }
     return table;
 }
 const rainColors=palette('rain'),snowColors=palette('snow');
+const softRain=palette('rain',true),softSnow=palette('snow',true);
 
 function reflectivityRate(dbz) {
     // Marshall–Palmer Z = 200 R^1.6. Reserve 65535 for missing observations.
     return Math.min(65534,Math.round(100*Math.pow(Math.pow(10,dbz/10)/200,1/1.6)));
 }
-function paint(rgba,index,rate,snow=false) {
-    const colors=snow?snowColors:rainColors;
+function paint(rgba,index,rate,snow=false,blend=false) {
+    const colors=blend?(snow?softSnow:softRain):(snow?snowColors:rainColors);
     const p=4*limit(hundredths(rate),0,12000);
     for(let channel=0;channel<4;channel++)rgba[index+channel]=colors[p+channel];
 }
-root.RadarColors={intensityBands,reflectivityRate,paint,hundredths};
+function tint(rate,snow=false,blend=false){
+    const rgba=new Uint8Array(4);
+    paint(rgba,0,rate,snow,blend);
+    return 'rgba('+rgba[0]+','+rgba[1]+','+rgba[2]+','+rgba[3]/255+')';
+}
+function gradient(snow){
+    const anchors=intensityBands.map((b,i)=>{
+        const value=i===0?1:Math.round(b.from*100);
+        return tint(value,snow,true)+' '+(i+.5)*100/intensityBands.length+'%';
+    });
+    return 'linear-gradient(to right,'+anchors.join(',')+')';
+}
+root.RadarColors={intensityBands,reflectivityRate,paint,hundredths,tint,gradient};
 if(typeof module==='object'&&module.exports)module.exports=root.RadarColors;
 })(globalThis);

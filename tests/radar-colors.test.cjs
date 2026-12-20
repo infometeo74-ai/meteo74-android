@@ -80,3 +80,28 @@ test('Les neuf seuils ont une teinte constante, de part et d’autre de chaque b
         assert.deepEqual(color(99.49,snow),color(99,snow));
     }
 });
+
+test('Le dégradé reprend les repères exacts de la légende pour la pluie et la neige',()=>{
+    for(const snow of [false,true]){
+        const sample=value=>{
+            const rgba=new Uint8ClampedArray(4);
+            colors.paint(rgba,0,value,snow,true);
+            assert.equal(colors.tint(value,snow,true),'rgba('+[...rgba.slice(0,3),rgba[3]/255].join(',')+')');
+            return [...rgba];
+        };
+        const legend=colors.gradient(snow);
+        assert.equal(sample(-1)[3],0);
+        assert.equal(sample(0)[3],0);
+        for(let i=1;i<=10;i++)assert.ok(sample(i)[3]>sample(i-1)[3]);
+        for(const b of colors.intensityBands){
+            const rate=b.from*100||1;
+            assert.deepEqual(sample(rate).slice(0,3),color(rate,snow).slice(0,3));
+            assert.ok(legend.includes(colors.tint(rate,snow,true)));
+        }
+        assert.deepEqual(sample(65000),color(5000,snow));
+        const count=new Set();
+        for(let i=200;i<500;i++)count.add(sample(i).join());
+        assert.ok(count.size>(snow?40:200));
+        assert.deepEqual(color(200,snow),color(499,snow));
+    }
+});

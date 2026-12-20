@@ -1,10 +1,10 @@
 # Météo74 pour Android
 
-Version 0.8.3 · 20 décembre 2026 · `fr.meteo74.android`
+Version 0.8.4 · 20 décembre 2026 · `fr.meteo74.android`
 
 ## Installation et mises à jour
 
-[Télécharger Météo74 0.8.3 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.8.3.apk)
+[Télécharger Météo74 0.8.4 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.8.4.apk)
 
 Pour une première installation sur Android 7 ou plus récent, ouvre le lien depuis le téléphone, puis ouvre le fichier APK téléchargé et confirme l’installation. Si tu utilises Météo74 0.3.3 ou une version antérieure, installe cet APK par-dessus l’application pour conserver tes favoris.
 
@@ -123,7 +123,15 @@ Ouvrir **Radar** pour lancer la relecture des deux dernières heures disponibles
 
 Pendant la lecture, changer de zone retrouve le cadrage d’ensemble. En pause, le même geste conserve le centre, le zoom et l’heure la plus proche disponible. Le bouton de recentrage retrouve la vue d’ensemble. Un appui sur la carte arrête l’animation et affiche la source, l’heure et l’intensité du pixel sélectionné. Les images successives sont reliées par un fondu, sauf si un relevé manque. En pause, la valeur et la couleur proviennent de la même interpolation en mm/h, avant affichage au centième.
 
-**Réglages → Même radar en Haute-Savoie** est activé par défaut. À l’intérieur du contour du 74, les vues France et Europe privilégient les données RZC de MétéoSuisse uniquement quand l’horodatage correspond exactement. Si le relevé manque, la vue conserve sa propre source. Décochez l’option pour comparer les produits d’origine.
+Les trois réglages suivants sont mémorisés et activés par défaut pour une nouvelle installation.
+
+- **Fondu du radar** rend les couleurs progressives entre les neuf repères de la légende, pour la pluie comme pour la neige. Les faibles intensités sont plus transparentes. Le fondu entre deux images consécutives s’étend sur 80 % du temps d’affichage avec une accélération et une décélération douces. En pause, seule une image datée reste visible. Décochez pour retrouver les aplats et le fondu court.
+- **Même radar en Haute-Savoie** applique une référence commune aux trois vues à l’intérieur du département. Décochez pour retrouver le produit d’origine de chaque vue et suspendre le croisement.
+- **Croiser MétéoSuisse et OPERA** compare, au même point et à la même seconde de référence, l’intensité suisse et celle déduite de la réflectivité maximale OPERA. Touchez la carte pour voir les deux valeurs en présence d’un écho, une éventuelle divergence ou l’indication d’une source unique. Couper ce réglage seul rétablit la priorité suisse de la version 0.8.3.
+
+En cas d’accord, OPERA corrige une partie de l’écart avec la valeur suisse. La pondération maximale est de 25 %. Elle diminue selon l’indice de qualité local et l’écart relatif entre les deux valeurs. Pour deux intensités positives, si le rapport de la plus faible à la plus forte vaut r, la pondération est de 0,25 × max(0, (3r − 1) / 2) × qualité. Une mesure nulle d’un seul côté, un rapport d’au moins trois entre les intensités ou une qualité OPERA nulle conservent la référence suisse. Si cette dernière manque, OPERA peut prendre le relais. Une lacune des deux produits laisse la source native disponible si possible.
+
+La grille locale OPERA transmet la réflectivité et son indice de qualité sur 128 × 112 points. Dans cette grille, un indice absent ne contribue pas à la correction. Les anciens serveurs qui fournissent uniquement la grille nationale restent compatibles et utilisent le seul critère de concordance. Les composites peuvent partager des radars. Les poids sont des choix de calcul à évaluer sur des séries de pluviomètres. La mosaïque RainViewer conserve sa place sur la vue Europe, en dehors du croisement.
 
 | Vue | Observations d’origine | Pas de temps |
 | --- | --- | --- |
@@ -131,7 +139,7 @@ Pendant la lecture, changer de zone retrouve le cadrage d’ensemble. En pause, 
 | France | Météo-France et EUMETNET OPERA, réflectivité maximale à 1 km, recadrée sur la métropole et la Corse par le service Météo74 | 5 min |
 | Europe | RainViewer, réflectivité décodée sur les tuiles d’origine. L’heure de la mosaïque peut différer des heures de mesure des radars | 10 min |
 
-La réflectivité est convertie en intensité par la relation de Marshall–Palmer. Les sources peuvent observer des intensités différentes. Les hachures des grilles suisse et française indiquent l’absence de mesure. Le contour suit le tracé IGN et le fond extérieur au département est légèrement assombri. Les neuf couleurs ont des seuils fixes, avec une transparence réglable commune aux trois vues. **Carte → Précipitations sur 1 h** reprend les mêmes couleurs pour le cumul en mm. Le radar indique une intensité instantanée en mm/h.
+La réflectivité est convertie en intensité par la relation de Marshall–Palmer. Les sources peuvent observer des intensités différentes. Les hachures des grilles suisse et française indiquent l’absence de mesure. Le contour suit le tracé IGN et le fond extérieur au département est légèrement assombri. Les neuf repères ont des seuils fixes, avec une transparence réglable commune aux trois vues. **Carte → Précipitations sur 1 h** reprend les mêmes couleurs pour le cumul en mm. Le radar indique une intensité instantanée en mm/h.
 
 ### Neige probable
 

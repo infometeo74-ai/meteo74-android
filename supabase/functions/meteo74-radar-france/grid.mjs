@@ -1,8 +1,22 @@
 // OPERA CIRRUS 1 km grid, cropped to metropolitan France including Corsica.
-// Extract only the DBZH band. Preserve the distinction between dry and missing.
+// The national M74F payload remains unchanged. M74Q adds a local quality plane.
 export const area = { column: 740, row: 2400, width: 1280, height: 1300 };
+export const departmentArea = { column: 1608, row: 3032, width: 128, height: 112 };
 
-export async function extractGrid(buffer) {
+function grid({column,row,width,height},quality=false) {
+  const out=new Uint8Array(16+width*height*(quality?2:1));
+  out.set([77,55,52,quality?81:70]);
+  const head=new DataView(out.buffer);
+  [width,height,column,row].forEach((v,i)=>head.setUint16(4+2*i,v,true));
+  return out;
+}
+
+async function gzip(data) {
+  const compressed=new Blob([data]).stream().pipeThrough(new CompressionStream("gzip"));
+  return new Uint8Array(await new Response(compressed).arrayBuffer());
+}
+
+export async function extractProducts(buffer) {
   const view = new DataView(buffer);
   if (view.getUint16(0, true) !== 0x4949 || view.getUint16(2, true) !== 42) throw Error("TIFF header");
   const offset = view.getUint32(4, true);
@@ -30,10 +44,14 @@ export async function extractGrid(buffer) {
       !meta?.includes('role="description">DBZH<')) throw Error("Unexpected OPERA grid");
   const {column,row,width,height}=area, tw=value(322), th=value(323);
   if (tw!==512||th!==512) throw Error("Unexpected radar tile");
-  const out=new Uint8Array(16+width*height);
-  out.set([77,55,52,70]);
-  const head=new DataView(out.buffer);
-  [width,height,column,row].forEach((v,i)=>head.setUint16(4+2*i,v,true));
+  const out=grid(area), local=grid(departmentArea,true);
+  const {column:x0,row:y0,width:w,height:h}=departmentArea;
+  const quality=local.subarray(16+w*h);
+  // Only accept the documented total quality index in the second sample.
+  // Zero is a valid quality value. Absent or unidentified quality is 255.
+  quality.fill(255);
+  const hasQuality=/<Item\b(?=[^>]*\bsample="1")(?=[^>]*\bname="task")[^>]*>\s*pl\.imgw\.quality\.qi_total\s*<\/Item>/.test(meta)
+    && /<Item\b(?=[^>]*\bsample="1")(?=[^>]*\brole="description")[^>]*>\s*quality1\s*<\/Item>/.test(meta);
   for (let ty=Math.floor(row/th); ty<=Math.floor((row+height-1)/th); ty++) {
     for (let tx=Math.floor(column/tw); tx<=Math.floor((column+width-1)/tw); tx++) {
       const tile=ty*Math.ceil(value(256)/tw)+tx, start=value(324,tile), length=value(325,tile);
@@ -51,7 +69,27 @@ export async function extractGrid(buffer) {
           out[dest]=z===-9999000?255:!Number.isFinite(z)||z<=-8888000?0:Math.max(1,Math.min(254,Math.round((z+32)*2)+1));
         }
       }
+      // Reuse the decompressed tile. Read its second channel only inside the small crop.
+      if(hasQuality){
+        const x1=Math.max(x0,left), x2=Math.min(x0+w,right);
+        for(let y=Math.max(y0,top);y<Math.min(y0+h,bottom);y++){
+          let src=2*((y-ty*th)*tw+x1-tx*tw)+1, dst=(y-y0)*w+x1-x0;
+          for(let x=x1;x<x2;x++,src+=2,dst++){
+            const q=data[src];
+            if(q>=0&&q<=1)quality[dst]=Math.round(q*100);
+          }
+        }
+      }
     }
   }
-  return new Uint8Array(await new Response(new Blob([out]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
+  for(let y=0;y<h;y++){
+    const start=16+(y+y0-row)*width+x0-column;
+    local.set(out.subarray(start,start+w),16+y*w);
+  }
+  const [france,department]=await Promise.all([gzip(out),gzip(local)]);
+  return {france,department};
+}
+
+export async function extractGrid(buffer) {
+  return (await extractProducts(buffer)).france;
 }

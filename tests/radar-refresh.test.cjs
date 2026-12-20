@@ -18,7 +18,7 @@ function setup(){
         getSize:()=>({x:320,y:480}),getPixelBounds:()=>({min:{x:0,y:0}}),getZoom:()=>9,unproject:()=>({})
     };
     const ctx={
-        URL,AbortController,setTimeout,clearTimeout,Date:{now:()=>state.now},document:{createElement:node},
+        URL,AbortController,setTimeout:(fn,ms)=>state.hold&&ms===3000?setImmediate(fn):setTimeout(fn,ms),clearTimeout,Date:{now:()=>state.now},document:{createElement:node},
         L:{map:()=>map,circleMarker(){}},MeteoMapPlaces:{attach(){}},fetch:async()=>{throw Error();},
         RadarColors:{intensityBands:[]},RadarPlayback:{...require('../app/src/main/assets/web/radar-playback.js'),createPainter:()=>({clear(){}})},
         RadarRender:{engine:send=>message=>{
@@ -29,7 +29,11 @@ function setup(){
             }
         }},
         setInterval(fn){state.poll=fn;},requestAnimationFrame:()=>1,cancelAnimationFrame(){},
-        FranceRadar:{loadFrames:async()=>state.times.map(time=>({url:'fr-'+time,time}))},
+        FranceRadar:{loadFrames:async()=>{
+            if(state.hold)await state.hold;
+            if(state.franceError)throw Error();
+            return (state.franceTimes||state.times).map(time=>({url:'fr-'+time,operaUrl:'local-'+time,time}));
+        }},
         SwissRadar:{loadFrames:async()=>{
             state.calls++;
             if(state.error)throw Error();
@@ -39,8 +43,8 @@ function setup(){
     ctx.window=ctx;
     vm.runInNewContext(player,ctx);
     state.times=[state.now/1000-300,state.now/1000];
-    state.$=$;
-    state.radar=ctx.MeteoRadar.create({$,place:()=>null,storage:{get:(_,v)=>v,set(){}},icon:()=>'',fetchJSON:async()=>state.europe});
+    state.$=$;state.saved={};
+    state.radar=ctx.MeteoRadar.create({$,place:()=>null,storage:{get:(_,v)=>v,set(k,v){state.saved[k]=v;}},icon:()=>'',fetchJSON:async()=>state.europe});
     return state;
 }
 
@@ -132,4 +136,72 @@ test('En lecture la vue complète reste disponible pour chaque pays',async()=>{
     assert.equal(s.moves,2);
     assert.equal(s.$('radar-play')['aria-pressed'],'true');
     assert.equal(s.prepared.at(-1).provider,'france');
+});
+
+test('Seules les images de même date sont croisées dans les trois vues',async()=>{
+    const s=setup(),t=s.now/1000;
+    s.franceTimes=[t-600,t];
+    s.radar.enter();await flush();
+    assert.equal(s.prepared[0].fusion,true);
+    assert.equal(s.prepared[0].blend,true);
+    assert.equal(s.images[0].operaUrl,undefined);
+    assert.equal(s.images[1].operaUrl,'local-'+t);
+    s.images=[];s.$('radar-france').onclick();await flush();
+    assert.equal(s.images[0].localUrl,undefined);
+    assert.equal(s.images[1].localUrl,'image-'+t);
+    assert.equal(s.images[1].url,'fr-'+t);
+    assert.equal(s.images[1].operaUrl,'local-'+t);
+    s.europe={host:'https://demo.rainviewer.com',radar:{past:[t-600,t].map(time=>({time,path:'/v2/radar/'+time}))}};
+    s.images=[];s.$('radar-europe').onclick();await flush();
+    assert.equal(s.images[0].localUrl,undefined);
+    assert.equal(s.images[0].operaUrl,'local-'+(t-600));
+    assert.equal(s.images[1].localUrl,'image-'+t);
+    assert.equal(s.images[1].operaUrl,'local-'+t);
+    assert.match(s.images[1].url,/rainviewer/);
+});
+test('Les réglages du fondu et du croisement sont indépendants et conservent la pause',async()=>{
+    const s=setup();
+    s.radar.enter();await flush();s.$('radar-play').onclick();
+    const toggle=async(key,checked)=>{
+        const el=s.$('radar-'+key);
+        el.checked=checked;el.onchange();await flush();
+        assert.equal(s.saved['radar.'+key],checked);
+    };
+    await toggle('blend',false);
+    assert.equal(s.prepared.at(-1).fusion,true);
+    assert.equal(s.prepared.at(-1).blend,false);
+    await toggle('common',false);
+    assert.equal(s.$('radar-fusion').disabled,true);
+    assert.equal(s.images.at(-1).operaUrl,undefined);
+    await toggle('common',true);
+    assert.equal(s.$('radar-fusion').checked,true);
+    await toggle('fusion',false);
+    assert.equal(s.images.at(-1).operaUrl,undefined);
+    assert.equal(s.prepared.at(-1).common,true);
+    await toggle('blend',true);
+    assert.equal(s.prepared.at(-1).fusion,false);
+    assert.equal(s.$('radar-play')['aria-pressed'],'false');
+    assert.equal(s.moves,1);
+});
+test('Un échec du catalogue OPERA laisse le radar suisse disponible et réessayable',async()=>{
+    const s=setup();
+    s.franceError=true;s.radar.enter();await flush();
+    assert.deepEqual(s.requests,s.times);
+    assert.equal(s.images[0].operaUrl,undefined);
+    s.franceError=false;s.radar.refresh();await flush();
+    assert.equal(s.images.at(-1).operaUrl,'local-'+s.times.at(-1));
+});
+test('Un catalogue tardif complète la vue active sans rétablir un ancien réglage',async()=>{
+    for(const disabled of [true,false]){
+        const s=setup();
+        let done;
+        s.hold=new Promise(resolve=>{done=resolve;});
+        s.radar.enter();await flush();await flush();
+        assert.deepEqual(s.requests,s.times);
+        assert.equal(s.images[0].operaUrl,undefined);
+        if(disabled){s.$('radar-fusion').checked=false;s.$('radar-fusion').onchange();await flush();}
+        done();await flush();
+        assert.equal(s.images.at(-1).operaUrl,disabled?undefined:'local-'+s.times.at(-1));
+        assert.equal(s.moves,1);
+    }
 });

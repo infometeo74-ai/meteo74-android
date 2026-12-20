@@ -1,12 +1,13 @@
-import { extractGrid } from "./grid.mjs";
+import { extractProducts } from "./grid.mjs";
 
 const mirrors = [
   "https://object-store.os-api.cci1.ecmwf.int/openradar-24h-backup",
   "https://s3.waw3-1.cloudferro.com/openradar-24h",
 ];
 const cors = { "Access-Control-Allow-Origin":"*", "X-Content-Type-Options":"nosniff", "Access-Control-Allow-Headers":"authorization, apikey, content-type" };
-const frames = new Map<number, Uint8Array>();
-const pending = new Map<number, Promise<Uint8Array>>();
+type Products = Awaited<ReturnType<typeof extractProducts>>;
+const frames = new Map<number, Products>();
+const pending = new Map<number, Promise<Products>>();
 let catalog: {at:number,items:Map<number,string>} | null = null;
 let listing: Promise<Map<number,string>> | null = null;
 
@@ -64,7 +65,7 @@ async function prepare(time:number,url:string){
   const saved=frames.get(time);if(saved)return saved;
   const task=pending.get(time);if(task)return task;
   const job=(async()=>{
-    const packed=await extractGrid(await readObservation(url));
+    const packed=await extractProducts(await readObservation(url));
     for(const t of frames.keys())if(t<time-10800)frames.delete(t);
     if(frames.size>=28)frames.delete(frames.keys().next().value!);
     frames.set(time,packed);return packed;
@@ -75,13 +76,15 @@ Deno.serve(async req=>{
   if(req.method==="OPTIONS")return new Response(null,{status:204,headers:{...cors,"Access-Control-Allow-Methods":"GET, OPTIONS"}});
   if(req.method!=="GET")return new Response(null,{status:405,headers:{...cors,Allow:"GET, OPTIONS"}});
   const path=new URL(req.url).pathname.split("/").pop()||"";
-  if(path!=="frames"&&!/^\d{10}\.bin$/.test(path))return new Response(null,{status:404,headers:cors});
+  const file=/^(\d{10})(\.74)?\.bin$/.exec(path);
+  if(path!=="frames"&&!file)return new Response(null,{status:404,headers:cors});
   try{
     const items=await available();
-    if(path==="frames")return Response.json({times:[...items.keys()]},{headers:{...cors,"Cache-Control":"public, max-age=45"}});
-    const time=Number(path.slice(0,-4)),url=items.get(time);
+    if(!file)return Response.json({times:[...items.keys()],quality74:true},{headers:{...cors,"Cache-Control":"public, max-age=45"}});
+    const time=Number(file[1]),url=items.get(time);
     if(!url)return new Response(null,{status:404,headers:cors});
-    const bytes=await prepare(time,url);
+    const products=await prepare(time,url);
+    const bytes=file[2]?products.department:products.france;
     return new Response(bytes as BodyInit,{headers:{...cors,"Content-Type":"application/octet-stream","Content-Encoding":"gzip","Cache-Control":"public, max-age=7200, immutable"}});
   }catch{return new Response("Radar momentanément indisponible",{status:503,headers:{...cors,"Cache-Control":"no-store"}});}
 });

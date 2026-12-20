@@ -49,3 +49,16 @@ test('coverage stays at identical coordinates across a fade, pause, seek, and wr
     paint.clear();
     assert.ok(nodes.every(n=>n.style.visibility==='hidden'));
 });
+
+test('Le fondu progressif garde les deux observations aux extrémités et passe par le milieu',()=>{
+    assert.equal(fadeFraction(.1,true),0);
+    assert.equal(fadeFraction(.5,true),.5);
+    assert.equal(fadeFraction(.9,true),1);
+    assert.ok(fadeFraction(.25,true)>0);
+    assert.equal(fadeFraction(.25,false),0);
+    for(let i=0;i<100;i++){
+        const a=fadeFraction(i/100,true),b=fadeFraction((i+1)/100,true);
+        assert.ok(0<=a&&a<=b&&b<=1&&b-a<.02);
+        assert.ok(Math.abs(a+fadeFraction(1-i/100,true)-1)<1e-8);
+    }
+});

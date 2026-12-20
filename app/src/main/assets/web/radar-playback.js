@@ -16,9 +16,12 @@
         return ahead >= target;
     }
 
-    // Hold each source image, then briefly dissolve into the next adjacent observation.
-    function fadeFraction(progress) {
-        return Math.max(0, Math.min(1, (progress - .8) / .2));
+    // The painter only cross-fades adjacent images, without moving echoes.
+    // Hold briefly at the ends. Pause and inspection always select a real frame.
+    function fadeFraction(progress,blend=false) {
+        if(!blend)return Math.max(0,Math.min(1,(progress-.8)/.2));
+        const t=Math.max(0,Math.min(1,(progress-.1)/.8));
+        return t*t*(3-2*t);
     }
 
     function createPainter(container) {

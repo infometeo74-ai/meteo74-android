@@ -234,9 +234,64 @@ function phaseAt(v,observation,i,detail=false){
     }
     return detail?{kind:'unknown',alt}:'unknown';
 }
+// Inputs are interpolated, rounded hundredths of mm/h. -1 means unavailable.
+// OPERA's maximum reflectivity can already include Swiss radars. It is a
+// secondary check, not an independent vote or a surface rate to add to RZC.
+function fuseRate(swiss,france,quality=1){
+    if(swiss<0)return france;
+    if(france<0||swiss===france||quality<=0)return swiss;
+    const similarity=Math.min(swiss,france)/Math.max(swiss,france);
+    if(similarity<=1/3)return swiss;
+    const weight=.25*(3*similarity-1)/2*quality;
+    return colors.hundredths(swiss+weight*(france-swiss));
+}
+function qualityAt(grid,i){
+    const {data,coord}=grid,quality=data.quality;
+    // The original France feed carries no quality band.
+    if(!quality)return 1;
+    const k=coord.index[i],w=data.width,x=coord.fx[i],y=coord.fy[i];
+    if(k<0)return 0;
+    const values=data.values;
+    if(values[k]===255||values[k+1]===255||values[k+w]===255||values[k+w+1]===255){
+        // sampledRate itself uses the nearest pixel beside a no-data cell.
+        const q=quality[k+(x>=.5?1:0)+(y>=.5?w:0)];
+        return q<=100?q/100:0;
+    }
+    // A neighbouring dry cell has no quality flag. Only the wet part of
+    // the interpolated echo contributes to the quality of that observation.
+    let all=0,trusted=0;
+    for(let n=0;n<4;n++){
+        const j=k+(n&1)+(n>1?w:0),q=quality[j];
+        const part=data.rateTable[values[j]]*(n&1?x:1-x)*(n>1?y:1-y);
+        all+=part;
+        if(q<=100)trusted+=part*q;
+    }
+    return all>0?trusted/(100*all):1;
+}
+const gridRate=(grid,i)=>grid?colors.hundredths(sampledRate(grid.data,grid.coord,i)):-1;
+function regionalRate(v,observation,i,detail){
+    if(!v.common||!v.mask?.[i])return -1;
+    const swiss=gridRate(observation.swiss,i);
+    if(!v.fusion){
+        if(detail&&swiss>=0)detail.source='swiss';
+        return swiss;
+    }
+    const france=gridRate(observation.france,i);
+    if(swiss<0&&france<0)return -1;
+    const quality=france>0?qualityAt(observation.france,i):1;
+    if(detail){
+        const single=swiss<0||france<0;
+        const gap=swiss!==france&&3*Math.min(swiss,france)<=Math.max(swiss,france);
+        const status=single?'single':gap?'gap':quality<=0?'quality':'blend';
+        detail.source=status==='blend'?'fusion':swiss>=0?'swiss':'france';
+        detail.comparison={swiss:swiss<0?null:swiss/100,france:france<0?null:france/100,status,
+            quality:france>0&&observation.france.data.quality?quality:null};
+    }
+    return fuseRate(swiss,france,quality);
+}
 function engine(emit) {
     let view=null;
-    const frames=new Map(),frenchFrames=new Map(),terrainTiles=new Map(),euroTiles=new Map(),modelNodes=new Map();
+    const frames=new Map(),frenchFrames=new Map(),qualityFrames=new Map(),terrainTiles=new Map(),euroTiles=new Map(),modelNodes=new Map();
     const euroRequests=[];
     async function loadDemTile(t,signal) {
         if(terrainTiles.has(t.key))return terrainTiles.get(t.key);
@@ -322,20 +377,30 @@ function engine(emit) {
         }
         if(covered){v.mask=mask;v.dem=department;}
     }
-    async function localImage(frame,v){
-        if(!v.common||v.provider==='swiss'||!frame.localUrl)return null;
-        await v.region;
-        if(!v.mask)return null;
+    async function supplement(frame,v,provider){
+        const swiss=provider==='swiss',url=swiss?frame.localUrl:frame.operaUrl;
+        if(!v.common||!url||(!swiss&&!v.fusion)||v.provider===provider&&frame.url===url)return null;
+        if(swiss&&v.provider==='swiss')return null;
+        await v.region;aborted(v.signal);
+        if(!v.mask||v.slowSources[provider]>=3)return null;
         try{
-            const data=await loadSwiss({url:frame.localUrl},v,5000);aborted(v.signal);
-            if(v.localKey!==data.key){v.localCoord=gridCoordinates(data,v);v.localKey=data.key;}
-            return {data,coord:v.localCoord};
-        }catch{aborted(v.signal);return null;}
+            // A cold OPERA request has to fetch and decode the upstream TIFF.
+            const data=await (swiss?loadSwiss:loadFrance)({url},v,swiss?6500:12000);aborted(v.signal);
+            v.slowSources[provider]=0;
+            const key=swiss?'localGrid':'operaGrid';
+            if(v[key]?.id!==data.key)v[key]={id:data.key,coord:gridCoordinates(data,v)};
+            return {data,coord:v[key].coord};
+        }catch(e){
+            aborted(v.signal);
+            // Avoid waiting for 25 timeouts. Retry on the next view or refresh.
+            if(e.name==='AbortError')v.slowSources[provider]++;
+            return null;
+        }
     }
     function prepare(options) {
-        view?.ctl.abort();const ctl=new AbortController();const v={...options,ctl,signal:ctl.signal,samples:new Map()};view=v;
+        view?.ctl.abort();const ctl=new AbortController();const v={...options,ctl,signal:ctl.signal,samples:new Map(),slowSources:{swiss:0,france:0}};view=v;
         const scale=world*2**v.z;v.lon=Float64Array.from({length:v.w},(_,i)=>longitude((v.left+(i+.5)*v.cssW/v.w)/scale));v.lat=Float64Array.from({length:v.h},(_,i)=>latitude((v.top+(i+.5)*v.cssH/v.h)/scale));
-        v.region=v.snow||v.common&&v.provider!=='swiss'?localTerrain(v).catch(()=>{}):Promise.resolve();
+        v.region=v.snow||v.common&&(v.fusion||v.provider!=='swiss')?localTerrain(v).catch(()=>{}):Promise.resolve();
         v.relief=terrain(v).catch(()=>{if(!v.signal.aborted)emit({type:'terrainError',id:v.id});});
         if(v.snow&&overlaps(corners(v),alpineBounds))v.alpine=loadModel(v,alpineGrid(),'meteoswiss_icon_ch1,icon_eu','ICON').catch(()=>null);
     }
@@ -346,10 +411,13 @@ function engine(emit) {
         for(let i=0;i<packed.length;i++)packed[i]=Number.isFinite(data.values[i])?limit(Math.round(data.values[i]*100),0,65534):missing;
         data.values=packed;return remember(frames,frame.url,data,26);
     }
-    async function loadFrance(frame,v){
-        if(frenchFrames.has(frame.url))return frenchFrames.get(frame.url);
-        const raw=await request(frame.url,v.signal,'arrayBuffer',FranceRadar.headers);aborted(v.signal);
-        return remember(frenchFrames,frame.url,FranceRadar.decode(raw,root.proj4),26);
+    async function loadFrance(frame,v,timeout=18000){
+        const regional=frame.url.endsWith('.74.bin'),cache=regional?qualityFrames:frenchFrames;
+        if(cache.has(frame.url))return cache.get(frame.url);
+        const raw=await request(frame.url,v.signal,'arrayBuffer',FranceRadar.headers,timeout);aborted(v.signal);
+        const data=FranceRadar.decode(raw,root.proj4);
+        if(regional!==!!data.quality)throw Error('Produit OPERA inattendu');
+        return remember(cache,frame.url,data,26);
     }
     async function observedFrame(frame,v){
         const french=v.provider==='france';
@@ -421,15 +489,21 @@ function engine(emit) {
         }));aborted(v.signal);
         return {data:{width:geo.width,values,missing:EuropeRadar.unknown,rateTable:EuropeRadar.rates},coord:geo.coord,near:geo.near,unresolvedPhase};
     }
-    function commonRate(v,local,i){
-        if(!local||!v.mask[i])return -1;
-        return colors.hundredths(sampledRate(local.data,local.coord,i));
-    }
     async function draw(frame,v){
         const european=v.provider==='europe';
-        const [base,local]=await Promise.all([european?europe(frame,v):observedFrame(frame,v),localImage(frame,v)]);
+        const primary=european?europe(frame,v):observedFrame(frame,v);
+        const [base,local,opera]=await Promise.all([
+            primary.catch(error=>{if(!v.common||!v.fusion)throw error;return null;}),
+            supplement(frame,v,'swiss'),supplement(frame,v,'france'),v.region
+        ]);
         aborted(v.signal);
-        const observation={local};
+        if(!base&&!local&&!opera)throw Error('Aucun radar disponible');
+        // If a quality tile was advertised but failed, do not mix the unqualified
+        // national grid on just the France tab. It remains a last native fallback.
+        const legacy=v.provider==='france'&&(!frame.operaUrl||frame.operaUrl===frame.url);
+        const observation={swiss:v.provider==='swiss'?base:local,
+            france:opera||(legacy?base:null)};
+        const paired=!!(v.mask&&v.common&&v.fusion&&observation.swiss&&observation.france);
         if(v.snow){
             const [alpine,wide]=await Promise.all([v.alpine,v.wide,v.relief,v.region]);aborted(v.signal);
             if(alpine)v.valley??=valleyWeights(v,alpine);
@@ -444,13 +518,13 @@ function engine(emit) {
         let phaseReady=true,localUsed=false;
         for(let y=0;y<v.h;y++)for(let x=0;x<v.w;x++){
             const i=y*v.w+x,k=4*i;
-            const shared=commonRate(v,local,i);
-            const rate=shared>=0?shared:colors.hundredths(sampledRate(base.data,base.coord,i));
-            if(shared>=0)localUsed=true;
+            const shared=regionalRate(v,observation,i);
+            const rate=shared>=0?shared:gridRate(base,i);
+            if(shared>=0&&v.provider!=='swiss'&&local)localUsed=true;
             if(european)observation.rates[i]=rate<0?missing:rate;
             if(rate<0){
                 const stripe=Math.floor(v.left+(x+.5)*v.cssW/v.w)+Math.floor(v.top+(y+.5)*v.cssH/v.h);
-                if(!european&&(v.provider==='swiss'||base.coord.index[i]>=0)&&((stripe%13+13)%13)<2){
+                if((!base||!european&&(v.provider==='swiss'||base.coord.index[i]>=0))&&((stripe%13+13)%13)<2){
                     rgba[k]=96;rgba[k+1]=108;rgba[k+2]=118;rgba[k+3]=70;
                 }
                 continue;
@@ -458,7 +532,7 @@ function engine(emit) {
             if(rate===0)continue;
             let snowy=false;
             if(v.snow){
-                if(european){
+                if(european&&base){
                     const pos=base.near[i],code=base.data.values[pos];
                     if(code!==EuropeRadar.unknown&&code!==0&&!base.unresolvedPhase?.[pos])observation.flags[i]=code&EuropeRadar.snowFlag?1:2;
                 }
@@ -466,26 +540,27 @@ function engine(emit) {
                 if(phase==='unknown')phaseReady=false;
                 snowy=phase==='snow';
             }
-            colors.paint(rgba,k,rate,snowy);
+            colors.paint(rgba,k,rate,snowy,v.blend);
         }
         remember(v.samples,frame.time,observation,26);
         ctx.putImageData(pixels,0,0);
-        return {image:bitmap(node),phaseReady,localUsed};
+        return {image:bitmap(node),phaseReady,localUsed,paired,partial:!base,regional:!!v.mask};
     }
     function sample(m,v){
         const i=limit(Math.floor(m.y*v.h),0,v.h-1)*v.w+limit(Math.floor(m.x*v.w),0,v.w-1);
         const observation=v.samples.get(m.frame.time);
-        let value=-1,source=v.provider,details=null;
+        let value=-1,details=null;
+        const info={source:v.provider,comparison:null};
         if(observation){
-            const shared=commonRate(v,observation.local,i);
-            if(shared>=0){value=shared;source='swiss';}
-            else if(observation.base)value=colors.hundredths(sampledRate(observation.base.data,observation.base.coord,i));
-            else value=observation.rates[i];
+            const shared=regionalRate(v,observation,i,info);
+            if(shared>=0)value=shared;
+            else if(observation.rates)value=observation.rates[i];
+            else value=gridRate(observation.base,i);
             if(value===missing)value=-1;
             if(v.snow&&value>0)details=phaseAt(v,observation,i,true);
         }
         const phase={snow:'Neige probable',rain:'Pluie probable',transition:'Transition pluie-neige',unknown:'Type indéterminé'}[details?.kind]||null;
-        emit({type:'sample',id:v.id,token:m.token,rate:value<0?null:value/100,phase,details,source,time:m.frame.time});
+        emit({type:'sample',id:v.id,token:m.token,rate:value<0?null:value/100,phase,details,...info,time:m.frame.time});
     }
     async function handle(m) {
         if(m.type==='prepare'){prepare(m.view);return;}if(m.type==='stop'){view?.ctl.abort();view=null;return;}
@@ -497,13 +572,13 @@ function engine(emit) {
         }
         if(m.type==='sample'){sample(m,v);return;}
         if(m.type==='frame')try{
-            const {image,phaseReady,localUsed}=await draw(m.frame,v);
+            const result=await draw(m.frame,v),image=result.image;
             if(v!==view||v.signal.aborted){image.close?.();return;}
-            emit({type:'frame',id:v.id,key:m.frame.time,image,phaseReady,localUsed},[image]);
+            emit({type:'frame',id:v.id,key:m.frame.time,...result},[image]);
         }catch(e){if(v===view&&!v.signal.aborted)emit({type:'error',id:v.id,key:m.frame.time});}
     }
     return handle;
 }
-root.RadarRender={engine,alpineGrid,valleyWeights,atTime,modelRow,phaseAt,clockSample,modelGrid,modelAt,coverageBounds,sampledRate,gridCoordinates,corners};
+root.RadarRender={engine,fuseRate,qualityAt,regionalRate,alpineGrid,valleyWeights,atTime,modelRow,phaseAt,clockSample,modelGrid,modelAt,coverageBounds,sampledRate,gridCoordinates,corners};
 if(typeof module==='object'&&module.exports)module.exports=root.RadarRender;
 })(globalThis);
