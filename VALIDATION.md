@@ -1,3 +1,37 @@
+# Météo74 0.9.9
+
+20 décembre 2026. APK Android `fr.meteo74.android`, version 43, 12 501 416 octets. SHA-256 `339cac329641dc9f7249e1521ee69c7fdf87c62dfb569c0357a320e0d48a070b`.
+
+## Stabilité du radar
+
+Le suivi de la 0.9.8 pouvait interpréter un changement de luminosité comme un déplacement. À fort zoom, il comparait des fragments agrandis d’une même cellule radar. Le suivi régional de la 0.9.9 compare la forme des échos dans les deux sens sur une grille géographique fixe, y compris au-delà du cadrage. Le rendu conserve les mesures d’origine. La grille de suivi sert uniquement à l’animation.
+
+Pour les vues étroites, le déplacement estimé s’atténue entre 32 et 14 km sur le petit côté de l’image préparée, marges comprises. En dessous, la lecture continue en fondu fixe. Le déplacement interpolé reste limité à 9,5 % du petit côté. Ces seuils de rendu n’interviennent ni dans les intensités ni dans le calcul de la nature des précipitations.
+
+### Comparaison des versions
+
+Neuf relevés OPERA du 20 décembre, de 15 h 25 à 16 h 05, heure de Paris. Les contrôles portent sur les Bauges, Thônes, Chamonix, le Léman, Annecy, Paris, Bordeaux, Toulouse, Nantes et Genève. Pour les sept zooms testés, la simulation compare le cadrage initial, une translation de 70 et −58 pixels et un zoom de 0,20.
+
+| Mesure graphique | 0.9.8 | 0.9.9 |
+| --- | ---: | ---: |
+| Risques de repliement sur 2 437 120 points de contrôle de la vue initiale | 41 801 | 0 |
+| Déplacements sortant des images aux mêmes points | 538 | 0 |
+| Écart des vecteurs après translation, zoom 11, moyenne des 90ᵉ centiles par secteur | 1 072 m | 11 m |
+| Glissement supplémentaire après un geste simulé de 126 pixels en 48 ms | 203 px | 0 px |
+| Saut de lecture au retour d’un relevé retardé dans le test d’horloge | 262 s météo | 0 s météo |
+
+Les écarts en mètres décrivent la stabilité de l’animation quand le cadrage change. Ils ne mesurent pas la précision de la position réelle des précipitations. Le contrôle des replis porte sur les déplacements avant affichage. Un fondu fixe compte comme un déplacement nul.
+
+### Relecture mobile
+
+Dans les Bauges au zoom 11,6, de 15 h 55 à 16 h, 187 131 pixels ont une opacité d’au moins 180 sur 255 aux deux relevés. Sur les onze instants contrôlés, 1 195 de ces pixels disparaissaient entièrement au moins une fois en 0.9.8, dont 72 deux fois. Aucun ne disparaît dans la nouvelle version. Sur cinq séquences échantillonnées tous les 16,4 ms de lecture autour des milieux et des changements d’intervalle, la plus grande variation d’opacité par image passe de 162 à 26 sur 255.
+
+Au zoom 10, les 31 captures du calque des précipitations coïncident entre Suisse & Alpes, France et Europe à cadrage et source OPERA identiques. Au zoom 12,7, les 31 étapes du fondu restent distinctes. Aux zooms 8 et 10, quelques pixels en bord de zone sèche peuvent encore disparaître deux fois dans un intervalle. Une bordure temporaire peut manquer pendant la préparation après un grand déplacement.
+
+Sur les fichiers extraits de l’APK, le contrôle des 34 sites alpins aux quatre échéances de 15 h 25 à 15 h 40 donne 136 concordances sur 136 pour les couleurs et les intensités. Les dix scénarios de chargement, de retour du réseau et d’actualisation ne déplacent pas le centre de la carte. Les gestes rapides et les pincements aux limites de zoom sont simulés avec des événements tactiles.
+
+Tests sous Chromium en émulation mobile et sur les fichiers extraits de l’APK signé. Les observations radar sont complètes pour le secteur des Bauges. Le cache hors ligne de certaines tuiles de fond ou de relief était incomplet. Aucun essai sur téléphone physique. Les 408 tests automatisés passent. Gradle et Android Lint terminent sans erreur avec sept avertissements existants. Les 251 fichiers embarqués correspondent aux sources. La signature est identique à celle de la 0.9.8.
+
 # Météo74 0.9.8
 
 20 décembre 2026. APK Android `fr.meteo74.android`, version 42, 12 498 816 octets. SHA-256 `26e3fc240b0e7ca56fc7e2909142dd6f88fcef21b40a2ccf4a7804014ba83972`.

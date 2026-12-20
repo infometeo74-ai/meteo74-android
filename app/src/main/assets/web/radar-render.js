@@ -66,7 +66,7 @@ function pointGrid(grid,lon,lat){
 function gridCoordinates(frame,v) {
     // Interpolate the map projection over short screen segments, then sample the meteorological grid at cell centres.
     const {w,h}=v,scale=world*2**v.z,index=new Int32Array(w*h),fx=new Float32Array(w*h),fy=new Float32Array(w*h);
-    const coord={index,fx,fy},stride=limit(Math.floor(2**(v.z-3)*w/v.cssW),2,12);
+    const coord={index,fx,fy},stride=v.stride??limit(Math.floor(2**(v.z-3)*w/v.cssW),2,12);
     const cols=Math.max(2,Math.ceil((w-1)/stride)+1),rows=Math.max(2,Math.ceil((h-1)/stride)+1),ax=new Float64Array(cols*rows),ay=new Float64Array(cols*rows);
     for(let j=0;j<rows;j++) for(let i=0;i<cols;i++) {
         const x=(v.left+(i*stride+.5)*v.cssW/w)/scale,y=(v.top+(j*stride+.5)*v.cssH/h)/scale;
@@ -842,15 +842,25 @@ function engine(emit) {
     function displacements(v,time,observation,rates){
         const cadence=v.cadence||(v.provider==='europe'?600:300);
         const metersPerPixel=40075017*Math.cos(v.lat[v.h>>1]*Math.PI/180)*v.cssW/(world*2**v.z*v.w);
-        const maxPixels=140000*cadence/3600/metersPerPixel;
-        const moves=[];
-        observation.motion=root.RadarMotion.reduce(rates,v.w,v.h);
+        const moves=[],motion=root.RadarMotion;
+        if(metersPerPixel*Math.min(v.w,v.h)<=14000)return moves;
+        const screen=motion.reduce(rates,v.w,v.h,metersPerPixel);
+        const plan=motion.layout(v),data=observation.grid?.data;
+        observation.motion={screen};
+        // Use the regional grid only when one radar covers the screen.
+        // Each crop gets its own projection onto the same geographic lattice.
+        if(plan&&data&&!observation.grid.coord.index.includes(-1)){
+            const coords=v.trackingCoords??=new Map();
+            if(!coords.has(data.key))coords.set(data.key,gridCoordinates(data,plan));
+            const grid={data,coord:coords.get(data.key)};
+            observation.motion.regional=motion.regional(plan,i=>gridRate(grid,i));
+        }
         // Responses can arrive in either order. Never span a missing scan.
         for(const otherTime of [time-cadence,time+cadence]){
             const other=v.samples.get(otherTime);
             if(!other?.motion)continue;
             const [a,b]=otherTime<time?[other,observation]:[observation,other];
-            const field=root.RadarMotion.estimate(a.motion,b.motion,maxPixels);
+            const field=motion.track(a.motion,b.motion,plan,v.w,v.h,metersPerPixel,cadence);
             if(field)moves.push({from:Math.min(time,otherTime),to:Math.max(time,otherTime),
                 before:a.serial,after:b.serial,field});
         }
@@ -931,7 +941,12 @@ function engine(emit) {
                 }
             }
             const rate=onGrid?gridRate(grid,i):native;
-            if(motionRates)motionRates[i]=rate<0?missing:rate;
+            if(motionRates){
+                // A product boundary is not a moving front. Mark the seam
+                // only in the tracking mask, never in the observation.
+                const seam=european&&grid&&((x&&inGrid(grid,i-1)!==onGrid)||(y&&inGrid(grid,i-v.w)!==onGrid));
+                motionRates[i]=rate<0||seam?missing:rate;
+            }
             // An exact tap can be just outside a grid even if the screen
             // pixel's centre is inside it. Only keep the true mosaic fallback.
             if(european)observation.rates[i]=native<0?missing:native;

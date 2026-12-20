@@ -1,10 +1,10 @@
 # Météo74 pour Android
 
-Version 0.9.8 · 20 décembre 2026 · `fr.meteo74.android`
+Version 0.9.9 · 20 décembre 2026 · `fr.meteo74.android`
 
 ## Installation et mises à jour
 
-[Télécharger Météo74 0.9.8 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.9.8.apk)
+[Télécharger Météo74 0.9.9 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.9.9.apk)
 
 Pour une première installation sur Android 7 ou plus récent, ouvre le lien depuis le téléphone, puis ouvre le fichier APK téléchargé et confirme l’installation. Si tu utilises Météo74 0.3.3 ou une version antérieure, installe cet APK par-dessus l’application pour conserver tes favoris.
 
@@ -135,7 +135,11 @@ L’onglet **Webcams** présente 118 vues dans 48 lieux de Haute-Savoie. Parmi l
 
 Ouvrir **Radar** pour lancer la relecture des deux dernières heures disponibles. Le bouton **Réglages** regroupe la vitesse de lecture (0,5×, 1×, 2× ou 4×) et l’opacité. La pause et le curseur restent sous la carte. La première image disponible s’affiche pendant le chargement. La lecture démarre automatiquement quand plusieurs observations consécutives sont prêtes. Une vitesse élevée demande davantage d’images d’avance pour réduire les arrêts pendant la lecture. Selon la connexion, la préparation peut donc prendre quelques secondes. Un petit déplacement conserve les images déjà préparées. Après un grand déplacement ou un zoom, la carte prépare la nouvelle zone. La vitesse, l’option Neige et l’opacité sont mémorisées. L’onglet s’arrête lorsqu’on le quitte.
 
-Une actualisation conserve les images communes et la position de lecture. En lecture automatique, si une image attend plus de 1,2 seconde et que deux autres sont prêtes, la boucle peut sauter le relevé en retard. Le téléchargement continue. Le relevé réintègre sa place dès réception. Il n’y a pas de fondu entre des observations séparées par une lacune. En pause, le curseur permet de demander précisément un relevé en cours de chargement. Le badge précise l’heure demandée. La fiche de mesure attend l’image correspondante.
+Sur le radar, la carte s’arrête quand on lève le doigt. Un pincement aux limites de zoom garde la carte dans ses limites. Après un grand déplacement, une bordure peut rester vide le temps de préparer les données du nouveau cadrage.
+
+Une actualisation conserve les images communes et la position de lecture. Si une image attend plus de 1,2 seconde et que deux autres sont prêtes, la boucle peut sauter le relevé en retard. Le téléchargement continue. Si l’image arrive pendant l’attente, l’animation reprend au début de l’intervalle. La lecture évite tout fondu à travers une lacune. Avec le suivi du mouvement, les corrections de couleur en cours de lecture attendent la fin de l’intervalle. En pause, le curseur permet de demander précisément un relevé en cours de chargement. Le badge précise l’heure demandée. La fiche de mesure attend l’image correspondante.
+
+Sur les vues régionales couvertes par une seule grille radar, l’application suit la forme des échos aux mêmes coordonnées géographiques après un déplacement ou un zoom. Le calcul utilise aussi les observations autour de la carte. Il vérifie le déplacement en sens inverse et limite les écarts de mouvement entre points voisins. À très fort zoom, trop peu de cellules radar sont visibles pour suivre un écho de façon fiable. Le déplacement estimé s’atténue progressivement puis laisse place à un fondu sur place. Les mesures et la teinte de neige propre à chaque versant restent indépendantes du suivi.
 
 En cas d’indisponibilité du catalogue lors d’un changement de vue, la dernière liste OPERA obtenue dans la session peut servir à retrouver les observations encore disponibles. Un message signale l’échec d’actualisation. Les données de plus de 30 minutes sont signalées quand le dernier relevé lui-même est ancien. Une observation de plus de trois heures est exclue du catalogue de secours. Le service peut relire le fichier d’origine sur les deux miroirs si l’heure vient de sortir de la boucle.
 

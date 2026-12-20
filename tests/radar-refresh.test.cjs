@@ -26,7 +26,7 @@ function setup(preferences={},liveStations){
     const ctx={
         URL,AbortController,Date:{now:()=>state.now},document:{createElement:node},
         setTimeout(fn,ms){timers.set(++timerId,{fn,ms});return timerId;},clearTimeout:id=>timers.delete(id),
-        L:{map:()=>map,circleMarker(){},DomUtil:{setPosition(){}}},MeteoMapPlaces:{attach(){}},fetch:async()=>{throw Error();},
+        L:{map:(id,options)=>{state.mapOptions=options;return map;},circleMarker(){},DomUtil:{setPosition(){}}},MeteoMapPlaces:{attach(){}},fetch:async()=>{throw Error();},
         RadarColors:{intensityBands:[]},RadarPlayback:{...require('../app/src/main/assets/web/radar-playback.js'),createPainter:()=>({clear(){},show(){}})},
         RadarRender:{engine:send=>message=>{
             if(message.type==='prepare')state.prepared.push(message.view);
@@ -71,6 +71,22 @@ function setup(preferences={},liveStations){
     };
     return state;
 }
+test('Le radar reste sous le doigt et une actualisation ne recentre pas la carte',async()=>{
+    const s=setup();
+    let release;s.hold=new Promise(resolve=>{release=resolve;});
+    s.radar.enter();await flush();
+    assert.equal(s.mapOptions.inertia,false);
+    assert.equal(s.mapOptions.bounceAtZoomLimits,false);
+    const moves=s.moves;
+    release();await flush();
+    assert.equal(s.moves,moves);
+    s.$('radar-play').onclick();
+    s.times.push(s.now/1000+300);s.now+=300000;
+    await s.radar.refresh();await flush();
+    assert.equal(s.moves,moves);
+    assert.equal(s.$('radar-play')['aria-pressed'],'false');
+});
+
 function stationFeed(){
     return {
         rows:[],calls:[],

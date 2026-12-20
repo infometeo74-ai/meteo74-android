@@ -1,9 +1,9 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 42,
-  "versionName": "0.9.8",
-  "file": "Meteo74-0.9.8.apk",
-  "size": 12498816,
-  "sha256": "26e3fc240b0e7ca56fc7e2909142dd6f88fcef21b40a2ccf4a7804014ba83972",
-  "notes": "Radar • Fondu entre pluie et neige à intensité constante. Limite locale affinée selon le relief, les thermomètres, le vent et les précipitations persistantes. 20 nouveaux points de calcul en vallée."
+  "versionCode": 43,
+  "versionName": "0.9.9",
+  "file": "Meteo74-0.9.9.apk",
+  "size": 12501416,
+  "sha256": "339cac329641dc9f7249e1521ee69c7fdf87c62dfb569c0357a320e0d48a070b",
+  "notes": "Radar • La carte s’arrête au relâchement du doigt. Mouvement des précipitations stabilisé après un zoom ou un déplacement, fondu à très fort zoom et reprise plus douce des images en retard."
 }

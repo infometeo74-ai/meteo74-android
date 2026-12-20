@@ -10,7 +10,7 @@ const extended=time=>'fr/'+time+'.fusion.bin';
 
 // Run the real player and its animation clock. Only the map, I/O and GPU are doubles.
 // Wall time (catalogues) and display time (RAF) can advance independently.
-function setup(withSatellite=false){
+function setup(withSatellite=false,withMotion=false){
     const s={now:Date.UTC(2026,11,20,10),elapsed:1000,requests:[],prepared:[],closed:[],renders:[],quality:new Set(),swissCalls:0};
     s.times=Array.from({length:9},(_,i)=>s.now/1000-(8-i)*300);
     const elements=new Map(),raf=new Map(),timeouts=new Map();
@@ -40,7 +40,11 @@ function setup(withSatellite=false){
         }},
         RadarColors:{intensityBands:[]},
         RadarPlayback:{...playback,createPainter:()=>({
-            clear(){},show(a,b,fade){s.renders.push({a:a.key,b:b?.key,fade});}
+            clear(){},motionAvailable:()=>withMotion,
+            show(a,b,fade,flow){
+                s.renders.push({a:a.key,b:b?.key,fade});
+                if(withMotion)s.gpu=[a.serial,b?.serial,flow];
+            }
         })},
         RadarRender:{engine:send=>m=>{
             if(m.type==='prepare')s.prepared.push(m.view);
@@ -54,6 +58,25 @@ function setup(withSatellite=false){
             else finish();
         }}
     };
+    if(withMotion){
+        ctx.OffscreenCanvas=ctx.createImageBitmap=()=>{};
+        ctx.Worker=class {
+            frames=new Map();
+            handle=ctx.RadarRender.engine(data=>{
+                if(data.type==='frame'){
+                    this.frames.set(data.key,data);
+                    data.moves=[];
+                    for(const t of [data.key-300,data.key+300]){
+                        const other=this.frames.get(t);if(!other)continue;
+                        const [a,b]=t<data.key?[other,data]:[data,other];
+                        data.moves.push({from:a.key,to:b.key,before:a.serial,after:b.serial,field:a.serial+'-'+b.serial});
+                    }
+                }
+                this.onmessage({data});
+            });
+            postMessage(m){queueMicrotask(()=>this.handle(m));}
+        };
+    }
     if(withSatellite){
         let zoom=9;
         map.getZoom=()=>zoom;
@@ -79,10 +102,58 @@ function setup(withSatellite=false){
         await flush();
     };
     s.latest=$('radar-last');
+    s.speed=$('radar-speed');
     s.play=$('radar-play');
     s.range=$('radar-range');
     return s;
 }
+
+test('Un relevé retrouvé pendant une lacune démarre son fondu sans récupérer le temps d’attente',async()=>{
+    for(const clouds of [false,true]){
+        const s=setup(clouds),[first,late]=s.times;
+        s.defer=f=>f.time===late;
+        s.enter();await flush();await s.expire();
+        await s.tick();
+        for(let i=0;i<7;i++)assert.equal(await s.tick(100),first);
+        s.finish();await flush();
+        assert.equal(await s.tick(16),first);
+        assert.deepEqual(s.renders.at(-1),{a:first,b:late,fade:0});
+        if(clouds)assert.equal(s.cloudTime,first);
+        assert.equal(await s.tick(16),first+Math.round(16*300/period));
+    }
+});
+
+test('Une pause du navigateur à vitesse 4× ne fait pas sauter la majeure partie du relevé',async()=>{
+    const s=setup(true);await s.start();
+    s.speed.onchange({target:{value:'4'}});
+    const start=await s.tick(),before=await s.tick(16),after=await s.tick(500);
+    assert.equal(before-start,Math.round(64*300/period));
+    assert.ok(after>before&&after-before<=Math.ceil(120*300/period));
+    assert.equal(Math.round(s.cloudTime),after);
+});
+
+test('La présence des nuages ne change ni la durée du dernier relevé ni le retour en début de boucle',async()=>{
+    const clear=setup(),cloudy=setup(true);
+    await clear.start();await cloudy.start();
+    for(let i=0;i<74;i++)assert.equal(await clear.tick(period/8),await cloudy.tick(period/8));
+});
+
+test('Les deux textures et leur mouvement restent ensemble pendant une correction de la paire active',async()=>{
+    const s=setup(false,true),[first,second]=s.times;
+    await s.start();
+    for(let i=0;i<4;i++)await s.tick(100);
+    assert.deepEqual(s.gpu,[1,2,'1-2']);
+    s.defer=f=>f.time===second;
+    s.quality.add(first);s.quality.add(second);
+    s.now+=300000;s.poll();await flush();await s.tick(16);
+    assert.deepEqual(s.gpu,[1,2,'1-2']);
+    s.finish();await flush();await s.tick(16);
+    assert.deepEqual(s.gpu,[1,2,'1-2']);
+    assert.deepEqual(s.closed,[]);
+    for(let i=0;i<4;i++)await s.tick(100);
+    assert.deepEqual(s.gpu,[11,3,'11-3']);
+    assert.deepEqual(s.closed,[first,second]);
+});
 
 test('Le curseur progresse entre les mesures et la pause retrouve la plus proche',async()=>{
     const ticksPerPeriod=50; // roughly 60 Hz

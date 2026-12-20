@@ -55,10 +55,12 @@ function create(container){
         }
         void main(){
             vec2 d=(texture2D(vectors,uv).rg*255.-128.)*scale;
+            // Taper only in the outer margin, independently of time. A hard
+            // switch back to uv when either lookup crossed the edge caused
+            // the echo to jump twice in the course of a single interval.
+            vec2 edge=min(uv,1.-uv)/max(abs(d),vec2(.000001));
+            d*=min(1.,.98*min(edge.x,edge.y));
             vec2 a=uv-t*d, b=uv+(1.-t)*d;
-            if(min(min(a.x,a.y),min(b.x,b.y))<0. || max(max(a.x,a.y),max(b.x,b.y))>1.){
-                a=uv; b=uv;
-            }
             if(terrain)gl_FragColor=mix(advect(first,a),advect(second,b),t);
             else gl_FragColor=mix(texture2D(first,a),texture2D(second,b),t);
         }`);

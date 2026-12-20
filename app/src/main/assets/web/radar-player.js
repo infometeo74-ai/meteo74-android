@@ -140,7 +140,11 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
     function reposition(){position(paint,paintView);position(shade,shadeView);clouds?.reposition();}
     function surface(pane,name,tag='canvas'){const c=document.createElement(tag);c.className='radar-surface '+name;c.setAttribute('aria-hidden','true');pane.appendChild(c);return c;}
     function initMap(){
-        const chosen=place(),p=chosen||{latitude:46.02,longitude:6.38};map=L.map('map',{minZoom:4,maxZoom:17,zoomSnap:.05,zoomAnimation:false,fadeAnimation:false}).setView([p.latitude,p.longitude],8);
+        const chosen=place(),p=chosen||{latitude:46.02,longitude:6.38};
+        // Rebuild the footprint at the end of the gesture, without letting
+        // momentum carry the map beyond the prepared radar images.
+        map=L.map('map',{minZoom:4,maxZoom:17,zoomSnap:.05,zoomAnimation:false,fadeAnimation:false,
+            inertia:false,bounceAtZoomLimits:false}).setView([p.latitude,p.longitude],8);
         for(const [name,z] of [['base',200],['relief',300],['clouds',310],['department',320],['radar',350]]){const pane=map.createPane(name);pane.style.zIndex=z;pane.style.pointerEvents='none';}
         map.attributionControl.setPrefix(false);
         const refreshPlaces=MeteoMapPlaces.attach(map,'base');
@@ -165,12 +169,20 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
         map.on('moveend resize',()=>{if(visible()&&frames.length)prepare();});map.on('click',inspect);
         startRenderer();legend();controls();
     }
-    let preview=null;
+    let preview=null,motionPair=null;
+    // A replacement may change both the texture and the displacement field.
+    // Finish this one animated interval with the versions it started with.
+    function releaseMotionPair(){
+        if(!motionPair)return;
+        for(const image of motionPair.retired)image.close?.();
+        motionPair=null;
+    }
     function dropPreview(){
         if(preview)for(const data of preview.images.values())data.image.close?.();
         preview=null;
     }
     function closeImages(keep=false){
+        releaseMotionPair();
         if(!keep)dropPreview();
         for(const data of ready.values())data.image.close?.();
         for(const t of deadlines.keys())clearDeadline(t);
@@ -276,6 +288,7 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
     function updateFrames(list,byTime,retry=false){
         if(preview&&list.some(f=>!preview.images.has(f.time)||!sameFrame(f,byTime.get(f.time))))dropPreview();
         const keep=new Set(list.map(f=>f.time));
+        if(motionPair&&(!keep.has(motionPair.a.key)||!keep.has(motionPair.b.key)))releaseMotionPair();
         for(const key of deadlines.keys())if(!keep.has(key))clearDeadline(key);
         for(const [key,data] of ready)if(!keep.has(key)){data.image.close?.();ready.delete(key);}
         for(const t of dirty)if(!keep.has(t))dirty.delete(t);
@@ -401,12 +414,18 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
         }
         if(m.type==='terrain'){shade.width=view.w;shade.height=view.h;shade.getContext('2d').drawImage(m.image,0,0);m.image.close?.();shadeView=view;position(shade,shadeView);terrainFailed=!m.complete;messages();return;}
         if(m.type==='terrainError'){terrainFailed=true;messages();return;}
+        // A missing scan was a hold, not an interpolation. If its download
+        // completes during that hold, start the new interval at its first pixel.
+        if(m.type==='frame'&&delayed.has(m.key)&&passLate()&&m.key===frames[index]?.time+view.cadence){
+            progress=0;lastTick=null;
+        }
         clearDeadline(m.key);pending.delete(m.key);
         if(!frames.some(frame=>frame.time===m.key)){m.image?.close?.();pump();return;}
         if(m.type==='frame'){
             const old=ready.get(m.key);
             if(old){
-                old.image.close?.();
+                if(old===motionPair?.a||old===motionPair?.b)motionPair.retired.push(old.image);
+                else old.image.close?.();
                 if(!wants&&m.key===frames[index]?.time){
                     renewReading=readingOpen||renewReading||pendingReading===sampleToken;map.closePopup();++sampleToken;
                 }
@@ -448,7 +467,6 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
         const f=frames[from],j=nextIndex(from);
         const n=frames[j],gap=n.time-f.time;
         const interval=RadarPlayback.interval(gap,view.cadence,j<=from);
-        if(clouds?.isEnabled()&&j<=from)interval.duration=220;
         return {f,j,n,gap,...interval,a:images.get(f.time),b:images.get(n.time)};
     }
     function tick(now){
@@ -472,7 +490,8 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
             lastTick=null;return; // A worker message wakes the player.
         }
         if(wants&&count>1&&!segment.b)buffering=true;
-        let elapsed=lastTick===null?0:Math.min(120,Math.max(0,now-lastTick))*speed;
+        // Bound the simulated step even at 4× after a stalled display refresh.
+        let elapsed=lastTick===null?0:Math.min(120,Math.max(0,now-lastTick)*speed);
         if(preview)buffering=false;
         if(wants&&buffering){
             const period=RadarPlayback.observationDuration*view.cadence/300;
@@ -490,14 +509,21 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
             }
             progress=timeInPair/segment.duration;
         }
-        const {a,b,f,n}=segment;
+        const {f,n}=segment;
+        let {a,b}=segment;
         const adjacent=segment.connected&&!!b;
         const presenting=running||wants&&buffering&&progress>0;
         const fade=presenting&&adjacent?RadarPlayback.fadeFraction(progress,blend):0;
         const rendering=preview?.view||view;
         if(paintView!==rendering){paintView=rendering;position(paint,rendering);}
         const continuous=presenting&&adjacent&&blend;
-        const flow=continuous&&a.move?.to===n.time&&a.move.after===b.serial?a.move.field:null;
+        let flow=continuous&&a.move?.to===n.time&&a.move.after===b.serial?a.move.field:null;
+        if(motionPair){
+            if(continuous&&motionPair.rendering===rendering&&motionPair.a.key===f.time&&motionPair.b.key===n.time){
+                ({a,b,flow}=motionPair);
+            }else releaseMotionPair();
+        }
+        if(!motionPair&&continuous&&rendering.motion)motionPair={rendering,a,b,flow,retired:[]};
         const upcoming=flow?(preview?.images||ready).get(frames[nextIndex(segment.j)].time):null;
         painter.show(a,adjacent?b:null,fade,flow,upcoming);
         // Keep the slider on the same display clock as the animation. Exact
