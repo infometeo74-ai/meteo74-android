@@ -25,16 +25,39 @@ function create(container){
     shader(gl.FRAGMENT_SHADER,`
         precision highp float;
         varying vec2 uv;
-        uniform sampler2D first, second, vectors;
-        uniform vec2 scale;
+        uniform sampler2D first, second, vectors, palette;
+        uniform vec2 scale, size;
+        uniform bool terrain;
         uniform float t;
+        // Luminance holds the low byte, alpha the high byte and a snow flag.
+        // Use the flag at the destination, never the one carried by the echo.
+        vec4 tint(vec4 data,float snow){
+            vec2 code=floor(data.ra*255.+0.5);
+            code.y=mod(code.y,128.)+20.*snow;
+            return texture2D(palette,(code+0.5)/vec2(256.,40.));
+        }
+        vec4 advect(sampler2D scan,vec2 at){
+            vec4 ground=texture2D(scan,uv);
+            float snow=step(0.5,ground.a);
+            if(all(equal(at,uv)))return tint(ground,snow);
+            // Hardware filtering would mix the two bytes of different
+            // rates. Look up colours first, then interpolate in premultiplied RGBA.
+            vec2 p=at*size-0.5, w=fract(p), base=(floor(p)+0.5)/size;
+            vec2 h=1./size;
+            vec4 a=tint(texture2D(scan,base),snow);
+            vec4 b=tint(texture2D(scan,base+vec2(h.x,0.)),snow);
+            vec4 c=tint(texture2D(scan,base+vec2(0.,h.y)),snow);
+            vec4 d=tint(texture2D(scan,base+h),snow);
+            return mix(mix(a,b,w.x),mix(c,d,w.x),w.y);
+        }
         void main(){
             vec2 d=(texture2D(vectors,uv).rg*255.-128.)*scale;
             vec2 a=uv-t*d, b=uv+(1.-t)*d;
             if(min(min(a.x,a.y),min(b.x,b.y))<0. || max(max(a.x,a.y),max(b.x,b.y))>1.){
                 a=uv; b=uv;
             }
-            gl_FragColor=mix(texture2D(first,a),texture2D(second,b),t);
+            if(terrain)gl_FragColor=mix(advect(first,a),advect(second,b),t);
+            else gl_FragColor=mix(texture2D(first,a),texture2D(second,b),t);
         }`);
     gl.linkProgram(program);
     if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error('Radar program unavailable');
@@ -45,14 +68,19 @@ function create(container){
     gl.enableVertexAttribArray(xy);gl.vertexAttribPointer(xy,2,gl.FLOAT,false,0,0);
     const uniform=n=>gl.getUniformLocation(program,n);
     const first=uniform('first'),second=uniform('second'),scale=uniform('scale'),time=uniform('t');
+    const terrain=uniform('terrain'),size=uniform('size');
     gl.uniform1i(uniform('vectors'),3);
+    gl.uniform1i(uniform('palette'),4);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
-    const slots=Array.from({length:4},(_,id)=>{
+    const slots=Array.from({length:5},(_,id)=>{
         gl.activeTexture(gl.TEXTURE0+id);gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
         gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
         gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
         gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
         gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+        // A sampler must be complete even when its branch is disabled.
+        if(id===4)gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
         return {id,image:null};
     });
     const layers=slots.slice(0,3);
@@ -63,18 +91,39 @@ function create(container){
         if(hit)return hit;
         const slot=layers.find(s=>s.image!==keep?.image&&s.image!==other?.image);
         gl.activeTexture(gl.TEXTURE0+slot.id);
-        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,frame.image);
+        const filter=frame.weather?gl.NEAREST:gl.LINEAR;
+        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,filter);
+        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,filter);
+        if(frame.weather){
+            gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);
+            gl.texImage2D(gl.TEXTURE_2D,0,gl.LUMINANCE_ALPHA,frame.image.width,frame.image.height,0,
+                gl.LUMINANCE_ALPHA,gl.UNSIGNED_BYTE,frame.weather);
+            gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
+        }else gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,frame.image);
         if(gl.getError()!==gl.NO_ERROR)throw Error('Radar upload failed');
         slot.image=frame.image;
         return slot;
     }
-    let field=null,visible=false;
+    let field=null,visible=false,paletteMode=null;
+    function selectPalette(smooth){
+        if(paletteMode===smooth)return;
+        gl.activeTexture(gl.TEXTURE4);
+        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);
+        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,256,40,0,gl.RGBA,gl.UNSIGNED_BYTE,root.RadarColors.motionPalette(smooth));
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
+        paletteMode=smooth;
+    }
     function draw(a,b,t,flow,upcoming){
         if(gl.isContextLost())throw Error('Radar context lost');
         if(node.width!==a.image.width||node.height!==a.image.height){
             node.width=a.image.width;node.height=a.image.height;gl.viewport(0,0,node.width,node.height);
         }
         if(field!==flow||!visible){
+            gl.uniform1i(terrain,a.weather?1:0);
+            gl.uniform2f(size,node.width,node.height);
+            if(a.weather)selectPalette(a.smoothPalette);
             gl.uniform1i(first,upload(a,b).id);gl.uniform1i(second,upload(b,a).id);
             gl.activeTexture(gl.TEXTURE3);
             gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,flow.width,flow.height,0,gl.RGBA,gl.UNSIGNED_BYTE,flow.data);
@@ -88,7 +137,7 @@ function create(container){
     }
     function hide(){if(visible){node.style.visibility='hidden';visible=false;}}
     function clear(){
-        hide();field=null;
+        hide();field=null;paletteMode=null;
         for(const slot of slots){
             gl.activeTexture(gl.TEXTURE0+slot.id);
             gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,null);

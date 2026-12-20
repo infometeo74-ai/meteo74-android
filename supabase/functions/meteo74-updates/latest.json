@@ -1,9 +1,9 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 36,
-  "versionName": "0.9.2",
-  "file": "Meteo74-0.9.2.apk",
-  "size": 9602975,
-  "sha256": "e3a629168b1650b798ad739e372882373749ebdd70ff2b84e7e9dcb21bf35df6",
-  "notes": "Radar des précipitations • Les trois cartes partagent les mêmes relevés toutes les cinq minutes. MétéoSuisse et OPERA sont croisés sur toute leur zone commune. Touchez la carte pour comparer les valeurs au même point et à la même heure, même en changeant de vue."
+  "versionCode": 37,
+  "versionName": "0.9.3",
+  "file": "Meteo74-0.9.3.apk",
+  "size": 9605211,
+  "sha256": "45ad573a17e7e6010d29d4c578562479e1d935ddb534bd430c5183d5e889103d",
+  "notes": "Radar • Correction de la coupure au centre de la France. Le bleu des pluies faibles est plus soutenu. Pendant l’animation, le violet de la neige probable suit le relief pendant que les précipitations se déplacent."
 }

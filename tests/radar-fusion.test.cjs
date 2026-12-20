@@ -216,3 +216,37 @@ test('Le moteur conserve une pluie localisée aux trois zooms avec ou sans secon
         assert.equal(sample.rate,single?.75:.74);
     }
 });
+
+test('Le raccord vers OPERA conserve les échos quand le radar suisse est éloigné',()=>{
+    const {activeSites}=require('../app/src/main/assets/web/swiss-radar.js');
+    assert.deepEqual(activeSites('WMO:06699\0'),[[2497057,1142408]]);
+    assert.equal(activeSites().length,5);
+    const dry=constant(0),france=grid(France.decode(packet([125,125,125,125],[0,0,0,0]),proj4));
+    // The test pixel is due west of La Dôle. Its distance alone changes.
+    Object.assign(dry.data,{sites:activeSites('WMO:06699'),dx:1000,dy:1000,y0:1142908});
+    const at=km=>{
+        dry.data.x0=2496557-1000*km;
+        return inspect({swiss:dry,france});
+    };
+    assert.equal(at(80).rate,0);
+    assert.equal(at(125).rate,137);
+    assert.equal(at(125).comparison.status,'range');
+    assert.equal(at(170).rate,273);
+    assert.equal(at(170).source,'france');
+    assert.equal(at(242).rate,273);
+    assert.equal(at(242).comparison.quality,0);
+    let last=0;
+    for(let d=0;d<=246;d+=.25){
+        const {rate}=at(d);
+        assert.ok(rate>=last&&rate-last<=2);
+        last=rate;
+    }
+    assert.equal(inspect({swiss:dry,france:constant(65535)}).rate,0);
+    assert.equal(inspect({swiss:constant(65535),france}).rate,273);
+    // Losing the near radar must change the weight even on the same grid.
+    dry.data.x0=2496557;
+    dry.data.sites=activeSites('WMO:06661');
+    assert.equal(inspect({swiss:dry,france}).rate,273);
+    dry.data.sites=activeSites('WMO:06661,WMO:06699');
+    assert.equal(inspect({swiss:dry,france}).rate,0);
+});

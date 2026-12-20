@@ -1,3 +1,21 @@
+# Météo74 0.9.3
+
+20 décembre 2026. APK Android `fr.meteo74.android`, version 37, 9 605 211 octets. SHA-256 `45ad573a17e7e6010d29d4c578562479e1d935ddb534bd430c5183d5e889103d`.
+
+## Raccord des précipitations et animation de la neige
+
+La séquence du 20 décembre de 13 h 25 à 13 h 40, heure de Paris, a été rejouée avec les quatre couples d’observations RZC et OPERA. Le test utilise les fichiers extraits des deux APK signés, une vue France centrée sur 46,35° N et 4,07° E au zoom 5,4 et une opacité de 100 %. La relecture de 13 h 33 se situe à 60 % de l’intervalle entre deux mesures. Le navigateur mobile simulé utilise les enregistrements radar, des tuiles de relief et de carte et des réponses de modèles mises en cache. Les stations en direct n’ont pas été injectées.
+
+- **Coupure au centre de la France.** Sur 1 948 traversées du bord ouest et de l’arc de couverture RZC, avec deux points situés à 20 m de chaque côté, 670 présentaient au moins 0,10 mm/h selon OPERA des deux côtés. Le côté suisse passait à zéro dans les 670 cas en version 0.9.2. Il ne le fait plus dans les essais de la version 0.9.3. À 13 h 30 près de 46,57407° N et 2,93579° E, le passage de 2,64 à 0 mm/h devient un passage de 2,64 à 2,68 mm/h. Le contrôle indépendant de 1 642 807 pixels et de 5 952 traversées des deux seuils de pondération ne relève aucun écart de calcul.
+- **Bleus.** Sur les pixels bleus comparables de 13 h 33, l’indice moyen de luminosité passe de 121 à 106 sur 255. Les seuils de la légende et les opacités sont conservés.
+- **Neige.** Sur 31 pas de 30 secondes, 87 occurrences de violet virant au bleu entre deux diagnostics stables ont été relevées avec la version précédente et aucune avec le nouveau rendu. Les 13 scénarios WebGL sur relief synthétique passent, y compris le déplacement d’un écho étroit sur un versant sec aux deux échéances. Les 40 016 échantillons de la palette animée correspondent au rendu de référence, y compris les très faibles intensités et les hachures.
+
+Ces essais vérifient la continuité et la couleur. Ils ne mesurent ni la quantité de précipitations au sol, ni l’altitude réelle de la limite pluie-neige. L’animation avec neige demande davantage de calcul graphique. Le test logiciel de rendu dense sur 650 × 650 pixels passe de 3,79 à 9,44 ms par image sur SwiftShader. Aucune mesure sur téléphone physique.
+
+## Contrôles de distribution
+
+323 tests Node réussis. Dix scénarios supplémentaires en émulation mobile sur les ressources de la version signée, dont actualisation, changement de zone, indisponibilité des nuages, petit écran et comparaison des trois zooms. Construction et analyse Android sans erreur, sept avertissements existants. Les 246 ressources embarquées sont identiques aux sources. Certificat identique à la version 36. Fichier téléchargé depuis GitHub et depuis le service intégré vérifié octet par octet. La reprise à 9 000 000 octets a fourni les 605 211 octets attendus en HTTP 206.
+
 # Météo74 0.9.2
 
 20 décembre 2026. APK Android `fr.meteo74.android`, version 36, 9 602 975 octets. SHA-256 `e3a629168b1650b798ad739e372882373749ebdd70ff2b84e7e9dcb21bf35df6`.

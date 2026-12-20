@@ -11,9 +11,11 @@ function hundredths(n){
 }
 // The map and its legend use the same intensity intervals (mm/h).
 const intensityBands=[
-    {from:0,  rain:'#60c5e0',snow:'#c6a1ea'},
-    {from:.1, rain:'#329fdb',snow:'#b282e1'},
-    {from:.3, rain:'#177cc8',snow:'#a166d2'},
+    // Match the former blue contrast on the light map without multiplying
+    // the layer by relief, clouds or the colour of the underlying tile.
+    {from:0,  rain:'#51a8bf',snow:'#c6a1ea'},
+    {from:.1, rain:'#2a87bb',snow:'#b282e1'},
+    {from:.3, rain:'#1369ac',snow:'#a166d2'},
     {from:1,  rain:'#079b9d',snow:'#904dc5'},
     {from:2,  rain:'#2a9c58',snow:'#803aad'},
     {from:5,  rain:'#efba2e',snow:'#702e99'},
@@ -45,6 +47,23 @@ function palette(kind,blend=false) {
 const rainColors=palette('rain'),snowColors=palette('snow');
 const softRain=palette('rain',true),softSnow=palette('snow',true);
 
+// Exact CPU colours, premultiplied for GPU interpolation. 20 rows per
+// phase at 256 centi-mm/h per row, saturating at the last legend band.
+function motionPalette(blend){
+    const table=new Uint8Array(256*40*4);
+    for(let phase=0;phase<2;phase++){
+        const from=phase?(blend?softSnow:snowColors):(blend?softRain:rainColors);
+        const offset=phase*256*20*4;
+        for(let rate=1;rate<=5001;rate++){
+            const hatch=rate===5001,src=hatch?[96,108,118,70]:from,i=hatch?0:rate*4;
+            const dst=offset+rate*4,alpha=src[i+3];
+            for(let c=0;c<3;c++)table[dst+c]=Math.round(src[i+c]*alpha/255);
+            table[dst+3]=alpha;
+        }
+    }
+    return table;
+}
+
 function reflectivityRate(dbz) {
     // Marshall–Palmer Z = 200 R^1.6. Reserve 65535 for missing observations.
     return Math.min(65534,Math.round(100*Math.pow(Math.pow(10,dbz/10)/200,1/1.6)));
@@ -66,6 +85,6 @@ function gradient(snow){
     });
     return 'linear-gradient(to right,'+anchors.join(',')+')';
 }
-root.RadarColors={intensityBands,reflectivityRate,paint,hundredths,tint,gradient};
+root.RadarColors={intensityBands,reflectivityRate,paint,hundredths,tint,gradient,motionPalette};
 if(typeof module==='object'&&module.exports)module.exports=root.RadarColors;
 })(globalThis);

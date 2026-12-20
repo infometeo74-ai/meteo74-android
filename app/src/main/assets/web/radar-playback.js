@@ -59,7 +59,7 @@
         }
 
         function show(frame, next, fraction, flow, upcoming) {
-            if(flow&&next&&motionAvailable()){
+            if(flow&&next&&!!frame.weather===!!next.weather&&motionAvailable()){
                 try{
                     gpu.draw(frame,next,fraction,flow,upcoming);
                     for(const layer of layers)opacity(layer,0);

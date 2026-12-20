@@ -268,6 +268,10 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
         }else if(pair&&Math.max(pair.swiss,pair.france)>0){
             if(pair.status==='gap')rows.push('<span class="radar-contrast">Écart entre radars</span>');
             else if(pair.status==='quality')rows.push('Qualité OPERA faible');
+            else if(pair.status==='range'||pair.status==='remote'){
+                rows.push(pair.status==='remote'?'Radar suisse éloigné':'Poids suisse réduit à distance');
+                if(pair.quality===0)rows.push('Qualité OPERA faible');
+            }
             const line=(name,v)=>'<span class="radar-pair">'+name+' <em>'+C.fmt(v,2)+' mm/h</em></span>';
             rows.push(line('MétéoSuisse',pair.swiss)+line('OPERA',pair.france));
         }

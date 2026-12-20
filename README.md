@@ -1,10 +1,10 @@
 # Météo74 pour Android
 
-Version 0.9.2 · 20 décembre 2026 · `fr.meteo74.android`
+Version 0.9.3 · 20 décembre 2026 · `fr.meteo74.android`
 
 ## Installation et mises à jour
 
-[Télécharger Météo74 0.9.2 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.9.2.apk)
+[Télécharger Météo74 0.9.3 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.9.3.apk)
 
 Pour une première installation sur Android 7 ou plus récent, ouvre le lien depuis le téléphone, puis ouvre le fichier APK téléchargé et confirme l’installation. Si tu utilises Météo74 0.3.3 ou une version antérieure, installe cet APK par-dessus l’application pour conserver tes favoris.
 
@@ -161,7 +161,13 @@ Les deux options de comparaison sont activées à la première ouverture de cett
 - **Mêmes intensités sur les trois cartes** donne la priorité aux observations communes. Décochez pour retrouver les sources d’origine et suspendre le croisement.
 - **Croiser MétéoSuisse et OPERA** compare les observations partout où les deux grilles se recouvrent, y compris de part et d’autre de la frontière. Une pression sur un écho montre les deux intensités, les écarts importants ou la source unique. Couper ce réglage seul rétablit la priorité suisse sur les images de même date.
 
-En cas d’accord, OPERA corrige une partie de l’écart avec la valeur suisse. La pondération maximale est de 25 %. Elle diminue selon l’indice de qualité local et l’écart relatif entre les deux valeurs. Pour deux intensités positives, si le rapport de la plus faible à la plus forte vaut r, la pondération est de 0,25 × max(0, (3r − 1) / 2) × qualité. Une mesure nulle d’un seul côté, un rapport d’au moins trois entre les intensités ou une qualité OPERA nulle conservent la référence suisse. Si cette dernière manque, OPERA peut prendre le relais. Une lacune des deux produits laisse la source native disponible si possible.
+À moins de 80 km d’une antenne suisse participante, OPERA corrige une partie de l’écart avec la valeur suisse en cas d’accord. La pondération maximale est de 25 %. Elle diminue selon l’indice de qualité local et l’écart relatif entre les deux valeurs. Pour deux intensités positives, si le rapport de la plus faible à la plus forte vaut r, la pondération est de 0,25 × max(0, (3r − 1) / 2) × qualité. Une mesure nulle d’un seul côté, un rapport d’au moins trois entre les intensités ou une qualité OPERA nulle conservent la référence suisse. Si cette dernière manque, OPERA peut prendre le relais. Une lacune des deux produits laisse la source native disponible si possible.
+
+Plus loin, les échos faibles ou bas peuvent ne plus être détectés par les radars suisses. Pour éviter une coupure au milieu d’une bande de pluie, Météo74 passe progressivement du résultat local à OPERA entre 80 et 170 km de l’antenne suisse participante la plus proche. La liste provient des identifiants [WMO](https://opendatadocs.meteoswiss.ch/de/d-radar-data/d5-polar-3d-radar-products) du fichier RZC. En l’absence de liste, l’application utilise les cinq sites connus. Les coordonnées proviennent du tableau 3.1 du [rapport 284 de MétéoSuisse](https://www.meteoswiss.admin.ch/dam/jcr%3Abb6c4226-fd02-48df-a63b-cd2485eb1f72/technical-report-284.pdf).
+
+Pour une distance d en kilomètres dans cette plage, la part du résultat local vaut u² × (3 − 2u), avec u = (170 − d) / 90. Le complément vient d’OPERA. À partir de 170 km, OPERA prend entièrement le relais s’il est disponible. Un indice qualité nul et une absence de données sont distingués. Le détail indique les écarts et la qualité faible. Les seuils de distance sont des choix de calcul de Météo74, vérifiés sur les raccords du 20 décembre 2026. Si un seul produit est disponible, il conserve sa valeur sans extrapolation.
+
+Les trois bleus des pluies faibles sont plus foncés. La palette du radar, du repère et de la légende est commune. Les seuils en mm/h et l’opacité choisie restent inchangés.
 
 Le service envoie la réflectivité maximale et son indice de qualité sur 1 440 × 1 300 cellules de 1 km dans un seul fichier OPERA compressé. Le téléphone conserve la réflectivité complète, et la qualité sur le secteur de recouvrement avec une marge. Les fichiers des éditions précédentes restent disponibles. Les deux produits peuvent partager certains radars et leurs fenêtres de mesure diffèrent. Les pondérations sont empiriques. Voir [le contrôle sur pluviomètres](VALIDATION.md).
 
@@ -178,6 +184,8 @@ La réflectivité est convertie en intensité par la relation de Marshall–Palm
 ### Neige probable
 
 Activez **Neige** pour afficher en violet les échos probablement neigeux, en équivalent eau. Touchez un écho pour consulter le diagnostic. En cas de transition ou de données insuffisantes, l’intensité conserve sa couleur ordinaire et le détail précise l’incertitude. La présence de flocons ne préjuge pas de la tenue au sol.
+
+Pendant l’animation WebGL, le déplacement estimé des échos s’applique à leur intensité. La couleur est ensuite choisie d’après le relief et les conditions du point traversé. Cette information est préparée même pour un versant momentanément sec. Lorsque la limite pluie-neige évolue entre deux observations, les couleurs des deux diagnostics se fondent au même endroit. Le mode sans accélération graphique conserve le fondu des deux cartes fixes.
 
 - Les trois vues emploient dans le secteur du 74 une grille fixe de 96 points et 35 points supplémentaires ciblant les vallées et les départs de stations. Ces 131 points interrogent des modèles. Les thermomètres physiques sont comptés séparément. La limite pluie-neige et la température humide d’ICON-CH1 proviennent d’Open-Meteo. ICON-EU peut prendre le relais si les valeurs CH1 sont incomplètes. L’interpolation entre deux heures utilise les quatre points d’un même modèle. Le relief affine le poids des points de calcul des vallées à proximité, dans un rayon de 7 km et 450 m de dénivelé au maximum. Le relief embarqué est privilégié dans le département aux petits niveaux de zoom. Hors de ce secteur, la vue France utilise ICON-EU, la vue suisse interroge les modèles ICON et la vue Europe reprend le type de précipitations de RainViewer.
 - La [limite pluie-neige](https://meteofrance.com/meteo-a-z/la-limite-pluie-neige) est une altitude. Le calcul utilise directement le champ `snowfall_height`. La température humide du modèle à 2 m peut confirmer ou contredire le diagnostic si le terrain de référence est à moins de 300 m de dénivelé. Seule cette température reçoit un ajustement approximatif de 0,6 °C par 100 m.

@@ -290,6 +290,24 @@ function qualityAt(grid,i){
     return all>0?trusted/(100*all):1;
 }
 const gridRate=(grid,i)=>grid?colors.hundredths(sampledRate(grid.data,grid.coord,i)):-1;
+// At long range the Swiss low beams can pass above a rain band. RZC
+// reports zero there even while the neighbouring national composite sees
+// a continuous echo. Ease back to OPERA well inside the coverage boundary.
+// The distances are display heuristics, not an instrument quality index.
+function swissWeight({data,coord},i){
+    if(!data.sites)return 1;
+    const k=coord.index[i],col=k%data.width+coord.fx[i]+.5,row=Math.floor(k/data.width)+coord.fy[i]+.5;
+    const x=data.x0+col*data.dx,y=data.y0-row*data.dy;
+    let d2=Infinity;
+    for(let n=0;n<data.sites.length;n++){
+        const site=data.sites[n];
+        d2=Math.min(d2,(x-site[0])**2+(y-site[1])**2);
+    }
+    if(d2>=170000**2)return 0;
+    if(d2<=80000**2)return 1;
+    const t=(170000-Math.sqrt(d2))/90000;
+    return t*t*(3-2*t);
+}
 function regionalRate(v,observation,i,detail){
     // Coverage comes from valid cells in the grids. The departmental DEM
     // describes terrain, and has no bearing on the reach of either radar.
@@ -301,16 +319,19 @@ function regionalRate(v,observation,i,detail){
     }
     const france=gridRate(observation.france,i);
     if(swiss<0&&france<0)return -1;
-    const quality=france>0&&swiss>=0?qualityAt(observation.france,i):1;
+    const single=swiss<0||france<0;
+    const weight=single?1:swissWeight(observation.swiss,i);
+    const quality=france>0&&!single&&(weight>0||detail)?qualityAt(observation.france,i):1;
     if(detail){
-        const single=swiss<0||france<0;
         const gap=swiss!==france&&3*Math.min(swiss,france)<=Math.max(swiss,france);
-        const status=single?'single':gap?'gap':quality<=0?'quality':'blend';
-        detail.source=status==='blend'?'fusion':swiss>=0?'swiss':'france';
+        const status=single?'single':weight===0?'remote':weight<1?'range':gap?'gap':quality<=0?'quality':'blend';
+        detail.source=status==='blend'||status==='range'?'fusion':swiss>=0&&weight>0?'swiss':'france';
         detail.comparison={swiss:swiss<0?null:swiss/100,france:france<0?null:france/100,status,
             quality:!single&&france>0&&observation.france.data.quality?quality:null};
     }
-    return fuseRate(swiss,france,quality);
+    if(weight===0)return france;
+    const local=fuseRate(swiss,france,quality);
+    return weight===1?local:colors.hundredths(mix(france,local,weight));
 }
 function engine(emit) {
     let view=null;
@@ -573,6 +594,9 @@ function engine(emit) {
         if(european)observation.rates=new Uint16Array(v.w*v.h);
         else observation.base=base;
         const tracking=v.motion&&root.RadarMotion;
+        // The animation transports intensity only. Bit 15 describes the
+        // ground below this pixel, including places currently between echoes.
+        const weather=tracking&&v.snow?new Uint8Array(2*v.w*v.h):null;
         const motionRates=tracking?(v.scratch??=new Uint16Array(v.w*v.h)):null;
         const node=canvas(v.w,v.h),ctx=node.getContext('2d'),pixels=ctx.createImageData(v.w,v.h),rgba=pixels.data;
         let phaseReady=true,localUsed=false;
@@ -594,10 +618,11 @@ function engine(emit) {
                 const stripe=Math.floor(v.left+(x+.5)*v.cssW/v.w)+Math.floor(v.top+(y+.5)*v.cssH/v.h);
                 if((!base||!european&&(v.provider==='swiss'||base.coord.index[i]>=0))&&((stripe%13+13)%13)<2){
                     rgba[k]=96;rgba[k+1]=108;rgba[k+2]=118;rgba[k+3]=70;
+                    if(weather){weather[i*2]=5001&255;weather[i*2+1]=5001>>8;}
                 }
                 continue;
             }
-            if(rate===0)continue;
+            if(rate===0&&!weather)continue;
             let snowy=false;
             if(v.snow){
                 if(european&&base&&shared<0){
@@ -608,10 +633,15 @@ function engine(emit) {
                         observation.flags[i]=code&EuropeRadar.snowFlag?1:2;
                 }
                 const phase=phaseAt(v,observation,i,false,shared>=0&&v.fusion);
-                if(phase==='unknown')phaseReady=false;
+                if(rate>0&&phase==='unknown')phaseReady=false;
                 snowy=phase==='snow';
+                if(weather){
+                    const intensity=Math.min(rate,5000);
+                    weather[i*2]=intensity&255;
+                    weather[i*2+1]=(intensity>>8)|(snowy?128:0);
+                }
             }
-            colors.paint(rgba,k,rate,snowy,v.blend);
+            if(rate>0)colors.paint(rgba,k,rate,snowy,v.blend);
         }
         let moves=[];
         if(!v.allowed||v.allowed.has(frame.time)){
@@ -622,7 +652,7 @@ function engine(emit) {
             remember(v.samples,frame.time,observation,26);
         }
         ctx.putImageData(pixels,0,0);
-        return {image:bitmap(node),phaseReady,localUsed,paired,partial:!base||!!frame.nextUrl&&!after,
+        return {image:bitmap(node),weather,smoothPalette:!!v.blend,phaseReady,localUsed,paired,partial:!base||!!frame.nextUrl&&!after,
             regional:v.coverage.swiss,mosaicTime:observation.mosaicTime,interpolated:interpolate,moves,serial};
     }
     function sample(m,v){
@@ -669,11 +699,12 @@ function engine(emit) {
         if(m.type==='frame')try{
             const result=await draw(m.frame,v,m.serial),image=result.image;
             if(v!==view||v.signal.aborted){image.close?.();return;}
-            emit({type:'frame',id:v.id,key:m.frame.time,...result},[image,...result.moves.map(x=>x.field.data.buffer)]);
+            emit({type:'frame',id:v.id,key:m.frame.time,...result},
+                [image,...result.moves.map(x=>x.field.data.buffer),...(result.weather?[result.weather.buffer]:[])]);
         }catch(e){if(v===view&&!v.signal.aborted)emit({type:'error',id:v.id,key:m.frame.time});}
     }
     return handle;
 }
-root.RadarRender={engine,fuseRate,qualityAt,regionalRate,pointGrid,alpineGrid,valleyWeights,atTime,modelRow,phaseAt,clockSample,modelGrid,modelAt,coverageBounds,sampledRate,gridCoordinates,corners};
+root.RadarRender={engine,fuseRate,qualityAt,regionalRate,swissWeight,pointGrid,alpineGrid,valleyWeights,atTime,modelRow,phaseAt,clockSample,modelGrid,modelAt,coverageBounds,sampledRate,gridCoordinates,corners};
 if(typeof module==='object'&&module.exports)module.exports=root.RadarRender;
 })(globalThis);

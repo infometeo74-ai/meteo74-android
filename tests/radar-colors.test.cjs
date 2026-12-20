@@ -105,3 +105,28 @@ test('Le dégradé reprend les repères exacts de la légende pour la pluie et l
         assert.deepEqual(color(200,snow),color(499,snow));
     }
 });
+
+test('Les bleus sont plus soutenus à intensité et opacité égales',()=>{
+    const previous=[[96,197,224],[50,159,219],[23,124,200]];
+    for(const [i,rate] of [1,10,30].entries()){
+        const rgb=color(rate,false);
+        for(let c=0;c<3;c++)assert.ok(rgb[c]<previous[i][c]);
+        assert.equal(rgb[3],245);
+    }
+});
+test('La texture de mouvement conserve toutes les couleurs et la transparence des relevés',()=>{
+    for(const blend of [true,false]){
+        const table=colors.motionPalette(blend);
+        assert.equal(table.length,256*40*4);
+        for(const snow of [false,true]){
+            const rgba=new Uint8ClampedArray(4),base=snow?256*20*4:0;
+            for(let rate=0;rate<=5000;rate++){
+                colors.paint(rgba,0,rate,snow,blend);
+                const index=base+rate*4;
+                assert.equal(table[index+3],rgba[3]);
+                for(let c=0;c<3;c++)assert.equal(table[index+c],Math.round(rgba[c]*rgba[3]/255));
+            }
+            assert.deepEqual([...table.slice(base+5001*4,base+5002*4)],[26,30,32,70]);
+        }
+    }
+});
