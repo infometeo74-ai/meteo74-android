@@ -1,0 +1,178 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs'),vm=require('node:vm');
+const playback=require('../app/src/main/assets/web/radar-playback.js');
+const player=fs.readFileSync(require.resolve('../app/src/main/assets/web/radar-player.js'),'utf8');
+const flush=()=>new Promise(resolve=>setImmediate(resolve));
+const period=playback.observationDuration;
+
+// Run the real player and its animation clock. Only the map, I/O and GPU are doubles.
+// Wall time (catalogues) and display time (RAF) can advance independently.
+function setup(){
+    const s={now:Date.UTC(2026,11,20,10),elapsed:1000,requests:[],prepared:[],closed:[],renders:[]};
+    s.times=Array.from({length:9},(_,i)=>s.now/1000-(8-i)*300);
+    const elements=new Map(),raf=new Map(),timeouts=new Map();
+    let sequence=0;
+    const node=()=>({
+        style:{},dataset:{},classList:{toggle(){}},addEventListener(){},appendChild(){},
+        setAttribute(k,v){this[k]=v;},getAttribute(k){return this[k];},
+        getContext:()=>({clearRect(){}})
+    });
+    const $=id=>{if(!elements.has(id))elements.set(id,node());return elements.get(id);};
+    const map={
+        setView(){return this;},createPane:node,getPane:node,on(){},closePopup(){},invalidateSize(){},
+        attributionControl:{setPrefix(){},addAttribution(){}},
+        getSize:()=>({x:320,y:480}),getPixelBounds:()=>({min:{x:0,y:0}}),getZoom:()=>9,unproject:([x,y])=>({x,y}),latLngToLayerPoint:p=>p
+    };
+    const ctx={
+        URL,AbortController,document:{createElement:node},Date:class extends Date{static now(){return s.now;}},
+        performance:{now:()=>s.elapsed},L:{map:()=>map,circleMarker(){},DomUtil:{setPosition(){}}},
+        MeteoMapPlaces:{attach(){}},fetch:async()=>{throw Error('offline');},
+        setInterval(fn){s.poll=fn;},
+        setTimeout(fn){timeouts.set(++sequence,fn);return sequence;},clearTimeout:id=>timeouts.delete(id),
+        requestAnimationFrame(fn){raf.set(++sequence,fn);return sequence;},cancelAnimationFrame:id=>raf.delete(id),
+        SwissRadar:{loadFrames:async()=>s.times.map(time=>({url:'ch-'+time,time}))},
+        FranceRadar:{loadFrames:async()=>{
+            if(s.hold)await s.hold;
+            return (s.franceTimes||s.times).map(time=>({url:'fr-'+time,operaUrl:'local-'+time,time}));
+        }},
+        RadarColors:{intensityBands:[]},
+        RadarPlayback:{...playback,createPainter:()=>({
+            clear(){},show(a,b,fade){s.renders.push({a:a.key,b:b?.key,fade});}
+        })},
+        RadarRender:{engine:send=>m=>{
+            if(m.type==='prepare')s.prepared.push(m.view);
+            if(m.type!=='frame')return;
+            const key=m.frame.time;
+            s.requests.push(m.frame);
+            const finish=()=>send(s.fails?.(m.frame)?{type:'error',key,id:m.id}:{
+                type:'frame',key,id:m.id,serial:m.serial,regional:true,paired:!!m.frame.operaUrl,
+                image:{close(){s.closed.push(key);}}});
+            if(s.defer?.(m.frame))s.finish=finish;
+            else finish();
+        }}
+    };
+    ctx.window=ctx;
+    vm.runInNewContext(player,ctx);
+    const radar=ctx.MeteoRadar.create({$,place:()=>null,storage:{get:(_,v)=>v,set(){}},icon:()=>''});
+    s.tick=async(ms=0)=>{
+        s.elapsed+=ms;
+        const jobs=[...raf.values()];raf.clear();
+        assert.equal(jobs.length,1,'une seule horloge de lecture');
+        jobs[0](s.elapsed);await flush();
+        return Number($('radar-range').value);
+    };
+    s.enter=radar.enter;
+    s.start=async()=>{s.enter();await flush();await s.tick();};
+    s.expire=async()=>{
+        for(const [id,fn] of [...timeouts]){timeouts.delete(id);fn();}
+        await flush();
+    };
+    s.play=$('radar-play');
+    s.range=$('radar-range');
+    return s;
+}
+
+test('Le curseur progresse entre les mesures et la pause retrouve la plus proche',async()=>{
+    const ticksPerPeriod=50; // roughly 60 Hz
+    for(const steps of [112,138]){
+        const s=setup();await s.start();
+        const first=s.times[0],lastObserved=first+300*Math.round(steps/ticksPerPeriod);
+        let previous=first;
+        for(let i=1;i<=steps;i++){
+            const t=await s.tick(period/ticksPerPeriod);
+            assert.ok(t>previous,'curseur immobile au pas '+i);
+            assert.ok(Math.abs(t-(first+i*300/ticksPerPeriod))<=1,'temps affiché décalé au pas '+i);
+            previous=t;
+        }
+        s.play.onclick();
+        assert.equal(await s.tick(),lastObserved);
+        assert.equal(s.play['aria-pressed'],'false');
+        assert.equal(s.renders.at(-1).a,lastObserved);
+        assert.equal(s.renders.at(-1).fade,0);
+    }
+});
+
+test('Un décalage de catalogue de cinq minutes conserve le fondu et les images communes',async()=>{
+    const s=setup();await s.start();
+    for(let i=0;i<10;i++)await s.tick(period/8);
+    const [expired,current,next]=s.times,added=s.times.at(-1)+300;
+    const before=s.renders.at(-1);
+    assert.deepEqual([before.a,before.b],[current,next]);
+    s.requests.length=0;s.times=[...s.times.slice(1),added];
+    s.now+=300000;s.poll();await flush();
+    const cursor=await s.tick(period/8),after=s.renders.at(-1);
+    assert.equal(s.prepared.length,1);
+    assert.deepEqual(s.closed,[expired]);
+    assert.deepEqual(s.requests.map(f=>f.time),[added]);
+    assert.deepEqual([after.a,after.b],[current,next]);
+    assert.ok(after.fade>before.fade&&after.fade<.5);
+    assert.ok(Math.abs(cursor-current-300*3/8)<=1);
+    assert.equal(Number(s.range.max),added);
+});
+
+test('Un complément OPERA tardif ne relance pas le reste de la séquence',async()=>{
+    const s=setup(),missing=s.times[6];
+    s.franceTimes=s.times.filter(t=>t!==missing);
+    await s.start();
+    for(let i=0;i<10;i++)await s.tick(period/8);
+    const before=s.renders.at(-1);
+    assert.equal(s.requests.find(f=>f.time===missing).operaUrl,undefined);
+    let arrive;
+    s.requests.length=0;s.franceTimes=s.times;
+    s.hold=new Promise(resolve=>{arrive=resolve;});
+    s.now+=300000;s.poll();await flush();await s.expire();
+    arrive();await flush();
+    const cursor=await s.tick(period/8),after=s.renders.at(-1);
+    assert.equal(s.prepared.length,1);
+    assert.deepEqual(s.requests.map(f=>[f.time,f.operaUrl]),[[missing,'local-'+missing]]);
+    assert.ok(s.closed.every(t=>t===missing));
+    assert.deepEqual([after.a,after.b],[before.a,before.b]);
+    assert.ok(after.fade>before.fade&&after.fade<.5);
+    assert.ok(Math.abs(cursor-before.a-300*3/8)<=1);
+});
+
+test('La paire affichée reste visible pendant le remplacement de son premier relevé',async()=>{
+    const s=setup(),current=s.times[1],next=s.times[2];
+    s.franceTimes=s.times.filter(t=>t!==current);
+    await s.start();
+    for(let i=0;i<10;i++)await s.tick(period/8);
+    s.defer=f=>f.time===current;
+    s.franceTimes=s.times;s.now+=300000;s.poll();await flush();
+    assert.ok(Math.abs(await s.tick(period/8)-current-300*3/8)<=1);
+    assert.deepEqual(s.closed,[]);
+    s.finish();await flush();
+    assert.deepEqual(s.closed,[current]);
+    assert.equal(await s.tick(period/8),current+150);
+    const {a,b,fade}=s.renders.at(-1);
+    assert.deepEqual([a,b,fade],[current,next,.5]);
+});
+
+test('Une lacune et le retour en début de boucle ne fabriquent aucun instant intermédiaire',async()=>{
+    const s=setup();
+    s.times=[s.times[0],s.times[2]];
+    await s.start();
+    for(let i=1;i<=16;i++){
+        const cursor=await s.tick(period/8);
+        const wrapping=i*period/8>=period+playback.interval(-600,300,true).duration;
+        assert.equal(cursor,i<8||wrapping?s.times[0]:s.times[1]);
+        assert.equal(s.renders.at(-1).fade,0);
+    }
+});
+
+for(const delayed of [false,true]){
+    test('Un complément tardif récupère une image principale en échec '+(delayed?'après':'avant')+' son arrivée',async()=>{
+        const s=setup(),missing=s.times[6];
+        let arrive;
+        s.franceTimes=[missing];
+        s.hold=new Promise(resolve=>{arrive=resolve;});
+        s.fails=f=>f.time===missing&&!f.operaUrl;
+        if(delayed)s.defer=s.fails;
+        s.enter();await flush();await s.expire();
+        assert.deepEqual(s.requests.filter(f=>f.time===missing).map(f=>f.operaUrl),[undefined]);
+        arrive();await flush();
+        if(delayed){s.finish();await flush();}
+        assert.equal(s.prepared.length,1);
+        assert.deepEqual(s.requests.slice(s.times.length).map(f=>[f.time,f.operaUrl]),[[missing,'local-'+missing]]);
+    });
+}

@@ -11,9 +11,9 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
     const catalogs={swiss:{list:[],at:0},france:{list:[],at:0}};
     let map,marker,paint,shade,painter,paintView,shadeView,worker,local,metaAbort,view;
     let provider='swiss',frames=[],active=false,suspended=false,wants=true,metadataAt=0,metaSeq=0,sequence=0;
-    let index=0,progress=0,raf=0,lastTick=null,buffering=true,sampleToken=0,terrainFailed=false,lastUI=0;
+    let index=0,progress=0,raf=0,lastTick=null,buffering=true,sampleToken=0,terrainFailed=false,serial=0,lastLabel=null;
     let franceOverview=false,framing=false,metadataFailed=false,messageTime=null;
-    const ready=new Map(),pending=new Set(),failed=new Set();
+    const ready=new Map(),pending=new Map(),failed=new Set(),dirty=new Set();
     const ui=(id,value)=>{if($(id).textContent!==value)$(id).textContent=value;};
     const visible=()=>active&&!suspended&&!document.hidden;
     const timeFormat=new Intl.DateTimeFormat('fr-FR',{timeZone:'Europe/Paris',hour:'2-digit',minute:'2-digit'});
@@ -70,6 +70,7 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
             notes.push(current.paired?'Dans le 74, MétéoSuisse et OPERA sont comparés à la même heure.':'Dans le 74, le croisement est indisponible à cette heure.');
         }else if(!crossing()&&provider!=='swiss'&&common)notes.push('MétéoSuisse prioritaire dans le 74 à heure égale.');
         notes.push(snow?'Violet si neige probable. Touchez un écho pour voir la limite ou une transition incertaine.':'Touchez la carte pour lire l’intensité.');
+        if(blend&&wants)notes.push('≈ Entre deux relevés, le mouvement est estimé. La pause affiche le relevé le plus proche.');
         if(!wants)notes.push('En pause, le changement de vue garde le cadrage et choisit l’heure la plus proche.');
         ui('radar-message',notes.join(' '));
     }
@@ -115,7 +116,7 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
         map.on('moveend resize',()=>{if(visible()&&frames.length)prepare();});map.on('click',inspect);
         startRenderer();legend();controls();
     }
-    function closeImages(){for(const data of ready.values())data.image.close?.();ready.clear();pending.clear();failed.clear();}
+    function closeImages(){for(const data of ready.values())data.image.close?.();ready.clear();pending.clear();failed.clear();dirty.clear();}
     function viewGeometry(){
         const p=map.getPixelBounds(),size=map.getSize(),padX=Math.ceil(size.x*.13),padY=Math.ceil(size.y*.13),z=map.getZoom();
         const left=p.min.x-padX,top=p.min.y-padY,cssW=size.x+padX*2,cssH=size.y+padY*2;
@@ -129,18 +130,39 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
         const geom=viewGeometry(),bounds=map.getPixelBounds();
         if(!force&&view&&view.z===geom.z&&view.cssW===geom.cssW&&view.cssH===geom.cssH&&
             bounds.min.x>=view.left&&bounds.min.y>=view.top&&bounds.max.x<=view.left+view.cssW&&bounds.max.y<=view.top+view.cssH)return;
-        closeImages();terrainFailed=false;lastTick=null;buffering=true;progress=0;
+        closeImages();lastLabel=null;terrainFailed=false;lastTick=null;buffering=true;progress=0;
         const stations=snow?liveStations?.radarStations?.()||[]:[];
-        const g={...geom,id:++sequence,provider,snow,common,blend,fusion:crossing(),stations,renewModel,firstTime:frames[0].time,lastTime:frames[frames.length-1].time};view=g;
+        const motion=!!(worker&&blend&&painter.motionAvailable?.());
+        const g={...geom,id:++sequence,provider,snow,common,blend,motion,fusion:crossing(),stations,renewModel,firstTime:frames[0].time,lastTime:frames[frames.length-1].time};view=g;
         send({type:'prepare',view:g});pump();schedule();
     }
     function pump(){
         if(!visible()||!view)return;
         const budget=wants?frames.length:Math.min(3,frames.length);
-        for(let d=0;d<budget&&pending.size<3;d++){
-            const f=frames[(index+d)%frames.length];if(!f||ready.has(f.time)||pending.has(f.time)||failed.has(f.time))continue;
-            pending.add(f.time);send({type:'frame',id:view.id,frame:f});
+        // Missing frames take priority over upgrades of already visible observations.
+        for(let pass=0;pass<2&&pending.size<3;pass++)for(let d=0;d<budget&&pending.size<3;d++){
+            const f=frames[(index+d)%frames.length];
+            if(!f||pending.has(f.time)||failed.has(f.time))continue;
+            if(pass===0?ready.has(f.time):!dirty.has(f.time))continue;
+            dirty.delete(f.time);pending.set(f.time,f);
+            send({type:'frame',id:view.id,frame:f,serial:++serial});
         }
+    }
+    function retryFrame(data,f){
+        return data&&(data.partial||data.regional&&crossing()&&!data.paired&&f.operaUrl&&(provider==='swiss'||f.localUrl));
+    }
+    function updateFrames(list,byTime,retry=false){
+        const keep=new Set(list.map(f=>f.time));
+        for(const [key,data] of ready)if(!keep.has(key)){data.image.close?.();ready.delete(key);}
+        for(const t of dirty)if(!keep.has(t))dirty.delete(t);
+        for(const f of list){
+            const data=ready.get(f.time),old=pending.get(f.time)||byTime.get(f.time);
+            if(old&&!sameFrame(f,old))failed.delete(f.time);
+            if(old&&(data||pending.has(f.time))&&(!sameFrame(f,old)||retry&&retryFrame(data,f)))dirty.add(f.time);
+        }
+        frames=list;
+        send({type:'catalog',id:view.id,times:[...keep],stations:snow?liveStations?.radarStations?.():null});
+        view.firstTime=list[0].time;view.lastTime=list.at(-1).time;pump();schedule();
     }
     function nextIndex(from){for(let d=1;d<frames.length;d++){const j=(from+d)%frames.length;if(!failed.has(frames[j].time))return j;}return from;}
     function showReading(m){
@@ -204,14 +226,30 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
         pending.delete(m.key);
         if(!frames.some(frame=>frame.time===m.key)){m.image?.close?.();pump();return;}
         if(m.type==='frame'){
+            const old=ready.get(m.key);
+            if(old){
+                old.image.close?.();
+                if(!wants&&m.key===frames[index]?.time){map.closePopup();++sampleToken;}
+            }
             ready.set(m.key,m);
+            for(const move of m.moves||[]){
+                const first=ready.get(move.from),second=ready.get(move.to);
+                if(first?.serial===move.before&&second?.serial===move.after)first.move=move;
+            }
+            m.moves=null;
+        }else if(m.type==='error'&&dirty.has(m.key)){
+            // A newer URL became available while this request was in flight.
+            pump();schedule();return;
+        }else if(m.type==='error'&&ready.has(m.key)){
+            // Keep the last valid measurement if just the enhanced version failed.
+            ready.get(m.key).partial=true;
         }else if(m.type==='error'){
             failed.add(m.key);if(frames[index]?.time===m.key&&failed.size<frames.length){index=nextIndex(index);progress=0;lastTick=null;buffering=true;}
             if(failed.size===frames.length){painter.clear();paintView=null;ui('radar-time','—');fail('Images radar indisponibles');return;}
         }
         pump();schedule();messages();
     }
-    function fail(message){ui('radar-badge',message);$('retry-radar').hidden=false;ui('radar-message',message+'. Touchez Réessayer pour relancer le chargement.');}
+    function fail(message){lastLabel=null;ui('radar-badge',message);$('retry-radar').hidden=false;ui('radar-message',message+'. Touchez Réessayer pour relancer le chargement.');}
     function schedule(){if(!raf&&visible())raf=requestAnimationFrame(tick);}
     function bufferedAhead(){
         let count=0;
@@ -233,14 +271,14 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
         let segment=pair();
         const count=frames.length-failed.size,remaining=count-ready.size;
         if(!segment.a){
-            if(remaining>0)ui('radar-badge','Préparation · '+ready.size+'/'+count);
+            if(remaining>0){lastLabel=null;ui('radar-badge','Préparation · '+ready.size+'/'+count);}
             lastTick=null;return; // A worker message wakes the player.
         }
         if(wants&&count>1&&!segment.b)buffering=true;
         let elapsed=lastTick===null?0:Math.min(120,Math.max(0,now-lastTick))*speed;
         if(wants&&buffering){
             const period=RadarPlayback.observationDuration*(provider==='europe'?2:1);
-            buffering=!RadarPlayback.bufferSufficient(bufferedAhead(),remaining,count,period,speed);
+            buffering=!RadarPlayback.bufferSufficient(bufferedAhead(),remaining,count,period,speed,blend);
             elapsed=0;
         }
         let running=wants&&count>1&&!buffering&&!!segment.b;
@@ -258,14 +296,26 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
         const adjacent=segment.connected&&!!b;
         const fade=running&&adjacent?RadarPlayback.fadeFraction(progress,blend):0;
         if(paintView!==view){paintView=view;position(paint,view);}
-        painter.show(a,adjacent?b:null,fade);
-        if(now-lastUI>=90||!running||!lastUI){
-            lastUI=now;const time=fade>=.5?n.time:f.time,label=clock(time);ui('radar-time',label);
-            if(messageTime!==time)messages(time);
-            const range=$('radar-range');if(+range.value!==time)range.value=time;
-            const badge=wants&&buffering&&count>1?'Préparation · '+ready.size+'/'+count:(running?'Relecture · ':provider==='europe'?'Mosaïque · ':'Mesure · ')+label;
-            ui('radar-badge',badge);if(range.getAttribute('aria-valuetext')!==label)range.setAttribute('aria-valuetext',label);
+        const continuous=running&&adjacent&&blend;
+        const flow=continuous&&a.move?.to===n.time&&a.move.after===b.serial?a.move.field:null;
+        const upcoming=flow?ready.get(frames[nextIndex(segment.j)].time):null;
+        painter.show(a,adjacent?b:null,fade,flow,upcoming);
+        // Keep the slider on the same display clock as the animation. Exact
+        // timestamps remain available on pause, inspection and across gaps.
+        const time=fade>=.5?n.time:f.time;
+        const cursor=continuous?Math.round(f.time+progress*(n.time-f.time)):time;
+        const range=$('radar-range');if(+range.value!==cursor)range.value=cursor;
+        const minute=continuous?Math.round(cursor/60)*60:time;
+        const waiting=wants&&buffering&&count>1;
+        const state=waiting?'Préparation · '+ready.size+'/'+count:running?(continuous?'Relecture ≈ ':'Relecture · '):provider==='europe'?'Mosaïque · ':'Mesure · ';
+        const key=state+minute;
+        if(lastLabel!==key){
+            lastLabel=key;
+            const label=clock(minute);
+            ui('radar-time',label);ui('radar-badge',waiting?state:state+label);
+            range.setAttribute('aria-valuetext',(continuous?'Heure estimée ':'')+label);
         }
+        if(messageTime!==time)messages(time);
         if(running)schedule();
     }
     function nearest(time){let best=0;for(let i=1;i<frames.length;i++)if(Math.abs(frames[i].time-time)<Math.abs(frames[best].time-time))best=i;return best;}
@@ -344,13 +394,12 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
             if(!list.length||list.at(-1).time<Date.now()/1000-10800||list.at(-1).time<frames.at(-1)?.time)throw Error();
             metadataAt=Date.now();metadataFailed=false;
             const changed=list.length!==frames.length||list.some((f,i)=>!sameFrame(f,frames[i]));
-            const partial=[...ready.values()].some(f=>f.partial||f.regional&&crossing()&&!f.paired&&frames.some(x=>x.time===f.key&&x.operaUrl&&(provider==='swiss'||x.localUrl)));
+            const partial=frames.some(f=>retryFrame(ready.get(f.time),f));
             if(changed||!view||force||failed.size||partial){
                 const old=frames[index]?.time??(!wants?comparisonTime:null),oldNext=frames[nextIndex(index)]?.time;
                 const byTime=new Map(frames.map(f=>[f.time,f])),first=list[0].time,last=list[list.length-1].time;
                 const renewModel=force&&snow;
-                const reuse=view&&!partial&&view.common===common&&view.fusion===crossing()&&view.blend===blend&&view.snow===snow&&!renewModel&&!(force&&terrainFailed)&&
-                    list.every(f=>!byTime.has(f.time)||sameFrame(f,byTime.get(f.time)))&&
+                const reuse=view&&view.common===common&&view.fusion===crossing()&&view.blend===blend&&view.snow===snow&&!renewModel&&!(force&&terrainFailed)&&
                     !(snow&&Math.floor(last/3600)!==Math.floor(view.lastTime/3600));
                 failed.clear();frames=list;index=old?nearest(old):0;
                 if(old&&old!==frames[index].time){map.closePopup();++sampleToken;}
@@ -358,10 +407,7 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
                 const range=$('radar-range');range.min=first;range.max=last;range.step='1';
                 ui('radar-first',clock(first));ui('radar-last',clock(last));controls();
                 if(reuse){
-                    const keep=new Set(list.map(f=>f.time));
-                    for(const [key,data] of ready)if(!keep.has(key)){data.image.close?.();ready.delete(key);}
-                    send({type:'catalog',id:view.id,times:[...keep],stations:snow?liveStations?.radarStations?.():null});
-                    view.firstTime=first;view.lastTime=last;pump();schedule();
+                    updateFrames(list,byTime,true);
                 }else {map.closePopup();++sampleToken;range.value=frames[index].time;prepare(true,renewModel);}
             }
             messages();
@@ -371,8 +417,9 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
                 if(seq!==metaSeq||!visible()||!frames.length)return;
                 const updated=matchSources(frames);
                 if(updated.every((f,i)=>sameFrame(f,frames[i])))return;
-                frames=updated;
-                map.closePopup();++sampleToken;prepare(true);messages();
+                if(view)updateFrames(updated,new Map(frames.map(f=>[f.time,f])));
+                else {frames=updated;prepare();}
+                messages();
             });
         }catch(e){
             if(!controller.signal.aborted&&seq===metaSeq&&visible()){

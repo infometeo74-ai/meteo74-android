@@ -1,3 +1,36 @@
+# Météo74 0.8.5
+
+20 décembre 2026. APK Android `fr.meteo74.android`, version 29, 9 578 310 octets. SHA-256 `1062b3173ee769e4c9ebe27b1c1f984302b5da75b60f9841bec72795b7ae9798`.
+
+## Continuité du radar
+
+Les deux APK ont été comparés sur les mêmes neuf images RZC du 20 décembre de 9 h à 9 h 40 à Paris. Essai à vitesse normale dans Chromium mobile, écran de 393 × 844, avec rendu WebGL par SwiftShader. Les données réseau sont rejouées localement. Les temps dépendent de la machine d’essai.
+
+| Mesure sur une boucle | 0.8.4 | 0.8.5 |
+| --- | ---: | ---: |
+| Immobilisations programmées entre les relevés | 7 de 150 ms observées | 0 |
+| Durée médiane d’un pas de cinq minutes | 817 ms | 817 ms |
+| Positions distinctes du curseur | 9 | 394 |
+| Horaires affichés | 9 | 41 |
+| Maintien de la dernière image | 1 667 ms | 633 ms |
+| Première image visible | 0,46 s | 0,48 s |
+| Départ de la lecture | 1,65 s | 2,06 s |
+
+- Les huit raccords ont utilisé les champs de déplacement issus du calcul en arrière-plan. Un appui avant le milieu du raccord 9 h 10 – 9 h 15 a figé l’image de 9 h 10. Un toucher après le milieu a figé celle de 9 h 15 et consulté les données de 9 h 15. Une lacune et le retour au début de la boucle ne génèrent aucun horaire intermédiaire.
+- Les essais comprennent une série de 25 images à vitesse 4× sur réseau simulé irrégulier et les trois vues sans WebGL. Précharger les images peut décaler le départ. Une connexion qui ne suit pas le rythme de lecture peut toujours occasionner une attente.
+- Les tests automatisés contrôlent le décalage du catalogue, le complément OPERA tardif, le maintien des images lorsqu’un remplacement arrive et le rétablissement après échec.
+
+## Vérification des images
+
+- Vingt-neuf observations suisses ont été rejouées à deux zooms, y compris avec des arrivées dans le désordre. Les 12 180 000 pixels mesurés et les 24 244 valeurs consultées correspondent aux observations affichées en 0.8.4. Les 50 paires consécutives donnent les pixels d’origine à leurs deux extrémités. Contrôle distinct sur une cellule synthétique en déplacement et après perte du contexte WebGL.
+- Sur 17 instants près de Saint-Gervais évalués aux zooms 9 et 10, une observation a été retirée avant d’estimer l’image intermédiaire à partir des deux observations voisines. L’écart absolu moyen sur les canaux RGBA prémultipliés passe de 11,31 pour le fondu à 9,56 avec déplacement, soit une réduction de 15,52 % sur cet échantillon de 34 comparaisons. Une partie de ces images a servi au réglage du mouvement. Ce test porte sur l’apparence de l’animation et ne mesure aucune amélioration de la précision météo au sol.
+
+## Contrôles de la version Android
+
+- Les 274 tests Node passent, ainsi que la compilation, la vérification d’alignement et la vérification de signature. Certificat identique à la 0.8.4 et 241 fichiers embarqués identiques aux sources. Android Lint signale zéro erreur et les sept avertissements existants.
+- Contrôles d’interface sous Chromium mobile en 320 × 640, 393 × 844 et 740 × 950. L’application n’a pas été installée sur un appareil Android physique.
+- Le service de mise à jour renvoie le manifeste 0.8.5. Le téléchargement de 9 578 310 octets et la reprise depuis l’octet 9 000 000 avec 578 310 octets reçus correspondent au fichier signé publié sur GitHub.
+
 # Météo74 0.8.4
 
 20 décembre 2026. APK Android `fr.meteo74.android`, version 28, 9 572 184 octets. SHA-256 `ed8fe7dfd7515580a2d5052697d27d35b5e3e6e35a5e68268eff578cc54fa75f`.

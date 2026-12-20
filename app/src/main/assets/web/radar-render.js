@@ -489,7 +489,24 @@ function engine(emit) {
         }));aborted(v.signal);
         return {data:{width:geo.width,values,missing:EuropeRadar.unknown,rateTable:EuropeRadar.rates},coord:geo.coord,near:geo.near,unresolvedPhase};
     }
-    async function draw(frame,v){
+    function displacements(v,time,observation,rates){
+        const cadence=v.provider==='europe'?600:300;
+        const metersPerPixel=40075017*Math.cos(v.lat[v.h>>1]*Math.PI/180)*v.cssW/(world*2**v.z*v.w);
+        const maxPixels=140000*cadence/3600/metersPerPixel;
+        const moves=[];
+        observation.motion=root.RadarMotion.reduce(rates,v.w,v.h);
+        // Responses can arrive in either order. Never span a missing scan.
+        for(const otherTime of [time-cadence,time+cadence]){
+            const other=v.samples.get(otherTime);
+            if(!other?.motion)continue;
+            const [a,b]=otherTime<time?[other,observation]:[observation,other];
+            const field=root.RadarMotion.estimate(a.motion,b.motion,maxPixels);
+            if(field)moves.push({from:Math.min(time,otherTime),to:Math.max(time,otherTime),
+                before:a.serial,after:b.serial,field});
+        }
+        return moves;
+    }
+    async function draw(frame,v,serial){
         const european=v.provider==='europe';
         const primary=european?europe(frame,v):observedFrame(frame,v);
         const [base,local,opera]=await Promise.all([
@@ -501,7 +518,7 @@ function engine(emit) {
         // If a quality tile was advertised but failed, do not mix the unqualified
         // national grid on just the France tab. It remains a last native fallback.
         const legacy=v.provider==='france'&&(!frame.operaUrl||frame.operaUrl===frame.url);
-        const observation={swiss:v.provider==='swiss'?base:local,
+        const observation={serial,swiss:v.provider==='swiss'?base:local,
             france:opera||(legacy?base:null)};
         const paired=!!(v.mask&&v.common&&v.fusion&&observation.swiss&&observation.france);
         if(v.snow){
@@ -514,12 +531,15 @@ function engine(emit) {
         // Keep only the screen samples of the European mosaic, never its full stitched tiles.
         if(european)observation.rates=new Uint16Array(v.w*v.h);
         else observation.base=base;
+        const tracking=v.motion&&root.RadarMotion&&base;
+        const motionRates=tracking?(observation.rates||(v.scratch??=new Uint16Array(v.w*v.h))):null;
         const node=canvas(v.w,v.h),ctx=node.getContext('2d'),pixels=ctx.createImageData(v.w,v.h),rgba=pixels.data;
         let phaseReady=true,localUsed=false;
         for(let y=0;y<v.h;y++)for(let x=0;x<v.w;x++){
             const i=y*v.w+x,k=4*i;
             const shared=regionalRate(v,observation,i);
             const rate=shared>=0?shared:gridRate(base,i);
+            if(motionRates&&!european)motionRates[i]=rate<0?missing:rate;
             if(shared>=0&&v.provider!=='swiss'&&local)localUsed=true;
             if(european)observation.rates[i]=rate<0?missing:rate;
             if(rate<0){
@@ -542,9 +562,16 @@ function engine(emit) {
             }
             colors.paint(rgba,k,rate,snowy,v.blend);
         }
-        remember(v.samples,frame.time,observation,26);
+        let moves=[];
+        if(!v.allowed||v.allowed.has(frame.time)){
+            if(motionRates){
+                try{moves=displacements(v,frame.time,observation,motionRates);}
+                catch{v.motion=false;} // A tracking failure must not discard a valid scan.
+            }
+            remember(v.samples,frame.time,observation,26);
+        }
         ctx.putImageData(pixels,0,0);
-        return {image:bitmap(node),phaseReady,localUsed,paired,partial:!base,regional:!!v.mask};
+        return {image:bitmap(node),phaseReady,localUsed,paired,partial:!base,regional:!!v.mask,moves,serial};
     }
     function sample(m,v){
         const i=limit(Math.floor(m.y*v.h),0,v.h-1)*v.w+limit(Math.floor(m.x*v.w),0,v.w-1);
@@ -567,14 +594,16 @@ function engine(emit) {
         const v=view;if(!v||m.id!==v.id)return;
         if(m.type==='catalog'){
             if(m.stations)v.stations=m.stations;
-            for(const time of v.samples.keys())if(!m.times.includes(time))v.samples.delete(time);
+            v.slowSources={swiss:0,france:0};
+            v.allowed=new Set(m.times);
+            for(const time of v.samples.keys())if(!v.allowed.has(time))v.samples.delete(time);
             return;
         }
         if(m.type==='sample'){sample(m,v);return;}
         if(m.type==='frame')try{
-            const result=await draw(m.frame,v),image=result.image;
+            const result=await draw(m.frame,v,m.serial),image=result.image;
             if(v!==view||v.signal.aborted){image.close?.();return;}
-            emit({type:'frame',id:v.id,key:m.frame.time,...result},[image]);
+            emit({type:'frame',id:v.id,key:m.frame.time,...result},[image,...result.moves.map(x=>x.field.data.buffer)]);
         }catch(e){if(v===view&&!v.signal.aborted)emit({type:'error',id:v.id,key:m.frame.time});}
     }
     return handle;

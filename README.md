@@ -1,10 +1,10 @@
 # Météo74 pour Android
 
-Version 0.8.4 · 20 décembre 2026 · `fr.meteo74.android`
+Version 0.8.5 · 20 décembre 2026 · `fr.meteo74.android`
 
 ## Installation et mises à jour
 
-[Télécharger Météo74 0.8.4 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.8.4.apk)
+[Télécharger Météo74 0.8.5 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.8.5.apk)
 
 Pour une première installation sur Android 7 ou plus récent, ouvre le lien depuis le téléphone, puis ouvre le fichier APK téléchargé et confirme l’installation. Si tu utilises Météo74 0.3.3 ou une version antérieure, installe cet APK par-dessus l’application pour conserver tes favoris.
 
@@ -117,15 +117,17 @@ L’onglet **Webcams** présente 118 vues dans 48 lieux de Haute-Savoie. Parmi l
 
 ## Radar
 
-Ouvrir **Radar** pour lancer la relecture des deux dernières heures disponibles. Le bouton **Réglages** regroupe la vitesse de lecture (0,5×, 1×, 2× ou 4×) et l’opacité. La pause et le curseur restent sous la carte. La première image disponible s’affiche pendant le chargement. La lecture démarre automatiquement dès que la réserve d’images suffit pour la vitesse choisie. Un petit déplacement conserve les images déjà préparées. Après un grand déplacement ou un zoom, la carte prépare la nouvelle zone. La vitesse, l’option Neige et l’opacité sont mémorisées. L’onglet s’arrête lorsqu’on le quitte.
+Ouvrir **Radar** pour lancer la relecture des deux dernières heures disponibles. Le bouton **Réglages** regroupe la vitesse de lecture (0,5×, 1×, 2× ou 4×) et l’opacité. La pause et le curseur restent sous la carte. La première image disponible s’affiche pendant le chargement. La lecture démarre automatiquement quand plusieurs observations consécutives sont prêtes. Une vitesse élevée demande davantage d’images d’avance pour réduire les arrêts pendant la lecture. Selon la connexion, la préparation peut donc prendre quelques secondes. Un petit déplacement conserve les images déjà préparées. Après un grand déplacement ou un zoom, la carte prépare la nouvelle zone. La vitesse, l’option Neige et l’opacité sont mémorisées. L’onglet s’arrête lorsqu’on le quitte.
+
+Les actualisations habituelles conservent les images communes et le temps de lecture quand les deux horaires affichés restent disponibles. Un relevé complémentaire tardif peut remplacer sa seule image. Un changement de vue, de cadrage, de réglage ou de modèle de neige peut demander une nouvelle préparation.
 
 ### Comparer les précipitations
 
-Pendant la lecture, changer de zone retrouve le cadrage d’ensemble. En pause, le même geste conserve le centre, le zoom et l’heure la plus proche disponible. Le bouton de recentrage retrouve la vue d’ensemble. Un appui sur la carte arrête l’animation et affiche la source, l’heure et l’intensité du pixel sélectionné. Les images successives sont reliées par un fondu, sauf si un relevé manque. En pause, la valeur et la couleur proviennent de la même interpolation en mm/h, avant affichage au centième.
+Pendant la lecture, changer de zone retrouve le cadrage d’ensemble. En pause, le même geste conserve le centre, le zoom et l’heure la plus proche disponible. Le bouton de recentrage retrouve la vue d’ensemble. Un appui sur la carte arrête l’animation et affiche la source, l’heure et l’intensité du pixel sélectionné. Le symbole ≈ désigne un instant estimé. Le curseur avance en continu entre les relevés. La pause et le toucher affichent le relevé disponible le plus proche. Une image manquante interrompt le mouvement. Une courte pause marque le retour en début de boucle. En pause, la valeur et la couleur proviennent de la même interpolation en mm/h, avant affichage au centième.
 
 Les trois réglages suivants sont mémorisés et activés par défaut pour une nouvelle installation.
 
-- **Fondu du radar** rend les couleurs progressives entre les neuf repères de la légende, pour la pluie comme pour la neige. Les faibles intensités sont plus transparentes. Le fondu entre deux images consécutives s’étend sur 80 % du temps d’affichage avec une accélération et une décélération douces. En pause, seule une image datée reste visible. Décochez pour retrouver les aplats et le fondu court.
+- **Fondu du radar** rend les couleurs progressives entre les neuf repères de la légende, pour la pluie comme pour la neige. Les faibles intensités sont plus transparentes. L’animation utilise toute la durée entre deux images, à vitesse constante. Quand la forme des échos le permet, le lecteur estime leur déplacement local en comparant les intensités dans les deux sens. Si le déplacement est incertain ou si WebGL ou le traitement en arrière-plan sont indisponibles, les deux images se fondent progressivement. En pause, seule une image datée reste visible. Décochez pour retrouver les aplats et le fondu court.
 - **Même radar en Haute-Savoie** applique une référence commune aux trois vues à l’intérieur du département. Décochez pour retrouver le produit d’origine de chaque vue et suspendre le croisement.
 - **Croiser MétéoSuisse et OPERA** compare, au même point et à la même seconde de référence, l’intensité suisse et celle déduite de la réflectivité maximale OPERA. Touchez la carte pour voir les deux valeurs en présence d’un écho, une éventuelle divergence ou l’indication d’une source unique. Couper ce réglage seul rétablit la priorité suisse de la version 0.8.3.
 

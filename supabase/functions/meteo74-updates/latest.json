@@ -1,9 +1,9 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 28,
-  "versionName": "0.8.4",
-  "file": "Meteo74-0.8.4.apk",
-  "size": 9572184,
-  "sha256": "ed8fe7dfd7515580a2d5052697d27d35b5e3e6e35a5e68268eff578cc54fa75f",
-  "notes": "Le radar gagne en douceur sur les trois vues. En Haute-Savoie, Météo74 compare MétéoSuisse et OPERA à la même heure et tient compte de la qualité des échos. Touchez la carte pour comparer les intensités et repérer les désaccords. Le fondu et le croisement sont réglables séparément."
+  "versionCode": 29,
+  "versionName": "0.8.5",
+  "file": "Meteo74-0.8.5.apk",
+  "size": 9578310,
+  "sha256": "1062b3173ee769e4c9ebe27b1c1f984302b5da75b60f9841bec72795b7ae9798",
+  "notes": "Le radar s’anime en continu entre les relevés. Le curseur suit le mouvement des précipitations et le symbole ≈ signale les instants estimés. En pause ou au toucher, retrouvez l’observation la plus proche. La lecture prépare davantage d’images à l’avance et conserve celles déjà disponibles lors des actualisations."
 }

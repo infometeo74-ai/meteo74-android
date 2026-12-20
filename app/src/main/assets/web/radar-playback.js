@@ -4,24 +4,23 @@
     const observationDuration = 820; // Screen milliseconds per five weather minutes at 1×.
 
     function interval(gap, cadence, wraps) {
-        const connected = !wraps && gap > 0 && gap <= cadence * 1.51;
-        const duration = connected ? observationDuration * gap / 300 : wraps ? 1600 : observationDuration;
+        const connected = !wraps && gap > 0 && gap === cadence;
+        const duration = connected ? observationDuration * gap / 300 : wraps ? 640 : observationDuration;
         return {connected, duration};
     }
 
-    function bufferSufficient(ahead, outstanding, count, period, speed) {
+    function bufferSufficient(ahead, outstanding, count, period, speed, continuous=false) {
         if (!outstanding) return ahead > 0;
-        // Start with a short runway. At a slow connection hold the last observation when needed.
+        // For continuous playback cover several parallel loads before starting.
+        // The first observation stays visible while the next scans are prepared.
+        if(continuous)return ahead>=Math.min(count,Math.max(6,1+Math.ceil(4400*speed/period)));
         const target = Math.min(count, 5, Math.max(2, 1 + Math.ceil(900 * speed / period)));
         return ahead >= target;
     }
 
-    // The painter only cross-fades adjacent images, without moving echoes.
-    // Hold briefly at the ends. Pause and inspection always select a real frame.
+    // Linear time keeps the speed continuous at the boundary between scans.
     function fadeFraction(progress,blend=false) {
-        if(!blend)return Math.max(0,Math.min(1,(progress-.8)/.2));
-        const t=Math.max(0,Math.min(1,(progress-.1)/.8));
-        return t*t*(3-2*t);
+        return Math.max(0,Math.min(1,blend?progress:(progress-.8)/.2));
     }
 
     function createPainter(container) {
@@ -31,6 +30,14 @@
             container.appendChild(node);
             return {node, ctx: node.getContext('2d'), frame: null, opacity: -1};
         });
+
+        let gpu;
+        function motionAvailable(){
+            if(gpu===undefined){
+                try{gpu=root.RadarFlow?.create(container)||null;}catch{gpu=null;}
+            }
+            return !!gpu;
+        }
 
         function upload(layer, frame) {
             if (layer.frame === frame) return;
@@ -51,7 +58,15 @@
             layer.opacity = value;
         }
 
-        function show(frame, next, fraction) {
+        function show(frame, next, fraction, flow, upcoming) {
+            if(flow&&next&&motionAvailable()){
+                try{
+                    gpu.draw(frame,next,fraction,flow,upcoming);
+                    for(const layer of layers)opacity(layer,0);
+                    return;
+                }catch{gpu.hide();gpu=null;}
+            }
+            gpu?.hide();
             const current = layers.find(layer => layer.frame === frame) || layers.find(layer => layer.frame !== next) || layers[0];
             const other = current === layers[0] ? layers[1] : layers[0];
             upload(current, frame);
@@ -61,13 +76,14 @@
         }
 
         function clear() {
+            gpu?.clear();
             for (const layer of layers) {
                 opacity(layer, 0);
                 layer.frame = null;
                 layer.ctx.clearRect(0, 0, layer.node.width, layer.node.height);
             }
         }
-        return {show, clear};
+        return {show, clear, motionAvailable};
     }
     const api = {interval, bufferSufficient, createPainter, fadeFraction, observationDuration};
     if (typeof module === 'object' && module.exports) module.exports = api;

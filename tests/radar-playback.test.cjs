@@ -8,7 +8,8 @@ test('only consecutive observations dissolve; the last observation holds before 
     assert.equal(interval(600, 300, false).connected, false);
     const wrap = interval(-7200, 300, true);
     assert.equal(wrap.connected, false);
-    assert.ok(wrap.duration > interval(300, 300, false).duration);
+    assert.ok(wrap.duration > 0 && wrap.duration < interval(300, 300, false).duration);
+    assert.equal(interval(900,600,false).connected,false);
     assert.equal(fadeFraction(.75), 0);
     assert.ok(Math.abs(fadeFraction(.9) - .5) < .00001);
     assert.equal(fadeFraction(1.1), 1);
@@ -50,15 +51,17 @@ test('coverage stays at identical coordinates across a fade, pause, seek, and wr
     assert.ok(nodes.every(n=>n.style.visibility==='hidden'));
 });
 
-test('Le fondu progressif garde les deux observations aux extrémités et passe par le milieu',()=>{
-    assert.equal(fadeFraction(.1,true),0);
-    assert.equal(fadeFraction(.5,true),.5);
-    assert.equal(fadeFraction(.9,true),1);
-    assert.ok(fadeFraction(.25,true)>0);
+test('Le fondu continu garde une vitesse constante dans toute la paire',()=>{
+    for(let i=0;i<=100;i++)assert.equal(fadeFraction(i/100,true),i/100);
+    assert.equal(fadeFraction(-.1,true),0);
+    assert.equal(fadeFraction(1.05,true),1);
     assert.equal(fadeFraction(.25,false),0);
-    for(let i=0;i<100;i++){
-        const a=fadeFraction(i/100,true),b=fadeFraction((i+1)/100,true);
-        assert.ok(0<=a&&a<=b&&b<=1&&b-a<.02);
-        assert.ok(Math.abs(a+fadeFraction(1-i/100,true)-1)<1e-8);
-    }
+});
+
+test('Le lecteur anticipe les prochains relevés selon la cadence et la vitesse',()=>{
+    assert.equal(bufferSufficient(3,22,25,820,1,true),false);
+    assert.equal(bufferSufficient(7,18,25,820,1,true),true);
+    assert.equal(bufferSufficient(7,18,25,820,4,true),false);
+    assert.equal(bufferSufficient(6,7,13,1640,1,true),true);
+    assert.equal(bufferSufficient(4,0,4,820,4,true),true);
 });
