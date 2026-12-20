@@ -7,20 +7,23 @@ const C=require(base+'core.js'),F=require(base+'forecast-model.js');
 const run=()=>new Promise(resolve=>setImmediate(resolve));
 
 // One town, a controllable Paris clock and a network that can resolve even after abort.
-async function fixture(start='2026-12-20T08:00:00Z',extra=[]) {
-    let now=Date.parse(start),layout,tick;
+async function fixture(start='2026-12-20T08:00:00Z',extra=[],terrain) {
+    let now=Date.parse(start),layout,tick,popup;
     class Clock extends Date { constructor(){super(now);} static now(){return now;} }
     const noop=()=>{},element=()=>({dataset:{},style:{},classList:{toggle:noop},setAttribute:noop,
-        append:noop,replaceChildren:noop,querySelector:()=>null,getContext:()=>({measureText:()=>({width:15})})});
+        append:noop,replaceChildren(...nodes){this.children=nodes;},querySelector:()=>null,getContext:()=>({measureText:()=>({width:15})})});
     const nodes={},$=id=>nodes[id]??=element(),marker=element(),stored=new Map(),calls=[];
-    const map={on:noop,attributionControl:{setPrefix:noop},createPane:element,invalidateSize:noop,fitBounds:noop,
+    const panes={},listeners={};
+    const map={on:(name,fn)=>listeners[name]=fn,attributionControl:{setPrefix:noop},createPane:id=>panes[id]=element(),invalidateSize:noop,fitBounds:noop,
         getBoundsZoom:()=>8,getZoom:()=>8,getBounds:()=>({contains:()=>true}),getSize:()=>({x:400,y:400}),
-        latLngToContainerPoint:()=>({x:200,y:200}),getContainer:()=>({getBoundingClientRect:()=>({}),querySelectorAll:()=>[]}),closePopup:noop};
+        latLngToContainerPoint:()=>({x:200,y:200}),getContainer:()=>({getBoundingClientRect:()=>({}),querySelectorAll:()=>[]}),
+        closePopup(){if(popup)listeners.popupclose({popup});popup=null;}};
     const layer=()=>({addTo(){return this;},setOpacity:noop,setStyle:noop,clearLayers:noop,getElement:()=>marker,bindPopup:noop,on:noop});
     const context={Date:Clock,navigator:{onLine:true},AbortController,document:{createElement:element,createDocumentFragment:element},
         setTimeout:f=>layout=f,clearTimeout:noop,setInterval:f=>tick=f,clearInterval:noop,requestAnimationFrame:noop,cancelAnimationFrame:noop,
-        L:{map:()=>map,latLngBounds:()=>({pad:noop}),control:{zoom:layer},imageOverlay:layer,geoJSON:layer,layerGroup:layer,marker:layer,divIcon:noop},
-        MeteoForecastModel:{...F,localNow:()=>F.localNow(new Clock())},MeteoMapPlaces:{basemap:noop},ForecastTemperature:{prepare:()=>({})},
+        L:{map:()=>map,latLngBounds:()=>({pad:noop}),control:{zoom:layer},imageOverlay:layer,geoJSON:layer,layerGroup:layer,marker:layer,divIcon:noop,
+            popup:()=>({setLatLng(){return this;},setContent(node){this.node=node;return this;},openOn(map){map.closePopup();popup=this;return this;},update:noop})},
+        MeteoTerrain:terrain,MeteoForecastModel:{...F,localNow:()=>F.localNow(new Clock())},MeteoMapPlaces:{basemap:noop},ForecastTemperature:{prepare:()=>({}),withTerrain:plan=>plan},
         ForecastClouds:{compare:()=>new Map(),check:noop},ObservationField:{metrics:{temp:{colors:[]}}},
         fetch:async()=>({ok:true,arrayBuffer:noop})};
     vm.runInNewContext(fs.readFileSync(base+'forecast-map.js','utf8'),context);
@@ -32,7 +35,7 @@ async function fixture(start='2026-12-20T08:00:00Z',extra=[]) {
     const view=context.MeteoForecastMap.create({$,C,fetchJSON,storage:{get:(k,d)=>stored.get(k)??d,set:(k,v)=>stored.set(k,v)}});
     const enter=async(force=false)=>{await view.enter(force);await layout?.();layout=null;};
     await enter();
-    return {view,enter,marker,calls,stored,$,network:context.navigator,advance:minutes=>{now+=minutes*60000;tick();}};
+    return {view,enter,marker,calls,stored,$,panes,listeners,popup:()=>popup,network:context.navigator,advance:minutes=>{now+=minutes*60000;tick();}};
 }
 function report(temp,date='2026-12-20',hour='09') {
     return {hourly:{time:[date+'T'+hour+':00'],temperature_2m:[temp],weather_code:[3]},
@@ -105,4 +108,50 @@ test('le passage aux tendances EC46 isole les réponses et le cache de la prévi
     assert.match(marker.title,/Minimale -2°/);
     assert.equal(stored.has('forecast-ec46-v1'),true);
     assert.equal(stored.has('forecast-map-v1'),false);
+});
+
+test('les hauteurs des prévisions restent liées aux localités même si les réponses sont inversées',async()=>{
+    const {calls,stored,marker}=await fixture(undefined,[{lat:46.1,lon:6.1}]);
+    calls[0].resolve([{...report(4),location_id:1,elevation:1200},{...report(8),location_id:0,elevation:453}]);
+    await run();
+    const cache=new Map(stored.get('forecast-map-v1'));
+    assert.equal(cache.get('46,6').elevation,453);
+    assert.equal(cache.get('46.1,6.1').elevation,1200);
+    assert.match(marker.title,/Minimale 8°/);
+});
+
+test('le relief des prévisions suit la carte et une lecture périmée ne remplace jamais le dernier toucher',async()=>{
+    const events=[],reads=[];
+    const terrain={
+        attach(map,{pane}){
+            events.push(pane);
+            return {refresh:()=>events.push('refresh'),suspend:()=>events.push('suspend'),resume:()=>events.push('resume')};
+        },
+        load:async()=>true,inArea:lat=>lat>45,
+        read:(lat,lon,signal)=>new Promise(resolve=>reads.push({lat,lon,signal,resolve}))
+    };
+    const {view,enter,listeners,panes,popup}=await fixture(undefined,[],terrain);
+    assert.ok(panes.forecastHD.style.zIndex>panes.forecastThermal.style.zIndex);
+    assert.ok(panes.forecastHD.style.zIndex<panes.forecastOutline.style.zIndex);
+    assert.equal(panes.forecastHD.style.pointerEvents,'none');
+    const tap=lat=>listeners.click({latlng:{lat,lng:6.4}});
+    await tap(44);
+    assert.equal(reads.length,0);
+    const old=tap(46),latest=tap(46.1);
+    assert.ok(reads[0].signal.aborted);
+    reads[1].resolve({z:902.7,source:'IGN LiDAR HD',step:.5});
+    await latest;
+    reads[0].resolve({z:135,source:'autre'});
+    await old;
+    const [heading,source]=popup().node.children;
+    assert.match(heading.textContent,/903 m/);
+    assert.match(source.textContent,/IGN LiDAR HD · maille 0,5 m/);
+    await enter(true);
+    const last=tap(46.2);
+    view.leave();
+    assert.ok(reads[2].signal.aborted);
+    reads[2].resolve(null);await last;
+    await enter();
+    assert.equal(popup(),null);
+    assert.deepEqual(events,['forecastHD','refresh','suspend','resume']);
 });

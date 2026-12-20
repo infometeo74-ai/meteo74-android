@@ -1,4 +1,4 @@
-/* Estimate the regional field from forecast points on the same Mercator grid as the relief. */
+/* Estimate the regional field from forecast points on a fixed Mercator grid. */
 (function(root) {
     'use strict';
     const bounds=[[45.48,5.48],[46.62,7.24]], width=192, height=179, count=6;
@@ -7,6 +7,7 @@
     const top=merc(north),bottom=merc(south);
     const latAt=y=>Math.atan(Math.sinh(top+(y+.5)*(bottom-top)/height))*180/Math.PI;
     const lonAt=x=>west+(x+.5)*(east-west)/width;
+    const validHeight=z=>Number.isFinite(z)&&z>0&&z<5000;
     function prepare(bytes,sites) {
         if(bytes.byteLength!==width*height*2)throw Error('Relief thermique incomplet');
         const view=new DataView(bytes);
@@ -34,18 +35,39 @@
         }
         return {points,dem,indices,distance,weights};
     }
-    function surface(plan,values,regional) {
+    // Sample the bundled grid once. Panning or zooming into detailed tiles
+    // must not change the colours of an already displayed forecast.
+    function withTerrain(plan,sample) {
+        const dem=plan.dem.slice();
+        function at(lat,lon,fallback){
+            const z=sample(lat,lon,9)?.z;
+            return validHeight(z)?Math.round(z):fallback;
+        }
+        for(let y=0;y<height;y++){
+            const lat=latAt(y);
+            for(let x=0;x<width;x++){
+                const i=y*width+x;
+                dem[i]=at(lat,lonAt(x),dem[i]);
+            }
+        }
+        const points=plan.points.map(p=>({...p,z:at(p.lat,p.lon,p.z)}));
+        return {...plan,dem,points};
+    }
+    function surface(plan,values,regional,elevations) {
         if(!plan||values.filter(Number.isFinite).length<3)return null;
         const {points,dem,indices,distance,weights}=plan;
+        // A forecast already adjusted to a model elevation must retain that
+        // reference for both the regression and the change to ground height.
+        const heights=points.map((p,i)=>validHeight(elevations?.[i])?elevations[i]:p.z);
         // Fit the local temperature/height relationship, including inversions. At long range the colours describe an area.
-        const slopes=points.map(p=>{
+        const slopes=points.map((p,j)=>{
             if(regional)return 0;
             let w=0,z=0,t=0,z2=0,zt=0;
             points.forEach((q,i)=>{
                 if(!Number.isFinite(values[i]))return;
                 const d2=((q.lon-p.lon)*77.25)**2+((q.lat-p.lat)*111.2)**2;
                 if(d2>48*48)return;
-                const weight=1/(1+d2/300), h=q.z-p.z;
+                const weight=1/(1+d2/300), h=heights[i]-heights[j];
                 w+=weight;z+=weight*h;t+=weight*values[i];z2+=weight*h*h;zt+=weight*h*values[i];
             });
             const variance=w?z2-z*z/w:0;
@@ -57,7 +79,7 @@
             for(let k=i*count;k<(i+1)*count;k++){
                 const p=indices[k];
                 if(p<0||!Number.isFinite(values[p]))continue;
-                const adjust=Math.max(-10,Math.min(10,(dem[i]-points[p].z)*slopes[p]));
+                const adjust=Math.max(-10,Math.min(10,(dem[i]-heights[p])*slopes[p]));
                 sum+=weights[k]*(values[p]+adjust);total+=weights[k];nearest=Math.min(nearest,distance[k]);
             }
             if(total){field[i]=sum/total;alpha[i]=220*Math.min(1,(50-Math.sqrt(nearest))/15);}
@@ -76,6 +98,6 @@
         }
         ctx.putImageData(pixels,0,0);return canvas.toDataURL('image/png');
     }
-    const api={bounds,width,height,prepare,surface,image};
+    const api={bounds,width,height,prepare,withTerrain,surface,image};
     if(typeof module==='object'&&module.exports)module.exports=api;else root.ForecastTemperature=api;
 })(globalThis);

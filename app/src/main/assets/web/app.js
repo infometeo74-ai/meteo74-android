@@ -1,4 +1,4 @@
-/* Météo74 · Android 0.9.5 · Interface embarquée, données publiques en ligne. */
+/* Météo74 · Android 0.9.6 · Interface embarquée, données publiques en ligne. */
 (()=>{'use strict';
 const C=window.MeteoCore,$=id=>document.getElementById(id);
 const PRESETS=[{name:'Reignier-Ésery',latitude:46.13333,longitude:6.26667,admin2:'Haute-Savoie'},{name:'Annecy',latitude:45.8992,longitude:6.1294,admin2:'Haute-Savoie'},{name:'Annemasse',latitude:46.1944,longitude:6.2377,admin2:'Haute-Savoie'},{name:'Thonon-les-Bains',latitude:46.3705,longitude:6.4798,admin2:'Haute-Savoie'},{name:'Chamonix',latitude:45.9237,longitude:6.8694,admin2:'Haute-Savoie'},{name:'Sallanches',latitude:45.936,longitude:6.632,admin2:'Haute-Savoie'}];
@@ -78,9 +78,73 @@ function pinStation(id){
     toast(stationsById.get(id).name+(remove?' retiré de l’accueil':' ajouté à l’accueil'));
 }
 const homeNodes=new Map();
+const terrain=globalThis.MeteoTerrain;
+terrain?.init(fetchJSON);
+// Forecast keys round the coordinates to three decimals. On a slope even
+// two points sharing that key can have very different ground elevations.
+const ground=new Map();
+const groundKey=p=>p&&p.latitude+','+p.longitude;
+const localHeight=p=>!!p&&terrain?.inArea(p.latitude,p.longitude);
+const privatePosition=e=>e.key==='location'||oldGPS(e.place)||e.place?.name==='Position enregistrée';
+const visiblePlace=()=>state.view==='detail'?activeEntry():state.view==='now'?homeEntries()[0]:null;
+let heightRequest=null,overview;
+function cardHeight(p){
+    const known=ground.get(groundKey(p))?.value;
+    if(!p||known&&!known.level)return known;
+    // Sample only the bundled grid and tiles already in memory. In particular
+    // this never sends a GPS fix or a list of favourites to a terrain service.
+    const cell=terrain?.sample?.(p.latitude,p.longitude);
+    if(!cell||known?.level>=cell.level)return known;
+    return {...cell,source:cell.level<=12?'Mapterhorn · aperçu':'Mapterhorn · estimation'};
+}
+function repaintHeight(entry){
+    if(state.view==='now')paintHomeEntry(entry);
+    else if(state.view==='detail'){
+        const node=$('detail-card').firstElementChild;
+        if(node)paintCard(node,entry,cached(entry.place));
+    }
+}
+function prepareOverview(){
+    if(overview||!terrain?.load||!entries().some(e=>localHeight(e.place)))return;
+    overview=terrain.load().then(loaded=>{
+        if(!loaded)overview=null;
+        if(!loaded||paused||document.hidden)return;
+        const cards=state.view==='now'?entries():[visiblePlace()];
+        for(const entry of cards)if(localHeight(entry?.place))repaintHeight(entry);
+    }).catch(()=>{overview=null;});
+}
+function cancelHeight(){
+    heightRequest?.controller.abort();heightRequest=null;
+}
+async function updateHeight(force=false,requested=false){
+    const e=visiblePlace(),p=e?.place,key=groundKey(p);
+    if(heightRequest&&heightRequest.key!==key)cancelHeight();
+    if(paused||document.hidden)return;
+    prepareOverview();
+    if(heightRequest||!localHeight(p))return;
+    // The moving favourite must never initiate an additional location
+    // lookup. A tap requests the current fix only, not subsequent fixes.
+    if(privatePosition(e)&&!requested)return;
+    const previous=ground.get(key);
+    if(!force&&previous&&(previous.value&&!previous.value.level||Date.now()-previous.at<300000))return;
+    const controller=new AbortController();
+    heightRequest={key,controller};
+    let value;
+    try{value=await terrain.read(p.latitude,p.longitude,controller.signal);}
+    catch{/* The model altitude remains available offline. */}
+    if(controller.signal.aborted)return;
+    heightRequest=null;
+    const current=visiblePlace();
+    if(paused||document.hidden||groundKey(current?.place)!==key)return;
+    if(!C.finite(value?.z)||value.z<=0||value.z>=5000||
+        value.level&&previous?.value&&!previous.value.level)value=previous?.value||null;
+    if(!previous&&ground.size>=24)ground.delete(ground.keys().next().value);
+    ground.set(key,{value,at:Date.now()});
+    repaintHeight(current);
+}
 const liveStations=MeteoLiveStations.create({storage,fetchJSON,service:MeteoService});
 const sourceNames={reading:'Relevé',local:'Estimation locale',region:'Estimation régionale',model:'Modèle'};
-function explainTemperature(result){
+function explainTemperature(result,entry,height,modelAltitude){
     const panel=$('temp-explain'),rows=$('temp-support');
     panel.hidden=!result||!C.finite(result.temperature);
     if(panel.hidden){rows.replaceChildren();return;}
@@ -95,13 +159,34 @@ function explainTemperature(result){
         kind==='local'?'Les relevés proches sont pondérés selon leur ancienneté, leur distance et le relief.':
         kind==='region'?'Plusieurs stations ont mesuré un écart dans le même sens par rapport à leur prévision.':
         'Aucune correction locale retenue.';
-    let html='<p>'+note+' Modèle Open-Meteo · '+C.fmt(raw,1)+' °C. Le ressenti et les prévisions restent ceux du modèle.</p>';
+    const modelLevel=C.finite(modelAltitude)?' à '+C.fmt(modelAltitude)+' m':'';
+    let html='<p>'+note+' Modèle Open-Meteo · '+C.fmt(raw,1)+' °C'+modelLevel+'. Le ressenti et les prévisions restent ceux du modèle.</p>';
+    if(height){
+        const mesh=C.finite(height.step)?' · maille de '+C.fmt(height.step,1)+' m':'';
+        const slope=C.finite(height.slope)?' Pente locale de '+C.fmt(height.slope)+'°'+
+            (C.finite(height.aspect)?' · exposition '+C.direction(height.aspect):'')+'.':'';
+        html+='<p>'+(height.level?'Altitude estimée':'Altitude du terrain')+' · '+C.fmt(height.z)+' m · '+escape(height.source)+mesh+'.'+slope+'</p>';
+    }
     for(const {site,km} of sites){
         html+='<div class="temp-line"><span><b>'+escape(site.name)+'</b><small>'+escape(site.source)+' · '+C.fmt(site.alt)+' m · '+C.fmt(km,1)+' km</small></span>'+
             '<span><b>'+C.fmt(site.values.temp,1)+' °C</b><small>'+time(site)+'</small></span></div>';
     }
     if(regional.length)html+='<p>Écart régional évalué sur '+regional.length+' stations · '+regional.map(s=>escape(s.name)).join(', ')+'.</p>';
     rows.innerHTML=html;
+    if((!height||height.level)&&privatePosition(entry)&&localHeight(entry.place)){
+        const key=groundKey(entry.place),button=document.createElement('button'),info=document.createElement('p');
+        const loading=heightRequest?.key===key;
+        info.textContent=(ground.has(key)&&!loading?'Altitude précise indisponible. ':'')+
+            'Cette demande transmet les coordonnées de ce lieu aux services de relief.';
+        button.className='text-button';button.type='button';button.disabled=loading;
+        button.textContent=loading?'Recherche de l’altitude…':'Préciser l’altitude du terrain';
+        button.onclick=()=>{
+            if(state.view!=='detail'||key!==groundKey(activeEntry()?.place))return;
+            button.disabled=true;button.textContent='Recherche de l’altitude…';
+            updateHeight(true,true);
+        };
+        rows.append(info,button);
+    }
 }
 function updateTemperatures(force=false){
     const view=state.view;
@@ -152,7 +237,10 @@ function paintCard(node,entry,record) {
     const bounds=field('bounds');
     bounds.hidden=di<0||!C.finite(a.temperature_2m_min[di])||!C.finite(a.temperature_2m_max[di]);
     bounds.textContent=bounds.hidden?'':'Prév. ↓ '+C.fmt(a.temperature_2m_min[di])+'°  ↑ '+C.fmt(a.temperature_2m_max[di])+'°';
-    const temp=c?liveStations.temperature({...p,elevation:d.elevation},c):null;
+    // Only the site comparison uses the ground height. Leave the station
+    // metadata, forecast elevation and all model temperatures untouched.
+    const height=cardHeight(p),elevation=height?.z??d?.elevation;
+    const temp=c?liveStations.temperature({...p,elevation},c):null;
     const observed=temp?.kind==='reading'?temp.sites[0].site.time/1000:c?.time;
     field('date').textContent=c?(stale?'Données du ':'')+C.date(observed,d.timezone,{day:'numeric',month:'short'})+' · '+
         C.clock(observed,d.timezone)+' · '+sourceNames[temp.kind]:'';
@@ -160,11 +248,15 @@ function paintCard(node,entry,record) {
     field('temperature').innerHTML=label+'<sup>°</sup>';
     node.classList.toggle('long-temp',label.length>=4);
     if(!hit){
-        explainTemperature(temp);
-        $('temp-method').hidden=!MeteoLiveStations.region(entry.place);
+        explainTemperature(temp,entry,height,d?.elevation);
+        const regional=MeteoLiveStations.region(entry.place);
+        $('temp-method').hidden=!regional&&!localHeight(entry.place);
+        $('temp-near').hidden=!regional;
     }else if(temp)hit.setAttribute('aria-label',hit.getAttribute('aria-label')+', '+label+' °C, '+sourceNames[temp.kind]);
     field('condition').textContent=c?C.condition(c.weather_code,c.is_day!==0,c.cloud_cover,c.precipitation,c).label:!p?'Recherche de la position…':errors.get(C.placeKey(p))||'Chargement…';
-    field('feels').textContent=following&&state.geoMessage?state.geoMessage:c?'Ressenti '+C.fmt(c.apparent_temperature)+'° · '+C.fmt(d.elevation)+' m':'';
+    const level=C.finite(elevation)?(height&&!height.level?'':'≈ ')+C.fmt(elevation)+' m':'';
+    field('feels').textContent=following&&state.geoMessage?state.geoMessage:
+        [c?'Ressenti '+C.fmt(c.apparent_temperature)+'°':'',level].filter(Boolean).join(' · ');
     field('symbol').innerHTML=c?weather(c.weather_code,c.is_day!==0,c.cloud_cover,c.precipitation,c):'';
     field('wind').textContent=c?C.fmt(c.wind_speed_10m)+' km/h':'—';
     field('humidity').textContent=c?C.fmt(c.relative_humidity_2m)+' %':'—';
@@ -200,6 +292,7 @@ function renderPlaces() {
     $('home-invite').hidden=list.length!==1;
     $('home-full').checked=state.fullCards;
     $('favorites-list').innerHTML=list.map((e,i)=>home.controls(e,i,list.length)).join('');
+    if(state.view==='now')updateHeight();
     updateCredits();
 }
 function updateCredits(){
@@ -268,6 +361,7 @@ $('favorites-list').onclick=e=>{
 };
 async function fetchJSON(url,signal,timeout=30000,headers){const ctl=new AbortController(),abort=()=>ctl.abort();if(signal?.aborted)ctl.abort();else signal?.addEventListener('abort',abort,{once:true});const timer=setTimeout(abort,timeout);try{const r=await fetch(url,{headers,cache:'no-store',signal:ctl.signal,credentials:'omit',referrerPolicy:'no-referrer'});if(!r.ok)throw Error(r.status===429?'Le service est très sollicité. Réessayez dans quelques instants.':'Le service météo ne répond pas.');const data=await r.json();if(data.error)throw Error('Données indisponibles pour cette commune.');return data;}finally{clearTimeout(timer);signal?.removeEventListener('abort',abort);}}
 async function loadHome(force=false) {
+    updateHeight(force);
     const seq=++refreshSequence,list=entries().filter(e=>e.place);
     let i=0;
     async function next(){
@@ -313,6 +407,7 @@ function renderFocus(p,record){
     updateCredits();
 }
 async function loadFocus(force=false) {
+    if(state.view==='detail')updateHeight(force);
     const current=activeEntry();
     if(!current?.place){
         state.data=null;$('forecast-place').textContent='Choisir un lieu';
@@ -390,6 +485,7 @@ function switchView(view,stationId,options={}){
     if(before==='map'&&view!=='map')observations.leave();
     if(before==='now'&&view!=='now'){state.homeScroll=window.scrollY;winter.stopHome();}
     state.view=view;++refreshSequence;notice('');finishManualRefresh();
+    if(view!=='now'&&view!=='detail')cancelHeight();
     document.body.classList.toggle('radar-active',view==='radar');
     document.querySelectorAll('.view').forEach(v=>v.hidden=v.id!=='view-'+view);
     const tab=view==='detail'?'now':view;
@@ -446,8 +542,9 @@ $('search-input').addEventListener('input',()=>{clearTimeout(state.searchTimer);
 const locationWatch=MeteoLocation.create({fetchJSON,onPosition(p){
     if(!state.following)return;
     const moved=!equal(p,state.position),renamed=p.name!==state.position?.name;
+    const samePoint=groundKey(p)===groundKey(state.position);
     state.position=p;state.geoMessage='';state.geoDenied=false;storage.set('last-position',p);
-    if(!moved&&!renamed){paintHomeEntry({key:'location',place:p});return;}
+    if(samePoint&&!renamed){paintHomeEntry({key:'location',place:p});return;}
     if(state.selectedLocation){selectEntry({key:'location',place:p});if(moved)radar.placeChanged();}
     renderPlaces();
     if(state.view==='now')loadHome();
@@ -523,6 +620,7 @@ function tick(){
 function pause(){
     if(paused)return;
     paused=true;clearInterval(timer);++refreshSequence;finishManualRefresh();
+    cancelHeight();
     liveStations.suspend();forecasts.suspend();locationWatch.pause();radar.suspend();observations.suspend();
     winter.suspend();webcams.suspend();forecastMap.leave();
 }

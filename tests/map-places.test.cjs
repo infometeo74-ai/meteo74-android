@@ -87,7 +87,7 @@ test('Le fond reste sans texte et les communes très proches sont espacées sur 
 });
 
 test('Le fond du radar réserve ses tuiles 2D avant le dessin et garde le rappel Leaflet', async () => {
-    const order = [], coords = {z:10,x:528,y:364}, map = {};
+    const order = [], coords = {z:10,x:528,y:364}, map = {createPane:()=>({style:{}}),getContainer:()=>({id:'obs-map'})};
     let layer;
     const canvas = {
         getContext(mode, options) {

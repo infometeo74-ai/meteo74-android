@@ -64,11 +64,9 @@ function interpolate(metric,records,dem,overrideRadius){
   const k=indexAt(s.lon,s.lat);return {lon:s.lon,lat:s.lat,z:Number.isFinite(s.alt)?s.alt:k>=0?dem[k]&32767:null,v:s.values[metric],freshness:s.freshness??1};
  });
  const limit=radius*radius;
- for(let y=0;y<grid.height;y++){
-  const lat=rows[y],near=sites.map(s=>({s,dy2:((lat-s.lat)*111.2)**2})).filter(p=>p.dy2<limit);
-  for(let x=0;x<grid.width;x++){
-   const i=y*grid.width+x;if(!(dem[i]&32768))continue;
-   const h=dem[i]&32767,lon=cols[x];let weighted=0,total=0,confidenceHere=0;
+ const neighbours=lat=>sites.map(s=>({s,dy2:((lat-s.lat)*111.2)**2})).filter(p=>p.dy2<limit);
+ function at(lon,lat,h,near=neighbours(lat)){
+   let weighted=0,total=0,confidenceHere=0;
    for(const {s,dy2} of near){
     const d2=dy2+((lon-s.lon)*77.25)**2;
     if(d2>=limit)continue;
@@ -79,10 +77,17 @@ function interpolate(metric,records,dem,overrideRadius){
     const w=s.freshness*(1-distance)**2/(.8+d2+(dz*radius)**2);
     weighted+=w*s.v;total+=w;confidenceHere=Math.max(confidenceHere,s.freshness*Math.min(1,(1-distance)/.4));
    }
-   if(total>0){out[i]=weighted/total;confidence[i]=Math.round(206*confidenceHere);}
+   return total>0?{value:weighted/total,weight:Math.round(206*confidenceHere)/206}:null;
+ }
+ for(let y=0;y<grid.height;y++){
+  const lat=rows[y],near=neighbours(lat);
+  for(let x=0;x<grid.width;x++){
+   const i=y*grid.width+x;if(!(dem[i]&32768))continue;
+   const result=at(cols[x],lat,dem[i]&32767,near);
+   if(result){out[i]=result.value;confidence[i]=Math.round(206*result.weight);}
   }
  }
- return {values:out,confidence};
+ return {values:out,confidence,at};
 }
 function hasModel(metric,frame){
  const data=frame?.values?.[metric],elev=metric==='snow'?frame?.snowElevation:frame?.elevation;
@@ -216,7 +221,7 @@ function temperatureField(dem,stations,model,now){
  const confidence=model?null:new Uint8Array(dem.length);
  const sums=new Float64Array(dem.length),weights=new Float64Array(dem.length);
  const support=new Float32Array(dem.length),anchors=new Map();
- const used=[],regional=[];
+ const used=[],regional=[],eligible=[];
  for(const site of stations){
   const s=temperatureSite(site,now);
   if(!s)continue;
@@ -227,6 +232,7 @@ function temperatureField(dem,stations,model,now){
   const residual=s.temp-reference;
   const trusted=tempUse(site)==='reference';
   if(!trusted&&(!model||Math.abs(residual)>4))continue;
+  eligible.push({s,residual});
   // The raster pixels are about 480 m wide. Only visit a site's surroundings.
   const pad=Math.ceil(s.radius/.45)+1;
   let contributes=false;
@@ -274,12 +280,33 @@ function temperatureField(dem,stations,model,now){
   }
   if(weights[k]>0)values[k]=(model?values[k]:0)+sums[k]/weights[k];
  }
- return {values,confidence,used:used.length,stations:used,resorts:0,model:!!model,radar:false};
+ // Query the actual position, using the same evidence as the raster. The
+ // station marker itself keeps its observation, never a displaced altitude.
+ function at(lon,lat,h){
+  const k=indexAt(lon,lat);
+  if(!(dem[k]&32768)||!Number.isFinite(h))return NaN;
+  const x=k%grid.width,y=Math.floor(k/grid.width);
+  const base=model?model.at(lon,lat,h):0;
+  let sum=0,total=0,best=0;
+  for(const {s,residual} of eligible){
+   const dz=Math.abs(h-s.z),d2=((lat-s.site.lat)*111.2)**2+((lon-s.site.lon)*77.25)**2;
+   const norm=d2/(s.radius**2)+(dz/s.vertical)**2;
+   if(norm>=1||separated(dem,s,x,y,h))continue;
+   const influence=s.reliability*(1-norm)**2;
+   if(influence<.01)continue;
+   const weight=influence**2/(.5+d2+(dz/60)**2);
+   sum+=residual*weight*(model?influence:1);total+=weight;
+   best=Math.max(best,influence);
+  }
+  if(!model&&!total)return NaN;
+  return base+(total?sum/total:0)+(1-best)*regionalBias(regional,lat,lon,h,base);
+ }
+ return {values,confidence,used:used.length,stations:used,resorts:0,model:!!model,radar:false,at};
 }
-function nearbyTemperature(lon,lat,dem,stations,now=Date.now()){
+function nearbyTemperature(lon,lat,dem,stations,now=Date.now(),altitude){
  const k=indexAt(lon,lat);
  if(k<0)return null;
- const h=dem[k]&32767,x=k%grid.width,y=Math.floor(k/grid.width);
+ const h=Number.isFinite(altitude)?altitude:dem[k]&32767,x=k%grid.width,y=Math.floor(k/grid.width);
  let best=null;
  for(const site of stations){
   const s=temperatureSite(site,now);
@@ -296,7 +323,8 @@ function analyze(metric,dem,stations,frame,accumulation,now=Date.now()){
  if(metric==='temp')return temperatureField(dem,stations,model,now);
  if(!model&&!radar){
   const field=interpolate(metric,stations,dem);
-  return {...field,used:stations.length,resorts:stations.filter(s=>s.bulletinDay).length,model:false,radar:false};
+  return {...field,at:metric==='snow'?(lon,lat,h)=>field.at(lon,lat,h)?.value??NaN:null,
+   used:stations.length,resorts:stations.filter(s=>s.bulletinDay).length,model:false,radar:false};
  }
  const base=model?model.values.slice():new Float32Array(dem.length).fill(NaN);
  if(radar)for(let i=0;i<base.length;i++)if((dem[i]&32768)&&Number.isFinite(radar.values[i]))base[i]=radar.values[i];
@@ -322,8 +350,8 @@ function analyze(metric,dem,stations,frame,accumulation,now=Date.now()){
   const freshness=metric==='snow'?1-dt/window:1;
   if(freshness>0)residuals.push({...s,freshness,values:{[metric]:value}});
  }
- if(residuals.length){
-  const corrections=interpolate(metric,residuals,dem,radar?9:undefined);
+ const corrections=residuals.length?interpolate(metric,residuals,dem,radar?9:undefined):null;
+ if(corrections){
   for(let i=0;i<base.length;i++)if(Number.isFinite(base[i])&&Number.isFinite(corrections.values[i])){
    const influence=corrections.confidence[i]/206;
    let v=metric==='snow'?base[i]*(1-influence)+corrections.values[i]*influence:base[i]+corrections.values[i]*influence;
@@ -331,7 +359,14 @@ function analyze(metric,dem,stations,frame,accumulation,now=Date.now()){
    base[i]=metric==='humidity'?Math.min(100,v):v;
   }
  }
- return {values:base,confidence:null,used:residuals.length,resorts:residuals.filter(s=>s.bulletinDay).length,model:!!model,radar:!!radar};
+ function snowAt(lon,lat,height){
+  if(!(dem[indexAt(lon,lat)]&32768)||!Number.isFinite(height))return NaN;
+  const estimate=model.at(lon,lat,height),report=corrections?.at(lon,lat,height);
+  if(!report)return estimate;
+  return Number.isFinite(estimate)?estimate*(1-report.weight)+report.value*report.weight:report.value;
+ }
+ return {values:base,confidence:null,used:residuals.length,resorts:residuals.filter(s=>s.bulletinDay).length,
+  model:!!model,radar:!!radar,at:metric==='snow'&&model?snowAt:null};
 }
 function sampleRain(frame,read,dem){
  const values=new Float32Array(dem.length).fill(NaN);

@@ -156,3 +156,4 @@ html[data-theme=dark] #map.has-clouds.cloud-contrast .leaflet-base-pane{filter:b
     #radar-cloud-window:not([hidden]){font-size:11px}
     #view-radar.with-clouds .radar-controls{margin-top:6px}
 }
+#map .radar-popup .radar-reading small + br{display:none}

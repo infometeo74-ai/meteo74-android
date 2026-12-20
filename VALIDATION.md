@@ -1,3 +1,28 @@
+# Météo74 0.9.6
+
+20 décembre 2026. APK Android `fr.meteo74.android`, version 40, 12 485 336 octets. SHA-256 `61d3ee58d291703a69a98653c8405bf2bc96fd204a73bc327d6e3db6cb8dea37`.
+
+## Altitudes
+
+La grille de calcul conserve ses 210 × 182 cellules en projection Web Mercator. Les altitudes de 19 552 des 20 162 nœuds actifs ont changé. Les valeurs précédentes ont été conservées pour 19 absences de données et 2 cas incertains. Le masque et les 18 058 nœuds extérieurs sont inchangés. Les lots IGN de grande taille fournissent des moyennes locales. Un contrôle complémentaire à haute résolution a été effectué sur 626 nœuds, notamment dans les pentes fortes.
+
+Les 483 nœuds de contrôle ci-dessous sont distincts des 626 points revérifiés. La référence est une lecture ponctuelle du même MNT IGN. Ces résultats mesurent la fidélité de la grille à ce modèle, sans validation géodésique indépendante ni évaluation de la précision des prévisions.
+
+| Écart absolu avec la lecture ponctuelle | 0.9.5 | 0.9.6 |
+| --- | ---: | ---: |
+| Moyenne | 22,50 m | 1,37 m |
+| 95ᵉ centile | 73,01 m | 4,36 m |
+
+Le script `release/prepare-terrain.py` regroupe 16 tuiles WebP Terrarium sans recompression. Le script `release/update-observation-terrain.py` actualise la grille des observations et affiche les écarts. Un nouveau relevé peut différer si la source est révisée. Parmi les 757 sommets, 132 ont été recalés sur un maximum local du MNT. Pour les autres, la position toponymique peut être imprécise de plusieurs dizaines de mètres.
+
+## Contrôles de l’application
+
+- 372 tests Node réussis. Lint Android relève 7 avertissements et aucune erreur. Signature, alignement, certificat identique à la 0.9.5 et contenu de 251 fichiers embarqués vérifiés.
+- Essais Chromium mobile à partir des fichiers extraits de l’APK signé. Affichage de la carte, de la neige, de l’accueil, des prévisions et du radar. Contrôle du marqueur du mont Blanc au zoom 14 et du terrain au zoom 19, de Reignier au zoom 17 et du repli sur swisstopo à Genève. Les scénarios de l’accueil et des prévisions utilisent des réponses simulées.
+- Relecture de quatre images OPERA du 20 décembre, de 13 h 25 à 13 h 40 à Paris. Les 31 étapes d’animation contrôlées sont distinctes et sans image vide. À Reignier (46,1333° N, 6,26667° E), lecture de 0,63 mm/h et de 483 m, du zoom 8 au zoom 17. Au point des Aravis (45,958° N, 6,56° E) les trois vues conservent 0,22 mm/h, 2 361 m et le diagnostic de neige probable à 13 h 40. Le drapeau de faible qualité OPERA reste présent.
+- Essai sans WebGL et sans accès à l’IGN, à swisstopo ni aux tuiles fines. L’animation reste disponible et la lecture du terrain précise « aperçu ». Près du mont Blanc à 45,83262° N et 6,86517° E, le paquet régional donne environ 4 774 m contre 4 805 m pour la consultation fine. À quelques mètres de ce point, le repère du sommet donne environ 4 807 m dans le MNT.
+- Ces relectures portent sur la Haute-Savoie. Les stations sont simulées indisponibles pour isoler l’effet du relief dans le test radar. Quelques points ICON-EU éloignés manquent dans les données enregistrées. La mosaïque européenne en dehors de la couverture OPERA est simulée. Aucun test physique sur téléphone Android.
+
 # Météo74 0.9.5
 
 20 décembre 2026. APK Android `fr.meteo74.android`, version 39, 9 604 251 octets. SHA-256 `4c829b132ed68ddff008917213efcd4c0eb64a1c77129499b7295b6d09ac9628`.

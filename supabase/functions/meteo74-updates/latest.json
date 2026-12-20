@@ -1,9 +1,9 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 39,
-  "versionName": "0.9.5",
-  "file": "Meteo74-0.9.5.apk",
-  "size": 9604251,
-  "sha256": "4c829b132ed68ddff008917213efcd4c0eb64a1c77129499b7295b6d09ac9628",
-  "notes": "Radar • Une seule référence OPERA pour la France et les trois cartes par défaut. Les images en retard ne bloquent plus la lecture. En Europe, les tuiles valides restent visibles. Comparaison séparée avec MétéoSuisse au toucher."
+  "versionCode": 40,
+  "versionName": "0.9.6",
+  "file": "Meteo74-0.9.6.apk",
+  "size": 12485336,
+  "sha256": "61d3ee58d291703a69a98653c8405bf2bc96fd204a73bc327d6e3db6cb8dea37",
+  "notes": "Relief intégré aux cartes, aux températures et au radar. Touchez la carte pour lire l’altitude du terrain. Le diagnostic pluie-neige suit les versants et les fonds de vallée. Aperçu régional disponible hors connexion."
 }

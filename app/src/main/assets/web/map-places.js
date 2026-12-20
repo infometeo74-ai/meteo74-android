@@ -8,7 +8,7 @@
 
     function loadFile(key) {
         if (!files.has(key)) {
-            const request = fetch('assets/places/' + key + '.json').then(response => {
+            const request = fetch(key==='relief'?'assets/relief-places.json':'assets/places/' + key + '.json').then(response => {
                 if (!response.ok) throw Error('Noms de lieux indisponibles');
                 return response.json();
             }).catch(error => { files.delete(key); throw error; });
@@ -38,9 +38,29 @@
             {...line('boundaries', '#969b9f', (z, f) => +f.props.admin_level <= 2 ? 1.2 : 0.65),
                 filter:(z, f) => Number(f.props.admin_level) <= (z < 7 ? 2 : 6)}
         ];
+        // Keep roads, rivers and buildings usable for placing the cursor
+        // even in the middle of an opaque weather field. Draw the vector
+        // tiles only once, without a solid land fill on the local maps.
+        const surface=pane==='tilePane';
+        if(surface){
+            pane='landmarks';
+            const landmarks=map.createPane(pane);
+            landmarks.style.zIndex=map.getContainer().id==='obs-map'?327:314;
+            landmarks.style.pointerEvents='none';
+            rules.splice(0,rules.length,
+                polygon('land',(z,f)=>greens.has(f.props.kind)?'rgba(53,115,75,.055)':'transparent'),
+                polygon('water_polygons',(z,f)=>f.props.kind==='glacier'?'rgba(246,254,255,.11)':'rgba(24,128,168,.51)'),
+                line('water_lines','rgba(32,119,164,.57)',z=>z<11?.55:1.35),
+                {...polygon('buildings','rgba(50,66,79,.30)'),filter:z=>z>=15},
+                {...line('streets','rgba(55,74,85,.30)',z=>z<14?.65:1.15),filter:(z,f)=>z>=12&&!major.has(f.props.kind)},
+                {...line('streets','rgba(96,73,55,.38)',z=>z<11?.67:z<15?1.35:2),filter:(z,f)=>major.has(f.props.kind)},
+                {...line('boundaries','rgba(61,74,89,.54)',(z,f)=>+f.props.admin_level<=2?1.1:.6),
+                    filter:(z,f)=>Number(f.props.admin_level)<=(z<7?2:6)}
+            );
+        }
         const layer = leafletLayer({
             url:'https://vector.openstreetmap.org/shortbread_v1/{z}/{x}/{y}.mvt',
-            pane, maxDataZoom:14, levelDiff:1, backgroundColor:'#eff0e9',
+            pane, maxDataZoom:14, levelDiff:1, backgroundColor:surface?'transparent':'#eff0e9',
             paintRules:rules, labelRules:[], updateWhenIdle:true,
             attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
         });
@@ -157,8 +177,10 @@
                     span.textContent = name;
                     Object.assign(span.style,{left:dx+'px',top:dy+'px',fontSize:fontSize+'px',
                         fontWeight:String(weight),lineHeight:h+'px'});
-                    const icon = L.divIcon({className:'meteo-town', iconAnchor:[0,0], iconSize:[0,0], html:span});
-                    L.marker(coord,{pane:'townNames',icon,keyboard:false,interactive:false}).addTo(labels);
+                    const kind=row[5],interactive=!!kind&&container.id==='obs-map';
+                    const icon = L.divIcon({className:'meteo-town'+(kind?' meteo-'+kind:''), iconAnchor:[0,0], iconSize:[0,0], html:span});
+                    const marker=L.marker(coord,{pane:'townNames',icon,keyboard:interactive,interactive,alt:name}).addTo(labels);
+                    if(interactive)marker.on('click',()=>map.fire('click',{latlng:L.latLng(coord),place:name}));
                     occupied.push(box, pin);
                     nameBoxes.push(box);
                     anchors.push(point);
@@ -171,6 +193,14 @@
             const id = ++revision;
             const zoom = map.getZoom(), bounds = map.getBounds();
             const rows = await placesIn(bounds, zoom >= 8);
+            const radar=map.getContainer().id==='map';
+            if(zoom>=(radar?10:9)){
+                const points=await loadFile('relief').catch(()=>[]);
+                for(const [name,lat,lon,kind,rank] of points){
+                    const minZoom=[0,9,10,11.5,13][rank];
+                    rows.push([name,lat*10000,lon*10000,minZoom,50000,kind]);
+                }
+            }
             if (id === revision) draw(rows, zoom, bounds);
         }
         function schedule() {

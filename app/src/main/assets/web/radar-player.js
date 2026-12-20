@@ -132,12 +132,12 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
     function reposition(){position(paint,paintView);position(shade,shadeView);clouds?.reposition();}
     function surface(pane,name,tag='canvas'){const c=document.createElement(tag);c.className='radar-surface '+name;c.setAttribute('aria-hidden','true');pane.appendChild(c);return c;}
     function initMap(){
-        const chosen=place(),p=chosen||{latitude:46.02,longitude:6.38};map=L.map('map',{minZoom:4,maxZoom:14,zoomSnap:.05,zoomAnimation:false,fadeAnimation:false}).setView([p.latitude,p.longitude],8);
+        const chosen=place(),p=chosen||{latitude:46.02,longitude:6.38};map=L.map('map',{minZoom:4,maxZoom:17,zoomSnap:.05,zoomAnimation:false,fadeAnimation:false}).setView([p.latitude,p.longitude],8);
         for(const [name,z] of [['base',200],['relief',300],['clouds',310],['department',320],['radar',350]]){const pane=map.createPane(name);pane.style.zIndex=z;pane.style.pointerEvents='none';}
         map.attributionControl.setPrefix(false);
         const refreshPlaces=MeteoMapPlaces.attach(map,'base');
         if(refreshPlaces)$('radar-clouds').addEventListener('change',refreshPlaces);
-        map.attributionControl.addAttribution('Relief <a href="https://registry.opendata.aws/terrain-tiles/">Mapzen</a>');
+        map.attributionControl.addAttribution('Relief <a href="https://mapterhorn.com/attribution/">Mapterhorn</a> · IGN · swisstopo · <a href="https://registry.opendata.aws/terrain-tiles/">Mapzen</a>');
         paint=surface(map.getPane('radar'),'precip-layer','div');paint.style.opacity=opacity;painter=RadarPlayback.createPainter(paint);shade=surface(map.getPane('relief'),'relief-layer');
         clouds=root.RadarCloudLayer?.create({$,storage,map,position,clock,current:()=>view,visible,schedule,
             node:surface(map.getPane('clouds'),'cloud-layer','div')});
@@ -261,7 +261,10 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
         const close=()=>reading.remove();
         readingOpen=true;
         map.on('movestart resize',close);
-        reading.once('remove',()=>{readingOpen=false;point.remove();map.off('movestart resize',close);});
+        reading.once('remove',()=>{
+            if(m.token===sampleToken){pointCtl?.abort();++sampleToken;}
+            readingOpen=false;point.remove();map.off('movestart resize',close);
+        });
     }
     function popup(m){
         const d=m.details,source=m.source||provider;
@@ -277,7 +280,9 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
         if(m.compare)rows.push('<span class="radar-pair">MétéoSuisse <em id="radar-other-rate">…</em></span>');
         if(m.phase)rows.push('<strong>'+escape(m.phase)+'</strong>');
         if(Number.isFinite(d?.line))rows.push('Limite '+escape(d.name)+' ≈ '+C.fmt(Math.round(d.line/50)*50)+' m');
-        if(Number.isFinite(d?.alt))rows.push('Terrain ≈ '+C.fmt(Math.round(d.alt/10)*10)+' m');
+        const altitude=m.elevation?.z??d?.alt;
+        if(Number.isFinite(altitude))rows.push('Terrain ≈ '+C.fmt(Math.round(altitude))+' m'+
+            (m.elevation?.source?'<small>'+escape(m.elevation.source)+'</small>':''));
         if(Number.isFinite(d?.wet))rows.push('T° humide ≈ '+C.fmt(d.wet,1)+' °C');
         const s=d?.station;
         if(s)rows.push('<small>'+escape(s.name)+' · '+C.fmt(s.temp,1)+' °C'+(s.humidity!=null?' · '+C.fmt(s.humidity)+' %':'')+
@@ -424,12 +429,21 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
         return p.connected&&p.b&&RadarPlayback.fadeFraction(progress,blend)>=.5?p.j:index;
     }
     function seek(i){dropPreview();++sampleToken;comparisonTime=frames[i].time;failed.delete(frames[i].time);index=i;progress=0;lastTick=null;buffering=true;wants=false;controls();messages();pump();schedule();}
-    let sampleLocation=null,readingOpen=false,renewReading=false;
+    let sampleLocation=null,readingOpen=false,renewReading=false,pointCtl;
     function readPoint(i){
         renewReading=false;
         const pt=map.project(sampleLocation,view.z);
-        send({type:'sample',id:view.id,token:++sampleToken,frame:frames[i],compare,lon:sampleLocation.lng,lat:sampleLocation.lat,
-            x:(pt.x-view.left)/view.cssW,y:(pt.y-view.top)/view.cssH});
+        pointCtl?.abort();
+        const request={type:'sample',id:view.id,token:++sampleToken,frame:frames[i],compare,lon:sampleLocation.lng,lat:sampleLocation.lat,
+            x:(pt.x-view.left)/view.cssW,y:(pt.y-view.top)/view.cssH};
+        send(request);
+        const terrain=globalThis.MeteoTerrain;
+        if(!terrain?.inArea(request.lat,request.lon))return;
+        pointCtl=new AbortController();
+        terrain.read(request.lat,request.lon,pointCtl.signal).then(elevation=>{
+            if(!elevation||request.token!==sampleToken||wants||view?.id!==request.id||frames[index]?.time!==request.frame.time)return;
+            send({...request,token:++sampleToken,elevation});
+        }).catch(()=>{});
     }
     function inspect(e){
         if(!view||paintView!==view||!ready.get(frames[index]?.time))return;
@@ -565,6 +579,7 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
         finally{if(seq===metaSeq)metaAbort=null;}
     }
     function cancelWork(keepCloudCache=false){
+        pointCtl?.abort();
         clouds?.stop(keepCloudCache);
         cancelAnimationFrame(raf);raf=0;lastTick=null;metaAbort?.abort();metaAbort=null;++metaSeq;
         if(view){send({type:'stop'});view=null;}closeImages();++sampleToken;

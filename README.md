@@ -1,14 +1,30 @@
 # Météo74 pour Android
 
-Version 0.9.5 · 20 décembre 2026 · `fr.meteo74.android`
+Version 0.9.6 · 20 décembre 2026 · `fr.meteo74.android`
 
 ## Installation et mises à jour
 
-[Télécharger Météo74 0.9.5 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.9.5.apk)
+[Télécharger Météo74 0.9.6 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.9.6.apk)
 
 Pour une première installation sur Android 7 ou plus récent, ouvre le lien depuis le téléphone, puis ouvre le fichier APK téléchargé et confirme l’installation. Si tu utilises Météo74 0.3.3 ou une version antérieure, installe cet APK par-dessus l’application pour conserver tes favoris.
 
 À partir de Météo74 0.3.4, ouvre **Paramètres → Rechercher une mise à jour**, puis **Télécharger**. La première fois, Android peut te demander l’autorisation d’installer la mise à jour. Le téléchargement fonctionne en Wi-Fi ou sur données mobiles et peut reprendre après une interruption. L’application vérifie le fichier et la signature de Météo74 avant d’ouvrir l’installateur Android.
+
+## Relief et altitudes dans les Alpes
+
+Le relief apparaît directement dans **Carte**, **Neige**, **Prévisions** et **Radar**. Les courbes de niveau s’affinent avec le zoom sur les cartes météo. Dans **Carte**, touchez un point ou un repère de montagne pour consulter l’altitude du terrain et sa source. La pente et l’orientation sont calculées sur deux axes de 10 m lorsque les quatre voisins sont exploitables. Les 1 181 repères regroupent 757 sommets, 355 cols et 69 lacs.
+
+La consultation ponctuelle utilise le [MNT LiDAR HD de l’IGN](https://geoservices.ign.fr/lidarhd), RGE ALTI ou [swisstopo](https://www.swisstopo.admin.ch/), selon la couverture. La maille de 50 cm désigne le pas horizontal du MNT LiDAR HD. La qualité verticale varie selon le terrain, la date et la position choisie. Le point d’un nom de lieu peut être décalé par rapport au sommet. Les altitudes des glaciers et des dômes de neige évoluent.
+
+Le paquet régional de [Mapterhorn](https://mapterhorn.com/attribution/) couvre la Haute-Savoie et ses environs. Il est embarqué dans l’application, avec un pas d’environ 106 m à cette latitude. Les tuiles fines sont chargées selon la vue et la couverture. La mention « aperçu » signale une altitude de moindre résolution. En l’absence de réseau, les estimations de relief restent disponibles indépendamment des nouvelles observations météo.
+
+Les températures des fiches s’appuient sur le relief pour choisir les stations comparables. L’altitude publiée d’un instrument, d’un départ ou d’un sommet de piste reste la référence de sa mesure. Dans **Carte**, la température et la neige au sol sont réévaluées à l’altitude du point touché quand les données le permettent. La résolution du modèle météo reste distincte de celle du terrain.
+
+Dans **Radar**, l’altitude est calculée une fois par cadrage. La limite pluie-neige est confrontée au terrain de chaque pixel et au point précis lors d’un appui sur un écho. La quantité en mm/h vient toujours du produit radar choisi. L’écho se déplace sur les versants, tandis que le relief reste fixe.
+
+Une demande d’altitude précise envoie les coordonnées du point consulté aux services d’altimétrie. La commune principale et la fiche ouverte sont consultées à la demande de l’écran. Pour **Ma position**, la lecture externe est déclenchée explicitement depuis le détail de température. Les autres favoris peuvent utiliser les données locales.
+
+Sources complémentaires du relief et des repères, extraction du 20 décembre 2026 · © IGN – BD TOPO®, MNT LiDAR HD et RGE ALTI®, [Licence Ouverte 2.0](https://www.etalab.gouv.fr/licence-ouverte-open-licence/). © swisstopo – swissNAMES³D 2026, swissALTI3D et modèle régional. © Regione Autonoma Valle d’Aosta, dati estratti dal Modello Digitale del Terreno. INGV TINITALY 1.1. [Liste des contributions de Mapterhorn](https://download.mapterhorn.com/attribution.json).
 
 ## Actualisation des données
 
@@ -199,7 +215,7 @@ Les 113 pictogrammes proviennent des PNG transparents individuels du catalogue M
 - [GeoColour MTG, EUMETSAT et NASA](https://user.eumetsat.int/catalogue/EO%3AEUM%3ADAT%3A0913), [visible à 0,6 µm](https://view.eumetsat.int/productviewer/productDetails/mtg_fd%3Avis06_hrfi) et [infrarouge à 10,5 µm](https://view.eumetsat.int/productviewer/productDetails/mtg_fd%3Air105_hrfi) via EUMETView. Les images MTG sont recadrées et composées avec la carte. Pour le masque optionnel, Météo74 adapte le [masque MSG](https://view.eumetsat.int/productviewer/productDetails/msg_fes%3Aclm) et le [canal à 10,8 µm](https://view.eumetsat.int/productviewer/productDetails/msg_fes%3Air108). Produits sous [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 - [MétéoSuisse, produit PRECIP (RZC)](https://opendatadocs.meteoswiss.ch/d-radar-data/d1-precipitation-radar-products). Source des données et de l’échantillon de test HDF5 fourni sous [CC BY 4.0](https://opendatadocs.meteoswiss.ch/general/terms-of-use). Projection et palette adaptées par Météo74.
 - [Open-Meteo](https://open-meteo.com/en/docs) pour les températures modélisées et les prévisions. La [recherche géographique](https://open-meteo.com/en/docs/geocoding-api) utilise des données GeoNames.
-- [Open-Meteo / ICON-CH1 de MétéoSuisse](https://open-meteo.com/en/docs/meteoswiss-api) pour la limite pluie-neige. [Terrain Tiles de Mapzen](https://registry.opendata.aws/terrain-tiles/) pour l’altimétrie, consultée le 25 novembre 2026. Les [attributions par source](https://github.com/tilezen/joerd/blob/master/docs/attribution.md) détaillent notamment les contributions SRTM, USGS et GMTED.
+- [Open-Meteo / ICON-CH1 de MétéoSuisse](https://open-meteo.com/en/docs/meteoswiss-api) pour la limite pluie-neige. [Terrain Tiles de Mapzen](https://registry.opendata.aws/terrain-tiles/) pour le relief radar hors de la zone alpine, consultation du 25 novembre 2026. Les [attributions par source](https://github.com/tilezen/joerd/blob/master/docs/attribution.md) détaillent notamment les contributions SRTM, USGS et GMTED.
 - [EUMETNET OPERA](https://www.eumetnet.eu/observations/weather-radar-network/) et Météo-France pour le composite de réflectivité DBZH, recadré, quantifié et colorisé sous [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Les [points de distribution](https://eumetnet.github.io/openradardata-documentation/2-ORD-API-discovering-and-accessing-data/) publient les observations.
 - [Contours administratifs IGN / Etalab](https://etalab-datasets.geo.data.gouv.fr/contours-administratifs/2025/geojson/departements-100m.geojson), édition 2025 à 100 m, pour la limite de la Haute-Savoie, sous [Licence Ouverte](https://www.etalab.gouv.fr/licence-ouverte-open-licence/). Le nom de la commune actuelle provient de l’[API Découpage administratif](https://geo.api.gouv.fr/decoupage-administratif/communes) ou de [Photon](https://photon.komoot.io/) et OpenStreetMap.
 - [Relation réflectivité–intensité de Marshall–Palmer](https://www.weather.gov/tae/research-zrpaper) pour la conversion de la réflectivité en mm/h. [ICON-EU / Open-Meteo](https://open-meteo.com/en/docs/dwd-api) pour la limite pluie-neige en France.

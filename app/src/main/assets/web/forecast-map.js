@@ -7,7 +7,7 @@
     const keyOf = town => town.lat+','+town.lon;
     const overlap = (a,b) => a[0]<b[2] && b[0]<a[2] && a[1]<b[3] && b[1]<a[3];
     function create({$,fetchJSON,storage,C}) {
-        let map,relief,outline,layer,overviewZoom=0,assets,loadingAssets,active=false;
+        let map,relief,reading,layer,overviewZoom=0,assets,loadingAssets,active=false;
         let revision=0,timer,clock,request,trend=false,period,periodSignature='',openKey;
         let shown=new Map(),art={},periods=[];
         let temperature=storage.get('forecast-temperature-view',true)!==false;
@@ -121,14 +121,47 @@
         function drawField(){
             if(!active||!map)return;
             const points=assets?.fieldSites||[];
-            const values=temperature&&assets?.plan?points.map(t=>valueAt(keyOf(t))?.[colour]):[];
-            const key=period.key+'|'+colour+'|'+values.join(',');
+            const records=temperature&&assets?.plan?points.map(t=>entry(keyOf(t))):[];
+            const values=records.map(r=>r?.values[period.key]?.[colour]);
+            const elevations=period.extended?[]:records.map(r=>r?.elevation);
+            const key=period.key+'|'+colour+'|'+values.join(',')+'|'+elevations.join(',');
             if(key===fieldKey)return;
             fieldKey=key;fieldLayer?.remove();fieldLayer=null;
             if(!values.length)return;
-            const surface=T.surface(assets.plan,values,period.extended);
+            const surface=T.surface(assets.plan,values,period.extended,elevations);
             if(surface)fieldLayer=L.imageOverlay(T.image(surface),area,{pane:'forecastThermal',interactive:false,opacity:.77,
                 alt:colour==='low'?'Températures minimales prévues':'Températures maximales prévues'}).addTo(map);
+        }
+        async function refineField(){
+            if(!assets.plan||!root.MeteoTerrain)return;
+            try{
+                if(!await root.MeteoTerrain.load())return;
+                assets.plan=T.withTerrain(assets.plan,root.MeteoTerrain.sample);
+            }catch{return;} // The original embedded grid remains usable.
+            fieldKey='';
+            if(active&&temperature&&!period.extended){
+                cancelAnimationFrame(fieldFrame);
+                fieldFrame=requestAnimationFrame(drawField);
+            }
+        }
+        async function readTerrain({latlng}){
+            const {lat,lng}=latlng;
+            if(!active||!root.MeteoTerrain.inArea(lat,lng))return;
+            const box=document.createElement('div'),ctl=new AbortController();
+            box.className='terrain-reading';
+            box.setAttribute('role','status');
+            box.textContent='Lecture de l’altitude…';
+            const popup=L.popup({maxWidth:210}).setLatLng(latlng).setContent(box).openOn(map);
+            reading={popup,ctl};
+            const result=await root.MeteoTerrain.read(lat,lng,ctl.signal).catch(()=>null);
+            if(!active||ctl.signal.aborted||reading?.popup!==popup)return;
+            if(Number.isFinite(result?.z)){
+                const heading=document.createElement('b'),source=document.createElement('small');
+                heading.textContent='Altitude ≈ '+Math.round(result.z).toLocaleString('fr-FR')+' m';
+                source.textContent=result.source+(result.step?' · maille '+result.step.toLocaleString('fr-FR')+' m':'');
+                box.replaceChildren(heading,source);
+            }else box.textContent='Altitude indisponible ici';
+            popup.update();
         }
         function viewControls(){
             $('fm-weather').setAttribute('aria-pressed',String(!temperature));
@@ -203,24 +236,32 @@
         $('fm-center').onclick=fit;
         function init() {
             if(map)return;
-            map=L.map('forecast-map',{zoomControl:false,zoomSnap:.05,zoomDelta:1,minZoom:7,maxZoom:14,
+            map=L.map('forecast-map',{zoomControl:false,zoomSnap:.05,zoomDelta:1,minZoom:7,maxZoom:17,
                 maxBounds:L.latLngBounds(area).pad(.25),maxBoundsViscosity:.9,scrollWheelZoom:false});
             map.attributionControl.setPrefix(false);
             L.control.zoom({position:'bottomright',zoomInTitle:'Zoomer',zoomOutTitle:'Dézoomer'}).addTo(map);
             root.MeteoMapPlaces.basemap(map,'tilePane');
-            map.createPane('forecastTerrain').style.zIndex=310;
             map.createPane('forecastThermal').style.zIndex=313;
+            const hd=map.createPane('forecastHD');
+            hd.style.zIndex=314;hd.style.pointerEvents='none';
             map.createPane('forecastOutline').style.zIndex=315;
-            relief=L.imageOverlay('assets/forecast/relief.webp',area,{pane:'forecastTerrain',interactive:false,alt:''}).addTo(map);
-            outline=L.geoJSON(assets.shape,{pane:'forecastOutline',interactive:false,style:{color:'#466659',weight:1.5,fill:false,opacity:0}}).addTo(map);
+            L.geoJSON(assets.shape,{pane:'forecastOutline',interactive:false,style:{color:'#466659',weight:1.5,fill:false,opacity:.85}}).addTo(map);
             layer=L.layerGroup().addTo(map);
             map.on('moveend zoomend',schedule);
             map.on('resize',()=>{
                 const atHome=Math.abs(map.getZoom()-overviewZoom)<.12;
                 if(atHome) fit(); else {overviewZoom=map.getBoundsZoom(L.latLngBounds(area));schedule();}
             });
-            map.on('popupclose',()=>{openKey=null;});
+            map.on('popupclose',({popup})=>{
+                openKey=null;
+                if(reading&&reading.popup===popup){reading.ctl.abort();reading=null;}
+            });
             fit();
+            if(root.MeteoTerrain){
+                relief=root.MeteoTerrain.attach(map,{pane:'forecastHD'});
+                map.on('click',readTerrain);
+                refineField();
+            }
         }
         function schedule() {
             clearTimeout(timer);const token=++revision;
@@ -229,8 +270,6 @@
         async function layout(token) {
             if(!active||!map||token!==revision)return;
             const bounds=map.getBounds(),size=map.getSize(),delta=map.getZoom()-overviewZoom;
-            const opacity=Math.max(0,Math.min(1,1-(delta-.45)/1.7));
-            relief.setOpacity(opacity);outline.setStyle({opacity:1-opacity});
             const detailed=delta>=.48;
             const rows=detailed?await root.MeteoMapPlaces.placesIn(bounds,true):[];
             if(!active||token!==revision)return;
@@ -425,12 +464,16 @@
                 // A response for yesterday must not reset the freshness of today's forecast.
                 const first=extended?periods.find(p=>p.extended).date:today;
                 const parse=extended?F.ensembleSummary:F.summarize;
-                const records=F.batch(response,next,row=>row?.daily?.time?.[0]===first?parse(row):null);
+                const records=F.batch(response,next,row=>{
+                    if(row?.daily?.time?.[0]!==first)return null;
+                    const values=parse(row);
+                    return values?{values,elevation:row.elevation}:null;
+                });
                 next.forEach((t,i)=>{
-                    const key=keyOf(t),values=records.get(i);
+                    const key=keyOf(t),record=records.get(i),values=record?.values;
                     const complete=available(values?.[period.key]);
                     if(values&&(complete||!available(valueAt(key)))) {
-                        cache.set(key,{time:Date.now(),date:today,version:store.version,values});
+                        cache.set(key,{time:Date.now(),date:today,version:store.version,...record});
                         store.invalidated.delete(key);
                     }
                     if(complete)failed.delete(key);else failed.set(key,Date.now()+120000);
@@ -452,14 +495,14 @@
                 }
             }
             refresh();
-            if(alreadyOpen)return;
+            if(alreadyOpen){if(force)relief?.refresh();return;}
             clearInterval(clock);clock=setInterval(()=>{if(active)refresh();},60000);
             try {
                 await data();if(!active)return;
-                if(!map) init(); else {map.invalidateSize({pan:false});schedule();}
+                if(!map) init(); else {map.invalidateSize({pan:false});relief?.resume();schedule();}
             } catch {if(active)message('Carte indisponible. Touchez Actualiser pour réessayer.');}
         }
-        function leave() {active=false;++revision;clearTimeout(timer);clearInterval(clock);cancelAnimationFrame(fieldFrame);cancelRequest();map?.closePopup();}
+        function leave() {active=false;++revision;clearTimeout(timer);clearInterval(clock);cancelAnimationFrame(fieldFrame);cancelRequest();map?.closePopup();relief?.suspend();}
         return {enter,leave};
     }
     root.MeteoForecastMap={create};

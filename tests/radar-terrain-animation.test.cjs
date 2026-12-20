@@ -2,7 +2,7 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const radar=require('../app/src/main/assets/web/radar-render.js');
 
-test('Le masque de neige reste sur le versant, même sec entre deux passages de pluie',async t=>{
+for(const hd of [false,true])test('Le masque de neige reste sur le versant, même sec entre deux passages de pluie · '+(hd?'Alpes':'monde'),async t=>{
     const z=12,scale=256*2**z,left=2120*256+32,top=1456*256+72;
     const time=1797768000,w=33,h=12;
     const tile=new Uint8ClampedArray(256*256*4);
@@ -10,9 +10,15 @@ test('Le masque de neige reste sur le versant, même sec entre deux passages de 
         const height=32768+(x>=48?2100:500);
         tile.set([height>>8,height&255,0,255],4*(256*y+x));
     }
+    let terrainCalls=0,mapzen=0;
     const stubs={
+        MeteoTerrain:hd?{
+            inArea:()=>true,
+            surface:async()=>{terrainCalls++;return {heights:Float32Array.from({length:w*h},(_,i)=>i%w>=16?500:2100),complete:true};},
+            sample:()=>({z:2100,level:13})
+        }:undefined,
         fetch:async url=>{
-            if(url.includes('terrarium'))return new Response('tile');
+            if(url.includes('terrarium')){mapzen++;return new Response('tile');}
             if(url.startsWith('test:'))return new Response(new Uint8Array([+url.slice(5)]));
             const p=new URL(url).searchParams,lons=p.get('longitude').split(',');
             return Response.json(p.get('latitude').split(',').map((lat,i)=>({
@@ -43,7 +49,8 @@ test('Le masque de neige reste sur le versant, même sec entre deux passages de 
         const old=global[key];global[key]=value;
         t.after(()=>{if(old===undefined)delete global[key];else global[key]=old;});
     }
-    const frames=[],engine=radar.engine((msg,transfer)=>{
+    const frames=[],samples=[],engine=radar.engine((msg,transfer)=>{
+        if(msg.type==='sample')samples.push(msg);
         if(msg.type==='frame'){
             assert.ok(transfer.includes(msg.weather.buffer));
             frames.push(msg);
@@ -58,9 +65,21 @@ test('Le masque de neige reste sur le versant, même sec entre deux passages de 
         assert.equal(frame.weather.length,w*h*2);
         for(let i=0;i<w*h;i++){
             const x=i%w,word=frame.weather[2*i]+256*frame.weather[2*i+1];
-            assert.equal(word>>15,x>=16?1:0);
+            assert.equal(word>>15,(x>=16)!==hd?1:0);
             assert.equal(word&32767,Math.abs(x-[5,27][k])<3?256:0);
             assert.equal(frame.image.pixels[4*i+3]>0,(word&32767)>0);
         }
+    }
+    if(hd){
+        assert.equal(terrainCalls,1);
+        assert.equal(mapzen,0);
+        const lon=((left+5.5)/scale-.5)*360,lat=Math.atan(Math.sinh(Math.PI*(1-2*(top+5.5)/scale)))*180/Math.PI;
+        const request={type:'sample',id:1,frame:{time},lon,lat,x:5.5/w,y:5.5/h};
+        await engine({...request,token:1});
+        await engine({...request,token:2,elevation:{z:500,source:'IGN LiDAR HD'}});
+        assert.deepEqual(samples.map(s=>s.rate),[2.56,2.56]);
+        assert.deepEqual(samples.map(s=>s.details.alt),[2100,500]);
+        assert.deepEqual(samples.map(s=>s.details.kind),['snow','rain']);
+        assert.equal(terrainCalls,1);
     }
 });

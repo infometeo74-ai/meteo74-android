@@ -289,8 +289,16 @@ function engine(emit) {
         return remember(terrainTiles,t.key,heights,48);
     }
     async function terrain(v) {
+        const regional=root.MeteoTerrain,inside=regional?.inArea(v.lat[0],v.lon[0])&&regional.inArea(v.lat[v.h-1],v.lon[v.w-1]);
+        const local=regional?.surface(v).catch(()=>null);
+        // Avoid downloading another global set underneath an Alpine viewport.
+        // Fall through when the pack is unreadable or has missing cells.
+        const covered=inside&&await local;
+        aborted(v.signal);
         const z=Math.min(14,Math.max(0,Math.round(v.z+Math.log2(v.w/v.cssW)))),layout=tileLayout(v,z),tiles=new Map();
-        await Promise.all(layout.tiles.map(async t=>{try{tiles.set(t.x+','+t.y,await loadDemTile(t,v.signal));}catch{} }));aborted(v.signal);
+        if(!covered||covered.heights.some(h=>!Number.isFinite(h)))
+            await Promise.all(layout.tiles.map(async t=>{try{tiles.set(t.x+','+t.y,await loadDemTile(t,v.signal));}catch{} }));
+        aborted(v.signal);
         const heights=new Float32Array(v.w*v.h).fill(NaN),xInfo=new Array(v.w);
         for(let x=0;x<v.w;x++){const px=layout.left+(x+.5)*layout.width/v.w-.5,tx=Math.floor(px/256);xInfo[x]=[tx,limit(px-tx*256,0,254.999)];}
         for(let y=0;y<v.h;y++){
@@ -304,12 +312,16 @@ function engine(emit) {
             }
         }
         await v.region;aborted(v.signal);
-        // Prefer the bundled departmental DEM over an averaged continental terrain tile.
-        if(v.dem)for(let y=0;y<v.h;y++)for(let x=0;x<v.w;x++){
-            const i=y*v.w+x;
-            if(v.mask[i]&&(z<=9||!Number.isFinite(heights[i])))heights[i]=v.dem[root.ObservationField.indexAt(v.lon[x],v.lat[y])]&32767;
+        const precise=await local;aborted(v.signal);
+        // The departmental grid supplies a mask and valley tests. Its 480 m
+        // sampling must never replace a finer surface on either side of it.
+        for(let y=0;y<v.h;y++)for(let x=0;x<v.w;x++){
+            const i=y*v.w+x,metres=precise?.heights[i];
+            if(Number.isFinite(metres))heights[i]=metres;
+            else if(v.dem&&v.mask[i]&&!Number.isFinite(heights[i]))heights[i]=v.dem[root.ObservationField.indexAt(v.lon[x],v.lat[y])]&32767;
         }
-        v.heights=heights;v.terrainOK=tiles.size===layout.tiles.length&&tiles.size>0;
+        const globalOK=tiles.size>0&&tiles.size===layout.tiles.length;
+        v.heights=heights;v.terrainOK=(globalOK||!!covered)&&precise?.complete!==false;
         const node=canvas(v.w,v.h),ctx=node.getContext('2d'),pixels=ctx.createImageData(v.w,v.h),rgba=pixels.data;
         for(let y=1;y<v.h-1;y++){
             const meters=40075016.686*Math.cos(v.lat[y]*Math.PI/180)/(256*2**v.z);
@@ -654,6 +666,12 @@ function engine(emit) {
         const observation=v.samples.get(m.frame.time);
         let value=-1,details=null;
         const info={source:observation?.grid?.source||v.provider};
+        const cell=root.MeteoTerrain?.sample(m.lat,m.lon);
+        // An offline overview in the UI is sometimes coarser than the
+        // tiles already available in the radar worker.
+        if(cell&&(!m.elevation||m.elevation.level<cell.level))
+            info.elevation={z:cell.z,source:cell.level<=12?'Mapterhorn · aperçu':'Mapterhorn'};
+        else if(Number.isFinite(m.elevation?.z))info.elevation=m.elevation;
         v.sampleToken=m.token;
         if(observation){
             const exact=Number.isFinite(m.lon)&&Number.isFinite(m.lat);
@@ -673,8 +691,10 @@ function engine(emit) {
             if(value===missing)value=-1;
             if(v.snow&&value>0){
                 const r=exact&&v.dem?root.ObservationField.indexAt(m.lon,m.lat):-1;
-                if(r>=0&&v.dem[r]&32768){
-                    const point={w:1,h:1,lon:[m.lon],lat:[m.lat],dem:v.dem,heights:[v.dem[r]&32767],provider:v.provider};
+                const inAlps=m.lon>=alpineBounds.west&&m.lon<=alpineBounds.east&&m.lat>=alpineBounds.south&&m.lat<=alpineBounds.north;
+                if(exact&&(inAlps||v.provider!=='europe'||info.source==='france')&&(info.elevation||r>=0&&(v.dem[r]&32768))){
+                    const alt=info.elevation?.z??(Number.isFinite(v.heights?.[i])?v.heights[i]:v.dem[r]&32767);
+                    const point={w:1,h:1,lon:[m.lon],lat:[m.lat],dem:v.dem,heights:[alt],provider:v.provider};
                     const grid=observation.alpine?.fields[0]?.grid;
                     if(grid)point.valley=valleyWeights(point,grid);
                     details=phaseAt(point,observation,0,true,info.source==='france');

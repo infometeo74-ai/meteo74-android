@@ -206,10 +206,10 @@ test('An older depth report has less influence on today’s snow, including a ze
 function mapSession(metric,respond,liveStations,rainValues){
  const cache={'obs-metric':metric},calls=[],elements={},events={},clock={time:now};
  const $=id=>elements[id]??={style:{},appendChild(){}};
- const map={attributionControl:{setPrefix(){}},on(name,fn){events[name]=fn;},createPane:()=>({style:{}}),
+ const map={getSize:()=>({x:345,y:377}),attributionControl:{setPrefix(){}},on(name,fn){events[name]=fn;},createPane:()=>({style:{}}),
   fitBounds(){},invalidateSize(){},closePopup(){},removeLayer(){},getCenter(){},getZoom(){},setView(pos){this.center=pos;}};
  const pane=()=>({addTo(){return this;},clearLayers(){}});
- const popup={setLatLng(ll){this.point=ll;return this;},setContent(label){this.label=label;return this;},
+ const popup={once(){},setLatLng(ll){this.point=ll;return this;},setContent(label){this.label=label;return this;},
   getLatLng(){return this.point;},openOn(){return this;},isOpen(){return true;}};
  const marker={...pane(),bindPopup(label){this.label=label;return this;},openPopup(){return this;},
   getPopup(){return {getContent:()=>this.label};},setPopupContent(label){this.label=label;}};
@@ -421,4 +421,25 @@ test('Le repère de la carte utilise le flux partagé et affiche la température
  clock.time+=91*minute;await clock.tick();
  assert.match(marker.label,/indisponible/);
  controller.leave();
+});
+
+test('Une altitude ponctuelle distingue crête et vallée sans modifier le champ ni le relevé',()=>{
+ const {lat,lon}=place,model=observationGrid(now,0),k=F.indexAt(lon,lat);
+ const site={id:'thermometre',tempUse:'reference',...place,alt:500,time:now,values:{temp:9}};
+ const temp=F.analyze('temp',terrain,[site],model,null,now);
+ const old=temp.values[k];
+ assert.equal(temp.at(lon,lat,500),9);
+ assert.ok(Math.abs(temp.at(lon,lat,1500)-1)<1e-5);
+ assert.equal(temp.values[k],old);
+ assert.equal(site.values.temp,9);
+ assert.equal(F.nearbyTemperature(lon,lat,terrain,[site],now,1500),null);
+ assert.ok(F.nearbyTemperature(lon,lat,terrain,[site],now,500));
+ model.snowValleys=[[lat,lon,500,0],[lat,lon,1500,85]];
+ const snow=F.analyze('snow',terrain,[],model,null,now);
+ assert.equal(snow.at(lon,lat,500),0);
+ assert.ok(Math.abs(snow.at(lon,lat,1500)-85)<.1);
+ const withReport=F.analyze('snow',terrain,[{...site,values:{snow:12}}],model,null,now);
+ assert.equal(withReport.at(lon,lat,500),12);
+ assert.equal(withReport.at(lon,lat,1500),snow.at(lon,lat,1500));
+ assert.ok(Number.isNaN(withReport.at(6.142,46.204,500)));
 });

@@ -209,3 +209,29 @@ test('le fond thermique conserve les valeurs nulles, le zéro et l’échelle co
     const positive=T.surface(plan,points.map(()=>8),true);
     assert.ok(positive.field.some(v=>v===8));
 });
+
+test('le fond thermique utilise le relief régional et respecte les altitudes du modèle et ses tendances',()=>{
+    const T=require(path.join(base,'forecast-temperature.js'));
+    const sites=[{lat:46,lon:6},{lat:46,lon:6.1},{lat:46,lon:6.2}];
+    const plan=T.prepare(new Uint16Array(T.width*T.height).fill(400).buffer,sites);
+    const levels=new Set();
+    const refined=T.withTerrain(plan,(lat,lon,level)=>{
+        levels.add(level);
+        if(lon<5.55)return null;
+        if(lon>7)return {z:-99999};
+        return {z:lat===46?500.2:1550.9};
+    });
+    assert.deepEqual([...levels],[9]);
+    assert.deepEqual(refined.points.map(p=>p.z),[500,500,500]);
+    assert.equal(refined.dem[0],400);
+    assert.equal(refined.dem.at(-1),400);
+    assert.equal(refined.dem[80],1551);
+    assert.equal(plan.dem[80],400);
+    assert.equal(sites[0].z,undefined);
+    const values=[12,6,0],model=[500,1500,2500];
+    const local=T.surface(refined,values,false,model);
+    const flat=T.surface(refined,values,false,[null,NaN,-99999]);
+    assert.ok(local.field.some((v,i)=>v<flat.field[i]-4));
+    assert.deepEqual(flat,T.surface(refined,values,false));
+    assert.deepEqual(T.surface(refined,values,true,model),T.surface(plan,values,true));
+});
