@@ -197,3 +197,56 @@ test('À altitude égale, une pente plus raide ne doit pas faire fondre la corre
   }
  }
 });
+
+test('Deux niveaux du même bulletin raccordent la vallée au versant sans creux à mi-pente',()=>{
+ const m=model();m.snowElevation.fill(1160);
+ for(let i=1;i<132;i+=2){m.snowElevation[i]=1600;m.values.snow[i]=60;}
+ const a={...site,id:'bas',resortId:'domaine',lon:6.7267,lat:45.8225,alt:1160,values:{snow:20}};
+ const b={...a,id:'haut',lon:a.lon-.9/77.25,lat:a.lat-2.3/111.2,alt:1450,values:{snow:39}};
+ const sample=(lat,lon)=>({z:1160+Math.max(0,Math.abs((lon-a.lon)*77.25)-.32)*500});
+ const field=reports=>F.analyze('snow',dem,reports,m,null,time,outline,sample);
+ const direct=field([a,b]),reverse=field([b,a]),other=field([a,{...b,resortId:'ailleurs'}]);
+ const at=(f,z)=>f.at(a.lon,a.lat-2.4/111.2,z);
+ for(let z=1160;z<=1450;z+=10){
+  const cm=at(direct,z);
+  assert.ok(Math.abs(cm-(20+(z-1160)*19/290))<1,'Raccord à '+z+' m, '+cm+' cm');
+  assert.equal(cm,at(reverse,z));
+ }
+ assert.ok(at(direct,1300)>at(other,1300)+5);
+ assert.ok(Math.abs(at(direct,1600)-at(other,1600))<1);
+});
+test('Les Contamines · le bulletin alimente la carte du village à l’arrivée du télésiège',async()=>{
+ const {resortDepths}=await import(server+'normalize.mjs'),points=require(server+'ski-points.json'),area=require(server+'territory.json');
+ const {stations}=require(path.join(web,'snow-stations.js'));
+ const station_id='les-contamines-montjoie',summit=stations.find(s=>s.id===station_id).areas[0].points[1];
+ const data=[
+  {name:'AIGUILLE',altitude:2450,cm:115},{name:'SIGNAL',altitude:1870,cm:89},
+  {name:'RUELLE',altitude:1600,cm:84},{name:'ETAPE',altitude:1450,cm:39,freshCm:16},
+  {name:'VILLAGE',altitude:1160,cm:20},{name:'SIGNAL',altitude:1780,cm:90}
+ ];
+ const read=s=>resortDepths([{station_id,day:'2026-12-20',snow:s}],points,area);
+ const readings=read(data),field=snow(readings);
+ assert.equal(readings.length,4);assert.equal(field.used,4);
+ assert.deepEqual(readings.map(s=>[s.alt,s.values.snow]),[[2450,115],[1870,89],[1450,39],[1160,20]]);
+ assert.deepEqual([readings[0].lat,readings[0].lon,readings[0].alt],summit);
+ assert.ok(Math.hypot((summit[0]-45.79972)*111.2,(summit[1]-6.66024)*77.25)<.05);
+ assert.equal(readings[3].source,'Estimation du domaine skiable');
+ for(const s of readings)assert.equal(field.at(s.lon,s.lat,s.alt),s.values.snow);
+ assert.equal(Math.round(field.at(6.7267,45.8225,1161)),20);
+ assert.equal(Math.round(field.at(6.727,45.821,1158)),20);
+ for(const cm of [0,12,35]){
+  const updated=read([{name:'Village',altitude:1160,cm}]);
+  assert.equal(snow(updated).at(6.7267,45.8225,1160),cm);
+ }
+ assert.equal(read([{name:'Village',altitude:1880,cm:20},{name:'Signal',cm:28},{name:'Étape',altitude:1450,freshCm:16}]).length,0);
+});
+test('Les variantes de noms ne se propagent ni aux autres stations ni à une autre altitude',async()=>{
+ const {resortDepths}=await import(server+'normalize.mjs'),points=require(server+'ski-points.json'),area=require(server+'territory.json');
+ const row=(station_id,name,altitude,cm)=>({station_id,day:'2026-12-20',snow:[{name,altitude,cm}]});
+ const reports=resortDepths([row('les-gets','Bas station',1200,10),row('les-gets','Village',1200,10),
+  row('les-gets','Bas station',1800,130),row('morzine','Bas station',1000,0),row('morzine','Haut station',2000,135),
+  row('les-contamines-montjoie','Bas station',1160,14),row('la-clusaz','Col Balme',2500,180),
+  row('combloux','Sommet du Torraz',1930,125)],points,area);
+ assert.deepEqual(reports.map(s=>s.values.snow),[10,0,180]);
+ assert.ok(reports.every(s=>snow().inside(s.lon,s.lat)));
+});

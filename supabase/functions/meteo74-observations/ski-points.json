@@ -3,18 +3,48 @@
     ["Forum",1600,46.00416,6.69628],
     ["Grandes Platières",2500,45.97665,6.70244]
   ],
-  "les-carroz-daraches": [["Les Carroz · La Kédeuze",1800,46.02767,6.66567],["Tête des Saix",2120,46.03107,6.69744]],
-  "samoens": [["Tête des Saix",2120,46.03107,6.69744,"les-carroz-daraches"]],
+  "les-carroz-daraches": [
+    ["Les Carroz · Village",1200,46.02472,6.64447],
+    ["Les Carroz · La Kédeuze",1800,46.02767,6.66567],
+    ["Tête des Saix",2120,46.03107,6.69744]
+  ],
+  "samoens": [
+    ["Plateau des Saix",1600,46.0545063,6.6968859],
+    ["Tête des Saix",2120,46.03107,6.69744,"les-carroz-daraches"]
+  ],
+  "morillon": [["Sairon",1714,46.0408715,6.6679794]],
+  "thollon-les-memises": [
+    ["Parchet 1900",1870,46.3718241,6.7423937],
+    ["Télécabine 1600",1570,46.3798197,6.7234947]
+  ],
+  "megeve": [["Megève station",1151,45.849459,6.614757]],
+  "saint-gervais-les-bains": [
+    ["Le Bettex",1400,45.874807,6.685474],
+    ["Mont Arbois",1840,45.8551679,6.6687314]
+  ],
   "abondance": [["Abondance station",950,46.27565,6.72104]],
   "fond-les-confins": [["Station",1420,45.91985,6.47791]],
+  "fond-haut-giffre": [["Secteur Joux Plane",1700,46.132845,6.7111264]],
+  "fond-megeve-la-livraz": [["Station",1383,45.83604,6.64158,{"display":"La Livraz"}]],
   "fond-plateau-des-glieres": [["Station",1450,45.97656,6.34946]],
   "fond-bellevaux-les-mouilles": [["Station BELLEVAUX",1100,46.2478,6.51538]],
   "praz-sur-arly": [["Praz sur Arly",1035,45.83330,6.57087]],
-  "les-contamines-montjoie": [["AIGUILLE",2450,45.81048,6.67419]],
+  "les-contamines-montjoie": [
+    ["Village",1160,45.8225,6.7267,{"display":"Les Contamines · Village","estimated":true}],
+    ["Étape",1450,45.80284,6.71399,{"display":"Les Contamines · L’Étape"}],
+    ["Signal",1870,45.7872969,6.69449092,{"display":"Les Contamines · Signal"}],
+    ["Aiguille",2450,45.79972228,6.66024488,{"display":"Aiguille Croche","estimated":true}]
+  ],
   "chatel": [["Chatel · Station",1100,46.26997,6.84075]],
-  "morzine": [["Morzine · Pointe de Nyon",2000,46.14667,6.72194],["Morzine · Morzine",1000,46.17914,6.70910]],
-  "les-gets": [["Village",1200,46.1571,6.6690]],
-  "praz-de-lyssommand": [["Haut Fleury",1970,46.14790,6.56350]],
+  "morzine": [
+    ["Morzine · Pointe de Nyon",2000,46.14667,6.72194],
+    ["Morzine · Morzine",1000,46.17989,6.70192,{"aliases":["Bas station"],"display":"Morzine · Bas station"}]
+  ],
+  "les-gets": [["Village",1200,46.1571,6.6690,{"aliases":["Bas station"],"display":"Les Gets · Village"}]],
+  "praz-de-lyssommand": [
+    ["Centre station",1450,46.149288,6.592292,{"display":"Praz de Lys · Centre station"}],
+    ["Haut Fleury",1970,46.14790,6.56350]
+  ],
   "la-clusaz": [["Col Balme",2500,45.89664,6.50151],["La Clusaz",1040,45.9049,6.4238]],
   "le-grand-bornand": [["Chinaillon",1300,45.97352,6.45447],["Mont-Lachat",2100,45.95967,6.47635]],
   "manigod": [["Tête de Cabeau",1650,45.86744,6.40959],["Col de Merdassier",1500,45.86121,6.41691]],

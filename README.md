@@ -1,10 +1,10 @@
 # Météo74 pour Android
 
-Version 0.10.4 · 20 décembre 2026 · `fr.meteo74.android`
+Version 0.10.5 · 20 décembre 2026 · `fr.meteo74.android`
 
 ## Installation et mises à jour
 
-[Télécharger Météo74 0.10.4 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.4.apk)
+[Télécharger Météo74 0.10.5 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.5.apk)
 
 Pour une première installation sur Android 7 ou plus récent, ouvre le lien depuis le téléphone, puis ouvre le fichier APK téléchargé et confirme l’installation. Si tu utilises Météo74 0.3.3 ou une version antérieure, installe cet APK par-dessus l’application pour conserver tes favoris.
 
@@ -93,13 +93,17 @@ La carte utilise les mesures récentes des réseaux décrits ci-dessus. Chaque v
 
 **Neige au sol** affiche par défaut les couleurs du manteau neigeux et les noms de lieux. Touchez la carte pour lire la hauteur estimée en centimètres, l’altitude et, si un relevé proche existe à une altitude comparable, le nom du poste, la date et la valeur observée.
 
-Le bouton **Chiffres** sous la carte affiche aussi des hauteurs ponctuelles sans pastille. Ce choix est mémorisé et commun à **Carte** et **Neige**. Sur une forte pente, une altitude plus précise peut donner une estimation différente. La fiche conserve le chiffre touché et indique alors aussi la valeur au point affiné.
+Le bouton **Chiffres** sous la carte affiche aussi des hauteurs ponctuelles sans pastille. Ce choix est mémorisé et commun à **Carte** et **Neige**. Le nom du village peut se décaler pour laisser le chiffre à sa position sur le terrain. Sur une forte pente, une altitude plus précise peut donner une estimation différente. La fiche conserve le chiffre touché et indique alors aussi la valeur au point affiné.
 
 Le sol nu laisse apparaître le fond de carte. Les hachures signalent une hauteur inconnue. Le dégradé passe du bleu au violet, puis au bordeaux et au **noir à partir de 300 cm**. La fiche indique aussi les hauteurs supérieures à trois mètres.
 
 Le modèle [MétéoSuisse ICON-CH1](https://open-meteo.com/en/docs/meteoswiss-api) est complété par ICON-D2 en secours. La grille de 132 points est complétée par 54 points de vallée et 34 points sur les versants et en altitude. Ces 220 échantillons proviennent du modèle, à l’altitude native des mailles. Le zoom affine le relief sans multiplier les observations de neige. La carte combine ces estimations avec les bulletins des stations de ski et les mesures de Météo-France. Chaque poste garde son propre horaire. L’altitude, l’ancienneté, la distance et les crêtes intermédiaires limitent l’influence d’un relevé. L’épaisseur réelle peut varier fortement entre deux points de mesure.
 
 Dans un fond de vallée encaissé, la carte suit les passages que le relief laisse ouverts autour du poste. Sur les versants attenants, elle part de l’altitude du relevé et cherche par paliers de 50 m un niveau où le modèle prévoit davantage de neige. Elle utilise l’altitude du terrain pour raccorder ces deux hauteurs. La montée finale ne compte plus une deuxième fois comme un obstacle. Le raccord s’arrête à la crête et ne se prolonge pas sur la pente opposée.
+
+Lorsque deux points d’un même bulletin du jour indiquent une hausse entre le fond de vallée et un versant accessible, la carte peut calculer la progression en centimètres par mètre de dénivelé entre ces deux points. Elle vérifie la continuité du terrain et limite ce raccord aux niveaux proches, espacés de 150 à 600 m en altitude. Une crête ou un autre domaine ne fournissent pas de second point par simple proximité.
+
+Aux Contamines-Montjoie, la carte distingue le village, l’Étape, le Signal et l’arrivée du télésiège de l’Aiguille Croche. Le [bulletin en direct](https://www.lescontamines.net/meteo.html) et l’[historique du domaine](https://www.lescontamines.net/meteo_neige.html) distinguent les mesures automatiques des estimations du village et du sommet. Les valeurs sont actualisées à partir du bulletin.
 
 La carte choisit le relevé de comparaison en fonction de la distance, de l’écart d’altitude et de la date. Elle signale l’absence de relevé proche à une altitude comparable. En haute montagne, une couleur peut reposer uniquement sur les mailles du modèle. La précision des altitudes affichées ne garantit pas celle des hauteurs de neige.
 

@@ -296,23 +296,36 @@ function lesContamines(live,meteo,now){
     }
     for(const row of many(meteo,'.tblNeige tr')){
         const [place,reading]=many(row,'td').map(txt);
-        const loc=place?.match(/^(.+?)\s+(\d{3,4})m$/);
-        const depth=reading?.match(/❄\s*(\d{1,3})cm/);
+        const loc=place?.match(/^(.+?)\s+(\d{3,4})\s*m$/i);
+        const depth=reading?.match(/❄\s*(\d{1,3})\s*cm/i);
         if(loc&&depth)r.snow.push({name:loc[1],altitude:+loc[2],cm:+depth[1]});
+    }
+    // The automatic summary links to individual gauges. In December 2026
+    // Signal's heading said 1780 m, but the linked summary and historical
+    // observations both specify 1870 m. Check against the day's named row.
+    const summaries=new Map();
+    for(const box of many(meteo,'[id="mesureAuto"]')){
+        const id=box.getAttribute?.('onclick')?.match(/#(snow\w+)/)?.[1];
+        const summary=txt(box.querySelector('b')).match(/Mesure auto\.\s*(.+?)\s+(\d{3,4})\s*m$/i);
+        if(id&&summary&&id.slice(4).toUpperCase()===summary[1].toUpperCase())summaries.set(id,+summary[2]);
     }
     for(const gauge of many(meteo,'.baliseMeteo[id^="snow"]')){
         const label=gauge.id.slice(4).toUpperCase();
-        const altitude=Number(txt(gauge.querySelector('h1')).match(/(\d{3,4})m$/)?.[1]);
+        const heading=Number(txt(gauge.querySelector('h1')).match(/(\d{3,4})\s*m$/i)?.[1]);
+        const summary=summaries.get(gauge.id);
+        const entries=r.snow.filter(p=>p.name.toUpperCase()===label);
+        const altitude=summary&&entries.some(p=>Math.abs(p.altitude-summary)<=25)?summary:heading;
         const date=txt(gauge.querySelector('h2')).split(' ')[0];
         if(date!==r.date||!altitude)continue;
         const measurements=txt(gauge);
-        const total=/Neige totale (\d{1,3})cm/i.exec(measurements);
-        const fresh=/Neige fra[iî]che \(dernières 24h00\) \+?(\d{1,3}(?:[.,]\d)?)cm/i.exec(measurements);
+        const total=/Neige totale (\d{1,3})\s*cm/i.exec(measurements);
+        const fresh=/Neige fra[iî]che \(dernières 24h00\) \+?(\d{1,3}(?:[.,]\d)?)\s*cm/i.exec(measurements);
         if(!total||!fresh)continue;
-        const point=r.snow.find(p=>p.altitude===altitude&&p.name.toUpperCase()===label);
-        const reading={cm:Number(total[1]),freshCm:Number(fresh[1].replace(',','.'))};
+        const point=entries.find(p=>Math.abs(p.altitude-altitude)<=25);
+        if(entries.length&&!point)continue;
+        const reading={altitude,cm:Number(total[1]),freshCm:Number(fresh[1].replace(',','.'))};
         if(point)Object.assign(point,reading);
-        else r.snow.push({name:label,altitude,...reading});
+        else r.snow.push({name:label,...reading});
     }
     return finish(r);
 }

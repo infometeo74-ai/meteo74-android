@@ -95,6 +95,54 @@ test('Le fond reste sans texte et les communes très proches sont espacées sur 
     assert.ok(points[0].x+parseFloat(points[0].style.left)>0);
 });
 
+test('Le chiffre du village garde sa position entre les flocons et les noms, avant le remplissage de la grille',async()=>{
+    const village=read(54)['45,6'].find(row=>row[0]==='Les Contamines-Montjoie');
+    let flakeY=228,enabled=false;
+    const flake={getBoundingClientRect:()=>({left:144,right:168,top:flakeY-12,bottom:flakeY+12}),querySelector:()=>null};
+    const container={id:'obs-map',clientWidth:320,getBoundingClientRect:()=>({left:0,top:0}),
+        querySelectorAll:sel=>sel==='.resort-marker'?[flake]:[]};
+    container.parentElement=container;
+    const markers=[],bounds={getSouth:()=>45.8,getNorth:()=>45.84,getWest:()=>6.71,getEast:()=>6.74,equals:b=>b===bounds};
+    const map={createPane:()=>({style:{}}),attributionControl:{addAttribution(){}},on(){},whenReady:fn=>fn(),
+        getZoom:()=>12.5,getSize:()=>({x:320,y:300}),getContainer:()=>container,
+        getCenter:()=>({lng:6.727}),getBounds:()=>bounds,latLngToContainerPoint:()=>({x:160,y:140})};
+    const context={
+        protomapsL:{PolygonSymbolizer:class{},LineSymbolizer:class{},leafletLayer:()=>({addTo(){}})},
+        L:{layerGroup:()=>({addTo:()=>({clearLayers(){markers.length=0;}})}),divIcon:opts=>opts,
+            marker:(coord,{icon})=>({addTo(){markers.push(icon);}})},
+        document:{createElement:()=>({style:{},getContext:()=>({measureText:()=>({width:155})})})},
+        requestAnimationFrame:fn=>{queueMicrotask(fn);return 1;},
+        fetch:async url=>({ok:true,json:()=>url.endsWith('relief-places.json')?[]:{places:[village],packs:[]}})
+    };
+    vm.runInNewContext(fs.readFileSync(path.join(directory,'../../map-places.js'),'utf8'),context);
+    const reading=[142,134,178,164]; // Slightly south of the town pin.
+    let drawn,fills=0;
+    const refresh=context.MeteoMapPlaces.attach(map,'tilePane',(_,occupied,touches)=>{
+        if(!enabled)return;
+        drawn=!occupied.some(box=>touches(box,reading));
+        if(drawn)occupied.push(reading);
+        return {boxes:drawn?[reading]:[],fillGaps(){
+            fills++;
+            assert.equal(markers.length,1);
+            const style=markers[0].html.style;
+            const x=160+parseFloat(style.left),y=140+parseFloat(style.top);
+            const name=[x,y,x+155,y+parseFloat(style.lineHeight)];
+            assert.equal(touches(name,occupied[0]),false);
+            if(drawn)assert.equal(touches(name,reading),false);
+        }};
+    });
+    await nextTurn();
+    assert.equal(markers[0].className,'meteo-town');
+    enabled=true;refresh.repaint();
+    assert.equal(drawn,true);
+    assert.equal(markers[0].html.textContent,village[0]);
+    assert.match(markers[0].className,/at-value/);
+    flakeY=140;refresh.repaint();
+    assert.equal(drawn,false);
+    assert.equal(markers[0].html.textContent,village[0]);
+    assert.equal(fills,2);
+});
+
 test('Un appui sur le nom décalé dans le radar interroge le col, le sommet ou le lac à ses coordonnées exactes',async()=>{
     const relief=read('../relief-places');
     const names=['Col des Aravis','Mont Blanc','Lac d’Annecy','Col de la Faucille','Cormet de Roselend'];

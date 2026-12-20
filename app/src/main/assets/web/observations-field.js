@@ -484,7 +484,7 @@ function snowField(dem,records,frame,now,outline,sample){
  const elevation=(lon,lat)=>sample?.(lat,lon,9)?.z??snowTerrain(dem,lon,lat);
  const stations=[],bins=Array.from({length:sx*sy},()=>[]),time=base?frame.time:now;
  const values=new Float32Array(dem.length).fill(NaN),confidence=base?null:new Uint8Array(dem.length);
- const seen=new Set();
+ const seen=new Set(),domains=new Map();
  for(const s of records){
   const {lon,lat,alt,bulletinDay}=s,cm=s.values?.snow;
   if(![lon,lat,alt,cm].every(Number.isFinite)||cm<0||cm>1000||alt<0||alt>5000||!inside(lon,lat))continue;
@@ -498,10 +498,32 @@ function snowField(dem,records,frame,now,outline,sample){
   const paths=Number.isFinite(reference)?valleyPaths(elevation,lon,lat,alt,radius,!!sample,profile):null;
   const reach=paths?paths.reach:radius;
   const site={lon,lat,alt,cm,reference,radius,paths,reach,profile:paths&&profile,freshness:1-Math.max(0,age)/36};
+  if(s.resortId&&bulletinDay&&Number.isFinite(reference)){
+   const group=s.resortId+'/'+bulletinDay;
+   if(!domains.has(group))domains.set(group,[]);
+   domains.get(group).push(site);
+  }
   const x=Math.floor(gx(lon)),y=Math.floor(gy(lat)),pad=Math.ceil(reach/1.9);
   for(let i=Math.max(0,x-pad);i<=Math.min(x+pad,sx-1);i++)
    for(let j=Math.max(0,y-pad);j<=Math.min(y+pad,sy-1);j++)bins[j*sx+i].push(site);
   stations.push(s);
+ }
+ // Use a second level of the same day's bulletin only when the two
+ // locations are connected through the valley and its adjoining slope.
+ // A remote summit or a station behind a ridge cannot anchor this rise.
+ for(const group of domains.values())for(const s of group){
+  if(!s.profile||s.cm<=s.reference)continue;
+  for(const p of group){
+   const dz=p.alt-s.alt,dx=(p.lon-s.lon)*77.25,dy=(p.lat-s.lat)*111.2,d2=dx*dx+dy*dy;
+   if(dz<150||dz>600||p.cm<=s.cm||d2<.25||d2>(s.reach/2)**2)continue;
+   if(s.paths.distance(dx,dy,d2)>=s.reach-1e-6)continue;
+   if(!s.pair||dz<s.pair.dz||dz===s.pair.dz&&d2<s.pair.d2)
+    s.pair={top:p,dx,dy,dz,d2,length:Math.sqrt(d2),rate:(p.cm-s.cm)/dz};
+  }
+  if(s.pair){
+   const top=s.pair.top,prior=top.lower?.pair;
+   if(!prior||s.pair.dz<prior.dz||s.pair.dz===prior.dz&&s.pair.d2<prior.d2)top.lower=s;
+  }
  }
  // Interpolate terrain along the path, fading an observation if a ridge
  // or valley lies between two points at comparable elevations.
@@ -527,11 +549,22 @@ function snowField(dem,records,frame,now,outline,sample){
    // spurious snow below bare ground. Keep the opposite corrections local.
    const span=!available?95:h>s.alt&&s.cm>s.reference?400:h<s.alt&&s.cm<s.reference?300:220;
    const upper=available&&h>=s.alt&&s.profile;
-   const dv=upper?Math.max(0,dz-upper.dz)/100:Math.max(0,dz-30)/span;
+   // Between two supported levels, interpolate by height rather than
+   // fading back to a bare model simply because the valley bends away.
+   const pair=paths&&s.pair;
+   let along=0,support=0;
+   if(pair&&h>s.alt-100){
+    const projection=(dx*pair.dx+dy*pair.dy)/pair.length;
+    along=Math.max(0,projection)/Math.max(.5,Math.sqrt(d2));
+    along*=Math.min(1,1+(h-s.alt)/100);
+    support=along*Math.max(0,Math.min(pair.length,projection));
+   }
+   const rise=upper&&(along?upper.dz+(pair.dz-upper.dz)*along:upper.dz);
+   const dv=upper?Math.max(0,dz-rise)/100:Math.max(0,dz-30)/span;
    if(dv>=1)continue;
    const distance=paths?paths.distance(dx,dy,d2):Math.sqrt(d2);
    if(distance>=limit-1e-6)continue; // Float32 sentinel for an unreachable cell
-   const dr=Math.max(0,distance-.5)/(limit-.5);
+   const dr=Math.max(0,distance-.5-support)/(limit-.5-support);
    const norm=dv*dv+dr*dr;
    if(norm>=1)continue;
    const influence=s.freshness*(1-norm)**2*(dr&&!paths?1-Math.min(1,dr*4)*barrier(lon,lat,h,s):1);
@@ -545,11 +578,24 @@ function snowField(dem,records,frame,now,outline,sample){
    if(upper){
     // At a dry or less snowy gauge, return progressively to the local
     // model. Otherwise keep the rising profile until the model catches up.
-    const change=modeled-s.cm;
+    const change=modeled-s.cm,rate=along?upper.rate+(pair.rate-upper.rate)*along:upper.rate;
     estimate+=s.cm<s.reference?change*Math.min(1,dz/upper.dz):
-     Math.max(upper.rate*Math.min(dz,upper.dz),change*Math.min(1,dz/100));
+     Math.max(rate*Math.min(dz,rise),change*Math.min(1,dz/100));
    }else if(available&&Number.isFinite(s.reference)){
     estimate+=(modeled-s.reference)*Math.min(1,dz/100);
+    // The higher reading must follow the same gradient down to the
+    // valley. Subtracting the full model drop here would count bare
+    // ground a second time and carve a dry strip between snowy sites.
+    const low=s.lower;
+    if(low&&h<s.alt&&h>low.alt-100){
+     const x=dx+low.pair.dx,y=dy+low.pair.dy,r2=x*x+y*y;
+     if(r2<low.reach**2){
+      const path=low.paths.distance(x,y,r2);
+      const link=Math.max(0,Math.min(1,(low.reach-path)/(low.reach/2),1+(h-low.alt)/100));
+      const interpolated=low.cm+Math.max(0,h-low.alt)*low.pair.rate;
+      estimate+=(interpolated-estimate)*link;
+     }
+    }
    }
    sum+=Math.max(0,estimate)*w;total+=w;best=Math.max(best,influence);
   }

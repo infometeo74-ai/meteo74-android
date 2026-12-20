@@ -1,3 +1,29 @@
+# Météo74 0.10.5
+
+20 décembre 2026. APK Android `fr.meteo74.android`, version 49, 12 513 494 octets. SHA-256 `1e7036a621f0977f74e986675297d6fdee4d23ce245922e017e9e69b2e080b9f`.
+
+## Les Contamines-Montjoie et les altitudes des bulletins
+
+Le bulletin du village existait dans la fiche. Les coordonnées manquaient dans le répertoire de la carte. La carte ne recevait que le point « Aiguille », placé à l’arrivée du Véleray. Elle retombait donc sur le modèle qui donnait 0 cm au village. Le répertoire comporte désormais quatre points pour ce domaine dans le département. Le calcul associe chaque hauteur au lieu, à l’altitude et au jour de son bulletin. Les chiffres ci-dessous correspondent au contrôle du 20 décembre au soir.
+
+| Point touché | Altitude du terrain affichée | Avant | Après |
+|---|---:|---:|---:|
+| Village, point du bulletin | 1 161 m | 0 cm | 20 cm |
+| Centre, à 200 m du point | 1 158 m | 0 cm | 20 cm |
+| Départ de la Gorge | 1 182 m | 0 cm | 21 cm |
+| Secteur nordique | 1 202 m | 0 cm | 21 cm |
+
+Le [domaine](https://www.lescontamines.net/meteo_neige.html) donne une estimation de 20 cm à 1 160 m pour le village. La [sonde de l’Étape](https://www.lescontamines.net/meteo.html) indique 39 cm à 1 450 m. La fiche distingue ce relevé de l’estimation de 41 cm calculée sur le terrain à 1 479 m. La sonde du Signal est rattachée à l’altitude du récapitulatif automatique confirmée par l’historique. Une divergence dans le titre de la sonde ne crée plus un deuxième poste.
+
+Avec les deux points rétablis, un premier essai retombait encore à 14,6 cm sur le versant à 1 309 m. La correction appliquée depuis le poste haut réintroduisait la forte baisse du modèle. En utilisant la même pente de neige en fonction de l’altitude depuis les deux postes reliés, le résultat atteint 29,8 cm à cet endroit. Ce calcul reste une estimation entre les postes.
+
+### Contrôles
+
+- À 20 h 11, 40 points de bulletins intégrés au lieu de 23, auxquels s’ajoutent 21 postes Météo-France. Le calcul redonne les 40 valeurs aux coordonnées et altitudes publiées. Un zéro explicite reste valable et une hauteur de neige fraîche seule ne fournit aucune épaisseur au sol.
+- Le test de raccord vérifie chaque tranche de 10 m de dénivelé, l’ordre des points, la séparation entre domaines et le retour au modèle au-dessus. Aucune bande sèche détectée sur les coupes contrôlées aux Gaillands, à Chamonix, à La Clusaz et à Praz-sur-Arly.
+- Affichage tactile simulé dans Chromium avec les fichiers extraits de l’APK signé. Sur 320 et 412 pixels de large, le nom du village et le chiffre 20 sont visibles dans Carte et Neige. Le flocon ouvre toujours le domaine. Contrôles supplémentaires sur 15 vues de vallées et sur la légende noire à partir de 300 cm. Aucun essai sur téléphone physique.
+- 443 tests réussis, contrôle Deno des deux fonctions, compilation Android et signature valides. Lint Android relève 0 erreur et 7 avertissements. Le certificat correspond à celui de la 0.10.4. Les téléchargements depuis GitHub et le service intégré sont identiques. La reprise à 9 000 000 octets restitue les 3 513 494 octets attendus.
+
 # Météo74 0.10.4
 
 20 décembre 2026. APK Android `fr.meteo74.android`, version 48, 12 512 430 octets. SHA-256 `3084d9795569c454d910310346244d5269330133bea820a7654aec3a3d098cfd`.

@@ -25,7 +25,7 @@ export function contains(lon,lat,area) {
 }
 // The official department outline is simplified to 100 m. An assigned boundary
 // station such as Col du Joly sits less than a metre outside that line.
-function nearDepartmentBorder(lon,lat,area){
+function nearDepartmentBorder(lon,lat,area,tolerance=100){
     if(!Number.isFinite(lon)||!Number.isFinite(lat))return false;
     const ring=area.rings[0];
     for(let i=1;i<ring.length;i++){
@@ -33,7 +33,7 @@ function nearDepartmentBorder(lon,lat,area){
         const dx=(ring[i][0]-ring[i-1][0])*77250,dy=(ring[i][1]-ring[i-1][1])*111200;
         const length=dx*dx+dy*dy;
         const t=length?Math.max(0,Math.min(1,-(ax*dx+ay*dy)/length)):0;
-        if((ax+t*dx)**2+(ay+t*dy)**2<=100**2)return true;
+        if((ax+t*dx)**2+(ay+t*dy)**2<=tolerance**2)return true;
     }
     return false;
 }
@@ -264,16 +264,23 @@ export function resortDepths(rows,points,area){
         if(!validDay(row.day))continue;
         for(const reading of row.snow||[]){
             const name=pointName(reading.name),alt=number(reading.altitude),cm=number(reading.cm);
-            const place=points[row.station_id]?.find(([label,expected])=>pointName(label)===name&&alt!==null&&Math.abs(expected-alt)<=25);
-            if(!place||cm===null||cm<0||cm>1000)continue;
+            if(!name||alt===null||cm===null||cm<0||cm>1000)continue;
+            // Aliases are specific to one resort and elevation. A generic
+            // "Bas station" does not locate an arbitrary valley or summit.
+            const place=points[row.station_id]?.find(([label,expected,,,meta])=>
+                Math.abs(expected-alt)<=25&&(pointName(label)===name||meta?.aliases?.some(a=>pointName(a)===name)));
+            if(!place)continue;
             // Some resorts share one instrument and repeat it in both bulletins.
-            const [, ,lat,lon,owner=row.station_id]=place,id='ski-'+owner+'-'+name.replaceAll(' ','-');
-            if(!contains(lon,lat,area))continue;
+            const [label,,lat,lon,meta]=place,owner=typeof meta==='string'?meta:row.station_id;
+            const id='ski-'+owner+'-'+pointName(label).replaceAll(' ','-');
+            // Match the client's 12 m tolerance at mapped boundary passes.
+            if(!contains(lon,lat,area)&&!nearDepartmentBorder(lon,lat,area,12))continue;
             // Same instrument, same day: prefer the named owner to a copy
             // in a neighbouring resort's report, regardless of DB row order.
             const old=unique.get(id),primary=owner===row.station_id;
             if(old&&(old.site.bulletinDay>row.day||old.site.bulletinDay===row.day&&(old.primary||!primary)))continue;
-            unique.set(id,{primary,site:{id,name:reading.name,alt,lat,lon,time:null,bulletinDay:row.day,source:'Bulletin du domaine skiable',values:{snow:cm}}});
+            const source=meta?.estimated?'Estimation du domaine skiable':'Bulletin du domaine skiable';
+            unique.set(id,{primary,site:{id,resortId:owner,name:meta?.display||reading.name,alt,lat,lon,time:null,bulletinDay:row.day,source,values:{snow:cm}}});
         }
     }
     return [...unique.values()].map(item=>item.site);

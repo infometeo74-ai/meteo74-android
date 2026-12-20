@@ -155,3 +155,17 @@ test('Cordon · remontée et piste prévues avant 10 h, pas de neige attribuée 
     assert.equal(open.trails.open,1);
     assert.equal(open.lifts.open,1);
 });
+
+test('Les Contamines · le résumé automatique du Signal et son détail ne créent pas deux postes',async()=>{
+    const {montblanc}=await modulePromise;
+    const table=[['VILLAGE 1160 m','❄ 20 cm'],['SIGNAL 1880m','❄ 87 cm +23cm']].map(values=>({querySelectorAll:()=>values.map(text)}));
+    const box={getAttribute:()=> "window.location='#snowSignal'",querySelector:()=>text('❄ Mesure auto. Signal 1870m')};
+    const gauge={id:'snowSignal',textContent:'Neige totale 90cm Neige fraiche (dernières 24h00) +27.6cm',
+        querySelector:s=>text(s==='h1'?'Mesure automatique à 1780m':'2026-12-20 08:49')};
+    const documentFor=async url=>url.endsWith('meteo.html')?{querySelectorAll:q=>
+        q.includes('tblNeige')?table:q.includes('mesureAuto')?[box]:[gauge]}:null;
+    const result=await montblanc('les-contamines-montjoie',documentFor,null,now);
+    assert.deepEqual(result.snow,[{name:'VILLAGE',altitude:1160,cm:20},{name:'SIGNAL',altitude:1870,cm:90,freshCm:27.6}]);
+    gauge.querySelector=s=>text(s==='h1'?'Mesure automatique à 1780m':'2026-12-19 08:49');
+    assert.deepEqual((await montblanc('les-contamines-montjoie',documentFor,null,now)).snow[1],{name:'SIGNAL',altitude:1880,cm:87});
+});

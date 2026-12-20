@@ -145,11 +145,13 @@
                 occupied.push([b.right-origin.left-width-2,b.top-origin.top-2,b.right-origin.left+2,b.bottom-origin.top+2]);
             }
             // A ski-station marker stays tappable and its icon cannot cover a town name.
+            const resortBoxes = [];
             for (const marker of container.querySelectorAll('.resort-marker')) {
                 const b = marker.getBoundingClientRect();
                 const count = marker.querySelector('b')?.getBoundingClientRect();
-                occupied.push([b.left-origin.left-2,(count||b).top-origin.top-3,(count||b).right-origin.left+3,b.bottom-origin.top+2]);
+                resortBoxes.push([b.left-origin.left-2,(count||b).top-origin.top-3,(count||b).right-origin.left+3,b.bottom-origin.top+2]);
             }
+            occupied.push(...resortBoxes);
             const south = bounds.getSouth(), north = bounds.getNorth(), west = bounds.getWest(), east = bounds.getEast();
             const nearby = [];
             for (const row of rows) {
@@ -165,31 +167,32 @@
             const detail = Math.min(1, Math.max(0, (zoom - 6) / 6));
             const minDistance = 50 - 10 * detail;
             const maxLabels = Math.max(1, Math.floor(size.x * size.y / (11200 - 2700 * detail)));
-            // Share collision boxes so a value never covers a place, a
-            // resort shortcut or a map control. Keep the main landmarks.
-            let valuesPlaced = false, valuesAt;
-            function values() {
-                if (!valuesPlaced && addValues) valuesAt = addValues(labels, occupied, touches);
-                valuesPlaced = true;
-            }
+            // Reserve station readings first, then the main landmarks.
+            // Less important labels share the space left by the grid.
+            const values = addValues?.(labels, occupied, touches);
+            let fill = values?.fillGaps;
             for (const row of nearby) {
-                if (anchors.length >= 4) values();
+                if (anchors.length === 4 && fill) { fill(); fill = null; }
                 if (anchors.length >= maxLabels) break;
                 const [name, y, x, level] = row, lng = x / 10000;
                 const coord = [y / 10000, lng + 360 * Math.round((center - lng) / 360)];
                 const point = map.latLngToContainerPoint(coord), px = point.x, py = point.y;
                 if (anchors.some(anchor => point.distanceTo(anchor) < minDistance)) continue;
                 const pin = [px-4,py-4,px+4,py+4];
-                // If a reading already marks the town centre, place the
-                // name beside it and omit the extra dot under the number.
-                const atValue = !row[5] && valuesAt?.some(p => point.distanceTo(p) <= 6);
-                if (nameBoxes.some(box => touches(box,pin)) || (!atValue && valuesAt && occupied.some(box => touches(box,pin)))) continue;
+                // Omit the town dot under a reading or a resort shortcut.
+                // Only the name can move. Both markers keep their coordinates.
+                const atValue = !row[5] && values && (values.boxes.find(box => touches(box,pin)) ||
+                    resortBoxes.find(box => touches(box,pin)));
+                if (nameBoxes.some(box => touches(box,pin)) || (!atValue && values && occupied.some(box => touches(box,pin)))) continue;
                 const tier = level <= 6 ? 0 : level <= 9 ? 1 : 2;
                 const {size:fontSize, weight} = fonts[tier];
                 measure.font = weight + ' ' + fontSize + 'px system-ui, sans-serif';
                 const w = Math.ceil(measure.measureText(name).width), h = fontSize + 3;
                 const offsets = [[8,-h/2],[-8-w,-h/2],[-w/2,-h-7],[-w/2,7],[15,-h/2],[-15-w,-h/2]];
-                if (atValue) offsets.push([26,-h/2],[-26-w,-h/2],[-w/2,21],[-w/2,-h-21]);
+                if (atValue) {
+                    const [left,top,right,bottom] = atValue;
+                    offsets.push([right-px+7,-h/2],[left-px-w-7,-h/2],[-w/2,bottom-py+5],[-w/2,top-py-h-5]);
+                } else if (values) offsets.push([-w/2,21],[-w/2,-h-21]);
                 // Near the radar controls a long name may fit diagonally.
                 if (container.id === 'map') offsets.push([-w-5,-h-6],[5,-h-6],[-w-5,6],[5,6]);
                 for (const [dx, dy] of offsets) {
@@ -211,7 +214,7 @@
                     break;
                 }
             }
-            values();
+            fill?.();
         }
 
         let layout;

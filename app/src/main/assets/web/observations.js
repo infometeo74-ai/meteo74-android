@@ -122,7 +122,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
  // anchored in map coordinates so panning doesn't move a reading downhill.
  function depthLabels(labels,occupied,touches){
   if(!active||!inSnow()||!showDepth||!field?.inside||!terrain)return;
-  const {min,max}=map.getPixelBounds(),points=[],placed=[];
+  const {min,max}=map.getPixelBounds(),points=[],placed=[],boxes=[];
   const level=Number(layer?.getElement?.()?.dataset?.level)||9;
   function candidate(pos,priority){
    const {lat,lng}=pos;
@@ -144,20 +144,23 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
    }
   }
   points.sort((a,b)=>a.priority-b.priority);
-  for(const {pos,cm,z} of points){
+  function place({pos,cm,z}){
    const point=map.latLngToContainerPoint(pos),{x,y}=point,w=Math.max(26,String(cm).length*8+11);
-   if(placed.some(p=>point.distanceTo(p)<(cm?72:120)))continue;
+   if(placed.some(p=>point.distanceTo(p)<(cm?72:120)))return;
    const box=[x-w/2-4,y-15,x+w/2+4,y+15];
-   if(occupied.some(b=>touches(box,b)))continue;
+   if(occupied.some(b=>touches(box,b)))return;
    const badge=document.createElement('b');
    badge.textContent=String(cm);
    const title='Neige au sol estimée · '+cm+' cm';
    const icon=L.divIcon({className:'depth-value',iconSize:[w,22],html:badge});
    L.marker(pos,{pane:'townNames',icon,title,alt:title,bubblingMouseEvents:false})
     .addTo(labels).on('click',()=>inspect({latlng:pos,mapHeight:z}));
-   occupied.push(box);placed.push(point);
+   occupied.push(box);boxes.push(box);placed.push(point);
   }
-  return placed;
+  // Keep the reading on its own terrain sample. Town names can move around
+  // station values before the regular grid fills the remaining space.
+  for(const p of points)if(p.priority<2)place(p);
+  return {boxes,fillGaps(){for(const p of points)if(p.priority>=2)place(p);}};
  }
  function pointContent(){
   const {pos,height,place,pending,mapHeight}=reading,weather=pointLabel(pos,mapHeight??height?.z);
@@ -245,7 +248,8 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
     if(!nearby||score<nearby.score)nearby={s,d,score};
    }
    if(!nearby)return Number.isFinite(v)?label+'<small>Aucun relevé proche à cette altitude</small>':label;
-   const {s,d}=nearby,source=s.bulletinDay?'Bulletin du '+dayLabel(s.bulletinDay):'Météo-France · '+stamp(s.time);
+   const {s,d}=nearby,source=s.bulletinDay?
+    (s.source==='Estimation du domaine skiable'?'Estimation du domaine · ':'Bulletin du ')+dayLabel(s.bulletinDay):'Météo-France · '+stamp(s.time);
    return label+'<small>'+escape(s.name||s.id)+' · '+(d<.1?'à proximité':formatter.format(d)+' km')+
     '<br><strong>'+formatter.format(s.values.snow)+' cm à '+formatter.format(s.alt)+' m</strong><br>'+source+'</small>';
  }
