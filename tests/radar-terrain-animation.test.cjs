@@ -62,12 +62,12 @@ for(const hd of [false,true])test('Le masque de neige reste sur le versant, mêm
     for(const [k,x] of [5,27].entries())await engine({type:'frame',id:1,frame:{time:time+k*300,url:'test:'+x}});
     assert.equal(frames.length,2);
     for(const [k,frame] of frames.entries()){
-        assert.equal(frame.weather.length,w*h*2);
+        assert.equal(frame.weather.length,w*h*3);
         for(let i=0;i<w*h;i++){
-            const x=i%w,word=frame.weather[2*i]+256*frame.weather[2*i+1];
-            assert.equal(word>>15,(x>=16)!==hd?1:0);
-            assert.equal(word&32767,Math.abs(x-[5,27][k])<3?256:0);
-            assert.equal(frame.image.pixels[4*i+3]>0,(word&32767)>0);
+            const x=i%w,rate=frame.weather[3*i]+256*frame.weather[3*i+1];
+            assert.equal(frame.weather[3*i+2],(x>=16)!==hd?255:0);
+            assert.equal(rate,Math.abs(x-[5,27][k])<3?256:0);
+            assert.equal(frame.image.pixels[4*i+3]>0,rate>0);
         }
     }
     if(hd){
@@ -77,9 +77,14 @@ for(const hd of [false,true])test('Le masque de neige reste sur le versant, mêm
         const request={type:'sample',id:1,frame:{time},lon,lat,x:5.5/w,y:5.5/h};
         await engine({...request,token:1});
         await engine({...request,token:2,elevation:{z:500,source:'IGN LiDAR HD'}});
-        assert.deepEqual(samples.map(s=>s.rate),[2.56,2.56]);
-        assert.deepEqual(samples.map(s=>s.details.alt),[2100,500]);
-        assert.deepEqual(samples.map(s=>s.details.kind),['snow','rain']);
+        await engine({...request,token:3,elevation:{z:1400.25,source:'IGN RGE ALTI',level:null}});
+        await engine({...request,token:4,elevation:{z:950.15,source:'swisstopo'}});
+        await engine({...request,token:5,elevation:{z:910,source:'Mapterhorn · aperçu',level:9}});
+        assert.deepEqual(samples.map(s=>s.rate),[2.56,2.56,2.56,2.56,2.56]);
+        assert.deepEqual(samples.map(s=>s.details.alt),[2100,500,1400.25,950.15,2100]);
+        assert.deepEqual(samples.map(s=>s.details.kind),['snow','rain','transition','rain','snow']);
+        assert.equal(samples[2].phase,'Pluie et neige mêlées possibles');
+        assert.equal(samples[2].details.mix,require('../app/src/main/assets/web/radar-phase.js').snowMix(.25));
         assert.equal(terrainCalls,1);
     }
 });

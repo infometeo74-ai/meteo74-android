@@ -92,7 +92,7 @@ function agreement(index,lon,lat,alt,detail){
         if(dz>225)continue;
         const dx=(s.lon-lon)*77.3,dy=(s.lat-lat)*111.2,d2=dx*dx+dy*dy;
         if(d2>=324||d2<=25)continue;
-        const w=(1-d2/324)*(1-(dz/225)**2)*s.strength;
+        const w=(1-d2/324)*(1-(dz/225)**2)*s.strength*ramp((d2-25)/24);
         if(w<.04||w<=w2)continue;
         if(first&&Math.abs(s.lon-first.lon)<.003&&Math.abs(s.lat-first.lat)<.002){
             if(w>w1){first=s;w1=w;}
@@ -107,95 +107,153 @@ function agreement(index,lon,lat,alt,detail){
     const a=finite(first.wet)?w1:0,b=finite(second.wet)?w2:0;
     const tw=a+b?((a?a*(first.wet+.005*(first.z-alt)):0)+
         (b?b*(second.wet+.005*(second.z-alt)):0))/(a+b):NaN;
-    return {tw,direction:first.direction,stations:detail?[first.station,second.station]:null};
+    const strength=ramp((w1+w2-.20)/.38)*ramp((w2-.04)/.065);
+    return {tw,strength,direction:first.direction,stations:detail?[first.station,second.station]:null};
 }
 
-// Keep the raw model level for display. A bounded local correction is
-// permitted only with a consistent surface signal and independent support.
-// These are diagnostic margins, not an observed melting-layer altitude.
-function refine(line,alt,model,peer,peerLine,mask,ice,best,close,index,lon,lat,detail){
+// The colour describes the position in a melting layer, not a measured
+// fraction of flakes. Its width never changes when a thermometer drops out.
+function ramp(x){
+    return x<=0?0:x>=1?1:x*x*(3-2*x);
+}
+function snowMix(offset){return ramp((offset+140)/280);}
+
+// Estimate the signed difference between the model snow line and the
+// local wet-bulb level. Compute at weather nodes, BEFORE interpolation:
+// the height of a fine terrain pixel must not switch a model on or off.
+function modelShift(line,z,wet,peer,peerLine){
+    if(!finite(line)||!finite(z)||!finite(wet))return 0;
+    const dz=z-line,confidence=ramp((550-Math.abs(dz))/300);
+    if(!confidence)return 0;
+    const delta=dz+(wet-1.3)/.006;
+    const other=dz+(peer-1.3)/.006;
+    const agree=finite(other)?ramp(Math.sign(delta)*other/100):0;
+    const opposed=finite(other)?ramp(-Math.sign(delta)*other/140):0;
+    const backing=finite(peerLine)?ramp(Math.sign(delta)*(peerLine-line)/120):0;
+    const weight=confidence*(.32+.20*agree+.05*backing)*(1-.9*opposed);
+    const cap=90+75*agree;
+    return Math.max(-cap,Math.min(cap,delta*weight));
+}
+
+// The terrain can shelter a valley. It is not evidence that cooling is
+// occurring. Require a cool, wet profile and sustained model precipitation
+// in light winds. Only reinforce cooling already supported by that profile.
+function valleyCooling(shift,wet,wind,sustained,shelter){
+    if(!(shift<0&&shelter>0&&wet<1.6&&wet> -1.5&&wind>=0&&wind<15&&sustained>.5))return 0;
+    const support=shelter*ramp((1.6-wet)/.8)*ramp((wet+1.5)/1.5)*
+        ramp((15-wind)/10)*ramp((sustained-.5)/1.5);
+    return Math.min(60,-shift*.65)*support;
+}
+
+function refine(raw,alt,model,peer,peerLine,mask,ice,best,close,index,lon,lat,detail,context,numeric,localWeight,anchor){
     const observed=best?.wet,measured=finite(observed);
     const dry=best&&!measured?best.station.temp:NaN;
-    let probe=measured?observed:dry<=.25?dry:model;
-    let direction=sign(probe);
-    const raw=line,near=finite(raw)&&Math.abs(raw-alt)<=425;
     const wet=measured?observed:model;
-    let nearby=null,opposed=false;
-    if(!best&&index&&(near||!finite(raw))){
-        nearby=agreement(index,lon,lat,alt,detail);
-        opposed=!!nearby&&!!direction&&nearby.direction!==direction;
-        if(nearby&&!opposed){
-            if(finite(nearby.tw))probe=finite(model)?.55*nearby.tw+.45*model:nearby.tw;
-            direction=sign(probe);
-        }
-    }
-    const conflict=opposed||direction&&(sign(model)===-direction||
-        (sign(peer)===-direction&&!close)||dry>=4&&direction>0);
-    const consensus=direction&&sign(model)===direction&&sign(peer)===direction;
+    // Test the model against the sensor at its own height. As a slope
+    // climbs past a sensor, the model/sensor agreement must not flip.
+    const ref=best?.z??anchor;
+    const atProbe=context?.z!=null&&Math.abs(context.z-ref)>300?NaN:
+        (context?.projected??model)+.006*(alt-ref);
+    const otherProbe=context?.otherZ!=null&&Math.abs(context.otherZ-ref)>300?NaN:
+        (context?.otherProjected??peer)+.006*(alt-ref);
+    const probe=measured?observed:dry<=.25?dry:atProbe;
+    const direction=sign(probe);
+    const near=finite(raw)&&Math.abs(raw-alt)<550;
+    const nearby=index&&(!best||localWeight<1)&&(near||!finite(raw))?agreement(index,lon,lat,anchor,detail):null;
     const local=!!best&&(measured||dry<=.25);
-    const rv=mask===1&&direction===1;
-    let width=finite(wet)?100:200;
-    if(wet<=-1||wet>=3.5)width=75;
-    if(close&&(observed<=0||dry<=-1||observed>=3||dry>=4&&model>=1.8))width=40;
-    let kind='unknown';
+    const opposed=nearby&&direction&&nearby.direction!==direction&&localWeight<.5;
+    const conflict=direction&&(sign(atProbe)===-direction||(sign(otherProbe)===-direction&&!close)||dry>=4&&direction>0);
+    let kind='unknown',line=raw,ratio=NaN,uncertain=false,cooling=0;
     if(!finite(raw)){
         // Without a model snow line, never invent a numeric altitude.
-        if(!ice&&!conflict&&rv&&(nearby||close&&local))kind='snow';
-        else if(!ice&&mask===2&&close&&measured&&observed>=3)kind='rain';
+        const cold=nearby?.direction===1&&!opposed||close&&local&&direction===1;
+        if(!ice&&!conflict&&mask===1&&cold){kind='snow';ratio=1;}
+        else if(!ice&&mask===2&&close&&measured&&observed>=3){kind='rain';ratio=0;}
     }else{
-        // A second ICON run is corroboration, not another thermometer.
-        // In particular, warm layers or opposing thermal evidence preclude
-        // a confident inversion of the forecast at ground level.
-        if(near&&direction&&!ice&&!conflict&&(local||nearby||consensus||rv&&sign(model)===1)){
-            const thermal=alt+((local&&!measured?Math.max(-.5,dry):probe)-1.3)/.006;
-            const otherAgrees=direction*(alt-peerLine)>0;
-            const supported=local||nearby;
-            const maxShift=supported?(close?280:225):consensus?165:110;
-            const trust=local?(close?.87:.70):nearby?.69:consensus?.52:.35;
-            const weight=Math.min(.92,trust+(rv?.08:0)+(consensus&&otherAgrees?.05:0));
-            // Taper the correction where the raw level is already far
-            // enough from the ground to give a stable, matching diagnosis.
-            const taper=Math.max(0,Math.min(1,(220-direction*(alt-raw))/120));
-            const delta=(thermal-raw)*weight*taper;
-            // Preserve a stronger, already concordant model diagnosis.
-            if(direction*delta<0)line+=Math.max(-maxShift,Math.min(maxShift,delta));
-            width=Math.min(width,supported?55:consensus?70:90);
+        let shift=context?.shift??modelShift(raw,alt,model,peer,peerLine);
+        // Only a small nudge from the temperature-derived radar mask.
+        // Never invert warm evidence or use its rate instead of the radar.
+        const rv=mask===1&&shift<0?context?.maskWeight??1:0;
+        shift+=rv*Math.max(-8,.06*shift)*ramp((165+shift)/35);
+        const limit=ramp((550-Math.abs(raw-alt))/160);
+        const supported=!!nearby&&!opposed&&(!best||localWeight<1);
+        // A pair of independently located stations can refine the line.
+        // Fade their contribution with spatial support, never count a lone
+        // remote instrument as a local temperature.
+        if(supported&&finite(nearby.tw)&&!ice){
+            const thermal=anchor-raw+(nearby.tw-1.3)/.006;
+            const target=Math.max(-225,Math.min(225,.45*shift+.55*thermal));
+            const corroboration=ramp(-nearby.direction*shift/35);
+            if((target-shift)*nearby.direction<0)
+                shift+=(target-shift)*nearby.strength*limit*corroboration*(1-localWeight);
         }
-        const snow=alt>line;
-        const inconsistent=snow?wet>.8||model>=1.8||dry>=4:wet<1.8||model<=.8||dry<1.8;
+        // Keep local measurements dominant. A warm, dry reading with no RH
+        // is not a wet-bulb measurement and cannot establish rain by itself.
+        if(best&&conflict)shift*=1-localWeight*limit;
+        else if(local&&near&&!ice){
+            const target=best.z-raw+((measured?observed:Math.max(-.5,dry))-1.3)/.006;
+            const bounded=Math.max(-280,Math.min(280,target));
+            const trust=localWeight*limit*(measured?.87:.60);
+            shift+=(bounded-shift)*trust;
+        }
+        if(context?.cooling>0&&shift<0&&!opposed&&!conflict&&!ice){
+            const warmth=measured?ramp((1.6-observed)/.8):dry>=3?0:1;
+            // Do not count the same cooling twice if a local observation
+            // has already put the limit below the model's cooled estimate.
+            cooling=Math.max(0,Math.min(context.cooling,shift-context.shift+context.cooling))*warmth;
+            shift-=cooling;
+        }
+        line=context?.surface??(raw+shift);
+        if(numeric==='level')return line;
+        ratio=snowMix(alt-line);
+        // Mixed precipitation and contradictory evidence are different.
+        // Keep the continuous tint at the terrain. A categorical warning
+        // never draws a contour of its own.
         const split=Math.abs(alt-raw)<300&&finite(peerLine)&&(alt-peerLine)*(alt-raw)<0&&
-            Math.abs(raw-peerLine)>300&&!local&&!nearby&&!consensus;
-        const uncertain=opposed||nearby&&!direction||near&&local&&conflict;
-        kind=ice||inconsistent||uncertain||split||Math.abs(alt-line)<=width?'transition':snow?'snow':'rain';
+            Math.abs(raw-peerLine)>300&&!local&&!nearby&&sign(model)!==sign(peer);
+        const comparable=best&&Math.abs(best.z-alt)<=150;
+        uncertain=!!(ice||opposed||split||local&&localWeight>.25&&conflict||
+            (ratio>=.85&&(model>=2.2||comparable&&(dry>=4||observed>=2.2)))||
+            (ratio<=.15&&(model<=.4||comparable&&(dry<=.25||observed<=.4))));
+        kind=uncertain?'transition':ratio>=.85?'snow':ratio<=.15?'rain':'transition';
     }
-    return detail?{kind,line,raw,wet,station:best?.station??null,nearby:nearby?.stations??null,peerLine,mask,ice}:kind;
+    if(numeric)return ratio;
+    return detail?{kind,line,raw,wet,mix:ratio,uncertain,cooling,wind:context?.wind,sustained:context?.sustained,
+        station:best?.station??null,nearby:!best?nearby?.stations??null:null,peerLine,mask,ice}:kind;
 }
 function sign(t){return t<=.8?1:t>=1.8?-1:0;}
 
-function assess(line,alt,wet,index,lon,lat,detail=false,alpine=false,peer=NaN,peerLine=NaN,mask=0,ice=false){
+function assess(line,alt,wet,index,lon,lat,detail=false,alpine=false,peer=NaN,peerLine=NaN,mask=0,ice=false,context=null,numeric=false){
     if(!finite(alt)||alt< -500||alt>9000||!alpine&&(!finite(line)||line< -3000||line>8000))
-        return detail?{kind:'unknown',station:null,wet:NaN}:'unknown';
+        return numeric?NaN:detail?{kind:'unknown',station:null,wet:NaN}:'unknown';
     const model=finite(wet)&&wet>=-70&&wet<=55?wet:NaN;
     const candidates=index&&validPosition(lon,lat)&&index.cells.get(key(cell(lon),cell(lat)));
-    let best=null,score=Infinity,close=false;
+    // Correct a column's melting layer, not a series of independent
+    // 150 m bands on a mountainside. Outside that layer retain the
+    // observation nearest to the surface for the point reading.
+    const layer=alpine&&finite(line)&&Math.abs(line-alt)<=425;
+    const anchor=layer?line+.5*(context?.shift??0):alt;
+    let best=null,score=Infinity,close=false,localWeight=0;
     if(candidates){
         const field=index.relief,i=field?field.indexAt(lon,lat):0;
         const cos=Math.cos(lat*rad);
         for(let n=0;i>=0&&n<candidates.length;n++){
-            const s=candidates[n],dz=Math.abs(alt-s.z);
-            if(dz>150)continue;
+            const s=candidates[n],dz=Math.abs(anchor-s.z),radius=layer?340:150;
+            if(dz>radius)continue;
             // Squared chord distance (km²), sub-millimetre error at 5 km.
             const d2=4*earth*earth*(Math.sin((lat-s.lat)*rad/2)**2+
                 cos*s.cos*Math.sin((lon-s.lon)*rad/2)**2);
             if(d2>25)continue;
-            const cost=d2/25+(dz/150)**2+(s.age/(60*minute))**2;
+            const cost=d2/25+(dz/radius)**2+(s.age/(60*minute))**2;
             if(cost>=score)continue;
-            if(field&&field.separated(index.dem,s,i%field.grid.width,Math.floor(i/field.grid.width),alt))continue;
+            if(field&&field.separated(index.dem,s,i%field.grid.width,Math.floor(i/field.grid.width),
+                layer?index.dem[i]&32767:alt))continue;
+            if(alpine)localWeight=ramp((25-d2)/21)*ramp((radius-dz)/(layer?200:105))*ramp((31-s.age/minute)/16);
             best=s;score=cost;close=d2<=4&&dz<=75&&s.age<=15*minute;
         }
     }
     if(alpine)return refine(finite(line)&&line>=-3000&&line<=8000?line:NaN,alt,model,peer,peerLine,mask,ice,
-        best,close,index,lon,lat,detail);
+        best,close,index,lon,lat,detail,context,numeric,localWeight,anchor);
     // ICON's snowfall_height is tied to a 1.3 °C wet bulb. The margins
     // below are display heuristics. Neither a cold pool under a warm layer
     // nor a warm slope alone can move the model snow line across the pixel.
@@ -213,6 +271,6 @@ function assess(line,alt,wet,index,lon,lat,detail=false,alpine=false,peer=NaN,pe
     const kind=conflict||Math.abs(alt-line)<=width?'transition':snow?'snow':'rain';
     return detail?{kind,station:best?.station??null,wet:tw}:kind;
 }
-const api={stationIndex,assess};
+const api={stationIndex,assess,snowMix,modelShift,valleyCooling};
 if(typeof module==='object'&&module.exports)module.exports=api;else root.RadarPhase=api;
 })(globalThis);

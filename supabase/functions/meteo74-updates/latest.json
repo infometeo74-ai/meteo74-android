@@ -1,9 +1,9 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 41,
-  "versionName": "0.9.7",
-  "file": "Meteo74-0.9.7.apk",
-  "size": 12492620,
-  "sha256": "4adabd65d5c29dcfa4d971daf5231bc6245760c8473c0c5ba9601a6af2bf6ce1",
-  "notes": "Radar • La limite pluie-neige tient compte des thermomètres récents, des modèles ICON et de l’indice neige RainViewer. La transition est en indigo. Touchez le nom d’un col pour viser son emplacement et voir les sources."
+  "versionCode": 42,
+  "versionName": "0.9.8",
+  "file": "Meteo74-0.9.8.apk",
+  "size": 12498816,
+  "sha256": "26e3fc240b0e7ca56fc7e2909142dd6f88fcef21b40a2ccf4a7804014ba83972",
+  "notes": "Radar • Fondu entre pluie et neige à intensité constante. Limite locale affinée selon le relief, les thermomètres, le vent et les précipitations persistantes. 20 nouveaux points de calcul en vallée."
 }

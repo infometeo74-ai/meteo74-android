@@ -47,18 +47,19 @@ test('Rejet des mauvaises coordonnées et unités, repli sur un seul modèle par
     const v=screen({lat:n.lat+.015,lon:n.lon+.01},1000);
     for(const provider of ['swiss','france','europe']){
         const current=R.phaseAt({...v,provider},{alpine:R.atTime(grid,t+1800)},0,true);
-        assert.equal(current.name,'ICON-CH1');assert.equal(current.line,1350);
+        assert.equal(current.name,'ICON-CH1');assert.equal(current.raw,1350);
+        assert.ok(Math.abs(current.line-current.raw)<=165);
         assert.equal(current.kind,'rain');
     }
     grid.rows[1].models[0].hourly.snowfall_height[1]=null;
     const fallback=R.phaseAt(v,{alpine:R.atTime(grid,t+1800)},0,true);
-    assert.equal(fallback.name,'ICON-EU');assert.equal(fallback.line,700);assert.equal(fallback.kind,'snow');
+    assert.equal(fallback.name,'ICON-EU');assert.equal(fallback.raw,700);assert.equal(fallback.kind,'snow');
     assert.equal(R.phaseAt(v,{alpine:R.atTime(grid,t-30)},0),'unknown');
     assert.equal(R.phaseAt({...v,provider:'europe'},{flags:[1]},0),'unknown');
 });
 test('Le point de vallée affine la limite locale et ne remplace pas un point en altitude',()=>{
     const grid=R.alpineGrid(),count=grid.nx*grid.ny;
-    assert.equal(count,96);assert.equal(grid.nodes.length-count,59);
+    assert.equal(count,96);assert.equal(grid.nodes.length-count,79);
     const n=grid.nodes[count];
     grid.rows=grid.nodes.map((p,i)=>R.modelRow(i<count?record(p,2200,1950,-5):record(p,1060,1030,-1),p));
     for(const z of [1060,2200]){

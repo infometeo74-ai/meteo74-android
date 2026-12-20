@@ -13,9 +13,9 @@ function franceGrid(raw){
     new Uint8Array(buffer,16).set(raw);
     return france.decode(buffer,proj4);
 }
-function color(rate,neige){
+function color(rate,neige,blend=false){
     const rgba=new Uint8ClampedArray(4);
-    colors.paint(rgba,0,rate,neige);
+    colors.paint(rgba,0,rate,neige,blend);
     return [...rgba];
 }
 test('the historic Swiss rain and snow colours and the nine legend thresholds stay in sync',()=>{
@@ -65,7 +65,7 @@ test('European decoding handles canvas alpha rounding, transparency, undocumente
     assert.deepEqual(color(europe.rates[decode([255,255,255,255]).values[0]],false),color(5000,false));
 });
 test('Les neuf seuils ont une teinte constante, de part et d’autre de chaque borne',()=>{
-    for(const snow of [true,false,'transition']){
+    for(const snow of [true,false,.5]){
         for(let i=0;i<colors.intensityBands.length;i++){
             const start=Math.max(1,100*colors.intensityBands[i].from);
             const end=Math.round((colors.intensityBands[i+1]?.from??120)*100)-1;
@@ -81,8 +81,8 @@ test('Les neuf seuils ont une teinte constante, de part et d’autre de chaque b
     }
 });
 
-test('Le dégradé reprend les repères de la légende pour la pluie, la neige et la transition',()=>{
-    for(const snow of [false,true,'transition']){
+test('Le dégradé reprend les repères de la légende pour la pluie, la neige et leur mélange',()=>{
+    for(const snow of [false,true,.5]){
         const sample=value=>{
             const rgba=new Uint8ClampedArray(4);
             colors.paint(rgba,0,value,snow,true);
@@ -114,35 +114,42 @@ test('Les bleus sont plus soutenus à intensité et opacité égales',()=>{
         assert.equal(rgb[3],245);
     }
 });
-test('La transition reste distincte et se fonce avec l’intensité, à opacité égale',()=>{
-    let previous=Infinity;
-    for(const b of colors.intensityBands){
-        const rate=b.from*100||1;
-        const [r,g,blue,alpha]=color(rate,'transition');
-        assert.equal('#'+Buffer.from([r,g,blue]).toString('hex'),b.transition);
-        assert.equal(alpha,color(rate,false)[3]);
-        assert.equal(alpha,color(rate,true)[3]);
-        assert.notEqual(b.transition,b.rain);
-        assert.notEqual(b.transition,b.snow);
-        assert.ok(blue>g&&blue>r);
-        const brightness=.2126*r+.7152*g+.0722*blue;
-        assert.ok(brightness<previous);
-        previous=brightness;
+test('Pluie et neige mêlées, un fondu continu à débit et opacité constants même avec les seuils fixes',()=>{
+    for(const blend of [false,true])for(const rate of [0,1,6,10,24,30,99,100,146,200,256,500,820,1000,2000,5000,65000]){
+        const rain=color(rate,false,blend),snow=color(rate,true,blend);
+        assert.deepEqual(color(rate,0,blend),rain);
+        assert.deepEqual(color(rate,1,blend),snow);
+        assert.deepEqual(color(rate,'transition',blend),color(rate,.5,blend));
+        let previous=rain;
+        for(let i=1;i<=255;i++){
+            const t=i/255,rgb=color(rate,t,blend);
+            assert.equal(rgb[3],rain[3]);
+            for(let c=0;c<3;c++){
+                assert.ok(Math.abs(rgb[c]-(rain[c]*(1-t)+snow[c]*t))<=.500001);
+                assert.ok(Math.abs(rgb[c]-previous[c])<=1);
+            }
+            previous=rgb;
+        }
     }
+});
+test('Les proportions de couleur sont bornées et les données de phase absentes restent neutres',()=>{
+    for(const bad of [NaN,undefined,null,-.5])assert.deepEqual(color(176,bad),color(176,false));
+    assert.deepEqual(color(176,1.3),color(176,true));
+    assert.equal(color(-1,.35,true)[3],0);
 });
 test('La texture de mouvement conserve toutes les couleurs et la transparence des relevés',()=>{
     for(const blend of [true,false]){
         const table=colors.motionPalette(blend);
-        assert.equal(table.length,256*60*4);
-        for(const [phase,snow] of [false,true,'transition'].entries()){
-            const rgba=new Uint8ClampedArray(4),base=phase*256*20*4;
+        assert.equal(table.length,512*20*4);
+        for(const [phase,snow] of [false,true].entries()){
+            const rgba=new Uint8ClampedArray(4),offset=phase*4;
             for(let rate=0;rate<=5000;rate++){
                 colors.paint(rgba,0,rate,snow,blend);
-                const index=base+rate*4;
+                const index=offset+rate*8;
                 assert.equal(table[index+3],rgba[3]);
                 for(let c=0;c<3;c++)assert.equal(table[index+c],Math.round(rgba[c]*rgba[3]/255));
             }
-            assert.deepEqual([...table.slice(base+5001*4,base+5002*4)],[26,30,32,70]);
+            assert.deepEqual([...table.slice(offset+5001*8,offset+5001*8+4)],[26,30,32,70]);
         }
     }
 });

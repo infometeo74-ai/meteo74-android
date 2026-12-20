@@ -77,14 +77,14 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
             button.classList.toggle('active',selected);button.setAttribute('aria-pressed',String(selected));
         }
         const bands=RadarColors.intensityBands;
-        const row=(label,kind)=>{
+        const row=(label,fraction)=>{
             const smooth=blend&&bands.length>0;
-            const style=smooth?'opacity:'+opacity+';background:'+RadarColors.gradient(kind==='transition'?kind:kind==='snow'):'opacity:'+(opacity*245/255);
-            const steps=smooth?'':bands.map(b=>'<span style="background:'+b[kind]+'"></span>').join('');
+            const style='opacity:'+opacity+(smooth?';background:'+RadarColors.gradient(fraction):'');
+            const steps=smooth?'':bands.map(b=>'<span style="background:'+RadarColors.tint(100*b.from||1,fraction,false)+'"></span>').join('');
             return '<div class="scale-row"><b>'+label+'</b><i class="band-key" style="'+style+'">'+steps+'</i></div>';
         };
         const ticks=bands.map(b=>'<span>'+(b.from===0?'&lt;0,1':b.from===50?'50+':b.from.toLocaleString('fr-FR'))+'</span>').join('');
-        $('radar-legend').innerHTML=row('mm/h','rain')+(snow?row('Transition','transition')+row('Neige probable','snow'):'')+'<div class="scale-caption">'+ticks+'</div>';
+        $('radar-legend').innerHTML=row(snow?'Pluie · mm/h':'mm/h',0)+(snow?row('Pluie et neige',.5)+row('Neige probable',1):'')+'<div class="scale-caption">'+ticks+'</div>';
         const sources={
             swiss:'<a href="https://opendatadocs.meteoswiss.ch/d-radar-data/d1-precipitation-radar-products">MétéoSuisse</a>'+(snow?' · <a href="https://open-meteo.com/">Open-Meteo</a>':''),
             france:'<a href="https://www.eumetnet.eu/observations/weather-radar-network/">Météo-France · EUMETNET OPERA</a>'+(snow?' · <a href="https://open-meteo.com/">Open-Meteo</a>':''),
@@ -115,7 +115,7 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
         }
         if(usesOpera())notes.push('Intensité estimée avec OPERA seul sur sa grille.');
         else notes.push('Source d’origine de cette vue. Les valeurs peuvent différer.');
-        notes.push(snow?'Violet pour la neige probable, indigo en cas de transition ou de doute. Touchez un écho pour consulter les indices.':'Touchez la carte pour lire l’intensité.');
+        notes.push(snow?'La couleur passe progressivement de la pluie au violet de la neige. Les teintes intermédiaires indiquent que pluie et neige peuvent se mêler. Touchez un écho pour voir les sources.':'Touchez la carte pour lire l’intensité.');
         if(blend&&wants)notes.push('≈ Entre deux relevés, le mouvement est estimé. La pause affiche le relevé le plus proche.');
         if(!wants&&comparisonTime&&comparisonTime!==time)notes.push('Relevé de '+clock(comparisonTime)+' indisponible. Heure affichée · '+clock(time)+'.');
         ui('radar-message',notes.join(' '));
@@ -289,7 +289,7 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
         view.firstTime=list[0].time;view.lastTime=list.at(-1).time;pump();schedule();
     }
     function nextIndex(from){for(let d=1;d<frames.length;d++){const j=(from+d)%frames.length;if(!skipped(frames[j].time))return j;}return from;}
-    const tintPhase=d=>d?.kind==='transition'?'transition':d?.kind==='snow';
+    const tintPhase=d=>d?.mix??(d?.kind==='snow'?1:0);
     function showReading(m){
         // Keep the map fixed for comparisons. On small screens the reading can
         // be taller than half the map, so fit it between the controls instead.
@@ -356,7 +356,13 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
         const altitude=m.elevation?.z??d?.alt;
         if(Number.isFinite(altitude))rows.push('<span>Terrain ≈ '+C.fmt(Math.round(altitude))+' m</span>');
         if(m.elevation?.source)rows.push('<span class="radar-origin">'+escape(m.elevation.source)+'</span>');
-        if(d?.ice)rows.push('<small>Risque de précipitations verglaçantes selon le modèle</small>');
+        if(d?.ice)rows.push('<small>Précipitations verglaçantes possibles selon le modèle</small>');
+        else if(d?.uncertain)more.push('Les indices disponibles se contredisent.');
+        if(d?.cooling>=5){
+            more.push('Vallée abritée · refroidissement possible par isothermie');
+            if(Number.isFinite(d.wind)&&Number.isFinite(d.sustained))
+                more.push('Vent prévu '+C.fmt(d.wind,1)+' km/h · précipitations soutenues selon le modèle');
+        }
         const s=d?.station;
         if(s)rows.push('<small>'+escape(s.name)+' · '+C.fmt(s.temp,1)+' °C'+(s.humidity!=null?' · '+C.fmt(s.humidity)+' %':'')+
             '<br>'+escape(s.source)+' · '+C.fmt(s.alt)+' m · '+clock(s.time/1000)+'</small>');

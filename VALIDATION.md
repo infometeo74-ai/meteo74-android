@@ -1,3 +1,31 @@
+# Météo74 0.9.8
+
+20 décembre 2026. APK Android `fr.meteo74.android`, version 42, 12 498 816 octets. SHA-256 `26e3fc240b0e7ca56fc7e2909142dd6f88fcef21b40a2ccf4a7804014ba83972`.
+
+## Relief et nature des précipitations
+
+L’ancien calcul changeait brutalement de marge lorsque la hauteur du terrain s’écartait de plus de 300 m de l’altitude du modèle. La version 0.9.8 estime une surface de limite pluie-neige à partir des modèles et des thermomètres. La comparaison finale emploie la hauteur fine de chaque pixel ou du point touché. Les seuils de lissage et les coefficients thermiques sont des paramètres d’estimation.
+
+Vingt nouveaux points en vallée complètent les 155 précédents. Sur ces 20 coordonnées, l’écart absolu entre l’altitude de référence Open-Meteo et le relevé ponctuel du MNT IGN LiDAR HD est de 5,18 m en moyenne et de 15,30 m au maximum. Cette comparaison porte sur les altitudes de référence. Elle ne mesure pas l’erreur de la limite météorologique.
+
+Les tests vérifient que deux vallées à 1 000 m avec le même modèle peuvent donner des types différents avec des relevés différents. Ils contrôlent aussi les pannes de données, les crêtes, les unités de vent et de précipitation, le risque verglaçant et 486 profils verticaux simulés. Le renfort par isothermie est éprouvé sur des cas synthétiques. Le rejeu ne constitue pas un constat d’isothermie.
+
+## Rejeux sur les ressources extraites de l’APK signé
+
+Dans le secteur alpin, 218 profils verticaux ont été calculés autour des 175 points météorologiques et de 43 capteurs, en faisant varier l’altitude de 320 à 2 570 m, par pas de 5 m, aux mêmes coordonnées. Aucun profil ne franchit deux fois le milieu du fondu en montant. Sur la grille régionale Mapterhorn, neuf échéances de 15 h 25 à 16 h 05 ont permis de comparer 6 986 106 paires de points voisins à 10 m de dénivelé maximum, zones sèches comprises. Aucun saut du poids de la couleur neige ne dépasse 20 points sur 100. Le maximum est de 19,3 points. Ces contrôles évaluent la continuité graphique.
+
+| Rejeu du 20 décembre à 15 h 40, heure de Paris | Terrain IGN | Limite affichée | Diagnostic |
+| --- | ---: | ---: | --- |
+| Col de la Croix Fry | 1 462 m | ≈ 1 350 m | Neige probable, qualité OPERA faible |
+| Col des Montets | 1 463 m | ≈ 1 400 m | Pluie et neige mêlées possibles |
+| Col des Aravis | 1 486 m | ≈ 1 350 m | Neige probable, qualité OPERA faible |
+| Col de Leschaux | 898 m | ≈ 1 000 m | Pluie probable |
+| Col de Saxel | 943 m | ≈ 1 000 m | Pluie et neige mêlées possibles |
+
+- Sur le cadrage signalé près de Thônes et des Clefs, trois coupes de terrain sur quatre images de 15 h 50 à 16 h 05. Les 12 profils montraient un retour intempestif vers la pluie en 0.9.7. Aucun en 0.9.8. Les 1 536 600 valeurs d’intensité sont identiques aux anciennes. Les 256 nuances du fondu sont représentées. Aucune différence de pixel entre les images fixes 2D et WebGL.
+- Sur 34 points consultés en émulation mobile, 33 lectures ponctuelles IGN LiDAR HD et une IGN RGE ALTI. Les 465 contrôles passent. Sur quatre trames en mode commun OPERA, les 136 comparaisons entre Suisse & Alpes, France et Europe conservent les mêmes débits et teintes. Les débits et les opacités concordent avec la version précédente. Les 31 étapes d’animation vérifiées sur chaque vue sont distinctes et sans image vide.
+- 399 tests Node réussis. Lint Android relève 7 avertissements et aucune erreur. Vérification du certificat identique à la 0.9.7, de l’alignement et des 251 fichiers embarqués. Ces essais n’incluent ni un téléphone physique ni une confirmation des chutes de neige sur le terrain.
+
 # Météo74 0.9.7
 
 20 décembre 2026. APK Android `fr.meteo74.android`, version 41, 12 492 620 octets. SHA-256 `4adabd65d5c29dcfa4d971daf5231bc6245760c8473c0c5ba9601a6af2bf6ce1`.

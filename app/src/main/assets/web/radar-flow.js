@@ -29,16 +29,19 @@ function create(container){
         uniform vec2 scale, size;
         uniform bool terrain;
         uniform float t;
-        // Luminance holds the low byte, alpha the high byte. Bits 14 and
-        // 15 describe transition and snow at the destination on the ground.
+        // A scan stores the exact intensity in RG (little endian) and
+        // the rain-to-snow colour weight at this terrain pixel in B.
         vec4 tint(vec4 data,float phase){
-            vec2 code=floor(data.ra*255.+0.5);
-            code.y=mod(code.y,64.)+20.*phase;
-            return texture2D(palette,(code+0.5)/vec2(256.,60.));
+            vec2 code=floor(data.rg*255.+0.5);
+            // Sample strictly inside this rate's rain/snow pair.
+            code.x=2.*code.x+phase;
+            return texture2D(palette,(code+0.5)/vec2(512.,20.));
         }
         vec4 advect(sampler2D scan,vec2 at){
             vec4 ground=texture2D(scan,uv);
-            float phase=ground.a>=0.5 ? 1. : 2.*step(0.25,ground.a);
+            // Only the echo moves. Even on a dry slope use the phase
+            // under the destination, never the moving source pixel.
+            float phase=ground.b;
             if(all(equal(at,uv)))return tint(ground,phase);
             // Hardware filtering would mix the two bytes of different
             // rates. Look up colours first, then interpolate in premultiplied RGBA.
@@ -71,6 +74,7 @@ function create(container){
     const terrain=uniform('terrain'),size=uniform('size');
     gl.uniform1i(uniform('vectors'),3);
     gl.uniform1i(uniform('palette'),4);
+    // A row of three-byte weather pixels may have any width.
     gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
     const slots=Array.from({length:5},(_,id)=>{
@@ -96,8 +100,8 @@ function create(container){
         gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,filter);
         if(frame.weather){
             gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);
-            gl.texImage2D(gl.TEXTURE_2D,0,gl.LUMINANCE_ALPHA,frame.image.width,frame.image.height,0,
-                gl.LUMINANCE_ALPHA,gl.UNSIGNED_BYTE,frame.weather);
+            gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,frame.image.width,frame.image.height,0,
+                gl.RGB,gl.UNSIGNED_BYTE,frame.weather);
             gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
         }else gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,frame.image);
         if(gl.getError()!==gl.NO_ERROR)throw Error('Radar upload failed');
@@ -107,11 +111,9 @@ function create(container){
     let field=null,visible=false,paletteMode=null;
     function selectPalette(smooth){
         if(paletteMode===smooth)return;
-        gl.activeTexture(gl.TEXTURE4);
-        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);
-        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
+        gl.activeTexture(gl.TEXTURE4); // LINEAR interpolates the paired texels.
         gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);
-        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,256,60,0,gl.RGBA,gl.UNSIGNED_BYTE,root.RadarColors.motionPalette(smooth));
+        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,512,20,0,gl.RGBA,gl.UNSIGNED_BYTE,root.RadarColors.motionPalette(smooth));
         gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
         paletteMode=smooth;
     }

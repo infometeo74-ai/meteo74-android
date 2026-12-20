@@ -13,15 +13,15 @@ function hundredths(n){
 const intensityBands=[
     // Match the former blue contrast on the light map without multiplying
     // the layer by relief, clouds or the colour of the underlying tile.
-    {from:0,  rain:'#51a8bf',snow:'#c6a1ea',transition:'#98aaff'},
-    {from:.1, rain:'#2a87bb',snow:'#b282e1',transition:'#7f90fd'},
-    {from:.3, rain:'#1369ac',snow:'#a166d2',transition:'#6674ed'},
-    {from:1,  rain:'#079b9d',snow:'#904dc5',transition:'#555fd9'},
-    {from:2,  rain:'#2a9c58',snow:'#803aad',transition:'#464dc3'},
-    {from:5,  rain:'#efba2e',snow:'#702e99',transition:'#3c40ac'},
-    {from:10, rain:'#ea7926',snow:'#612281',transition:'#303494'},
-    {from:20, rain:'#d54140',snow:'#521b70',transition:'#272c7e'},
-    {from:50, rain:'#aa1d50',snow:'#431456',transition:'#1e2267'}
+    {from:0,  rain:'#51a8bf',snow:'#c6a1ea'},
+    {from:.1, rain:'#2a87bb',snow:'#b282e1'},
+    {from:.3, rain:'#1369ac',snow:'#a166d2'},
+    {from:1,  rain:'#079b9d',snow:'#904dc5'},
+    {from:2,  rain:'#2a9c58',snow:'#803aad'},
+    {from:5,  rain:'#efba2e',snow:'#702e99'},
+    {from:10, rain:'#ea7926',snow:'#612281'},
+    {from:20, rain:'#d54140',snow:'#521b70'},
+    {from:50, rain:'#aa1d50',snow:'#431456'}
 ];
 const thresholds=new Set(intensityBands.map(b=>b.from*100));
 function palette(kind,blend=false) {
@@ -44,20 +44,19 @@ function palette(kind,blend=false) {
     }
     return table;
 }
-// The same three blocks in this order are sampled in radar-flow.js.
-const phases=['rain','snow','transition'];
+const phases=['rain','snow'];
 const solid=phases.map(kind=>palette(kind)),smooth=phases.map(kind=>palette(kind,true));
 
-// Exact CPU colours, premultiplied for GPU interpolation. 20 rows per
-// phase at 256 centi-mm/h per row, saturating at the last legend band.
+// Adjacent texels are the two end colours of ONE intensity. A single
+// bilinear texture lookup can blend them without sampling any other rate.
+// The GPU interpolates premultiplied colours. Alpha is identical in a pair.
 function motionPalette(blend){
-    const table=new Uint8Array(256*20*phases.length*4);
-    for(let phase=0;phase<phases.length;phase++){
+    const table=new Uint8Array(512*20*4);
+    for(let phase=0;phase<2;phase++){
         const from=(blend?smooth:solid)[phase];
-        const offset=phase*256*20*4;
         for(let rate=1;rate<=5001;rate++){
             const hatch=rate===5001,src=hatch?[96,108,118,70]:from,i=hatch?0:rate*4;
-            const dst=offset+rate*4,alpha=src[i+3];
+            const dst=(rate*2+phase)*4,alpha=src[i+3];
             for(let c=0;c<3;c++)table[dst+c]=Math.round(src[i+c]*alpha/255);
             table[dst+3]=alpha;
         }
@@ -69,10 +68,19 @@ function reflectivityRate(dbz) {
     // Marshall–Palmer Z = 200 R^1.6. Reserve 65535 for missing observations.
     return Math.min(65534,Math.round(100*Math.pow(Math.pow(10,dbz/10)/200,1/1.6)));
 }
+// The phase weight controls colour only. It also applies when intensity
+// smoothing is disabled. A half blend supplies the legend's mixed example.
 function paint(rgba,index,rate,snow=false,blend=false) {
-    const colors=(blend?smooth:solid)[snow==='transition'?2:snow?1:0];
-    const p=4*limit(hundredths(rate),0,12000);
-    for(let channel=0;channel<4;channel++)rgba[index+channel]=colors[p+channel];
+    const pair=blend?smooth:solid,p=4*limit(hundredths(rate),0,12000);
+    const weight=Number.isFinite(snow)?limit(snow,0,1):snow===true?1:snow==='transition'?0.5:0;
+    if(weight===0||weight===1){
+        const colors=pair[weight];
+        for(let c=0;c<4;c++)rgba[index+c]=colors[p+c];
+        return;
+    }
+    const a=pair[0],b=pair[1];
+    for(let c=0;c<3;c++)rgba[index+c]=Math.round(a[p+c]+weight*(b[p+c]-a[p+c]));
+    rgba[index+3]=a[p+3];
 }
 function tint(rate,snow=false,blend=false){
     const rgba=new Uint8Array(4);

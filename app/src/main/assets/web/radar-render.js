@@ -95,7 +95,8 @@ function sampledRate(frame,coord,i) {
 function clockSample(row,time,metric='snowfall_height'){
     const times=row?.hourly?.time,levels=row?.hourly?.[metric];
     if(!Array.isArray(times)||!Array.isArray(levels))return NaN;
-    const valid=n=>Number.isFinite(n)&&(metric==='snowfall_height'?n>=-3000&&n<=8000:n>=-70&&n<=55);
+    const valid=n=>Number.isFinite(n)&&(metric==='snowfall_height'?n>=-3000&&n<=8000:
+        metric==='wind_speed_10m'||metric==='precipitation'?n>=0&&n<=400:n>=-70&&n<=55);
     const i=times.findIndex(t=>Number.isFinite(t)&&t>=time);
     if(i<0||!valid(levels[i]))return NaN;
     if(times[i]===time)return levels[i];
@@ -173,8 +174,16 @@ function alpineGrid(){
         [46.4560133,6.0883619], // Col de la Givrine
         [46.0925656,6.1416741], // Col des Pitons
     ];
+    // Sample valleys that the regular grid represents mostly by slopes.
+    const floors=[
+        [45.8819,6.3249],[45.8607,6.3284],[45.9075,6.3654],[45.8611,6.3692], // Thônes, Les Clefs, Les Villards, Manigod
+        [45.8892,6.2382],[45.9105,6.2208],[45.8193,6.5164],[45.862,6.4954], // Alex, Dingy, Flumet, La Giettaz
+        [45.7528,6.42],[45.6756,6.3926],[45.7178,6.5758],[46.2088,6.406], // Ugine, Albertville, Beaufort, Boëge
+        [46.0008,6.3968],[45.7468,6.2934],[45.7764,6.2205],[46.2567,6.5309], // Borne, Faverges, Doussard, Bellevaux
+        [46.0669,6.312],[45.6812,6.1383],[46.2843,6.5217],[46.1076,5.8262] // La Roche, Le Châtelard, Lullin, Valserhône
+    ];
     const nearby=Array.from({length:nx*ny},()=>[]);
-    for(const [lat,lon] of [...valleys,...passes]){
+    for(const [lat,lon] of [...valleys,...passes,...floors]){
         const idx=nodes.length;
         nodes.push({lat,lon});
         for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){
@@ -182,7 +191,7 @@ function alpineGrid(){
             if(Math.abs(lon-cx)<=step/2+.095&&Math.abs(lat-cy)<=step/2+.064)nearby[y*nx+x].push(idx);
         }
     }
-    return {west,south,nx,ny,step,nodes,nearby};
+    return {west,south,nx,ny,step,nodes,nearby,passStart:nx*ny+valleys.length,passEnd:nx*ny+valleys.length+passes.length};
 }
 function modelRow(row,n){
     if(!Number.isFinite(row?.latitude)||!Number.isFinite(row.longitude)||Math.abs(row.latitude-n.lat)>.10||Math.abs(row.longitude-n.lon)>.15||
@@ -193,9 +202,38 @@ function modelRow(row,n){
         if(row.hourly_units[line]!=='m'||!Array.isArray(row.hourly[line]))continue;
         result.models.push({suffix,hourly:{time:row.hourly.time,snowfall_height:row.hourly[line],
             weather_code:row.hourly['weather_code'+suffix],
+            wind_speed_10m:row.hourly_units['wind_speed_10m'+suffix]==='km/h'?row.hourly['wind_speed_10m'+suffix]:null,
+            precipitation:row.hourly_units['precipitation'+suffix]==='mm'?row.hourly['precipitation'+suffix]:null,
             wet_bulb_temperature_2m:row.hourly_units[wet]==='°C'?row.hourly[wet]:null}});
     }
     return result.models.length?result:null;
+}
+// Opposing slopes, not a single nearby mountain. Look from each model
+// point out to about 3 km on the regional DEM. Do not treat passes as
+// valley floors. Missing terrain never adds a cold-air adjustment.
+function valleyShelter(grid,dem){
+    const field=root.ObservationField;
+    if(!field||!dem)return null;
+    const w=field.grid.width,h=field.grid.height;
+    return grid.nodes.map((n,k)=>{
+        const r=field.indexAt(n.lon,n.lat),z=grid.rows[k]?.elevation;
+        if(r<0||!Number.isFinite(z)||k>=grid.passStart&&k<grid.passEnd)return 0;
+        const x=r%w,y=Math.floor(r/w);
+        if(x<6||y<6||x+6>=w||y+6>=h)return 0;
+        let depth=0,below=0;
+        for(const stride of [1,w,w+1,w-1]){
+            let a=0,b=0;
+            const end=stride===1||stride===w?6:4;
+            for(let d=1;d<=end;d++){
+                const u=dem[r+stride*d]&32767,v=dem[r-stride*d]&32767;
+                if(!u||!v)return 0;
+                a=Math.max(a,u-z);b=Math.max(b,v-z);
+                below=Math.max(below,z-Math.min(u,v));
+            }
+            depth=Math.max(depth,Math.min(a,b));
+        }
+        return limit((depth-100)/250,0,1)*limit((350-below)/220,0,1);
+    });
 }
 function atTime(grid,time){
     if(!grid?.rows)return null;
@@ -213,7 +251,16 @@ function atTime(grid,time){
             const i=h.time.findIndex(t=>t>=time&&t-time<3600);
             return i>=0&&[56,57,66,67].includes(h.weather_code[i]);
         });
-        fields.push({lines,wet,heights,ice,name:suffix==='_icon_eu'?'ICON-EU':suffix?'ICON-CH1':grid.name});
+        const wind=rows.map(row=>clockSample(row,time,'wind_speed_10m'));
+        // Hourly model accumulations describe the preceding hour. Use the
+        // lesser of two successive hourly estimates, not a single echo.
+        const sustained=rows.map(row=>Math.min(clockSample(row,time,'precipitation'),clockSample(row,time-3600,'precipitation')));
+        fields.push({lines,wet,heights,wind,sustained,ice,name:suffix==='_icon_eu'?'ICON-EU':suffix?'ICON-CH1':grid.name});
+    }
+    for(const f of fields){
+        const peer=fields.find(other=>other!==f);
+        f.shifts=f.lines.map((line,i)=>phaseModel.modelShift(line,f.heights[i],f.wet[i],peer?.wet[i],peer?.lines[i]));
+        f.cooling=f.shifts.map((shift,i)=>phaseModel.valleyCooling(shift,f.wet[i],f.wind[i],f.sustained[i],grid.shelter?.[i]));
     }
     return {grid,fields};
 }
@@ -221,36 +268,102 @@ function atTime(grid,time){
 // valley. Give a same-valley sample more weight where it represents the terrain.
 // Compute the geometry once per view, independently of time and radar source.
 function valleyWeights(v,grid){
-    const field=root.ObservationField,cols=field?.grid.width;
-    const indexes=new Uint8Array(v.w*v.h),weights=new Float32Array(v.w*v.h);
-    const sites=grid.nodes.map((n,k)=>{
-        const z=grid.rows[k]?.elevation,r=field?.indexAt(n.lon,n.lat);
-        return {...n,z,x:r%cols,y:Math.floor(r/cols)};
+    const field=root.ObservationField,dem=v.dem,g=field?.grid,cols=g?.width;
+    const support=field&&dem&&g&&Number.isFinite(g.west);
+    const n=v.w*v.h,indexes=new Uint8Array(n),weights=new Float32Array(n),
+        indexes2=new Uint8Array(n),weights2=new Float32Array(n),
+        indexes3=new Uint8Array(n),weights3=new Float32Array(n);
+    const ease=t=>t<=0?0:t>=1?1:t*t*(3-2*t);
+    const merc=lat=>Math.asinh(Math.tan(lat*Math.PI/180));
+    const north=support?merc(g.north):0,scale=support?g.height/(north-merc(g.south)):0;
+    const u=support?Float64Array.from(v.lon,x=>(x-g.west)*cols/(g.east-g.west)):null;
+    // Choose weather columns on a common regional surface. Using the fine
+    // elevation to choose a model, then comparing that model to the very
+    // same elevation can reverse the gradient in a steep narrow valley.
+    // Only the final phase comparison uses the fine terrain of the pixel.
+    function regionalHeight(x,y){
+        if(!support||x<0||y<0||x>=cols||y>=g.height)return NaN;
+        const px=limit(x-.5,0,cols-1),py=limit(y-.5,0,g.height-1);
+        const i=Math.min(cols-2,Math.floor(px)),j=Math.min(g.height-2,Math.floor(py)),k=i+cols*j;
+        return mix(mix(dem[k]&32767,dem[k+1]&32767,px-i),
+            mix(dem[k+cols]&32767,dem[k+cols+1]&32767,px-i),py-j);
+    }
+    const sites=grid.nodes.map((node,k)=>{
+        const r=field?.indexAt(node.lon,node.lat);
+        const reference=support?regionalHeight((node.lon-g.west)*cols/(g.east-g.west),(north-merc(node.lat))*scale):NaN;
+        return {...node,z:grid.rows[k]?.elevation,reference,x:r%cols,y:Math.floor(r/cols)};
     });
+    // Cache the extrema on each DEM path, independent of the fine pixel height.
+    // Fade as the 170 m barrier used by ObservationField.separated approaches.
+    function visibility(site,x,y,alt){
+        if(x<0||x>=cols||y<0||y>=g.height)return 0;
+        const id=y*cols+x,cache=site.paths??=new Map();
+        let path=cache.get(id);
+        if(!path){
+            const dx=site.x-x,dy=site.y-y,length=Math.max(Math.abs(dx),Math.abs(dy));
+            let high=-Infinity,low=Infinity;
+            for(let j=1;j<length;j++){
+                const z=dem[Math.round(y+dy*j/length)*cols+Math.round(x+dx*j/length)]&32767;
+                high=Math.max(high,z);low=Math.min(low,z);
+            }
+            path={high,low};cache.set(id,path);
+        }
+        const barrier=Math.max(path.high-Math.max(alt,site.z),Math.min(alt,site.z)-path.low);
+        return ease((170-barrier)/100);
+    }
     for(let y=0;y<v.h;y++){
         const lat=v.lat[y],row=Math.floor((lat-grid.south)/grid.step);
         if(row<0||row>=grid.ny)continue;
+        const q=support?(north-merc(lat))*scale:0,j=Math.floor(q),dy=q-j-.5;
+        const j2=j+(dy<0?-1:1),fy=ease(2*Math.abs(dy));
         for(let x=0;x<v.w;x++){
             const lon=v.lon[x],col=Math.floor((lon-grid.west)/grid.step),i=y*v.w+x,alt=v.heights?.[i];
             if(col<0||col>=grid.nx||!Number.isFinite(alt))continue;
+            const p=support?u[x]:0,m=Math.floor(p),dx=p-m-.5;
+            const reference=regionalHeight(p,q);
+            const m2=m+(dx<0?-1:1),fx=ease(2*Math.abs(dx));
+            let a=0,b=0,c=0,d=0,ia=0,ib=0,ic=0;
             for(const k of grid.nearby[row*grid.nx+col]){
-                const site=sites[k],dz=Math.abs(alt-site.z);
+                const site=sites[k],dz=Number.isFinite(reference)&&Number.isFinite(site.reference)&&Math.abs(site.reference-site.z)<250?
+                    Math.abs(reference-site.reference):Math.abs(alt-site.z);
                 if(!Number.isFinite(site.z)||dz>=450)continue;
                 const d2=((lon-site.lon)*77.3)**2+((lat-site.lat)*111.2)**2;
                 if(d2>=49)continue;
-                const weight=(1-d2/49)**2*(1-(dz/450)**2)**2;
-                if(weight<=weights[i])continue;
-                if(field){
-                    const r=field.indexAt(lon,lat);
-                    if(r<0||site.y<0){if(d2>4)continue;}
-                    else if(v.dem&&field.separated(v.dem,site,r%cols,Math.floor(r/cols),alt))continue;
+                let w=(1-d2/49)**2*(1-(dz/450)**2)**2;
+                if(w<=d)continue;
+                if(support&&site.y>=0&&m>=0&&m<cols&&j>=0&&j<g.height){
+                    // Near a cell edge, progressively honour both paths. A
+                    // blocked path at the pixel itself always rules the site out.
+                    let vis=visibility(site,m,j,reference);
+                    if(!vis)continue;
+                    vis=Math.min(vis,1-fx*(1-visibility(site,m2,j,reference)),
+                        1-fy*(1-visibility(site,m,j2,reference)),
+                        1-fx*fy*(1-visibility(site,m2,j2,reference)));
+                    w*=vis;
+                }else if(field&&(site.y<0||field.indexAt(lon,lat)<0)){
+                    w*=ease((4-d2)/3);
                 }
-                indexes[i]=k;weights[i]=weight;
+                if(w>a){d=c;c=b;ic=ib;b=a;ib=ia;a=w;ia=k;}
+                else if(w>b){d=c;c=b;ic=ib;b=w;ib=k;}
+                else if(w>c){d=c;c=w;ic=k;}
+                else if(w>d)d=w;
             }
+            if(!a)continue;
+            indexes[i]=ia;
+            if(!b||a===1){weights[i]=a;continue;}
+            // Share the strongest local influence. The fourth score tapers
+            // the third to zero when candidates exchange ranks.
+            const score=t=>{const h=t*t*t*t;return t<=d?0:(t-d)/(1-h*h);};
+            const first=score(a),second=score(b),third=score(c);
+            const norm=a/(first+second+third||1);
+            weights[i]=norm*first;
+            indexes2[i]=ib;weights2[i]=norm*second;
+            indexes3[i]=ic;weights3[i]=norm*third;
         }
     }
-    return {indexes,weights};
+    return {indexes,weights,indexes2,weights2,indexes3,weights3};
 }
+
 // One canonical RainViewer tile at z7 contains the entire alpine grid.
 // Decode only the phase. Its reflectivity never enters the OPERA/RZC rate.
 const maskX=lon=>Math.floor((lon+180)/360*65536)-66*512;
@@ -267,53 +380,180 @@ function lerp(a,b,t){return t===0?a:t===1?b:mix(a,b,t);}
 function cellValue(values,k,nx,x,y){
     return k<0?NaN:lerp(lerp(values[k],values[k+1],x),lerp(values[k+nx],values[k+nx+1],x),y);
 }
-// A pass or valley point can be usable even if an adjacent grid node is
-// missing. Never assemble the four corners from incompatible models.
-function localModel(field,nx,index,fx,fy,center,z,alt,k,weight){
+// Interpolate within one model. Missing extra nodes leave their influence
+// on the base grid, a well located pass can also survive a gap in that grid.
+function localModel(field,nx,index,fx,fy,center,z,alt,terrain,i,detail){
     let line=cellValue(field.lines,index,nx,fx,fy);
-    let wet=Math.abs(z-alt)<=300?cellValue(field.wet,index,nx,fx,fy)+.006*(z-alt):NaN;
-    let ice=!!field.ice?.[center];
-    if(weight&&Number.isFinite(field.lines[k])){
-        if(Number.isFinite(line))line=mix(line,field.lines[k],weight);
-        else if(weight>=.65)line=field.lines[k];
-        if(weight>=.5)ice=!!field.ice?.[k];
-        const dz=field.heights[k]-alt;
-        if(Math.abs(dz)<=300&&Number.isFinite(field.wet[k])){
-            const nearWet=field.wet[k]+.006*dz;
-            if(Number.isFinite(wet))wet=mix(wet,nearWet,weight);
-            else if(weight>=.4)wet=nearWet;
+    let shift=cellValue(field.shifts,index,nx,fx,fy);
+    let cooling=cellValue(field.cooling,index,nx,fx,fy);
+    let wet=cellValue(field.wet,index,nx,fx,fy);
+    let ice=!!field.ice?.[center],wind,sustained;
+    const count=terrain?.weights3?.[i]?3:terrain?.weights2?.[i]?2:terrain?.weights[i]?1:0;
+    let used=0,total=0,totalShift=0,totalCool=0,totalZ=0,totalWet=0,wetWeight=0;
+    let totalWind=0,totalRain=0;
+    for(let n=0;n<count;n++){
+        const k=!n?terrain.indexes[i]:n===1?terrain.indexes2[i]:terrain.indexes3[i];
+        const w=!n?terrain.weights[i]:n===1?terrain.weights2[i]:terrain.weights3[i];
+        if(!w||!Number.isFinite(field.lines[k]))continue;
+        if(w>=.5)ice=!!field.ice[k];
+        used+=w;total+=w*field.lines[k];totalShift+=w*field.shifts[k];totalCool+=w*field.cooling[k];
+        totalZ+=w*field.heights[k];
+        if(Number.isFinite(field.wet[k])){
+            totalWet+=w*(field.wet[k]+.006*(field.heights[k]-alt));wetWeight+=w;
+        }
+        if(detail){totalWind+=w*field.wind[k];totalRain+=w*field.sustained[k];}
+    }
+    const base=1-used;
+    if(Number.isFinite(line)){
+        line=base*line+total;shift=base*shift+totalShift;cooling=base*cooling+totalCool;
+    }else if(used>=.65){
+        line=total/used;shift=totalShift/used;cooling=totalCool/used;
+    }
+    // A reference temperature is a diagnostic only where the local
+    // terrain is representative. It never sets the width of the melt zone.
+    if(Number.isFinite(wet)&&Number.isFinite(z)){
+        wet=(1-wetWeight)*(wet+.006*(z-alt))+totalWet;
+        z=base*z+totalZ;
+    }else if(wetWeight>=.4){
+        wet=totalWet/wetWeight;z=totalZ/used;
+    }else wet=NaN;
+    const projected=wet;
+    if(Math.abs(z-alt)>300)wet=NaN;
+    if(detail&&cooling>0){
+        wind=base*cellValue(field.wind,index,nx,fx,fy)+totalWind;
+        sustained=base*cellValue(field.sustained,index,nx,fx,fy)+totalRain;
+    }
+    return {line,wet,projected,z,ice,name:field.name,shift,cooling,wind,sustained};
+}
+// Build one continuous snow-line surface per timestamp. It is fixed in
+// geographic space, shared by all views, and independent of zoom, the
+// moving rate and pixel size. Only the *weather estimate* is smoothed.
+// Never blur terrain or borrow an intensity from another radar pixel.
+const columns=220,rows=175;
+const xScale=columns/(alpineBounds.east-alpineBounds.west);
+const yScale=rows/(alpineBounds.north-alpineBounds.south);
+function layerGrid(grid,dem){
+    const w=columns+1,h=rows+1;
+    const lon=Float64Array.from({length:w},(_,x)=>alpineBounds.west+x/xScale);
+    const lat=Float64Array.from({length:h},(_,y)=>alpineBounds.south+y/yScale);
+    const heights=new Float32Array(w*h),field=root.ObservationField;
+    for(let i=0;i<heights.length;i++){
+        const x=lon[i%w],y=lat[Math.floor(i/w)],r=field?.indexAt(x,y);
+        heights[i]=r>=0&&dem?(dem[r]&32767):NaN;
+    }
+    const v={w,h,lon,lat,heights,dem,layer:true};
+    v.valley=valleyWeights(v,grid);
+    return v;
+}
+function layerSurface(observation,dem){
+    const grid=observation.alpine.grid,v=grid.mesh??=layerGrid(grid,dem);
+    const w=v.w,h=v.h,n=w*h;
+    const levels=new Float32Array(n);
+    for(let i=0;i<n;i++)levels[i]=phaseColumn(v,observation,i,false,true,true);
+    // Independently bound x/y limits by transferring only the excess
+    // between adjacent cells, leaving gentle slopes and missing data alone.
+    // Approx. 0.48 km E-W and 0.56 km N-S. These are rendering
+    // guardrails, not a physical limit on local snow-line variation.
+    const dx=110,dy=dx*1.12;
+    function trim(i,j,cap){
+        const d=levels[i]-levels[j];
+        if(Math.abs(d)>cap){
+            const r=d-Math.sign(d)*cap;
+            const a=1+gain*v.valley.weights[i]**2,b=1+gain*v.valley.weights[j]**2;
+            levels[i]-=r*b/(a+b);
+            levels[j]+=r*a/(a+b);
         }
     }
-    return {line,wet,ice,name:field.name};
+    let gain=9;
+    for(let nPass=0;nPass<4;nPass++){
+        if(nPass===3)gain=0;
+        for(let i=0;i<n;i++){
+            if(i%w)trim(i,i-1,dx);
+            if(i>=w)trim(i,i-w,dy);
+        }
+        for(let i=n-1;i>=0;i--){
+            if(i%w<w-1)trim(i,i+1,dx);
+            if(i<n-w)trim(i,i+w,dy);
+        }
+    }
+    return levels;
 }
-function phaseAt(v,observation,i,detail=false,shared=false){
+function phaseAt(v,observation,i,detail=false,shared=false,numeric=false){
+    const x=i%v.w,y=Math.floor(i/v.w),lon=v.lon[x],lat=v.lat[y],alt=v.heights?.[i];
+    const g=observation.alpine?.grid;
+    if(g?.shelter&&observation.alpine.fields.length&&Number.isFinite(alt)&&lon>=alpineBounds.west&&
+        lon<=alpineBounds.east&&lat>=alpineBounds.south&&lat<=alpineBounds.north){
+        const levels=observation.levels??=layerSurface(observation,v.dem);
+        const gx=(lon-alpineBounds.west)*xScale,gy=(lat-alpineBounds.south)*yScale;
+        const col=Math.min(columns-1,Math.floor(gx)),row=Math.min(rows-1,Math.floor(gy));
+        const line=cellValue(levels,col+(columns+1)*row,columns+1,gx-col,gy-row);
+        if(Number.isFinite(line)){
+            if(numeric)return phaseModel.snowMix(alt-line);
+            return phaseColumn(v,observation,i,detail,shared,false,line);
+        }
+    }
+    return phaseColumn(v,observation,i,detail,shared,numeric);
+}
+function phaseColumn(v,observation,i,detail,shared,numeric,surface){
     const x=i%v.w,y=Math.floor(i/v.w),lon=v.lon[x],lat=v.lat[y],alt=v.heights?.[i];
     const local=lon>=alpineBounds.west&&lon<=alpineBounds.east&&lat>=alpineBounds.south&&lat<=alpineBounds.north;
     const model=local?observation.alpine:observation.wide;
     if(!local&&v.provider==='europe'&&!shared){
         const code=observation.flags[i],kind=code===1?'snow':code===2?'rain':'unknown';
-        return detail?{kind,name:'RainViewer'}:kind;
+        const fraction=code===1?1:code===2?0:NaN;
+        return numeric?fraction:detail?{kind,name:'RainViewer',mix:fraction}:kind;
     }
     let primary,peer;
-    const k=local?v.valley?.indexes[i]:0,weight=local?v.valley?.weights[i]:0;
     if(model?.fields.length){
         const g=model.grid,gx=(lon-g.west)/g.step,gy=(lat-g.south)/g.step;
         const nx=g.nx,cx=Math.min(Math.floor(gx),nx-2),cy=Math.min(Math.floor(gy),g.ny-2);
         const fx=gx-cx,fy=gy-cy,index=lon<g.west||lat<g.south||lon>g.west+(g.nx-1)*g.step||lat>g.south+(g.ny-1)*g.step?-1:cx+nx*cy;
         const center=Math.round(gy)*nx+Math.round(gx),z=cellValue(model.fields[0].heights,index,nx,fx,fy);
         for(const field of model.fields){
-            const sample=localModel(field,nx,index,fx,fy,center,z,alt,k,weight);
+            const sample=localModel(field,nx,index,fx,fy,center,z,alt,local?v.valley:null,i,detail);
             if(!Number.isFinite(sample.line))continue;
             if(!primary){
                 primary=sample;
-                if(!local||!detail&&Math.abs(alt-sample.line)>425)break;
+                if(!local||!detail&&!v.layer&&Math.abs(alt-sample.line)>550)break;
             }else{peer=sample;break;}
         }
     }
-    if(!primary&&!local)return detail?{kind:'unknown',alt}:'unknown';
-    const mask=local&&observation.phaseTiles?maskAt(observation.phaseTiles,lon,lat,v.maskX?.[x],v.maskY?.[y]):0;
-    const result=phaseModel.assess(primary?.line,alt,primary?.wet,observation.index,lon,lat,detail,local,
-        peer?.wet,peer?.line,mask,!!primary?.ice);
+    if(!local){
+        if(!primary||!Number.isFinite(alt))return numeric?NaN:detail?{kind:'unknown',alt}:'unknown';
+        const fraction=phaseModel.snowMix(alt-primary.line);
+        if(numeric)return fraction;
+        const d=phaseModel.assess(primary.line,alt,primary.wet,observation.index,lon,lat,true);
+        const uncertain=d.kind==='transition'&&Math.abs(alt-primary.line)>200;
+        const kind=uncertain?'transition':fraction>=.85?'snow':fraction<=.15?'rain':'transition';
+        return detail?{...d,kind,alt,line:primary.line,mix:fraction,uncertain,name:primary.name}:kind;
+    }
+    if(v.layer&&!primary)return NaN;
+    if(!primary&&Number.isFinite(surface)){
+        const ratio=phaseModel.snowMix(alt-surface);
+        const kind=ratio>=.85?'snow':ratio<=.15?'rain':'transition';
+        return detail?{kind,line:surface,name:'locale',alt,mix:ratio}:kind;
+    }
+    if(primary)primary.surface=surface;
+    const tiles=observation.phaseTiles;
+    if(peer){primary.otherZ=peer.z;primary.otherProjected=peer.projected;}
+    const mask=tiles?maskAt(tiles,lon,lat,v.maskX?.[x],v.maskY?.[y]):0;
+    if(primary&&mask===1&&primary.shift<0){
+        // Ease the small corroboration at edges of the coarse snow mask.
+        const mx=(lon+180)/360*65536-66*512,my=(1-Math.asinh(Math.tan(lat*Math.PI/180))/Math.PI)*32768-45*512;
+        const a=Math.floor(mx),b=Math.floor(my),dx=mx-a-.5,dy=my-b-.5;
+        const ax=a+Math.sign(dx),by=b+Math.sign(dy);
+        primary.maskWeight=Math.min(maskAt(tiles,lon,lat,ax,b)===1?1:1-2*Math.abs(dx),
+            maskAt(tiles,lon,lat,a,by)===1?1:1-2*Math.abs(dy));
+    }
+    let target=alt;
+    if(v.layer){
+        target=limit(primary.line,-500,8000);
+        const dz=.006*(alt-target);
+        primary.projected+=dz;
+        if(peer)primary.otherProjected+=dz;
+    }
+    const result=phaseModel.assess(primary?.line,target,primary?.wet,observation.index,lon,lat,detail,true,
+        peer?.wet,peer?.line,mask,!!primary?.ice,primary,v.layer?'level':numeric);
     return detail?{line:primary?.line,alt,name:primary?.name,peerName:peer?.name,...result}:result;
 }
 // OPERA's quality band qualifies an echo, never replaces it. A missing
@@ -411,7 +651,8 @@ function engine(emit) {
         for(let offset=0;offset<need.length;offset+=35){
             const batch=need.slice(offset,offset+35);
             const params=new URLSearchParams({latitude:batch.map(n=>n.lat).join(','),longitude:batch.map(n=>n.lon).join(','),models,
-                hourly:'snowfall_height,wet_bulb_temperature_2m,weather_code',timeformat:'unixtime',timezone:'GMT',
+                hourly:'snowfall_height,wet_bulb_temperature_2m,weather_code'+(grid.nearby?',precipitation,wind_speed_10m':''),
+                timeformat:'unixtime',timezone:'GMT',
                 start_hour:stamp(hour-4),end_hour:stamp(hour+2),cell_selection:'nearest'});
             jobs.push(request('https://api.open-meteo.com/v1/forecast?'+params,v.signal,'json',undefined,7000).then(data=>{
                 aborted(v.signal);
@@ -647,7 +888,12 @@ function engine(emit) {
         observation.interpolated=interpolate;
         if(v.snow){
             const [alpine,wide]=await Promise.all([v.alpine,v.wide,v.relief,v.region]);aborted(v.signal);
-            if(alpine)v.valley??=valleyWeights(v,alpine);
+            if(alpine&&alpine.shelter===undefined){
+                alpine.shelter=valleyShelter(alpine,v.dem);
+                // With full coverage the frame interpolates a common
+                // weather mesh. Compute dense weights only for a fallback.
+                if(!alpine.shelter||alpine.rows.some(node=>!node))v.valley=valleyWeights(v,alpine);
+            }
             observation.alpine=atTime(alpine,frame.time);observation.wide=atTime(wide,frame.time);
             observation.index=phaseModel.stationIndex(v.stations||[],frame.time,v.dem);
             if(hint){
@@ -662,9 +908,9 @@ function engine(emit) {
         // Keep only the screen samples of the European mosaic, never its full stitched tiles.
         if(european)observation.rates=new Uint16Array(v.w*v.h);
         const tracking=v.motion&&root.RadarMotion;
-        // The animation transports intensity only. Bits 15 (snow) and 14 (transition)
-        // describe the ground below this pixel, including places currently between echoes.
-        const weather=tracking&&v.snow?new Uint8Array(2*v.w*v.h):null;
+        // RG carries the moving rate. B is a continuous colour weight fixed
+        // to the terrain, including dry pixels crossed by the moving echo.
+        const weather=tracking&&v.snow?new Uint8Array(3*v.w*v.h):null;
         const motionRates=tracking?(v.scratch??=new Uint16Array(v.w*v.h)):null;
         const node=canvas(v.w,v.h),ctx=node.getContext('2d'),pixels=ctx.createImageData(v.w,v.h),rgba=pixels.data;
         let phaseReady=true;
@@ -693,7 +939,7 @@ function engine(emit) {
                 const stripe=Math.floor(v.left+(x+.5)*v.cssW/v.w)+Math.floor(v.top+(y+.5)*v.cssH/v.h);
                 if(((stripe%13+13)%13)<2){
                     rgba[k]=96;rgba[k+1]=108;rgba[k+2]=118;rgba[k+3]=70;
-                    if(weather){weather[i*2]=5001&255;weather[i*2+1]=5001>>8;}
+                    if(weather){weather[i*3]=5001&255;weather[i*3+1]=5001>>8;}
                 }
                 continue;
             }
@@ -707,13 +953,14 @@ function engine(emit) {
                         (!estimated||!after.unresolvedPhase?.[pos])&&!((code^other)&EuropeRadar.snowFlag))
                         observation.flags[i]=code&EuropeRadar.snowFlag?1:2;
                 }
-                const phase=phaseAt(v,observation,i,false,onGrid&&grid.source==='france');
-                if(rate>0&&phase==='unknown')phaseReady=false;
-                snowy=phase==='transition'?'transition':phase==='snow';
+                const phase=phaseAt(v,observation,i,false,onGrid&&grid.source==='france',true);
+                if(rate>0&&!Number.isFinite(phase))phaseReady=false;
+                snowy=Number.isFinite(phase)?phase:0;
                 if(weather){
                     const intensity=Math.min(rate,5000);
-                    weather[i*2]=intensity&255;
-                    weather[i*2+1]=(intensity>>8)|(snowy==='transition'?64:snowy?128:0);
+                    weather[i*3]=intensity&255;
+                    weather[i*3+1]=intensity>>8;
+                    weather[i*3+2]=Math.round(255*snowy);
                 }
             }
             if(rate>0)colors.paint(rgba,k,rate,snowy,v.blend);
@@ -763,7 +1010,8 @@ function engine(emit) {
         const cell=root.MeteoTerrain?.sample(m.lat,m.lon);
         // An offline overview in the UI is sometimes coarser than the
         // tiles already available in the radar worker.
-        if(cell&&(!m.elevation||m.elevation.level<cell.level))
+        if(cell&&(!Number.isFinite(m.elevation?.z)||
+            (Number.isFinite(m.elevation.level)&&m.elevation.level<cell.level)))
             info.elevation={z:cell.z,source:cell.level<=12?'Mapterhorn · aperçu':'Mapterhorn'};
         else if(Number.isFinite(m.elevation?.z))info.elevation=m.elevation;
         v.sampleToken=m.token;
@@ -795,7 +1043,8 @@ function engine(emit) {
                 }else details=phaseAt(v,observation,i,true,info.source==='france');
             }
         }
-        const phase={snow:'Neige probable',rain:'Pluie probable',transition:'Transition pluie-neige',unknown:'Type indéterminé'}[details?.kind]||null;
+        const phase=details?.ice?'Risque de verglas':details?.uncertain?'Type de précipitations incertain':
+            {snow:'Neige probable',rain:'Pluie probable',transition:'Pluie et neige mêlées possibles',unknown:'Type indéterminé'}[details?.kind]||null;
         emit({type:'sample',id:v.id,token:m.token,rate:value<0?null:value/100,phase,details,time:m.frame.time,...info});
         if(info.compare)void compareSwiss(m,v);
     }
@@ -818,6 +1067,6 @@ function engine(emit) {
     }
     return handle;
 }
-root.RadarRender={engine,maskAt,qualityAt,pointGrid,alpineGrid,valleyWeights,atTime,modelRow,phaseAt,clockSample,modelGrid,modelAt,coverageBounds,sampledRate,gridCoordinates,corners};
+root.RadarRender={engine,maskAt,qualityAt,pointGrid,alpineGrid,valleyWeights,valleyShelter,atTime,modelRow,phaseAt,clockSample,modelGrid,modelAt,coverageBounds,sampledRate,gridCoordinates,corners};
 if(typeof module==='object'&&module.exports)module.exports=root.RadarRender;
 })(globalThis);

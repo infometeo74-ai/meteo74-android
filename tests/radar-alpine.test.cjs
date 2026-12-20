@@ -23,7 +23,7 @@ const tile=code=>new Uint8Array(512*512).fill(code);
 
 test('Les 24 points de modèle de col correspondent exactement aux repères de la carte',()=>{
     const grid=R.alpineGrid(),places=require(path.join(web,'assets/relief-places.json'));
-    const passes=grid.nodes.slice(96+35);
+    const passes=grid.nodes.slice(grid.passStart,grid.passEnd);
     assert.equal(new Set(passes.map(p=>p.lat+','+p.lon)).size,24);
     for(const n of passes)assert.ok(places.some(([,y,x,type])=>x===n.lon&&y===n.lat&&type==='col'));
 });
