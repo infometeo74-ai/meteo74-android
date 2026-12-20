@@ -1,3 +1,35 @@
+# Météo74 0.9.2
+
+20 décembre 2026. APK Android `fr.meteo74.android`, version 36, 9 602 975 octets. SHA-256 `e3a629168b1650b798ad739e372882373749ebdd70ff2b84e7e9dcb21bf35df6`.
+
+## Comparer les trois vues
+
+La version 0.9.1 interrogeait le centre du pixel dessiné. Son emplacement pouvait varier de plusieurs kilomètres en dézoomant. Le contour du département servait également de limite au croisement et la mosaïque européenne imposait un pas de dix minutes.
+
+Avec les fichiers extraits de la version signée, 1 395 points ont été évalués dans les trois vues à 12 horaires du 20 décembre, avec des cadrages différents. Les 50 220 lectures concordent avec un second calcul à partir des grilles. Aucune différence de valeur, source ou pastille sur les 16 740 comparaisons. La pondération OPERA modifie 2 050 valeurs. Huit horaires nocturnes ont été rejoués sans mosaïque RainViewer. À 9 h 15 en France, les observations régionales de 9 h 15 restent utilisées entre les mosaïques de 9 h 10 et 9 h 20.
+
+À cadrage identique, les couleurs des 5 580 triplets de pixels testés sont identiques. Avec les trois cadrages d’ensemble, 10 151 triplets de pixels diffèrent. À cette échelle, leur centre ne correspond pas au même point du territoire. Seuls le repère au toucher et sa fiche visent exactement les coordonnées demandées. À 45,90° N et 6,84° E à 9 h 10, les trois cartes aux zooms 4, 8 et 11 indiquent 0,35 mm/h. Avant correction, l’application indiquait 0,23, 0,34 ou 0,35 selon le zoom.
+
+## Contrôle au sol
+
+[Relevés horaires Météo-France](https://www.data.gouv.fr/datasets/donnees-climatologiques-de-base-horaires) de 30 pluviomètres du 74 disponibles pour cinq heures consécutives du 20 décembre 2026, de 1 h à 6 h en France. Pour chaque heure, la somme des douze intensités estimées au point de mesure, divisée par douze, est comparée à RR1. Le calcul à coordonnées exactes a été vérifié sur 1 800 couples de relevés [RZC](https://opendatadocs.meteoswiss.ch/d-radar-data/d1-precipitation-radar-products) et [OPERA](https://www.eumetnet.eu/wp-content/uploads/2024/06/OPERA_Max-Reflectivity_Product-Sheet_Ed-2.0.pdf). Les coefficients de pondération ont été conservés.
+
+| Écart sur les cumuls horaires en mm | MétéoSuisse | OPERA | Croisement |
+| --- | ---: | ---: | ---: |
+| Erreur absolue moyenne sur les 150 cumuls | 0,472 | 0,481 | 0,469 |
+| Biais moyen | −0,357 | −0,149 | −0,355 |
+| Erreur absolue moyenne sur les 73 cumuls d’au moins 1 mm | 0,855 | 0,770 | 0,848 |
+
+Le croisement sous-estime d’environ 33 % le cumul total de cet épisode. L’amélioration moyenne par rapport à MétéoSuisse est faible, et OPERA seul est plus proche des pluviomètres pour les cumuls d’au moins 1 mm. Les relevés sont provisoires et les deux produits radar peuvent partager des observations. Cet épisode ne permet pas de généraliser un gain de précision ni de définir une correction proportionnelle.
+
+## Essais et distribution
+
+- 319 tests Node réussis. Compilation et analyse Android sans erreur, sept avertissements existants. Signature compatible avec la version 35. Les 246 ressources embarquées sont identiques aux sources.
+- 22 scénarios et 100 lectures sur Chromium en émulation mobile avec archives et pannes simulées. Essai complémentaire de maintien de la fiche du point entre les trois cartes sans nouveau toucher. Après rétablissement du second radar, une actualisation rétablit le croisement. Pas d’essai sur téléphone physique.
+- Deux boucles à vitesse quadruple avec nuages après un zoom. Dans le test isolé, 95 % des intervalles entre images n’ont pas dépassé 17 ms, avec un maximum de 33 ms. Une exécution en parallèle d’autres navigateurs a montré un arrêt de 917 ms. Ces mesures dépendent de la charge de la machine.
+- Vérification du service en ligne sur une observation commune. Les 1 664 000 cellules de l’ancien fichier France concordent avec la nouvelle grille, ainsi que les deux bandes de la découpe départementale. Sur le TIFF de 8 h 30 UTC, les 1 872 000 cellules de la nouvelle grille ont aussi été contrôlées directement sur les deux canaux.
+- Téléchargement complet identique depuis GitHub et le service intégré. Reprise à 9 000 000 octets en HTTP 206 avec les 602 975 octets attendus.
+
 # Météo74 0.9.1
 
 20 décembre 2026. APK Android `fr.meteo74.android`, version 35, 9 600 239 octets. SHA-256 `8db8c56b95e5fff580d4eb2306bf21dcd029afb9b027578fb5f317db24f74f9c`.

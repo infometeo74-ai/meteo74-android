@@ -1,9 +1,9 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 35,
-  "versionName": "0.9.1",
-  "file": "Meteo74-0.9.1.apk",
-  "size": 9600239,
-  "sha256": "8db8c56b95e5fff580d4eb2306bf21dcd029afb9b027578fb5f317db24f74f9c",
-  "notes": "Radar • Le fond de carte reste visible sous les nuages. Les voiles sont presque transparents, les nuages deviennent blancs puis gris selon leur épaisseur estimée. La projection continue en cas de retard satellite. Contraste et intensité réglables. Reprise de la lecture améliorée après un zoom."
+  "versionCode": 36,
+  "versionName": "0.9.2",
+  "file": "Meteo74-0.9.2.apk",
+  "size": 9602975,
+  "sha256": "e3a629168b1650b798ad739e372882373749ebdd70ff2b84e7e9dcb21bf35df6",
+  "notes": "Radar des précipitations • Les trois cartes partagent les mêmes relevés toutes les cinq minutes. MétéoSuisse et OPERA sont croisés sur toute leur zone commune. Touchez la carte pour comparer les valeurs au même point et à la même heure, même en changeant de vue."
 }

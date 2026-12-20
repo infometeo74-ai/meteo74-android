@@ -16,7 +16,7 @@
 
 
 .relief-layer{opacity:.56}
-.leaflet-radar-pane{mix-blend-mode:multiply}
+.leaflet-radar-pane{mix-blend-mode:normal}
 .radar-legend .band-key,.radar-legend .scale-caption{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:1px}
 .radar-legend .band-key{overflow:hidden}
 .band-key span{display:block;height:100%}

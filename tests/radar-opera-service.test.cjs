@@ -31,19 +31,27 @@ function fixture(task='pl.imgw.quality.qi_total'){
     const north=deflateSync(tile);
     tile.fill(0);tile.set([25,.5],2*72);tile.set([40,.99],2*(71*512+199));
     const south=deflateSync(tile);
+    tile.fill(0);tile.set([45,.93],2*(115*512+131)); // col 2179, row 3699
+    const east=deflateSync(tile);
     for(let i=0;i<72;i++){
-        const upper=i===5*8+3, lower=i===6*8+3;
-        const offset=header.length+(upper||lower?empty.length:0)+(lower?north.length:0);
+        const upper=i===5*8+3, lower=i===6*8+3, eastern=i===7*8+4;
+        const offset=header.length+(upper||lower||eastern?empty.length:0)+(lower||eastern?north.length:0)+(eastern?south.length:0);
         header.writeUInt32LE(offset,512+4*i);
-        header.writeUInt32LE((upper?north:lower?south:empty).length,1024+4*i);
+        header.writeUInt32LE((upper?north:lower?south:eastern?east:empty).length,1024+4*i);
     }
-    const b=Buffer.concat([header,empty,north,south]);
+    const b=Buffer.concat([header,empty,north,south,east]);
     return b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength);
 }
 
 test('M74Q conserve les pixels de M74F et ajoute la qualité de la deuxième bande',async()=>{
     const {extractProducts}=await import(service+'grid.mjs');
     const raw=await extractProducts(fixture()),fr=gunzipSync(raw.france),local=gunzipSync(raw.department);
+    const common=gunzipSync(raw.fusion);
+    assert.equal(common.toString('ascii',0,4),'M74Q');
+    assert.deepEqual([4,6,8,10].map(i=>common.readUInt16LE(i)),[1440,1300,740,2400]);
+    assert.equal(common.length,16+2*1440*1300);
+    assert.equal(common[16+1440*1300-1],155);
+    assert.equal(common.at(-1),93);
     assert.equal(fr.toString('ascii',0,4),'M74F');
     assert.equal(fr.length,16+1280*1300);
     assert.equal(local.toString('ascii',0,4),'M74Q');
@@ -51,7 +59,9 @@ test('M74Q conserve les pixels de M74F et ajoute la qualité de la deuxième ban
     assert.deepEqual([4,6,8,10].map(i=>local.readUInt16LE(i)),[128,112,1608,3032]);
     for(let y=0;y<112;y++){
         const a=16+128*y,b=16+(3032-2400+y)*1280+1608-740;
+        const c=16+(3032-2400+y)*1440+1608-740+1440*1300;
         assert.deepEqual(local.subarray(a,a+128),fr.subarray(b,b+128));
+        assert.deepEqual(local.subarray(a+pixels,a+pixels+128),common.subarray(c,c+128));
     }
     const z=local.subarray(16,16+pixels),q=local.subarray(16+pixels);
     assert.deepEqual([...z.subarray(0,4)],[105,125,0,255]);
@@ -67,7 +77,7 @@ test('Une bande mal identifiée ne fournit aucune qualité et préserve le produ
     assert.deepEqual(france,await extractGrid(fixture()));
 });
 
-test('Deux requêtes simultanées pour le même instant partagent le téléchargement et le cache',
+test('Les trois produits OPERA pour le même instant partagent le téléchargement et le cache',
     {skip:!process.features.typescript},async t=>{
     const stamp=Math.floor(Date.now()/300000)*300;
     const iso=new Date(stamp*1000).toISOString().slice(0,16).replace(/[-:]/g,'');
@@ -83,14 +93,17 @@ test('Deux requêtes simultanées pour le même instant partagent le télécharg
     });
     await import(service+'index.ts');
     const get=path=>handler(new Request('https://example.test/meteo74-radar-france/'+path));
-    assert.deepEqual(await (await get('frames')).json(),{times:[stamp],quality74:true});
-    const pair=await Promise.all([get(stamp+'.74.bin'),get(stamp+'.bin')]);
-    for(const [i,res] of pair.entries()){
+    assert.deepEqual(await (await get('frames')).json(),{times:[stamp],quality74:true,qualityFusion:true});
+    const products=await Promise.all([get(stamp+'.74.bin'),get(stamp+'.bin'),get(stamp+'.fusion.bin')]);
+    for(const [i,res] of products.entries()){
         assert.equal(res.status,200);assert.equal(res.headers.get('Content-Encoding'),'gzip');
-        assert.equal(gunzipSync(await res.arrayBuffer()).toString('ascii',0,4),i?'M74F':'M74Q');
+        const raw=gunzipSync(await res.arrayBuffer());
+        assert.equal(raw.toString('ascii',0,4),i===1?'M74F':'M74Q');
+        assert.equal(raw.readUInt16LE(4),[128,1280,1440][i]);
     }
     assert.equal((await get(stamp+'.74.bin')).status,200);
     assert.equal((await get(stamp+'.bin')).status,200);
+    assert.equal((await get(stamp+'.fusion.bin')).status,200);
     assert.equal((await get(stamp+'.73.bin')).status,404);
     assert.equal((await get((stamp-300)+'.74.bin')).status,404);
     assert.equal(downloads,1);

@@ -1,5 +1,6 @@
-// OPERA CIRRUS 1 km grid, cropped to metropolitan France including Corsica.
-// The national M74F payload remains unchanged. M74Q adds a local quality plane.
+// OPERA CIRRUS 1 km. The common M74Q grid includes France, Corsica and
+// the eastern edge of the Swiss radar footprint. Keep both original crops.
+export const fusionArea = { column: 740, row: 2400, width: 1440, height: 1300 };
 export const area = { column: 740, row: 2400, width: 1280, height: 1300 };
 export const departmentArea = { column: 1608, row: 3032, width: 128, height: 112 };
 
@@ -11,12 +12,31 @@ function grid({column,row,width,height},quality=false) {
   return out;
 }
 
+// Queue an existing typed array directly. A Blob would copy the entire
+// grid and each compressed tile for every image of the two-hour loop.
+function source(bytes) {
+  return new ReadableStream({start(controller){controller.enqueue(bytes);controller.close();}});
+}
+
 async function gzip(data) {
-  const compressed=new Blob([data]).stream().pipeThrough(new CompressionStream("gzip"));
+  const compressed=source(data).pipeThrough(new CompressionStream("gzip"));
   return new Uint8Array(await new Response(compressed).arrayBuffer());
 }
 
-export async function extractProducts(buffer) {
+// Limit the decompressed size and reuse a single 2 MiB tile for the whole grid.
+async function inflate(bytes,format,destination) {
+  const stream=source(bytes).pipeThrough(new DecompressionStream(format));
+  let offset=0;
+  for await (const chunk of stream) {
+    if(offset+chunk.length>destination.length)throw Error("Oversized radar block");
+    destination.set(chunk,offset);
+    offset+=chunk.length;
+  }
+  if(offset!==destination.length)throw Error("Incomplete radar block");
+  return destination;
+}
+
+async function decodeFusion(buffer) {
   const view = new DataView(buffer);
   if (view.getUint16(0, true) !== 0x4949 || view.getUint16(2, true) !== 42) throw Error("TIFF header");
   const offset = view.getUint32(4, true);
@@ -42,14 +62,13 @@ export async function extractProducts(buffer) {
       value(33550)!==1000 || value(33550,1)!==1000 || Math.abs(value(33922,3))>1 ||
       Math.abs(value(33922,4))>1 || value(34736)!==55 || value(34736,1)!==10 ||
       !meta?.includes('role="description">DBZH<')) throw Error("Unexpected OPERA grid");
-  const {column,row,width,height}=area, tw=value(322), th=value(323);
+  const {column,row,width,height}=fusionArea, tw=value(322), th=value(323);
   if (tw!==512||th!==512) throw Error("Unexpected radar tile");
-  const out=grid(area), local=grid(departmentArea,true);
-  const {column:x0,row:y0,width:w,height:h}=departmentArea;
-  const quality=local.subarray(16+w*h);
+  const out=grid(fusionArea,true), plane=width*height;
+  const scratch=new Uint8Array(tw*th*8), data=new Float32Array(scratch.buffer);
   // Only accept the documented total quality index in the second sample.
   // Zero is a valid quality value. Absent or unidentified quality is 255.
-  quality.fill(255);
+  out.fill(255,16+plane);
   const hasQuality=/<Item\b(?=[^>]*\bsample="1")(?=[^>]*\bname="task")[^>]*>\s*pl\.imgw\.quality\.qi_total\s*<\/Item>/.test(meta)
     && /<Item\b(?=[^>]*\bsample="1")(?=[^>]*\brole="description")[^>]*>\s*quality1\s*<\/Item>/.test(meta);
   for (let ty=Math.floor(row/th); ty<=Math.floor((row+height-1)/th); ty++) {
@@ -57,9 +76,7 @@ export async function extractProducts(buffer) {
       const tile=ty*Math.ceil(value(256)/tw)+tx, start=value(324,tile), length=value(325,tile);
       if(!length || start+length>buffer.byteLength)throw Error("Incomplete radar block");
       const bytes=new Uint8Array(buffer,start,length);
-      const decoded=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer();
-      if(decoded.byteLength!==tw*th*8)throw Error("Incomplete radar tile");
-      const data=new Float32Array(decoded);
+      await inflate(bytes,"deflate",scratch);
       const left=Math.max(column,tx*tw), right=Math.min(column+width,(tx+1)*tw);
       const top=Math.max(row,ty*th), bottom=Math.min(row+height,(ty+1)*th);
       for(let y=top;y<bottom;y++){
@@ -67,29 +84,47 @@ export async function extractProducts(buffer) {
         for(let x=left;x<right;x++,source+=2,dest++){
           const z=data[source];
           out[dest]=z===-9999000?255:!Number.isFinite(z)||z<=-8888000?0:Math.max(1,Math.min(254,Math.round((z+32)*2)+1));
-        }
-      }
-      // Reuse the decompressed tile. Read its second channel only inside the small crop.
-      if(hasQuality){
-        const x1=Math.max(x0,left), x2=Math.min(x0+w,right);
-        for(let y=Math.max(y0,top);y<Math.min(y0+h,bottom);y++){
-          let src=2*((y-ty*th)*tw+x1-tx*tw)+1, dst=(y-y0)*w+x1-x0;
-          for(let x=x1;x<x2;x++,src+=2,dst++){
-            const q=data[src];
-            if(q>=0&&q<=1)quality[dst]=Math.round(q*100);
-          }
+          const q=data[source+1];
+          if(hasQuality&&q>=0&&q<=1)out[dest+plane]=Math.round(q*100);
         }
       }
     }
   }
-  for(let y=0;y<h;y++){
-    const start=16+(y+y0-row)*width+x0-column;
-    local.set(out.subarray(start,start+w),16+y*w);
+  return out;
+}
+
+function crop(source,target,quality) {
+  const out=grid(target,quality);
+  const {width,height}=target;
+  const offset=(target.row-fusionArea.row)*fusionArea.width+target.column-fusionArea.column;
+  for(let band=0;band<(quality?2:1);band++) {
+    for(let y=0;y<height;y++) {
+      const start=16+offset+(band*fusionArea.height+y)*fusionArea.width;
+      out.set(source.subarray(start,start+width),16+(band*height+y)*width);
+    }
   }
-  const [france,department]=await Promise.all([gzip(out),gzip(local)]);
+  return out;
+}
+
+// New clients only need one compressed product. Generate both old crops
+// together if an older device requests them, without another upstream TIFF.
+export async function extractFusion(buffer) {
+  return gzip(await decodeFusion(buffer));
+}
+
+export async function legacyProducts(fusion) {
+  const raw=await inflate(fusion,"gzip",grid(fusionArea,true));
+  const [france,department]=await Promise.all([
+    gzip(crop(raw,area,false)),gzip(crop(raw,departmentArea,true))
+  ]);
   return {france,department};
 }
 
+export async function extractProducts(buffer) {
+  const fusion=await extractFusion(buffer);
+  return {fusion,...await legacyProducts(fusion)};
+}
+
 export async function extractGrid(buffer) {
-  return (await extractProducts(buffer)).france;
+  return gzip(crop(await decodeFusion(buffer),area,false));
 }

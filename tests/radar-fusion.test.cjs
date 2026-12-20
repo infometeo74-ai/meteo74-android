@@ -2,7 +2,7 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const France=require('../app/src/main/assets/web/france-radar.js');
 const proj4=require('../app/src/main/assets/web/vendor/proj4.js');
-const {fuseRate,qualityAt,regionalRate,sampledRate}=require('../app/src/main/assets/web/radar-render.js');
+const {fuseRate,qualityAt,regionalRate,sampledRate,pointGrid}=require('../app/src/main/assets/web/radar-render.js');
 
 function packet(values,quality){
     const bytes=new ArrayBuffer(16+values.length+(quality?.length||0));
@@ -105,13 +105,31 @@ test('Au bord d’une lacune, le taux et la qualité utilisent la même cellule 
     assert.equal(qualityAt(right,0),.25);
     assert.equal(qualityAt(grid(data,.8,.2),0),0);
 });
-test('Hors du 74 et en mode natif la source ne change pas, le mode commun seul conserve RZC',()=>{
+test('La limite du département et une panne du relief ne coupent pas le croisement',()=>{
     const pair={swiss:constant(160),france:constant(240)};
-    for(const options of [{common:false},{mask:null},{mask:[0]}]){
-        assert.deepEqual(inspect(pair,options),{rate:-1,source:'europe',comparison:null});
+    for(const mask of [null,[0],undefined]){
+        assert.deepEqual(inspect(pair,{mask}),inspect(pair));
+        assert.equal(inspect(pair,{mask}).rate,170);
     }
+    assert.deepEqual(inspect(pair,{common:false}),{rate:-1,source:'europe',comparison:null});
     assert.deepEqual(inspect(pair,{fusion:false}),{rate:160,source:'swiss',comparison:null});
     assert.equal(inspect({france:pair.france},{fusion:false}).rate,-1);
+});
+test('Le point géographique garde sa propre interpolation sans dépendre du pixel affiché',()=>{
+    const data={width:2,height:2,dx:1,dy:1,x0:6,y0:47,projection:{forward:p=>p},values:[0,100,200,300]};
+    const at=(x,y)=>pointGrid(grid(data,.9,.9),x,y);
+    for(const [x,y,rate] of [[6.5,46.5,0],[6.75,46.25,75],[7,46,150],[7.75,45.25,300],[5.9,46,-1],[7,44.9,-1]]){
+        assert.equal(inspect({swiss:at(x,y)}).rate,rate);
+    }
+    data.values[0]=65535;
+    assert.equal(inspect({swiss:at(6.7,46.3),france:constant(123)}).source,'france');
+    assert.equal(inspect({swiss:at(6.7,46.3),france:constant(123)}).rate,123);
+});
+test('La grille qualité étendue est prioritaire et la grille nationale reste disponible',async()=>{
+    const time=Math.floor(Date.now()/300000)*300;
+    const [frame]=await France.loadFrames(async()=>({times:[time],quality74:true,qualityFusion:true}));
+    assert.ok(frame.operaUrl.endsWith('/'+time+'.fusion.bin'));
+    assert.ok(frame.url.endsWith('/'+time+'.bin'));
 });
 test('Le détail distingue la fusion, une qualité nulle et une divergence prioritaire',()=>{
     const france=grid(France.decode(packet([105,105,105,105],[0,100,0,100]),proj4),.5,.5);
@@ -138,4 +156,63 @@ test('Les observations absentes ne deviennent ni un zéro ni une seconde confirm
         rate:0,source:'swiss',comparison:{swiss:0,france:null,status:'single',quality:null}
     });
     assert.deepEqual(inspect({swiss:empty}),{rate:-1,source:'europe',comparison:null});
+});
+
+test('Le recadrage en mémoire garde la qualité des quatre voisins et la grille nationale',()=>{
+    const width=1440,height=1300,n=width*height,buffer=new ArrayBuffer(16+2*n);
+    const header=new DataView(buffer);
+    header.setUint32(0,0x4d373451);
+    [width,height,740,2400].forEach((value,i)=>header.setUint16(4+i*2,value,true));
+    const full=France.decode(buffer,proj4);
+    full.values.fill(105);
+    for(let i=0;i<n;i++)full.quality[i]=(i*37)%101;
+    const compact=France.forFusion(full);
+    assert.ok(compact.quality.length<n/2);
+    assert.notEqual(compact.values.buffer,buffer);
+    assert.deepEqual(compact.values,full.values);
+    for(const [col,row] of [[1397,2699],[1680,3100],[2129,3362]]){
+        const index=(row-2400)*width+col-740;
+        for(const [x,y] of [[.3,.7],[.95,.5],[1,1],[0,0]]){
+            assert.equal(qualityAt(grid(full,x,y,index),0),qualityAt(grid(compact,x,y,index),0));
+        }
+        compact.values[index]=full.values[index]=255;
+        assert.equal(qualityAt(grid(full,.6,.35,index),0),qualityAt(grid(compact,.6,.35,index),0));
+    }
+});
+
+// Three camera sizes, independent of the DEM or the European background.
+// All clicks refer to the same point, far from the centre of one wide pixel.
+test('Le moteur conserve une pluie localisée aux trois zooms avec ou sans seconde source',async t=>{
+    const R=require('../app/src/main/assets/web/radar-render.js');
+    const data={width:2,height:2,x0:6,y0:46.5,dx:.01,dy:.01,projection:{forward:p=>p}};
+    const mocks={
+        SwissRadar:{decode:()=>({...data,key:'ch',values:[0,1,2,3]})},
+        FranceRadar:{decode:()=>({...data,key:'fr',values:[105,105,105,105],rateTable:{105:65},quality:[70,70,70,70]}),forFusion:x=>x},
+        OffscreenCanvas:class{getContext(){return {createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),putImageData(){}};}},
+        fetch:async url=>({ok:url==='rzc'||url==='scan.fusion.bin',arrayBuffer:()=>new ArrayBuffer(0)})
+    };
+    for(const [name,value] of Object.entries(mocks)){
+        const old=global[name];global[name]=value;
+        t.after(()=>{if(old===undefined)delete global[name];else global[name]=old;});
+    }
+    const lon=6.0075,lat=46.4925;
+    let id=0;
+    for(const single of [false,true])for(const [provider,z] of [['swiss',11],['france',6],['europe',4]]){
+        const scale=256*2**z,left=Math.round((lon+180)/360*scale-32);
+        const top=Math.round((1-Math.asinh(Math.tan(lat*Math.PI/180))/Math.PI)*scale/2-32);
+        const view={id:++id,z,left,top,w:64,h:64,cssW:64,cssH:64,common:true,fusion:true,provider};
+        const operaUrl=single?'missing.fusion.bin':'scan.fusion.bin';
+        const frame={time:1200,url:provider==='swiss'?'rzc':provider==='france'?operaUrl:undefined,
+            localUrl:provider==='swiss'?undefined:'rzc',operaUrl};
+        let sample,image;
+        const handle=R.engine(m=>{if(m.type==='sample')sample=m;if(m.type==='frame')image=m;});
+        await handle({type:'prepare',view});
+        await handle({type:'frame',id,frame});
+        assert.equal(image.paired,!single);
+        await handle({type:'sample',id,frame,lon,lat,x:.5,y:.5});
+        assert.equal(sample.source,single?'swiss':'fusion');
+        assert.equal(sample.comparison.swiss,.75);
+        assert.equal(sample.comparison.france,single?null:.65);
+        assert.equal(sample.rate,single?.75:.74);
+    }
 });
