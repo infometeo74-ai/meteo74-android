@@ -2,6 +2,14 @@
 'use strict';
 // The terrain and mask share this Web Mercator pixel grid with the Leaflet image overlay.
 const grid={width:210,height:182,west:5.77,south:45.65,east:7.08,north:46.44};
+const localDay=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'});
+const parisDay=time=>localDay.format(time);
+// Compare Paris calendar dates, even on a 23- or 25-hour day.
+function bulletinAge(day,time){
+ const date=Date.parse(day+'T00:00:00Z');
+ if(!Number.isFinite(date)||new Date(date).toISOString().slice(0,10)!==day)return NaN;
+ return (Date.parse(parisDay(time))-date)/86400000;
+}
 const merc=lat=>Math.log(Math.tan(Math.PI/4+lat*Math.PI/360));
 const northY=merc(grid.north),southY=merc(grid.south);
 function atColumn(x){return grid.west+(x+.5)/grid.width*(grid.east-grid.west);}
@@ -45,14 +53,14 @@ function terrain(bytes){
 function interpolate(metric,records,dem,overrideRadius){
  const {vertical}=metrics[metric],radius=overrideRadius||metrics[metric].radius,out=new Float32Array(dem.length).fill(NaN),confidence=new Uint8Array(dem.length);
  const sites=records.filter(s=>Number.isFinite(s.values?.[metric])).map(s=>{
-  const k=indexAt(s.lon,s.lat);return {lon:s.lon,lat:s.lat,z:Number.isFinite(s.alt)?s.alt:k>=0?dem[k]&32767:null,v:s.values[metric]};
+  const k=indexAt(s.lon,s.lat);return {lon:s.lon,lat:s.lat,z:Number.isFinite(s.alt)?s.alt:k>=0?dem[k]&32767:null,v:s.values[metric],freshness:s.freshness??1};
  });
  const limit=radius*radius;
  for(let y=0;y<grid.height;y++){
   const lat=rows[y],near=sites.map(s=>({s,dy2:((lat-s.lat)*111.2)**2})).filter(p=>p.dy2<limit);
   for(let x=0;x<grid.width;x++){
    const i=y*grid.width+x;if(!(dem[i]&32768))continue;
-   const h=dem[i]&32767,lon=cols[x];let weighted=0,total=0,closest=1;
+   const h=dem[i]&32767,lon=cols[x];let weighted=0,total=0,confidenceHere=0;
    for(const {s,dy2} of near){
     const d2=dy2+((lon-s.lon)*77.25)**2;
     if(d2>=limit)continue;
@@ -60,17 +68,24 @@ function interpolate(metric,records,dem,overrideRadius){
     const dz=vertical&&s.z!==null?Math.max(0,Math.abs(h-s.z)-(metric==='snow'?40:130))/vertical:0;
     const distance=Math.sqrt(d2/limit+dz*dz);
     if(distance>=1)continue;
-    const w=(1-distance)**2/(.8+d2+(dz*radius)**2);
-    weighted+=w*s.v;total+=w;closest=Math.min(closest,distance);
+    const w=s.freshness*(1-distance)**2/(.8+d2+(dz*radius)**2);
+    weighted+=w*s.v;total+=w;confidenceHere=Math.max(confidenceHere,s.freshness*Math.min(1,(1-distance)/.4));
    }
-   if(total>0){out[i]=weighted/total;confidence[i]=Math.round(206*Math.min(1,(1-closest)/.4));}
+   if(total>0){out[i]=weighted/total;confidence[i]=Math.round(206*confidenceHere);}
   }
  }
  return {values:out,confidence};
 }
-function modelSurface(metric,frame,dem){
+function hasModel(metric,frame){
  const data=frame?.values?.[metric],elev=metric==='snow'?frame?.snowElevation:frame?.elevation;
- if(!data||data.length!==frame.nx*frame.ny||elev?.length!==data.length||!data.some(Number.isFinite))return null;
+ if(!Array.isArray(data)||!Array.isArray(elev)||data.length!==frame.nx*frame.ny||elev.length!==data.length)return false;
+ const {nx,ny,west,east,south,north}=frame;
+ return Number.isInteger(nx)&&nx>1&&Number.isInteger(ny)&&ny>1&&[west,east,south,north].every(Number.isFinite)&&west<east&&south<north&&
+  data.some((value,i)=>Number.isFinite(value)&&(metric!=='snow'||(value>=0&&Number.isFinite(elev[i]))));
+}
+function modelSurface(metric,frame,dem){
+ if(!hasModel(metric,frame))return null;
+ const data=frame.values[metric],elev=metric==='snow'?frame.snowElevation:frame.elevation;
  const {nx,ny,west,east,south,north}=frame;
  const slopes=new Float32Array(data.length);
  if(metric==='temp'){
@@ -152,18 +167,19 @@ function analyze(metric,dem,stations,frame,accumulation){
   if(!radarHere&&!model)continue;
   let dt=Math.abs(s.time-(radarHere?radar.time:frame.time))/60000;
   if(metric==='snow'&&s.bulletinDay){
-   const mapDay=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'}).format(frame.time);
-   const days=(Date.parse(mapDay)-Date.parse(s.bulletinDay))/86400000;
+   const days=bulletinAge(s.bulletinDay,frame.time);
    if(days<0||days>1)continue;
    dt=days*1440;
   }
   const window=metric==='snow'?2160:radarHere?20:metric==='rain'?40:90;
-  if(dt>window)continue;
+  if(!Number.isFinite(dt)||dt>window)continue;
   const z=Number.isFinite(s.alt)?s.alt:dem[k]&32767;
   const reference=radarHere?radar.values[k]:model?.at(s.lon,s.lat,z);
   if(!Number.isFinite(reference))continue;
   const value=metric==='snow'?s.values.snow:(s.values[metric]-reference)*(1-.35*dt/window);
-  residuals.push({...s,values:{[metric]:value}});
+  // An old snow report must not erase a fresh fall or keep a thawed slope white.
+  const freshness=metric==='snow'?1-dt/window:1;
+  if(freshness>0)residuals.push({...s,freshness,values:{[metric]:value}});
  }
  if(residuals.length){
   const corrections=interpolate(metric,residuals,dem,radar?9:undefined);
@@ -184,5 +200,5 @@ function sampleRain(frame,read,dem){
  }
  return values;
 }
-return {grid,metrics,cols,rows,indexAt,rgb,terrain,interpolate,sampleRain,analyze};
+return {grid,metrics,cols,rows,indexAt,rgb,terrain,interpolate,sampleRain,analyze,hasModel,bulletinAge,parisDay};
 });

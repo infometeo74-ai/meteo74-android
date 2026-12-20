@@ -1,14 +1,30 @@
 # Météo74 pour Android
 
-Version 0.7.8 · 26 novembre 2026 · `fr.meteo74.android`
+Version 0.7.9 · 20 décembre 2026 · `fr.meteo74.android`
 
 ## Installation et mises à jour
 
-[Télécharger Météo74 0.7.8 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.7.8.apk)
+[Télécharger Météo74 0.7.9 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.7.9.apk)
 
 Pour une première installation sur Android 7 ou plus récent, ouvre le lien depuis le téléphone, puis ouvre le fichier APK téléchargé et confirme l’installation. Si tu utilises Météo74 0.3.3 ou une version antérieure, installe cet APK par-dessus l’application pour conserver tes favoris.
 
 À partir de Météo74 0.3.4, ouvre **Paramètres → Rechercher une mise à jour**, puis **Télécharger**. La première fois, Android peut te demander l’autorisation d’installer la mise à jour. Le téléchargement fonctionne en Wi-Fi ou sur données mobiles et peut reprendre après une interruption. L’application vérifie le fichier et la signature de Météo74 avant d’ouvrir l’installateur Android.
+
+## Actualisation des données
+
+Météo74 vérifie les données de l’écran visible à la reprise de l’application et au retour du réseau. Le bouton **Actualiser** permet de relancer la consultation. Une source peut publier le même relevé plusieurs fois de suite.
+
+| Écran | Quand les données sont vérifiées |
+| --- | --- |
+| Accueil et détail d’une ville | Au prochain quart d’heure, même si l’écran reste ouvert |
+| Carte | Toutes les 3 minutes pour les observations et le cumul radar, toutes les 10 minutes pour les relevés de neige. La carte change d’heure de validité à chaque heure pleine. |
+| Neige | Toutes les 15 minutes pour les bulletins et toutes les 20 minutes pour la météo des stations consultées |
+| Radars et webcams | Toutes les 5 minutes pour les catalogues radar et les images visibles |
+| Carte des prévisions | Au changement de jour à Paris et après 2 heures pour les prévisions locales ou 12 heures pour les tendances EC46 |
+
+La carte de neige et l’onglet Neige partagent les mêmes mesures. Une grille sans hauteurs exploitables déclenche une nouvelle tentative. Les relevés anciens ont moins de poids. Si le bulletin d’un domaine est indisponible, la fiche indique la dernière vérification. Les ouvertures de la veille ou vérifiées il y a plus de 90 minutes sont masquées.
+
+La pluie, la bruine et la neige ont priorité sur les nuages bas pour les pictogrammes et les libellés. Les heures de précipitations ne servent plus à confirmer une couche de stratus. Une probabilité de pluie seule ne suffit pas à afficher de la pluie.
 
 ## Carte des prévisions
 

@@ -1,0 +1,68 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const C=require('../app/src/main/assets/web/core.js');
+const {create}=require('../app/src/main/assets/web/weather-store.js');
+const place={name:'Reignier-Ésery',latitude:46.1333,longitude:6.2667};
+const start=Date.UTC(2026,11,20,7,30);
+function sample(time=start,value=4){
+    const daily={time:[start/1000]};
+    for(const k of ['temperature_2m_min','temperature_2m_max','weather_code','precipitation_sum',
+        'precipitation_probability_max','wind_speed_10m_max','wind_gusts_10m_max','uv_index_max','sunrise','sunset'])daily[k]=[1];
+    return {current:{time:time/1000,temperature_2m:value,weather_code:3},timezone:'Europe/Paris',
+        hourly:{time:[start/1000]},daily};
+}
+function fixture(){
+    const f={time:start+12*60000,calls:0,reply:()=>sample(),online:true};
+    const cache=new Map();
+    const storage={get:(k,d)=>cache.get(k)??d,set:(k,v)=>cache.set(k,v),remove:k=>cache.delete(k)};
+    const clouds={compare:async()=>new Map(),check(){}};
+    const fetchJSON=async(url,signal)=>{f.calls++;return f.reply(signal);};
+    return Object.assign(f,{cache},create({C,clouds,storage,fetchJSON,now:()=>f.time,online:()=>f.online}));
+}
+test('A city revalidates at the next quarter-hour, even on an already open screen',async()=>{
+    const f=fixture();
+    const first=await f.ensureWeather(place);
+    assert.ok(f.fresh(first));
+    assert.equal(await f.ensureWeather(place),first);
+    assert.equal(f.calls,1);
+    f.time=start+15*60000;f.reply=()=>sample(f.time,8);
+    assert.equal(f.fresh(first),false);
+    await f.ensureWeather(place);
+    assert.equal(f.cached(place).data.current.temperature_2m,8);
+    await f.ensureWeather(place,true);
+    assert.equal(f.calls,3);
+});
+test('Stale, incomplete, older and offline responses cannot redate the previous city forecast',async()=>{
+    const f=fixture(),old=await f.ensureWeather(place);
+    for(const data of [sample(start-15*60000),sample(start+60*60000),{...sample(),daily:{time:[0]}},sample(start,null)]){
+        f.reply=()=>data;
+        assert.equal(await f.ensureWeather(place,true),old);
+        assert.equal(f.cached(place),old);assert.equal(f.errors.size,1);
+    }
+    f.online=false;assert.equal(await f.ensureWeather(place,true),old);
+    f.online=true;f.reply=()=>sample(start,6);
+    await f.ensureWeather(place);
+    assert.equal(f.errors.size,0);
+    assert.equal(f.cached(place).data.current.temperature_2m,6);
+    f.time+=3600000;
+    assert.equal(await f.ensureWeather(place),f.cached(place));
+    assert.equal(f.errors.size,1);
+});
+test('Suspending a pending city request allows immediate resume without stale overwrite',async()=>{
+    const f=fixture();
+    let finish,request;
+    f.reply=signal=>new Promise(resolve=>{finish=resolve;request=signal;});
+    const old=f.ensureWeather(place);
+    assert.equal(old,f.ensureWeather(place));
+    await Promise.resolve();
+    f.suspend();assert.ok(request.aborted);
+    f.reply=()=>sample(start,9);
+    const latest=await f.ensureWeather(place);
+    finish(sample(start,5));await old;
+    assert.equal(f.cached(place),latest);assert.equal(f.errors.size,0);
+});
+test('A full persistent store does not hide a successful manual update',async()=>{
+    const f=fixture();f.cache.set=()=>{};
+    await f.ensureWeather(place,true);
+    assert.equal(f.cached(place).data.current.temperature_2m,4);
+});

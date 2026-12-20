@@ -70,22 +70,26 @@
         const low=temperatures.length?Math.min(...temperatures):null, high=temperatures.length?Math.max(...temperatures):null;
         const valid=indices.filter(i => C.finite(h.weather_code[i]));
         if (!valid.length) return summary(null,false,null,null,low,high);
+        // A dry hour cannot represent a spell of rain. Keep thunderstorm priority,
+        // then choose the prevailing family among hours with actual precipitation.
+        const wet=valid.filter(i=>C.wetHour(h,i));
+        const candidates=wet.length&&!valid.some(i=>h.weather_code[i]>=95)?wet:valid;
         const counts=new Map();
-        for (const i of valid) {
+        for (const i of candidates) {
             const group=family(h.weather_code[i]);
             counts.set(group,(counts.get(group)||0)+1);
         }
-        // Show a forecast thunderstorm even if brief. Otherwise use the prevailing weather family.
         const group=counts.has(95) ? 95 : [...counts].sort((a,b)=>b[1]-a[1] || b[0]-a[0])[0][0];
-        const match=valid.filter(i=>family(h.weather_code[i])===group);
+        const match=candidates.filter(i=>family(h.weather_code[i])===group);
         const representative=match.slice().sort((a,b)=>h.weather_code[a]-h.weather_code[b])[Math.floor(match.length/2)];
         const daylight=valid.filter(i=>h.is_day?.[i]===1).length;
         const day=kind!=='night' && kind!=='dawn' && daylight*2>=valid.length;
-        const code=h.weather_code[representative],dry=code>=0&&code<=3;
+        const code=h.weather_code[representative],dry=code>=0&&code<=3&&!wet.length;
         const clouds=C.periodClouds(h,indices);
         const lowSky=dry&&clouds.lowAllowed!==false&&C.hasLowCloudLayer(clouds.total,clouds.low);
         const cover=lowSky?clouds.total:h.cloud_cover?.[representative];
-        const details={cloud_cover_low:dry?(lowSky?clouds.low:null):h.cloud_cover_low?.[representative],sunnyBreaks:clouds.sunnyBreaks,lowAllowed:clouds.lowAllowed,modelMask:clouds.modelMask,modelLow:clouds.modelLow,stratus:clouds.stratus,lowSky};
+        const details={cloud_cover_low:lowSky?clouds.low:null,sunnyBreaks:clouds.sunnyBreaks,lowAllowed:clouds.lowAllowed,modelMask:clouds.modelMask,modelLow:clouds.modelLow,stratus:clouds.stratus,lowSky,
+            intermittent:wet.length>0&&wet.length*2<valid.length};
         for (const key of ['rain','showers','snowfall']) details[key]=h[key]?.[representative];
         return summary(code,day,cover,h.precipitation?.[representative],low,high,details);
     }
@@ -111,7 +115,7 @@
         }
         d.time.forEach((date,i)=>{
             const clouds=C.daytimeClouds(h,byDate.get(date)||[]);
-            const code=d.weather_code?.[i],lowSky=[0,1,2,3].includes(code)&&clouds.lowAllowed!==false&&C.hasLowCloudLayer(clouds.total,clouds.low);
+            const code=d.weather_code?.[i],lowSky=[0,1,2,3].includes(code)&&!(d.precipitation_sum?.[i]>0)&&clouds.lowAllowed!==false&&C.hasLowCloudLayer(clouds.total,clouds.low);
             const total=(lowSky?clouds.total:null)??d.cloud_cover_mean?.[i];
             const item=summary(code,true,total,d.precipitation_sum?.[i],d.temperature_2m_min?.[i],d.temperature_2m_max?.[i],
                 {cloud_cover_low:lowSky?clouds.low:null,sunnyBreaks:clouds.sunnyBreaks,lowAllowed:clouds.lowAllowed,modelMask:clouds.modelMask,modelLow:clouds.modelLow,stratus:clouds.stratus,lowSky});

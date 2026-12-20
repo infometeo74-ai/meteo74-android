@@ -6,13 +6,15 @@ async function api(path:string,opts:RequestInit={}){
     if(!r.ok){await r.body?.cancel();throw Error("Cache indisponible");}
     return r;
 }
-export async function sharedCache(name:string,cycle:number,load:(previous?:any)=>Promise<any>,usable:(value:any)=>boolean){
+export async function sharedCache(name:string,cycle:number,load:(previous?:any)=>Promise<any>,usable:(value:any)=>boolean,complete?:(value:any)=>boolean){
     const row="meteo74_map_cache?name=eq."+name;
     const read=async()=>(await (await api(row+"&select=cycle,payload")).json())[0];
     let previous,claimed;
     try{
         previous=await read();
-        if(previous?.cycle===cycle&&usable(previous.payload))return previous.payload;
+        // The model can be complete for the whole three-hour cycle, or usable
+        // while waiting for the next retry window after a partial upstream response.
+        if(previous?.payload&&(previous.cycle===cycle||complete?.(previous.payload))&&usable(previous.payload))return previous.payload;
         const r=await api("rpc/meteo74_claim_map_cache",{method:"POST",body:JSON.stringify({p_name:name,p_cycle:cycle})});
         claimed=await r.json();
     }catch{/* Source requests can still be served without database connectivity. */}

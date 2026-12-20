@@ -70,11 +70,39 @@ test('Overcast showers respect cloud cover, dry intervals, unknown cover and nig
 });
 
 test('Combined conditions use the corrected sheets only with matching measurements',()=>{
- assert.equal(C.weatherSymbol(63,true,90,1,{rain:1,snowfall:0.2,cloud_cover_low:95}),'m74-112');
+ assert.equal(C.weatherSymbol(63,true,90,1,{rain:1,snowfall:0.2,cloud_cover_low:95}),'m74-045');
  assert.equal(C.weatherSymbol(73,true,90,1,{wind_speed_10m:48}),'m74-047');
  assert.equal(C.weatherSymbol(73,true,90,1,{temperature_2m:-2}),'m74-038');
  assert.equal(C.weatherSymbol(95,true,100,1),'m74-063');
  assert.equal(C.weatherSymbol(3,false,100,0,{cloud_cover_low:94}),'m74-012');
+});
+
+test('une couche basse saturée ne transforme pas les précipitations en stratus',()=>{
+ const sky={cloud_cover_low:100,lowAllowed:true};
+ for(const day of [true,false]){
+  for(const [code,label,id] of [[53,'Bruine',14],[61,'Pluie faible',16],[63,'Pluie',17],[65,'Pluie forte',18],
+      [67,'Pluie verglaçante',53],[73,'Neige',38],[80,'Couvert, averses',21],[85,'Couvert, averses de neige',42],[95,'Orage',63]]){
+   assert.equal(C.condition(code,day,100,.5,sky).label,label);
+   assert.equal(C.weatherSymbol(code,day,100,.5,sky),'m74-0'+id);
+  }
+  assert.equal(C.condition(63,day,100,1,{...sky,rain:1,snowfall:.2}).label,'Pluie et neige mêlées');
+  assert.equal(C.condition(61,day,100,0,{...sky,rain:.1}).label,'Pluie faible');
+  assert.equal(C.condition(61,day,100,0,sky).label,'Couvert, pluie intermittente');
+  assert.equal(C.condition(61,day,100,undefined,sky).label,'Pluie faible');
+  assert.equal(C.condition(63,day,100,1,{...sky,wind_speed_10m:45}).label,'Pluie et vent');
+ }
+});
+
+test('un code de ciel sec ne masque pas un cumul positif, la probabilité seule reste sans effet',()=>{
+ const sky={cloud_cover_low:93,precipitation_probability:97};
+ for(const code of [0,1,2,3]){
+  assert.equal(C.condition(code,true,100,.05,sky).icon,'rain');
+  assert.equal(C.condition(code,true,100,0,{...sky,rain:.05}).icon,'rain');
+  assert.equal(C.weatherSymbol(code,true,100,0,{...sky,showers:.1}),'m74-021');
+  assert.equal(C.condition(code,true,100,.2,{...sky,snowfall:.1}).icon,'snow');
+  assert.equal(C.condition(code,true,100,0,sky).label,'Nuages bas');
+ }
+ assert.equal(C.condition(48,true,100,.1,sky).label,'Brouillard givrant');
 });
 
 test('la couche basse, le ciel plus élevé et le brouillard gardent des symboles distincts',()=>{

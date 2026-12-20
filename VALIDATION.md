@@ -1,3 +1,15 @@
+# Météo74 0.7.9
+
+20 décembre 2026. APK Android `fr.meteo74.android`, version 23, 9 513 896 octets. SHA-256 `12efc805dace13aa7e42a9ce382ba06d34771cc6a3bb35d787a5db30857201c0`. La signature correspond à celle de la 0.7.8. Les 222 fichiers embarqués et l’alignement de l’APK ont été vérifiés. Les téléchargements depuis GitHub et le service de mise à jour sont identiques. La reprise au décalage 9 000 000 renvoie bien les 513 896 derniers octets.
+
+Les 101 tests Node passent. Android Lint signale zéro erreur et cinq avertissements dans le conteneur natif. Les parcours d’interface ont été testés dans Chromium au format mobile, avec une horloge contrôlée et des réponses réelles enregistrées ou simulées selon le scénario. L’installation sur appareil physique reste à vérifier.
+
+- Accueil et détail de ville, passage au quart d’heure, pause de 65 minutes, double reprise, panne réseau et récupération. Le contrôle a été répété sur les fichiers extraits du paquet signé.
+- Carte et Neige, changement d’onglet, reprise après une heure, mise à jour de la valeur au toucher et partage de la grille. Le service a renvoyé 132 points de grille, 54 points de vallée et 26 relevés de terrain lors du contrôle.
+- Fiches de stations, maintien du sommet et des pistes dépliées, bascule de date à Paris. Lors d’une panne du diffuseur, les requêtes à Chamonix et La Clusaz ont conservé les hauteurs datées et masqué les pistes et remontées.
+- Prévisions, actualisation de 24 repères en conservant la fiche ouverte. Pour Reignier-Ésery, sur 336 heures de prévision, les 95 heures avec précipitations n’affichent plus « Nuages bas » contre 34 occurrences auparavant. Cette comparaison porte sur le rendu d’une même prévision.
+- Radars et webcams, essais simulés de reprise, d’expiration des images et de nouvelle tentative après un échec.
+
 # Météo74 0.7.8
 
 26 novembre 2026. APK Android `fr.meteo74.android`, version 22. La signature correspond à la 0.7.7. Les ressources du paquet, son intégrité ZIP, son alignement et les 69 tests ont été vérifiés. Android Lint rapporte six avertissements et zéro erreur.

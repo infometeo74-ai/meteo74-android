@@ -1,3 +1,4 @@
+import { displayReport } from "./reports.mjs";
 const api=Deno.env.get("SUPABASE_URL")+"/rest/v1/",key=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const headers={apikey:key,Authorization:"Bearer "+key,"Content-Type":"application/json"};
 export async function savedReport(id:string){
@@ -19,8 +20,10 @@ export async function finishSync(cycle:number){
 }
 
 export async function directoryReports(){
-    const fields="station_id,date:bulletin->>date,snow:bulletin->snow,trails:bulletin->trails,lifts:bulletin->lifts,km:bulletin->km,areaStatus:bulletin->areaStatus,seasonStart:bulletin->seasonStart";
+    const fields="station_id,checked_at,dateKind:bulletin->>dateKind,date:bulletin->>date,snow:bulletin->snow,trails:bulletin->trails,lifts:bulletin->lifts,km:bulletin->km,areaStatus:bulletin->areaStatus,seasonStart:bulletin->seasonStart";
     const r=await fetch(api+"meteo74_ski_bulletins?select="+encodeURIComponent(fields),{headers,signal:AbortSignal.timeout(5000)});
     if(!r.ok)throw Error("Bulletins indisponibles");
-    return {reports:await r.json(),updatedAt:Date.now()};
+    const reports=await r.json();
+    const updatedAt=Math.max(0,...reports.map((row:{checked_at:string})=>Date.parse(row.checked_at)||0));
+    return {reports:reports.map((row:unknown)=>displayReport(row)),updatedAt};
 }

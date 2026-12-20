@@ -167,3 +167,131 @@ test('A dry valley stays bare beside a snowy mountainside, and can accumulate fr
  assert.equal(F.analyze('snow',dem,[station(h,0)],model,null).values[i],0);
  assert.deepEqual(F.metrics.snow.ticks.slice(-2),[200,300]);
 });
+
+const minute=60000,hour=60*minute;
+function observationGrid(time,cm=0){
+ return {mode:'field',time,cycle:Math.floor(time/(3*hour))*3*hour,
+  nx:2,ny:2,west:5.7,east:7.2,south:45.6,north:46.5,
+  elevation:Array(4).fill(500),snowElevation:Array(4).fill(500),
+  values:{temp:Array(4).fill(6),snow:Array(4).fill(cm)}};
+}
+test('An older depth report has less influence on today’s snow, including a zero after a fresh fall',()=>{
+ const i=F.indexAt(place.lon,place.lat),alt=terrain[i]&32767;
+ const model=observationGrid(now,30);
+ const at=(cm,when)=>F.analyze('snow',terrain,[{...place,alt,values:{snow:cm},...when}],model,null).values[i];
+ assert.equal(at(0,{time:now}),0);
+ assert.ok(at(0,{time:now-24*hour})>15);
+ assert.ok(at(0,{bulletinDay:'2026-11-24'})>15);
+ assert.equal(at(0,{bulletinDay:'2026-11-25'}),0);
+ assert.equal(at(0,{bulletinDay:'2026-11-26'}),30);
+ assert.equal(at(0,{bulletinDay:'2026-11-23'}),30);
+ assert.equal(F.bulletinAge('2026-03-29',Date.parse('2026-03-30T00:30:00+02:00')),1);
+ assert.equal(F.bulletinAge('2026-10-24',Date.parse('2026-10-25T23:30:00+01:00')),1);
+});
+
+// Exercise the actual controller, terrain and field computation without using a live server.
+function mapSession(metric,respond){
+ const cache={'obs-metric':metric},calls=[],elements={},events={},clock={time:now};
+ const $=id=>elements[id]??={style:{},appendChild(){}};
+ const map={attributionControl:{setPrefix(){}},on(name,fn){events[name]=fn;},createPane:()=>({style:{}}),
+  fitBounds(){},invalidateSize(){},closePopup(){},removeLayer(){},getCenter(){},getZoom(){}};
+ const pane=()=>({addTo(){return this;},clearLayers(){}});
+ const popup={setLatLng(ll){this.point=ll;return this;},setContent(label){this.label=label;return this;},
+  getLatLng(){return this.point;},openOn(){return this;},isOpen(){return true;}};
+ const canvas={getContext:()=>({createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),putImageData(){}}),toDataURL:()=>''};
+ const context={Date:class extends Date{static now(){return clock.time;}},ObservationField:F,MeteoMapPlaces:{attach(){}},
+  AbortController,setInterval(fn){clock.tick=fn;},clearInterval(){delete clock.tick;},navigator:{onLine:true},
+  document:{hidden:false,createElement:()=>canvas},L:{map:()=>map,layerGroup:pane,imageOverlay:pane,geoJSON:pane,popup:()=>popup},
+  fetch:async()=>({ok:true,arrayBuffer:async()=>bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length)})};
+ require('node:vm').runInNewContext(fs.readFileSync(path.join(web,'observations.js'),'utf8'),context);
+ const controller=context.MeteoObservations.create({$,icon:()=>'',escape:x=>x,service:{base:'https://test.invalid/'},
+  storage:{get:(k,d)=>cache[k]??d,set:(k,v)=>cache[k]=v},fetchJSON:async(url,signal)=>{
+   if(url.startsWith('assets/'))return {};
+   const params=new URL(url).searchParams;
+   const call={mode:params.get('mode'),time:Number(params.get('time')),signal,now:clock.time};
+   calls.push(call);
+   return respond(call);
+  }});
+ return {controller,clock,cache,calls,$,popup,inspect:()=>events.click({latlng:{lat:place.lat,lng:place.lon}})};
+}
+test('Missing snow does not inherit the temperature timestamp or block another grid within the hour',async()=>{
+ let depth=null;
+ const report={id:'ski',...place,alt:terrain[F.indexAt(place.lon,place.lat)]&32767,values:{snow:0},time:null};
+ const session=mapSession('snow',({mode,time,now})=>mode==='field'?observationGrid(time,depth):
+  {mode,retrievedAt:now,stations:['2026-11-24','2026-11-26','2026-11-23'].map(bulletinDay=>({...report,bulletinDay}))});
+ const {controller,clock,calls,$,popup}=session;
+ controller.enter();await controller.refresh();
+ assert.match($('obs-caption').textContent,/24 novembre 2026/);
+ assert.match($('obs-method').textContent,/1 relevé /);
+ assert.match($('obs-alert').textContent,/Grille Open-Meteo indisponible/);
+ session.inspect();assert.match(popup.label,/<b>0 cm/);
+ depth=30;clock.time+=minute;await clock.tick();
+ assert.deepEqual(calls.map(c=>c.mode),['field','snow']);
+ clock.time+=2*minute;await clock.tick();
+ assert.deepEqual(calls.map(c=>c.mode),['field','snow','field']);
+ assert.equal($('obs-alert').hidden,true);
+ assert.match(popup.label,/<b>20 cm/);
+ depth=0;await controller.refresh(true);
+ assert.match(popup.label,/<b>0 cm/);
+ assert.deepEqual(calls.map(c=>c.mode),['field','snow','field','field','snow']);
+ controller.leave();
+});
+test('Leaving an unfinished map and returning immediately restarts loading and ignores late replies',async()=>{
+ let release;
+ const first=new Promise(resolve=>{release=resolve;});
+ const {controller,cache,calls}=mapSession('snow',({mode,time,now,signal})=>{
+  if(!calls.some(c=>c.signal.aborted))return first.then(()=>mode==='field'?observationGrid(time,90):{mode,retrievedAt:now,stations:[{}]});
+  assert.equal(signal.aborted,false);
+  return mode==='field'?observationGrid(time,10):{mode,retrievedAt:now,stations:[]};
+ });
+ controller.enter();controller.leave();controller.resorts([],()=>{},'');
+ await Promise.all([controller.refresh(),controller.refresh(true)]);
+ assert.equal(calls.length,4);assert.ok(calls.slice(0,2).every(c=>c.signal.aborted));
+ release();await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(cache['obs-v3-model'].values.snow[0],10);
+ assert.equal(cache['obs-snow-surface'].stations.length,0);
+ controller.leave();
+});
+test('Live observations renew after three minutes and retry a previous model cycle without accepting stale data',async()=>{
+ let lag=true,stale=false;
+ const {controller,clock,calls,cache,$}=mapSession('temp',({mode,time,now})=>{
+  if(mode==='field'){const grid=observationGrid(time);if(lag)grid.cycle-=3*hour;return grid;}
+  return {mode,retrievedAt:stale?now-hour:now,stations:[]};
+ });
+ controller.enter();await controller.refresh();
+ assert.match($('obs-alert').textContent,/cycle précédent/);
+ lag=false;clock.time+=3*minute;await clock.tick();
+ assert.equal($('obs-alert').hidden,true);
+ assert.deepEqual(calls.map(c=>c.mode),['field','live','field','live']);
+ stale=true;clock.time+=3*minute;await clock.tick();
+ assert.equal(cache['obs-v1-live'].retrievedAt,now+3*minute);
+ assert.match($('obs-alert').textContent,/indisponibles/);
+ controller.suspend();assert.equal(clock.tick,undefined);
+ clock.time+=hour;stale=false;await controller.refresh();
+ assert.equal(cache['obs-v3-model'].time,now+hour);
+ assert.equal(cache['obs-v1-live'].retrievedAt,clock.time);
+ assert.equal($('obs-alert').hidden,true);
+ controller.leave();
+});
+test('A slow grid crossing midnight in Paris is replaced and yesterday’s cached ski list is rechecked',async()=>{
+ let release;
+ const first=new Promise(resolve=>{release=resolve;});
+ const {controller,clock,cache,calls,$}=mapSession('snow',async({mode,time,now:at})=>{
+  if(mode==='snow')return {mode,retrievedAt:at,stations:[]};
+  if(time===now)await first;
+  const grid=observationGrid(time,25);
+  if(at<now+hour+3*minute)grid.values.snow[0]=null;
+  return grid;
+ });
+ clock.time=now+hour-1000;controller.enter();
+ const waiting=controller.refresh();
+ clock.time+=1000;release();await waiting;
+ assert.equal(cache['obs-v3-model'].time,now+hour);
+ assert.match($('obs-alert').textContent,/partielle/);
+ await clock.tick();
+ assert.deepEqual(calls.map(c=>c.mode),['field','snow','field','snow']);
+ clock.time+=3*minute;await clock.tick();
+ assert.equal($('obs-alert').hidden,true);
+ assert.equal(cache['obs-v3-model'].values.snow[0],25);
+ controller.leave();
+});

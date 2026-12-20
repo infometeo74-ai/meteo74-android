@@ -23,6 +23,15 @@ export function isRecent(date, now, days=3) {
     const elapsed = now - Date.parse(date+'T12:00:00Z');
     return Number.isFinite(elapsed) && elapsed >= -86400000 && elapsed <= days*86400000;
 }
+// The hourly directory can miss a publisher. Keep dated snow measurements,
+// but never describe an old lift or trail status as the current situation.
+export function displayReport(row,now=Date.now(),failed=false){
+    const checked=Date.parse(row.checked_at);
+    const stale=failed||row.stale===true||!Number.isFinite(checked)||checked>now+60000||now-checked>=90*60000;
+    if(!stale&&row.date===today(now))return row;
+    return {...row,stale,trails:null,lifts:null,km:null,areaStatus:null,routes:[],
+        snow:isRecent(row.date,now)?row.snow:[]};
+}
 function lumi(doc, config, result, now) {
     result.date = stamp(clean(doc.querySelector('.intro_maj')));
     for (const card of all(doc,'.bloc_meteo .meteo_card')) {

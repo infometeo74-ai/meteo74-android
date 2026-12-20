@@ -12,6 +12,20 @@ const weatherArtwork={
  85:[32,35],86:[33,36],95:63,96:65,97:64,99:66
 };
 const coveredShowers={80:21,81:22,82:23,85:42,86:43};
+const positive=value=>finite(value)&&value>0;
+function wetHour(h,i){
+ return positive(h.precipitation?.[i])||positive(h.rain?.[i])||positive(h.showers?.[i])||positive(h.snowfall?.[i]);
+}
+// A trace of precipitation may coexist with a dry WMO code. Keep explicit
+// phenomena (fog, storms, freezing rain…) and never infer rain from probability.
+function reportedWeather(code,precip,details={}){
+ const rain=positive(details.rain),showers=positive(details.showers),snow=positive(details.snowfall);
+ if(precip===0&&(rain||showers||snow))precip=undefined;
+ if([0,1,2,3].includes(code)&&(positive(precip)||rain||showers||snow)){
+  code=snow?73:showers&&!rain?80:63;
+ }
+ return {code,precip};
+}
 function cloudState(code,cloud,precip){
  if(finite(cloud)&&cloud>=85){
   if(finite(code)&&code>=0&&code<=3)return 'covered';
@@ -41,14 +55,12 @@ function lowCloudSky(code,cloud,low,day,sunnyBreaks){
  return [12,'Nuages bas'];
 }
 function detailedWeather(code,day,cloud,precip,details={}){
- const lowFraction=details.lowAllowed===false?null:lowCoverage(cloud,details.cloud_cover_low);
- const low=finite(lowFraction)&&lowFraction>=85;
  const windy=finite(details.wind_speed_10m)&&details.wind_speed_10m>=40;
  const mixed=details.snowfall>0&&(details.rain>0||details.showers>0);
  if(mixed&&[51,53,55,61,63,65,71,73,75,80,81,82,85,86,95,97].includes(code)){
   if(code>=95)return [71,'Orage et pluie-neige'];
   const intensity=[55,65,75,82,86].includes(code)?2:[51,61,71,80].includes(code)?0:1;
-  return [(low?111:44)+intensity,low?'Nuages bas, pluie et neige':'Pluie et neige mêlées'];
+  return [44+intensity,'Pluie et neige mêlées'];
  }
  if(code===95||code===97){
   if(details.wind_gusts_10m>=90)return [72,'Orage et fortes rafales'];
@@ -56,12 +68,14 @@ function detailedWeather(code,day,cloud,precip,details={}){
   if(cloudState(code,cloud,precip)==='breaks')return [day?69:70,'Orage avec éclaircies'];
  }
  if(cloudState(code,cloud,precip)==='interval')return null;
- if(low){
-  if([51,53,55].includes(code))return [100,'Nuages bas et bruine'];
-  if([61,63,65].includes(code))return [101,'Nuages bas et pluie'];
-  if([71,73,75].includes(code))return [108+[71,73,75].indexOf(code),'Nuages bas et neige'];
+ if(details.intermittent){
+  if([51,53].includes(code))return [19,'Bruine intermittente'];
+  if([61,63].includes(code))return [20,'Pluie intermittente'];
+  if([71,73].includes(code))return [40,'Neige intermittente'];
  }
  if([0,1,2,3].includes(code)){
+  // Low-level coverage during precipitation is not evidence of a separate stratus deck.
+  const lowFraction=details.lowAllowed===false?null:lowCoverage(cloud,details.cloud_cover_low);
   // The instantaneous direct beam and hourly sunshine totals apply to different time windows.
   const direct=details.direct_normal_irradiance;
   const sun=details.sunnyBreaks??(finite(direct)&&percentage(cloud)?direct>120&&cloud<85:null);
@@ -79,6 +93,7 @@ function detailedWeather(code,day,cloud,precip,details={}){
 }
 function weatherSymbol(code,day=true,cloud,precip,details){
  if(!finite(code)||!weatherArtwork[code])return null;
+ ({code,precip}=reportedWeather(code,precip,details));
  const sky=cloudState(code,cloud,precip);
  let entry=detailedWeather(code,day,cloud,precip,details)?.[0];
  if(!entry){
@@ -90,6 +105,7 @@ function weatherSymbol(code,day=true,cloud,precip,details){
  return 'm74-'+String(number).padStart(3,'0');
 }
 function condition(code,day=true,cloud,precip,details){
+ ({code,precip}=reportedWeather(code,precip,details));
  const special=detailedWeather(code,day,cloud,precip,details);
  if(special)return {label:special[1],icon:code>=95?'storm':code>=71?'snow':code>=51?'rain':'cloud'};
  const sky=cloudState(code,cloud,precip);
@@ -190,6 +206,6 @@ function dailyCloud(data,i){
 function validForecast(d){return d&&finite(d.current?.time)&&Array.isArray(d.hourly?.time)&&Array.isArray(d.daily?.time)&&typeof d.timezone==='string';}
 function direction(v){return finite(v)?['N','NE','E','SE','S','SO','O','NO'][Math.round(v/45)%8]:'—';}
 function scale(values){const clean=values.filter(finite);if(!clean.length)return null;let low=Math.floor(Math.min(...clean))-1,high=Math.ceil(Math.max(...clean))+1;return {low,high,ratio:v=>(v-low)/(high-low)};}
-const api={finite,fmt,normalizeSearch,condition,weatherSymbol,validPlace,placeKey,forecastURL,date,clock,hours,dailyCloud,dailyClouds,periodClouds,daytimeClouds,hasLowCloudLayer,validForecast,direction,scale};
+const api={finite,fmt,normalizeSearch,condition,weatherSymbol,wetHour,validPlace,placeKey,forecastURL,date,clock,hours,dailyCloud,dailyClouds,periodClouds,daytimeClouds,hasLowCloudLayer,validForecast,direction,scale};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.MeteoCore=api;
 })(typeof window!=='undefined'?window:globalThis);

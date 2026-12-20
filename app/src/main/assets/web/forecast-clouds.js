@@ -13,7 +13,8 @@
     function dominant(total,low,mid,high){
         if(!percent(total)||!percent(low)||low>total+8)return null;
         if(!C.hasLowCloudLayer(total,Math.min(low,total)))return false;
-        // An opaque deck can hide upper layers. With scattered low clouds, compare their coverage.
+        // A similarly extensive middle deck makes a specifically low sky ambiguous.
+        if(percent(mid)&&mid>=85&&mid>=low-8)return false;
         return low>=78||Math.max(percent(mid)?mid:0,percent(high)?high:0)<=low+8;
     }
     function check(data,comparison){
@@ -34,12 +35,13 @@
                 if(agree){yes++;sum+=v[1];if(v[0]>=85&&v[1]>=80&&percent(v[4])&&v[4]>=88)damp++;}
             });
             const majority=available>=2&&yes>available/2;
-            if(!percent(low)&&majority&&percent(total)&&total>=70&&sum/yes<=total+8){
+            const dry=[0,1,2,3].includes(h.weather_code?.[i])&&!C.wetHour(h,i);
+            if(dry&&!percent(low)&&majority&&percent(total)&&total>=70&&sum/yes<=total+8){
                 (h.cloud_cover_low??=[])[i]=Math.min(total,sum/yes);
             }
-            h.lowAllowed[i]=available>=2?majority&&base!==false:base;
+            h.lowAllowed[i]=dry?(available>=2?majority&&base!==false:base):false;
             h.lowModelMask[i]=available>=2?mask:0;
-            h.stratusSignal[i]=majority&&base!==false&&damp>=2&&total>=85&&h.cloud_cover_low?.[i]>=78;
+            h.stratusSignal[i]=dry&&majority&&base!==false&&damp>=2&&total>=85&&h.cloud_cover_low?.[i]>=78;
         });
         if(data.current&&typeof data.current.time==='number'){
             const index=h.time.indexOf(Math.floor(data.current.time/3600)*3600);

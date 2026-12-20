@@ -17,6 +17,18 @@ const valleyLocations=[
 ];
 const format=t=>new Date(t).toISOString().slice(0,16);
 export const modelCycle=now=>Math.floor(now/(3*hour))*3*hour;
+// The SQL lease accepts increasing identifiers only. Retry an incomplete cycle
+// once per ten-minute window without redownloading a complete three-hour model.
+export const modelAttempt=now=>modelCycle(now)+4+Math.floor((now-modelCycle(now))/600000);
+const cycleIndices=[48,49,50]; // The regional series starts 48 hours before the cycle.
+const validSnow=(p,i)=>Number.isFinite(p.hourly.snow_depth[i])&&p.hourly.snow_depth[i]>=0;
+export function completeModel(m,cycle){
+    if(m?.cycle!==cycle||!m.snowSource||m.sites?.length!==layout.nx*layout.ny||m.valleys?.length!==valleyLocations.length)return false;
+    const start=(cycle-m.start)/hour;
+    return [start,start+1,start+2].every(i=>
+        m.sites.every(s=>Number.isFinite(s.snow?.[i])&&s.v.every(v=>Number.isFinite(v[i])))&&
+        m.valleys.every(p=>Number.isFinite(p.cm?.[i])));
+}
 export async function loadModel(cycle,json,previous) {
     const start=cycle-48*hour,end=cycle+5*hour,count=layout.nx*layout.ny;
     const times=Array.from({length:(end-start)/hour+1},(_,j)=>format(start+j*hour));
@@ -46,21 +58,27 @@ export async function loadModel(cycle,json,previous) {
         }
         return (await Promise.all(batches)).flat();
     }
-    const reuse=previous?.start===start&&previous.end===end&&previous.sites?.length===count;
+    const reuse=previous?.schema===3&&previous.start===start&&previous.end===end&&previous.sites?.length===count&&
+        previous.sites.every(s=>s.v.every(v=>cycleIndices.every(i=>Number.isFinite(v[i]))));
     const sites=reuse?previous.sites.map(s=>({...s})):(await series('meteofrance',Object.values(vars))).map(p=>({z:p.elevation,v:Object.values(vars).map(v=>p.hourly[v])}));
-    let snowSource='',valleys=[];
+    let snowSource='',valleys=[],best=null;
     for(const [model,label] of [['meteoswiss_icon_ch1','MétéoSuisse ICON-CH1'],['icon_d2','DWD ICON-D2']]){
         try{
             const snow=await series('forecast',['snow_depth'],[...coords,...valleyLocations],model);
-            if(!snow.every(p=>p.hourly_units.snow_depth==='m'&&Number.isFinite(p.elevation)&&p.hourly.snow_depth.some(Number.isFinite)))continue;
-            const depths=p=>p.hourly.snow_depth.map(m=>Number.isFinite(m)&&m>=0?Math.round(m*100):null);
-            sites.forEach((s,i)=>{s.sz=snow[i].elevation;s.snow=depths(snow[i]);});
-            valleys=snow.slice(count).map(p=>({lat:p.latitude,lon:p.longitude,z:p.elevation,cm:depths(p)}));
-            snowSource=label;
-            break;
+            if(!snow.every(p=>p.hourly_units.snow_depth==='m'&&Number.isFinite(p.elevation)))continue;
+            // Prefer a complete grid. A single missing point must not discard all other measurements.
+            const coverage=Math.min(...cycleIndices.map(i=>snow.filter(p=>validSnow(p,i)).length));
+            if(coverage>0&&(!best||coverage>best.coverage))best={coverage,snow,label};
+            if(coverage===snow.length)break;
         }catch(e){console.warn(label,String(e));}
     }
-    if(!snowSource&&reuse){snowSource=previous.snowSource||'';valleys=previous.valleys||[];}
+    if(best){
+        const {snow,label}=best;
+        const depths=p=>p.hourly.snow_depth.map(m=>Number.isFinite(m)&&m>=0?Math.round(m*100):null);
+        sites.forEach((s,i)=>{s.sz=snow[i].elevation;s.snow=depths(snow[i]);});
+        valleys=snow.slice(count).map(p=>({lat:p.latitude,lon:p.longitude,z:p.elevation,cm:depths(p)}));
+        snowSource=label;
+    }else if(reuse){snowSource=previous.snowSource||'';valleys=previous.valleys||[];}
     return {schema:3,cycle,start,end,sites,snowSource,valleys};
 
 }
@@ -70,5 +88,5 @@ export function modelFrame(model,time) {
     const values={};
     for(const [i,key] of Object.keys(vars).entries())values[key]=model.sites.map(s=>s.v[i][index]);
     values.snow=model.sites.map(s=>s.snow?.[index]??null);
-    return {mode:'field',time,...layout,snowElevation:model.sites.map(s=>s.sz??null),elevation:model.sites.map(s=>s.z),values,source:'Météo-France via Open-Meteo',snowSource:model.snowSource||'',snowValleys:(model.valleys||[]).map(p=>[p.lat,p.lon,p.z,p.cm[index]])};
+    return {mode:'field',time,cycle:model.cycle,...layout,snowElevation:model.sites.map(s=>s.sz??null),elevation:model.sites.map(s=>s.z),values,source:'Météo-France via Open-Meteo',snowSource:model.snowSource||'',snowValleys:(model.valleys||[]).map(p=>[p.lat,p.lon,p.z,p.cm[index]])};
 }

@@ -1,6 +1,9 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const {cameras,photo}=require('../app/src/main/assets/web/webcam-catalog.js');
+const vm=require('node:vm'),fs=require('node:fs');
+const galleryScript=fs.readFileSync(require.resolve('../app/src/main/assets/web/webcams.js'),'utf8');
+const flush=()=>new Promise(resolve=>setImmediate(resolve));
 
 test('each webcam has a unique full image, a public source and a usable HTTPS thumbnail',()=>{
     const seen=new Set();
@@ -26,4 +29,64 @@ test('mobile gallery thumbnails use the published small files and municipal view
     }
     const sciez=cameras.filter(c=>c.town==='Sciez');
     assert.deepEqual(sciez.map(c=>new URL(photo(c)).searchParams.get('cam')).sort(),['10','11','7']);
+});
+
+function gallery(){
+    const state={now:Date.UTC(2026,11,20,10),requests:[],renders:0};
+    class Clock extends Date{static now(){return state.now;}}
+    const element=()=>({value:'',addEventListener(){},removeAttribute(){},async decode(){}});
+    const nodes=new Map(),$=id=>{if(!nodes.has(id))nodes.set(id,element());return nodes.get(id);};
+    const img=element(),time=element(),button={isConnected:true,dataset:{camera:'0'},querySelector:q=>q==='img'?img:time};
+    nodes.set('cam-grid',{children:[button],querySelectorAll:()=>[],set innerHTML(value){state.renders++;}});
+    const ctx={
+        Date:Clock,AbortController,document:{},navigator:{onLine:true},setTimeout,clearTimeout,
+        URL:{createObjectURL:blob=>blob.id,revokeObjectURL(){}},
+        fetch:async(url,options)=>{
+            state.requests.push({url,options});
+            if(state.fail)throw Error();
+            const stamp=state.stamp??state.now;
+            return {ok:true,headers:{get:key=>key==='Content-Type'?'image/jpeg':new Date(stamp).toUTCString()},
+                blob:async()=>({size:100,id:url+'-'+stamp})};
+        }
+    };
+    vm.runInNewContext(galleryScript,ctx);
+    state.view=ctx.MeteoWebcams.create({
+        $,openDialog:id=>{$(id).open=true;},normalize:s=>s,icon:()=>'',escape:s=>s,
+        catalog:{cameras:[cameras[0]],photo:(_,full)=>full?'large':'small'}
+    });
+    state.open=()=>$('cam-grid').onclick({target:{closest:()=>button}});
+    return {view:state.view,open:state.open,context:state,$,img,time};
+}
+
+test('refresh keeps webcam filters and open detail, updating both images after five minutes',async()=>{
+    const {view,context:s,open,$,img}=gallery();
+    view.enter();await flush();open();await flush();
+    assert.equal(s.requests.length,2);
+    s.now+=240000;view.refresh();await flush();
+    assert.equal(s.requests.length,2);
+    view.suspend();s.now+=60000;view.refresh();await flush();
+    assert.equal(s.requests.length,4);
+    assert.equal(s.renders,1);
+    assert.equal($('cam-dialog').open,true);
+    assert.equal($('cam-large').src,'large-'+s.now);
+    assert.equal(img.src,'small-'+s.now);
+    assert.ok(s.requests.every(r=>r.options.cache==='no-store'));
+    s.now+=1000;view.refresh(true);await flush();
+    assert.equal($('cam-large').src,'large-'+s.now);
+});
+
+test('older webcam images and network failures leave the previous image explicitly marked',async()=>{
+    const {view,context:s,open,$,img,time}=gallery();
+    view.enter();await flush();open();await flush();
+    const before=img.src,full=$('cam-large').src;
+    s.stamp=s.now-3600000;s.now+=300000;view.refresh();await flush();
+    assert.equal(img.src,before);
+    assert.equal($('cam-large').src,full);
+    assert.match(time.textContent,/enregistrée/);
+    assert.match($('cam-time').textContent,/actualisation impossible/);
+    s.fail=true;view.refresh(true);await flush();
+    assert.equal(img.src,before);
+    s.fail=false;s.stamp=s.now;view.refresh();await flush();
+    assert.equal(img.src,'small-'+s.now);
+    assert.doesNotMatch($('cam-time').textContent,/impossible/);
 });

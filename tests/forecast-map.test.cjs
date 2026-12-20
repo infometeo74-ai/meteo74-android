@@ -142,10 +142,60 @@ test('le désaccord des modèles et les nuages élevés ne deviennent pas du str
     assert.equal(check([92,12,10]).label,'Ciel couvert');
     assert.equal(check([92,null,11]).label,'Ciel couvert');
     assert.equal(check([91,88,85],45,95).label,'Ciel couvert');
+    assert.equal(check([91,88,85],92,100).label,'Ciel couvert');
     const low=check([94,89,8]);assert.equal(low.label,'Nuages bas');assert.equal(low.stratus,true);assert.equal(low.modelMask,7);
     assert.equal(check([92,null,null]).stratus,false);
     assert.equal(C.condition(45,false,100,0,{lowAllowed:true,cloud_cover_low:97}).label,'Brouillard');
     assert.deepEqual([C.condition(2,false,75,0,{lowAllowed:false}).label,C.weatherSymbol(2,false,75,0,{lowAllowed:false})],['Nuageux','m74-011']);
+});
+
+test('la pluie interrompt le signal de stratus même si les trois modèles voient une couche basse humide',()=>{
+    const M=require(path.join(base,'forecast-clouds.js')),C=require(path.join(base,'core.js'));
+    const time=[6,7,8,9,10,11].map(t=>'2026-12-22T'+String(t).padStart(2,'0')+':00');
+    const fill=value=>time.map(()=>value);
+    const comparisons={time};
+    for(const model of ['meteofrance_arome_france','icon_seamless','gfs_seamless']){
+        for(const [key,value] of Object.entries({cloud_cover:100,cloud_cover_low:97,cloud_cover_mid:20,cloud_cover_high:5,relative_humidity_2m:95})){
+            comparisons[key+'_'+model]=fill(value);
+        }
+    }
+    const hourly={time,weather_code:fill(61),cloud_cover:fill(100),cloud_cover_low:fill(96),cloud_cover_mid:fill(20),
+        is_day:fill(1),precipitation:[.1,.2,.4,1.2,1,.4],rain:[.1,.2,.4,1.2,1,.4],showers:fill(0),snowfall:fill(0)};
+    const daily={time:['2026-12-22'],weather_code:[61],precipitation_sum:[5.85]};
+    const checked=M.check({hourly,daily},{hourly:comparisons});
+    assert.deepEqual(checked.hourly.stratusSignal,fill(false));
+    const values=F.summarize(checked);
+    for(const key of ['2026-12-22/morning','2026-12-22/day']){
+        const value=values[key];
+        assert.deepEqual([value.label,value.icon,value.stratus,value.lowCloud],['Pluie faible','m74-016',false,null]);
+        assert.equal(value.modelMask,7);
+    }
+    const unix=time.map(t=>Date.parse(t+'Z')/1000);
+    const current={time:unix[0]+900,weather_code:3,cloud_cover:100,cloud_cover_low:93,rain:.05,precipitation:.05};
+    const city=M.check({current,hourly:{...hourly,time:unix,weather_code:fill(3)}},{hourly:{...comparisons,time:unix}});
+    assert.equal(city.current.lowAllowed,false);
+    assert.equal(C.condition(current.weather_code,true,current.cloud_cover,current.precipitation,current).icon,'rain');
+    const hours=C.hours(city,current.time);
+    assert.equal(hours.length,time.length);
+    for(const h of hours){
+        assert.equal(C.condition(h.code,h.isDay,h.cloud,h.precip,h.details).icon,'rain');
+        assert.equal(C.weatherSymbol(h.code,h.isDay,h.cloud,h.precip,h.details),'m74-017');
+    }
+});
+
+test('une pluie brève au milieu des heures sèches reste visible sur la carte',()=>{
+    const time=[6,7,8,9,10,11].map(t=>'2026-12-22T'+String(t).padStart(2,'0')+':00');
+    const hourly={time,weather_code:[3,3,61,3,3,3],precipitation:[0,0,.4,0,0,0],
+        cloud_cover:time.map(()=>100),cloud_cover_low:time.map(()=>98),is_day:time.map(()=>1)};
+    const daily={time:['2026-12-22'],weather_code:[3],precipitation_sum:[.4],cloud_cover_mean:[100]};
+    const values=F.summarize({hourly,daily}),morning=values['2026-12-22/morning'];
+    assert.deepEqual([morning.label,morning.icon,morning.lowCloud,morning.stratus],['Pluie intermittente','m74-020',null,false]);
+    assert.equal(values['2026-12-22/day'].lowCloud,null);
+    assert.doesNotMatch(values['2026-12-22/day'].label,/Nuages bas/);
+    hourly.weather_code[2]=65;
+    assert.equal(F.summarize({hourly,daily})['2026-12-22/morning'].label,'Pluie forte');
+    hourly.weather_code[0]=95;
+    assert.match(F.summarize({hourly,daily})['2026-12-22/morning'].label,/Orage/);
 });
 
 test('le fond thermique conserve les valeurs nulles, le zéro et l’échelle commune',()=>{

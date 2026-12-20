@@ -23,7 +23,8 @@ async function request(url,signal,read,headers) {
     const ctl=new AbortController(), abort=()=>ctl.abort(); aborted(signal);
     signal.addEventListener('abort',abort,{once:true}); const timer=setTimeout(abort,18000);
     try {
-        const response=await fetch(url,{headers,signal:ctl.signal,credentials:'omit',referrerPolicy:'no-referrer'});
+        // A forecast URL can stay identical for a whole day, unlike timestamped radar frames.
+        const response=await fetch(url,{headers,signal:ctl.signal,credentials:'omit',referrerPolicy:'no-referrer',cache:read==='json'?'no-store':'default'});
         if(!response.ok) throw Error('Service indisponible ('+response.status+')');
         return await response[read]();
     } finally {clearTimeout(timer);signal.removeEventListener('abort',abort);}
@@ -149,11 +150,12 @@ function engine(emit) {
         const french=v.provider==='france',model=french?'icon_eu':'meteoswiss_icon_ch1';
         const grid=modelGrid(v,coverageBounds(data),french?8:4);if(!grid)return;
         const day=t=>new Date(t*1000).toISOString().slice(0,10),start=day(v.firstTime-3600),end=day(v.lastTime+3600),key=n=>model+'/'+Math.floor(v.lastTime/3600)+'/'+start+'/'+end+'/'+n.lat+'/'+n.lon;
-        const need=grid.nodes.filter(n=>!modelNodes.has(key(n)));
+        const need=grid.nodes.filter(n=>v.renewModel||!modelNodes.has(key(n)));
         for(let offset=0;offset<need.length;offset+=35){
             const batch=need.slice(offset,offset+35);
             const params=new URLSearchParams({latitude:batch.map(n=>n.lat).join(','),longitude:batch.map(n=>n.lon).join(','),models:model,hourly:'snowfall_height',timeformat:'unixtime',timezone:'GMT',start_date:start,end_date:end,cell_selection:'nearest'});
             const data=await request('https://api.open-meteo.com/v1/forecast?'+params,v.signal,'json'),rows=Array.isArray(data)?data:[data];
+            aborted(v.signal);
             for(let i=0;i<batch.length;i++){
                 const row=rows[i],n=batch[i];if(!row||row.hourly_units?.snowfall_height!=='m'||Math.abs(row.latitude-n.lat)>.1||Math.abs(row.longitude-n.lon)>.15)continue;
                 remember(modelNodes,key(n),row,180);

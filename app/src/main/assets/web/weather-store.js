@@ -1,0 +1,81 @@
+/* One in-flight forecast per location. Keep the last usable response on failure. */
+(function(root){
+'use strict';
+const minute=60000, ttl=15*minute, review=2;
+function readable(C,data){
+    if(!C.validForecast(data)||!data.hourly.time.length||!data.daily.time.length)return false;
+    const daily=data.daily;
+    return ['weather_code','temperature_2m_min','temperature_2m_max','precipitation_sum',
+        'precipitation_probability_max','wind_speed_10m_max','wind_gusts_10m_max','uv_index_max',
+        'sunrise','sunset'].every(field=>Array.isArray(daily[field])&&daily[field].length===daily.time.length);
+}
+function timely(data,now){
+    const time=data.current.time*1000;
+    return time<=now+minute&&now-time<45*minute;
+}
+function create({C,clouds,storage,fetchJSON,online=()=>navigator.onLine,now=()=>Date.now()}){
+    const active=new Map(),memory=new Map(),errors=new Map();
+    function cached(place){
+        const key=C.placeKey(place);
+        if(memory.has(key))return memory.get(key);
+        const row=storage.get('weather.'+key,null);
+        if(!row||!C.finite(row.fetchedAt)||!readable(C,row.data))return null;
+        memory.set(key,row);
+        return row;
+    }
+    function save(key,row){
+        // A full WebView store must not leave the old forecast on the screen.
+        memory.set(key,row);
+        let keys=storage.get('weather-index',[]);
+        keys=Array.isArray(keys)?keys.filter(k=>k!==key):[];
+        keys.push(key);
+        while(keys.length>16){
+            const expired=keys.shift();
+            memory.delete(expired);storage.remove('weather.'+expired);
+        }
+        storage.set('weather.'+key,row);storage.set('weather-index',keys);
+    }
+    function fresh(row){
+        if(!row||row.data.cloudReview!==review)return false;
+        const t=now(),age=t-row.fetchedAt;
+        if(age<0||age>=ttl||!timely(row.data,t))return false;
+        // Recheck at the next published quarter-hour, including the first forecast after midnight.
+        const observed=row.data.current.time*1000;
+        return observed>=Math.floor(t/ttl)*ttl;
+    }
+    function ensureWeather(place,force=false){
+        const key=C.placeKey(place),old=cached(place);
+        if(active.has(key))return active.get(key).task;
+        if(!force&&fresh(old)&&!errors.has(key))return Promise.resolve(old);
+        const controller=new AbortController(),{signal}=controller;
+        const task=Promise.resolve().then(async()=>{
+            if(!online())throw Error('Sans réseau');
+            const point={lat:place.latitude,lon:place.longitude};
+            const regional=point.lat>44.5&&point.lat<47.8&&point.lon>4&&point.lon<9;
+            const [data,checks]=await Promise.all([fetchJSON(C.forecastURL(place),signal),
+                regional?clouds.compare([point],fetchJSON,signal,true):new Map()]);
+            if(signal.aborted)return old;
+            if(!readable(C,data)||!timely(data,now())||!C.finite(data.current.temperature_2m)||
+                !C.finite(data.current.weather_code)||old&&timely(old.data,now())&&data.current.time<old.data.current.time)
+                throw Error('Prévisions incomplètes ou dépassées');
+            clouds.check(data,checks.get(point.lat+','+point.lon));
+            data.cloudReview=review;
+            const row={data,fetchedAt:now()};
+            save(key,row);errors.delete(key);
+            return row;
+        }).catch(()=>{
+            if(!signal.aborted)errors.set(key,online()?'Météo indisponible':'Sans réseau');
+            controller.abort();return old;
+        }).finally(()=>{if(active.get(key)?.task===task)active.delete(key);});
+        active.set(key,{controller,task});
+        return task;
+    }
+    function suspend(){
+        for(const entry of active.values())entry.controller.abort();
+        active.clear();
+    }
+    return {cached,fresh,ensureWeather,errors,suspend};
+}
+const api={create};
+if(typeof module==='object'&&module.exports)module.exports=api;else root.MeteoWeatherStore=api;
+})(globalThis);

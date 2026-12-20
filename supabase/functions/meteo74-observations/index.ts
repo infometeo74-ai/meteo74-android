@@ -3,7 +3,7 @@ import skiPoints from "./ski-points.json" with { type: "json" };
 import { ffvl, sensors, aviation, meteoFrance, validDay, frenchLiveSites, frenchLive, uniqueAirfield, hourlyGauge, resortDepths } from "./normalize.mjs";
 
 import { sharedCache } from "./shared-cache.ts";
-import { loadModel, modelCycle, modelFrame } from "./model.mjs";
+import { loadModel, modelCycle, modelAttempt, completeModel, modelFrame } from "./model.mjs";
 import { createNetworks } from "./networks.mjs";
 import { sharedWeatherLink } from "./weatherlink.mjs";
 
@@ -123,11 +123,12 @@ async function hourly(){
     try{stations.push(...await networks.thermometers(time,time));}catch{missing.push("CREA Mont-Blanc");}
     return {mode:"hourly",retrievedAt:Date.now(),time,stations,missing};
 }
-async function regionalModel(cycle:number){
-    return sharedCache("model",cycle+3,previous=>loadModel(cycle,async url=>{
+async function regionalModel(now:number){
+    const cycle=modelCycle(now);
+    return sharedCache("model",modelAttempt(now),previous=>loadModel(cycle,async url=>{
         const res=await fetch(url,{headers:author,signal:AbortSignal.timeout(20000)});
         if(!res.ok){await res.body?.cancel();throw Error("Open-Meteo HTTP "+res.status);}return res.json();
-    },previous),m=>m?.schema===3&&m.end>=cycle&&m.sites?.length>0);
+    },previous),m=>m?.schema===3&&m.end>=cycle&&m.sites?.length>0,m=>completeModel(m,cycle));
 }
 const parisDay=(t:number)=>new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Paris",year:"numeric",month:"2-digit",day:"2-digit"}).format(t);
 async function storedDepths(from:string,to:string){
@@ -138,7 +139,7 @@ async function storedDepths(from:string,to:string){
     return resortDepths(await r.json(),skiPoints,territory);
 }
 async function snowSurface(){
-    const now=Date.now(),today=parisDay(now),yesterday=parisDay(now-86400000);
+    const now=Date.now(),today=parisDay(now),yesterday=new Date(Date.parse(today)-86400000).toISOString().slice(0,10);
     const sources=await Promise.allSettled([storedDepths(yesterday,today),networks.mountainDay(today),networks.mountainDay(yesterday),memo("mf-snow-hour",1800000,hourly)]);
     const stations=new Map(),missing:string[]=[];
     sources.forEach((r,i)=>{
@@ -160,13 +161,13 @@ Deno.serve(async req=>{
     const mode=params.get("mode")||"live";
     if(mode!=="live"&&mode!=="hourly"&&mode!=="daily"&&mode!=="field"&&mode!=="snow")return reply({error:"Mode inconnu"},400);
     try {
-        if(mode==="snow")return reply(await memo("snow-surface",600000,snowSurface),200,300);
+        if(mode==="snow")return reply(await memo("snow-surface-"+parisDay(Date.now()),600000,snowSurface),200,0);
         if(mode==="field"){
             const hour=3600000,now=Date.now(),current=Math.floor(now/hour)*hour;
             const raw=params.get("time"),time=raw===null?current:Number(raw);
             if(!Number.isSafeInteger(time)||time%hour!==0||time<current-48*hour||time>current)return reply({error:"Heure hors période"},400);
-            const cycle=modelCycle(now),model=await memo("model-"+cycle,180000,()=>regionalModel(cycle));
-            return reply(modelFrame(model,time),200,180);
+            const model=await memo("model-"+modelAttempt(now),180000,()=>regionalModel(now));
+            return reply(modelFrame(model,time),200,0);
         }
         if(mode==="daily"){
             const day=params.get("date")??await memo("latest-daily",1800000,networks.latestDaily);

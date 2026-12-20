@@ -3,20 +3,21 @@
     const F = root.MeteoForecastModel;
     const T = root.ForecastTemperature, area = T.bounds;
     const freshFor = 2*3600000, keepFor = 24*3600000;
-    const summaryVersion = 3;
+    const summaryVersion = 4;
     const keyOf = town => town.lat+','+town.lon;
     const overlap = (a,b) => a[0]<b[2] && b[0]<a[2] && a[1]<b[3] && b[1]<a[3];
     function create({$,fetchJSON,storage,C}) {
         let map,relief,outline,layer,overviewZoom=0,assets,loadingAssets,active=false;
-        let revision=0,timer,clock,request,forceSince=0,trend=false,period,periodSignature='',openKey;
+        let revision=0,timer,clock,request,trend=false,period,periodSignature='',openKey;
         let shown=new Map(),art={},periods=[];
         let temperature=storage.get('forecast-temperature-view',true)!==false;
         let colour=storage.get('forecast-temperature-fill','high')==='low'?'low':'high';
         let fieldLayer,fieldKey='',fieldFrame;
+        const usable=(record,keep,now=Date.now())=>record?.values&&Number.isFinite(record.time)&&record.time<=now&&now-record.time<keep;
         function source(key,fresh,keep,version){
             const saved=storage.get(key,[]);
-            const cache=new Map((Array.isArray(saved)?saved:[]).filter(row=>Array.isArray(row)&&row[1]?.values&&Date.now()-row[1].time<keep));
-            return {key,fresh,keep,version,cache,failed:new Map()};
+            const cache=new Map((Array.isArray(saved)?saved:[]).filter(row=>Array.isArray(row)&&usable(row[1],keep)));
+            return {key,fresh,keep,version,cache,failed:new Map(),invalidated:new Set()};
         }
         const local=source('forecast-map-v1',freshFor,keepFor,summaryVersion);
         const ensemble=source('forecast-ec46-v1',12*3600000,2*keepFor,1);
@@ -26,7 +27,7 @@
         function message(value) {$status.textContent=value;$status.hidden=!value;}
         function save(store) {
             const cache=store.cache;
-            const recent=[...cache].filter(([,r])=>Date.now()-r.time<store.keep).sort((a,b)=>b[1].time-a[1].time).slice(0,150);
+            const recent=[...cache].filter(([,r])=>usable(r,store.keep)).sort((a,b)=>b[1].time-a[1].time).slice(0,150);
             storage.set(store.key,recent);
             if(cache.size>200) {
                 const keep=new Set(recent.map(([key])=>key));
@@ -35,20 +36,26 @@
         }
         function entry(key) {
             const store=currentSource(),record=store.cache.get(key);
-            if(!record||Date.now()-record.time>=store.keep)return null;
+            if(!usable(record,store.keep))return null;
             return record.version===store.version||store.failed.has(key)||!navigator.onLine ? record : null;
         }
         const valueAt=key=>entry(key)?.values[period.key];
         const available=v=>temperature?(C.finite(v?.low)||C.finite(v?.high)):!!v?.icon;
+        function targets(){
+            const wanted=new Map([...shown.values()].map(item=>[item.key,item.town]));
+            if(temperature&&assets?.plan)for(const t of assets.fieldSites)wanted.set(keyOf(t),t);
+            return wanted;
+        }
         function status() {
             if(!active||!period||!shown.size) return;
             const store=currentSource();
-            const records=[...shown.keys()].map(entry);
+            const keys=[...targets().keys()],records=keys.map(entry);
             const ready=records.filter(r=>available(r?.values[period.key])).length;
             if(request && ready<records.length) message('Chargement des prévisions…');
             else if(ready<records.length) message(ready?'Prévisions indisponibles pour certains lieux.':'Prévisions indisponibles. Touchez Actualiser pour réessayer.');
             else if(records.some(r=>r.version!==store.version)) message('Certaines prévisions datent d’avant la mise à jour. Touchez Actualiser pour les renouveler.');
-            else if(!navigator.onLine||records.some(r=>Date.now()-r.time>=store.fresh)) message('Dernières prévisions enregistrées.');
+            else if(!navigator.onLine||records.some((r,i)=>r.date!==periods[0].date||Date.now()-r.time>=store.fresh||store.invalidated.has(keys[i])))
+                message(request?'Actualisation des prévisions…':'Dernières prévisions enregistrées.');
             else if(temperature&&assets?.terrainError)message('Fond thermique indisponible. Les valeurs sont indiquées sur les localités.');
             else message('');
         }
@@ -141,12 +148,17 @@
         const scale=root.ObservationField.metrics.temp;
         $('fm-ramp').style.background='linear-gradient(to right,'+scale.colors.map((c,i)=>c+' '+(100*(scale.stops[i]-scale.stops[0])/(scale.stops.at(-1)-scale.stops[0]))+'%').join(',')+')';
         viewControls();
+        function cancelRequest() {
+            const old=request;request=null;
+            old?.ctl.abort();
+        }
         function controls(now=new Date()) {
             const next=F.periods(now);
             const selected=next.find(p=>p.key===period?.key && p.trend===trend) || next.find(p=>p.trend===trend);
             const signature=next[0].key+'|'+selected.key+'|'+trend;
+            if(periods[0]?.date!==next[0].date){local.failed.clear();ensemble.failed.clear();}
             periods=next; period=selected;
-            if(request&&request.store!==currentSource())request.ctl.abort();
+            if(request&&(request.store!==currentSource()||request.today!==next[0].date))cancelRequest();
             if(signature===periodSignature) return;
             periodSignature=signature;
             $('fm-short').setAttribute('aria-pressed',String(!trend));
@@ -164,11 +176,11 @@
             if(chosen) $periods.scrollLeft=Math.max(0,chosen.offsetLeft-($periods.clientWidth-chosen.offsetWidth)/2);
             $('fm-uncertainty').hidden=!period.trend;
             $('fm-uncertainty').textContent=period.extended?'J'+period.dayNumber+' · Tendance régionale ECMWF, maille d’environ 36 km. Forte incertitude.':'J'+period.dayNumber+' · Tendance quotidienne. La fiabilité diminue avec l’échéance.';
-            paint();pump();
         }
-        function setBand(toTrend) {if(trend!==toTrend){trend=toTrend;controls();}}
+        function refresh(){controls();paint();pump();}
+        function setBand(toTrend) {if(trend!==toTrend){trend=toTrend;refresh();}}
         $('fm-short').onclick=()=>setBand(false);$('fm-trend').onclick=()=>setBand(true);
-        $periods.onclick=e=>{const b=e.target.closest('button');if(!b)return;period=periods.find(p=>p.key===b.dataset.key);controls();};
+        $periods.onclick=e=>{const b=e.target.closest('button');if(!b)return;period=periods.find(p=>p.key===b.dataset.key);refresh();};
         function data() {
             if(loadingAssets) return loadingAssets;
             loadingAssets=Promise.all(['forecast/towns.json','forecast/icon-bounds.json','haute-savoie.geojson'].map(name=>fetchJSON('assets/'+name))).then(async ([towns,icons,shape])=>{
@@ -385,24 +397,24 @@
             }
         }
         async function pump() {
-            if(!active||request||!shown.size||!assets||!period)return;
+            if(!active||request||!shown.size||!assets||!period||!navigator.onLine)return;
             const today=F.localNow().date,now=Date.now();
+            if(today!==periods[0].date){refresh();return;}
             const store=currentSource(), {cache,failed}=store;
-            const wanted=new Map([...shown.values()].map(item=>[item.key,item.town]));
-            if(temperature&&assets.plan)for(const t of assets.fieldSites)wanted.set(keyOf(t),t);
-            const next=[...wanted.values()].filter(t=>{
+            const next=[...targets().values()].filter(t=>{
                 const key=keyOf(t),r=cache.get(key);
-                return (failed.get(key)||0)<now && (!r||r.version!==store.version||r.time<forceSince||r.date!==today||now-r.time>=store.fresh);
+                return (failed.get(key)||0)<=now && (!usable(r,store.fresh,now)||r.version!==store.version||
+                    store.invalidated.has(key)||r.date!==today||!available(r.values[period.key]));
             }).slice(0,12);
             if(!next.length){status();return;}
-            const ctl=new AbortController();request={store,ctl};status();
+            const ctl=new AbortController();request={store,ctl,today};status();
             try {
                 const extended=store===ensemble;
                 const [response,comparisons]=await Promise.all([
                     fetchJSON(extended?F.ensembleUrl(next,today):F.url(next),ctl.signal,30000),
                     extended?Promise.resolve(null):root.ForecastClouds.compare(next.filter(t=>t.name),fetchJSON,ctl.signal)
                 ]);
-                if(ctl.signal.aborted)return;
+                if(ctl.signal.aborted||today!==F.localNow().date)return;
                 if(comparisons){
                     const rows=Array.isArray(response)?response:[response];
                     rows.forEach((row,i)=>{
@@ -410,30 +422,44 @@
                         if(town)root.ForecastClouds.check(row,comparisons.get(keyOf(town)));
                     });
                 }
-                const records=F.batch(response,next,extended?F.ensembleSummary:F.summarize);
+                // A response for yesterday must not reset the freshness of today's forecast.
+                const first=extended?periods.find(p=>p.extended).date:today;
+                const parse=extended?F.ensembleSummary:F.summarize;
+                const records=F.batch(response,next,row=>row?.daily?.time?.[0]===first?parse(row):null);
                 next.forEach((t,i)=>{
                     const key=keyOf(t),values=records.get(i);
-                    if(values) {cache.set(key,{time:Date.now(),date:today,version:store.version,values});failed.delete(key);}
-                    else failed.set(key,Date.now()+120000);
+                    const complete=available(values?.[period.key]);
+                    if(values&&(complete||!available(valueAt(key)))) {
+                        cache.set(key,{time:Date.now(),date:today,version:store.version,values});
+                        store.invalidated.delete(key);
+                    }
+                    if(complete)failed.delete(key);else failed.set(key,Date.now()+120000);
                 });
                 if(records.size)save(store);
             } catch {
                 if(!ctl.signal.aborted) next.forEach(t=>failed.set(keyOf(t),Date.now()+120000));
             } finally {
-                if(request?.ctl===ctl) {request=null;if(active){paint();pump();}}
+                if(request?.ctl===ctl) {request=null;if(active)refresh();}
             }
         }
         async function enter(force=false) {
+            const alreadyOpen=active&&map;
             active=true;
-            if(force){forceSince=Date.now();local.failed.clear();ensemble.failed.clear();}
-            controls();
-            clearInterval(clock);clock=setInterval(()=>{if(active){controls();pump();}},60000);
+            if(force){
+                cancelRequest();
+                for(const store of [local,ensemble]){
+                    store.failed.clear();store.invalidated=new Set(store.cache.keys());
+                }
+            }
+            refresh();
+            if(alreadyOpen)return;
+            clearInterval(clock);clock=setInterval(()=>{if(active)refresh();},60000);
             try {
                 await data();if(!active)return;
                 if(!map) init(); else {map.invalidateSize({pan:false});schedule();}
             } catch {if(active)message('Carte indisponible. Touchez Actualiser pour réessayer.');}
         }
-        function leave() {active=false;++revision;clearTimeout(timer);clearInterval(clock);cancelAnimationFrame(fieldFrame);request?.ctl.abort();map?.closePopup();}
+        function leave() {active=false;++revision;clearTimeout(timer);clearInterval(clock);cancelAnimationFrame(fieldFrame);cancelRequest();map?.closePopup();}
         return {enter,leave};
     }
     root.MeteoForecastMap={create};
