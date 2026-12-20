@@ -119,7 +119,25 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
         map.on('moveend resize',()=>{if(visible()&&frames.length)prepare();});map.on('click',inspect);
         startRenderer();legend();controls();
     }
-    function closeImages(){for(const data of ready.values())data.image.close?.();ready.clear();pending.clear();failed.clear();dirty.clear();}
+    let preview=null;
+    function dropPreview(){
+        if(preview)for(const data of preview.images.values())data.image.close?.();
+        preview=null;
+    }
+    function closeImages(keep=false){
+        if(!keep)dropPreview();
+        for(const data of ready.values())data.image.close?.();
+        ready.clear();pending.clear();failed.clear();dirty.clear();
+    }
+    function previewCovers(g){
+        const old=preview?.view||view;
+        if(!old||!wants||!clouds?.isEnabled()||(!preview&&ready.size!==frames.length))return false;
+        // Only reuse a previous sequence if the same observations cover
+        // the new centre. Leaflet keeps the old footprint georeferenced.
+        const factor=2**(old.z-g.z);
+        const x=(g.left+g.cssW/2)*factor,y=(g.top+g.cssH/2)*factor;
+        return x>=old.left&&x<=old.left+old.cssW&&y>=old.top&&y<=old.top+old.cssH;
+    }
     function viewGeometry(){
         const p=map.getPixelBounds(),size=map.getSize(),padX=Math.ceil(size.x*.13),padY=Math.ceil(size.y*.13),z=map.getZoom();
         const left=p.min.x-padX,top=p.min.y-padY,cssW=size.x+padX*2,cssH=size.y+padY*2;
@@ -133,7 +151,12 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
         const geom=viewGeometry(),bounds=map.getPixelBounds();
         if(!force&&view&&view.z===geom.z&&view.cssW===geom.cssW&&view.cssH===geom.cssH&&
             bounds.min.x>=view.left&&bounds.min.y>=view.top&&bounds.max.x<=view.left+view.cssW&&bounds.max.y<=view.top+view.cssH)return;
-        closeImages();lastLabel=null;terrainFailed=false;lastTick=null;buffering=true;progress=0;
+        // Keep the clock inside its pair while rebuilding a zoomed view.
+        if(view&&view.blend!==blend||!wants)progress=0;
+        const keep=!force&&previewCovers(geom);
+        if(keep&&!preview){preview={images:new Map(ready),view};ready.clear();}
+        closeImages(keep);lastLabel=null;terrainFailed=false;
+        if(!keep){lastTick=null;buffering=true;}
         const stations=snow?liveStations?.radarStations?.()||[]:[];
         const motion=!!(worker&&blend&&painter.motionAvailable?.());
         const g={...geom,id:++sequence,provider,snow,common,blend,motion,fusion:crossing(),stations,renewModel,firstTime:frames[0].time,lastTime:frames[frames.length-1].time};view=g;
@@ -155,6 +178,7 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
         return data&&(data.partial||data.regional&&crossing()&&!data.paired&&f.operaUrl&&(provider==='swiss'||f.localUrl));
     }
     function updateFrames(list,byTime,retry=false){
+        if(preview&&list.some(f=>!preview.images.has(f.time)||!sameFrame(f,byTime.get(f.time))))dropPreview();
         const keep=new Set(list.map(f=>f.time));
         for(const [key,data] of ready)if(!keep.has(key)){data.image.close?.();ready.delete(key);}
         for(const t of dirty)if(!keep.has(t))dirty.delete(t);
@@ -248,7 +272,7 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
             ready.get(m.key).partial=true;
         }else if(m.type==='error'){
             failed.add(m.key);if(frames[index]?.time===m.key&&failed.size<frames.length){index=nextIndex(index);progress=0;lastTick=null;buffering=true;}
-            if(failed.size===frames.length){painter.clear();paintView=null;ui('radar-time','—');fail('Images radar indisponibles');return;}
+            if(failed.size===frames.length){dropPreview();painter.clear();paintView=null;ui('radar-time','—');fail('Images radar indisponibles');return;}
         }
         pump();schedule();messages();
     }
@@ -265,20 +289,26 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
         return count;
     }
     function pair(from=index){
-        const f=frames[from],j=nextIndex(from),n=frames[j],gap=n.time-f.time;
+        // The radar always owns the full timeline, even with no satellite.
+        const images=preview?.images||ready;
+        const f=frames[from],j=nextIndex(from);
+        const n=frames[j],gap=n.time-f.time;
         const interval=RadarPlayback.interval(gap,provider==='europe'?600:300,j<=from);
-        return {f,j,n,gap,...interval,a:ready.get(f.time),b:ready.get(n.time)};
+        if(clouds?.isEnabled()&&j<=from)interval.duration=220;
+        return {f,j,n,gap,...interval,a:images.get(f.time),b:images.get(n.time)};
     }
     function tick(now){
         raf=0;if(!visible()||!frames.length||!view)return;
-        let segment=pair();
         const count=frames.length-failed.size,remaining=count-ready.size;
-        if(!segment.a){
+        if(preview&&(!wants||!remaining||bufferedAhead()>=Math.min(count,4)))dropPreview();
+        let segment=pair();
+        if(!segment.a||wants&&progress>0&&segment.connected&&!segment.b){
             if(remaining>0){lastLabel=null;ui('radar-badge','Préparation · '+ready.size+'/'+count);}
             lastTick=null;return; // A worker message wakes the player.
         }
         if(wants&&count>1&&!segment.b)buffering=true;
         let elapsed=lastTick===null?0:Math.min(120,Math.max(0,now-lastTick))*speed;
+        if(preview)buffering=false;
         if(wants&&buffering){
             const period=RadarPlayback.observationDuration*(provider==='europe'?2:1);
             buffering=!RadarPlayback.bufferSufficient(bufferedAhead(),remaining,count,period,speed,blend);
@@ -297,11 +327,13 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
         }
         const {a,b,f,n}=segment;
         const adjacent=segment.connected&&!!b;
-        const fade=running&&adjacent?RadarPlayback.fadeFraction(progress,blend):0;
-        if(paintView!==view){paintView=view;position(paint,view);}
-        const continuous=running&&adjacent&&blend;
+        const presenting=running||wants&&buffering&&progress>0;
+        const fade=presenting&&adjacent?RadarPlayback.fadeFraction(progress,blend):0;
+        const rendering=preview?.view||view;
+        if(paintView!==rendering){paintView=rendering;position(paint,rendering);}
+        const continuous=presenting&&adjacent&&blend;
         const flow=continuous&&a.move?.to===n.time&&a.move.after===b.serial?a.move.field:null;
-        const upcoming=flow?ready.get(frames[nextIndex(segment.j)].time):null;
+        const upcoming=flow?(preview?.images||ready).get(frames[nextIndex(segment.j)].time):null;
         painter.show(a,adjacent?b:null,fade,flow,upcoming);
         // Keep the slider on the same display clock as the animation. Exact
         // timestamps remain available on pause, inspection and across gaps.
@@ -328,7 +360,7 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
         const p=pair();
         return p.connected&&p.b&&RadarPlayback.fadeFraction(progress,blend)>=.5?p.j:index;
     }
-    function seek(i){++sampleToken;comparisonTime=frames[i].time;failed.delete(frames[i].time);index=i;progress=0;lastTick=null;buffering=true;wants=false;controls();messages();pump();schedule();}
+    function seek(i){dropPreview();++sampleToken;comparisonTime=frames[i].time;failed.delete(frames[i].time);index=i;progress=0;lastTick=null;buffering=true;wants=false;controls();messages();pump();schedule();}
     let sampleLocation=null;
     function inspect(e){
         if(!view||paintView!==view||!ready.get(frames[index]?.time))return;
@@ -338,7 +370,7 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
     function discardExpired(){
         if(!frames.length||latestAge()<=10800&&latestAge()>=-60)return;
         if(view)send({type:'stop'});
-        clouds?.stop();view=null;closeImages();frames=[];index=0;map.closePopup();painter.clear();paintView=null;
+        clouds?.stop();view=null;closeImages();frames=[];index=0;progress=0;map.closePopup();painter.clear();paintView=null;
         for(const id of ['radar-time','radar-first','radar-last'])ui(id,'—');
         controls();
     }
@@ -407,12 +439,12 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
                     !(snow&&Math.floor(last/3600)!==Math.floor(view.lastTime/3600));
                 failed.clear();frames=list;index=old?nearest(old):0;
                 if(old&&old!==frames[index].time){map.closePopup();++sampleToken;}
-                if(!reuse||old!==frames[index].time||oldNext!==frames[nextIndex(index)]?.time){progress=0;lastTick=null;buffering=true;}
+                if(old!==frames[index].time||oldNext!==frames[nextIndex(index)]?.time){progress=0;lastTick=null;buffering=true;}
                 const range=$('radar-range');range.min=first;range.max=last;range.step='1';
                 ui('radar-first',clock(first));ui('radar-last',clock(last));controls();
                 if(reuse){
                     updateFrames(list,byTime,true);
-                }else {map.closePopup();++sampleToken;range.value=frames[index].time;prepare(true,renewModel,true);}
+                }else {map.closePopup();++sampleToken;if(!progress)range.value=frames[index].time;prepare(true,renewModel,true);}
             }
             clouds?.prepare(view,force);
             messages();
@@ -481,6 +513,10 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
         if(wants){seek(displayedIndex());return;}
         wants=true;comparisonTime=null;++sampleToken;lastTick=null;buffering=true;map?.closePopup();controls();messages();pump();schedule();
     };
+    $('radar-last').onclick=()=>{
+        if(!frames.length)return;
+        map.closePopup();seek(frames.length-1);
+    };
     $('radar-range').addEventListener('input',e=>{if(frames.length){map.closePopup();seek(nearest(Number(e.target.value)));}});
     $('radar-speed').onchange=e=>{const n=Number(e.target.value);if(speeds.includes(n)){speed=n;lastTick=null;storage.set('radar.speed',n);schedule();}};
     $('radar-snow').onchange=async e=>{
@@ -510,7 +546,7 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
     };
     $('radar-opacity').oninput=e=>{opacity=Number(e.target.value)/100;storage.set('radar.opacity',opacity);if(paint){paint.style.opacity=opacity;legend();}};
     $('recenter').onclick=frameZone;$('retry-radar').onclick=refresh;
-    setInterval(()=>{if(visible()&&catalogDue())metadata();},30000);
+    setInterval(()=>{if(!visible())return;if(catalogDue())metadata();else clouds?.poll();},30000);
     return {enter,leave,resume,suspend,refresh,placeChanged(){if(map){
         const p=place();
         if(!p){marker.remove();return;}

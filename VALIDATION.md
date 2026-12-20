@@ -1,3 +1,33 @@
+# Météo74 0.8.9
+
+20 décembre 2026. APK Android `fr.meteo74.android`, version 33, 9 596 030 octets. SHA-256 `220b346e6e0dede8fc69911eb0a7c47968fad6f0bed39ebd5619ba70bacd39cb`.
+
+## Radar et retard satellite
+
+La lecture conserve toutes les mesures radar. Les périodes observées, les transitions entre observations et les projections portent des indications distinctes. La projection utilise deux ou trois passages réels du même canal et du même cadrage. Chaque image projetée est calculée directement à partir de la dernière observation. La projection s’arrête après 60 minutes ou si le mouvement ne peut pas être estimé.
+
+### Comparaison avec les images masquées
+
+Le test utilise des séries GeoColour archivées d’EUMETSAT sur le secteur alpin centré sur la Haute-Savoie, au format 640 × 640. Les séquences du 20 décembre comprennent 13 passages de jour et 10 de nuit. Les 10 passages de jour du 13 décembre servent de contrôle sur une autre journée. Pour chaque triplet successif, le calcul ignore les images suivantes. On compare ensuite chaque estimation à la vraie image correspondante. Le témoin conserve la dernière observation immobile.
+
+| Échéance | Comparaisons | Erreur de l’image fixe | Erreur de la projection | Baisse de l’erreur moyenne |
+| --- | ---: | ---: | ---: | ---: |
+| 10 min | 24 | 12,45 | 10,16 | 18,4 % |
+| 20 min | 21 | 16,07 | 13,77 | 14,3 % |
+| 30 min | 18 | 18,00 | 16,05 | 10,8 % |
+| 60 min | 9 | 22,05 | 20,34 | 7,7 % |
+
+L’erreur mesure l’écart absolu moyen sur les trois canaux de couleur de 0 à 255, sur tout le cadrage. Les échantillons successifs se recoupent. Ces résultats décrivent la ressemblance visuelle sur ces séries. Ils ne mesurent ni la couverture réelle au-dessus d’une commune ni l’exactitude des pluies. Sur la seule série du 13 décembre, le gain tombe à 0,4 % à une heure et l’une des deux projections à cette échéance est moins bonne que le témoin. Les apparitions et dissipations de nuages ne sont pas modélisées.
+
+### Essais de lecture
+
+- Images réelles rejouées dans Chromium depuis les fichiers extraits de l’APK. Les 13 observations GeoColour décodées par le lecteur correspondent à leurs références sur 5 324 800 pixels. Les 12 raccords conservent leurs extrémités.
+- Relecture de 25 composites MétéoSuisse et de la série Meteosat du 20 décembre. La dernière image satellite à 12 h devient « Projection +10 min » à 12 h 10, heure de Paris. La carte atteint le dernier radar avant le retour au début. Aucune disparition des nuages sur les 259 rafraîchissements échantillonnés pendant la fin de boucle.
+- Essais de retard, pause, zoom et changement de produit sur des formats mobiles de 320, 393 et 740 pixels. Sans historique exploitable, la lecture radar continue seule. Les essais utilisent Chromium avec données archivées ou simulées. Aucun essai sur téléphone physique.
+- Neuf réouvertures avec panne simulée. Catalogue indisponible, images refusées et catalogue plus récent sans accès aux nouveaux fichiers sur trois écrans. Les trois photos enregistrées et la projection à 20 minutes correspondent à celles obtenues en ligne. Un autre cadrage éloigné et un autre canal ne reprennent pas ces photos.
+- 303 tests Node réussis. Analyse Android avec 0 erreur et 7 avertissements. Alignement, signature et compatibilité du certificat avec la 0.8.7 vérifiés. Les 245 ressources embarquées correspondent aux sources.
+- L’APK téléchargé via GitHub et celui du service de mise à jour sont identiques. Une reprise à 9 000 000 octets a fourni les 596 030 octets restants avec le statut HTTP 206.
+
 # Météo74 0.8.7
 
 20 décembre 2026. APK Android `fr.meteo74.android`, version 31, 9 588 073 octets. SHA-256 `8de4b815797811e8a0d95d2dd4acd8bc2265b85a213e1cab0a1e0472af91cb35`.

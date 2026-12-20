@@ -1,10 +1,10 @@
 # Météo74 pour Android
 
-Version 0.8.7 · 20 décembre 2026 · `fr.meteo74.android`
+Version 0.8.9 · 20 décembre 2026 · `fr.meteo74.android`
 
 ## Installation et mises à jour
 
-[Télécharger Météo74 0.8.7 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.8.7.apk)
+[Télécharger Météo74 0.8.9 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.8.9.apk)
 
 Pour une première installation sur Android 7 ou plus récent, ouvre le lien depuis le téléphone, puis ouvre le fichier APK téléchargé et confirme l’installation. Si tu utilises Météo74 0.3.3 ou une version antérieure, installe cet APK par-dessus l’application pour conserver tes favoris.
 
@@ -19,7 +19,7 @@ Météo74 vérifie les données de l’écran visible à la reprise de l’appli
 | Accueil et détail d’une ville | Au prochain quart d’heure, même si l’écran reste ouvert |
 | Carte | Toutes les 3 minutes pour les observations et le cumul radar, toutes les 10 minutes pour les relevés de neige. La carte change d’heure de validité à chaque heure pleine. |
 | Neige | Bulletins vérifiés par l’application toutes les 15 minutes et répertoire partagé synchronisé toutes les 30 minutes. Météo des stations consultées toutes les 20 minutes. |
-| Radars et webcams | Toutes les 5 minutes pour les catalogues radar et les images visibles |
+| Radars et webcams | Toutes les 5 minutes pour les catalogues radar et les webcams visibles. Toutes les 2 minutes pour le satellite si la couche est activée. |
 | Carte des prévisions | Au changement de jour à Paris et après 2 heures pour les prévisions locales ou 12 heures pour les tendances EC46 |
 
 La carte de neige et l’onglet Neige partagent les mêmes mesures. Une grille sans hauteurs exploitables déclenche une nouvelle tentative. Les relevés anciens ont moins de poids. Si le bulletin d’un domaine est indisponible, la fiche indique la dernière vérification. Les ouvertures de la veille ou vérifiées il y a plus de 90 minutes sont masquées.
@@ -127,9 +127,22 @@ Activez **Nuages** en haut de la carte pour afficher la couverture satellite sou
 
 Le fond de carte s’assombrit automatiquement quand la couverture nuageuse est visible. Le relief reste discret pour mieux distinguer les nuages peu contrastés en montagne. La carte retrouve sa luminosité habituelle dès que les nuages sont désactivés ou indisponibles. L’intensité des précipitations et la palette restent inchangées.
 
-Les images Meteosat sont espacées de 15 minutes. Entre deux observations consécutives, le symbole **≈** signale une estimation. Le radar et les nuages suivent la même horloge. Le lecteur estime le déplacement des masses nuageuses quand les images le permettent et utilise un fondu dans les autres cas. En pause, chaque couche retrouve son observation la plus proche. Les deux heures peuvent donc différer.
+**Réglages → Satellite** mémorise le produit choisi. Les trois premières options affichent directement les images de Meteosat troisième génération (MTG), avec un fondu entre deux observations consécutives. En pause dans la période observée, chaque couche retrouve son observation la plus proche et indique son heure. Les heures du radar et du satellite peuvent différer.
 
-Si le radar est plus récent que le satellite, le lecteur garde la dernière image fixe avec son heure réelle pendant 30 minutes au maximum sur la chronologie. Il masque les nuages après ce délai ou si une image intermédiaire manque. Le radar continue à fonctionner. La couche satellite montre la couverture du ciel, toutes altitudes confondues. Elle ne modifie ni les intensités en mm/h, ni la limite de neige probable.
+| Produit | Intervalle | Lecture |
+| --- | --- | --- |
+| GeoColour, par défaut | 10 min | Couleurs naturelles de jour. La nuit, les nuages apparaissent en blanc ou en bleu sur le fond nocturne fixe de la NASA. |
+| Visible HD | 10 min | Pour examiner les détails du jour. Une image noire est remplacée par l’infrarouge du même horaire quand il est disponible. |
+| Infrarouge HD | 10 min | Image à 10,5 µm disponible de jour comme de nuit. |
+| Masque nuageux | 15 min | Ancienne couche MSG de couverture du ciel, avec texture infrarouge si disponible. |
+
+La lecture va jusqu’à la dernière mesure de précipitations, même si le satellite est en retard. Une pression sur l’heure à droite de la barre ramène directement à cette mesure. Le symbole **≈** signale une transition entre deux observations. Si un passage manque, le fondu relie les images qui l’encadrent et indique leurs heures.
+
+Après la dernière observation satellite, **Projection +10 min · Dernière image à 12:00** signifie que les nuages sont estimés pour 12 h 10. Les précipitations restent celles du radar. Le téléphone compare les deux ou trois dernières images du même canal à intervalles réguliers. Il estime le déplacement général et les déplacements locaux, en donnant moins de poids aux mouvements incertains. Chaque estimation repart de la dernière image réelle. Lorsqu’une nouvelle observation arrive, elle remplace la projection à cet horaire.
+
+La projection s’arrête au bout d’une heure. Sa fiabilité diminue avec le temps. Elle ne prévoit pas la formation ni la dissipation des nuages. Si le déplacement ne peut pas être mesuré, **Radar seul** apparaît et la lecture continue. Pour retrouver les nuages en cas de panne à la réouverture, l’application conserve localement jusqu’à trois images MTG récentes sur un seul cadrage et un seul canal, si le téléphone le permet.
+
+Dans les Alpes, le sol enneigé et les nuages peuvent tous deux apparaître clairs. Un zoom agrandit les pixels disponibles sans mesurer la couverture à l’échelle d’une rue. Le satellite ne modifie ni la pluie en mm/h, ni la limite de neige probable.
 
 ### Comparer les précipitations
 
@@ -168,7 +181,7 @@ Les 113 pictogrammes proviennent des PNG transparents individuels du catalogue M
 
 ## Sources
 
-- [EUMETSAT, masque nuageux Meteosat](https://view.eumetsat.int/productviewer/productDetails/msg_fes%3Aclm) et [canal infrarouge à 10,8 µm](https://view.eumetsat.int/productviewer/productDetails/msg_fes%3Air108) via EUMETView. Produits modifiés sous [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Le masque détermine la couverture. L’infrarouge apporte les variations de teinte. Les images sont recadrées, lissées et animées.
+- [GeoColour MTG, EUMETSAT et NASA](https://user.eumetsat.int/catalogue/EO%3AEUM%3ADAT%3A0913), [visible à 0,6 µm](https://view.eumetsat.int/productviewer/productDetails/mtg_fd%3Avis06_hrfi) et [infrarouge à 10,5 µm](https://view.eumetsat.int/productviewer/productDetails/mtg_fd%3Air105_hrfi) via EUMETView. Les images MTG sont recadrées et composées avec la carte. Pour le masque optionnel, Météo74 adapte le [masque MSG](https://view.eumetsat.int/productviewer/productDetails/msg_fes%3Aclm) et le [canal à 10,8 µm](https://view.eumetsat.int/productviewer/productDetails/msg_fes%3Air108). Produits sous [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 - [MétéoSuisse, produit PRECIP (RZC)](https://opendatadocs.meteoswiss.ch/d-radar-data/d1-precipitation-radar-products). Source des données et de l’échantillon de test HDF5 fourni sous [CC BY 4.0](https://opendatadocs.meteoswiss.ch/general/terms-of-use). Projection et palette adaptées par Météo74.
 - [Open-Meteo](https://open-meteo.com/en/docs) pour les températures modélisées et les prévisions. La [recherche géographique](https://open-meteo.com/en/docs/geocoding-api) utilise des données GeoNames.
 - [Open-Meteo / ICON-CH1 de MétéoSuisse](https://open-meteo.com/en/docs/meteoswiss-api) pour la limite pluie-neige. [Terrain Tiles de Mapzen](https://registry.opendata.aws/terrain-tiles/) pour l’altimétrie, consultée le 25 novembre 2026. Les [attributions par source](https://github.com/tilezen/joerd/blob/master/docs/attribution.md) détaillent notamment les contributions SRTM, USGS et GMTED.

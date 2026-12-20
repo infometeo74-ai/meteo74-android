@@ -1,8 +1,9 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {catalog,timeline,area,url,compose,pair}=require('../app/src/main/assets/web/radar-clouds.js');
+const {catalog,timeline,area,url,compose,pair,period,products}=require('../app/src/main/assets/web/radar-clouds.js');
 
 const t=Date.parse('2026-12-20T10:30:00Z')/1000;
+const hd=['rgb_geocolour','ir105_hrfi','vis06_hrfi'];
 const iso=s=>new Date(s*1000).toISOString();
 function layer(name,stamp,end=stamp,period='PT15M'){
     return `<Layer queryable="1"><Name>${name}</Name>
@@ -18,23 +19,39 @@ test('Chaque couche Meteosat est limitée à sa dernière date disponible',()=>{
     assert.deepEqual(catalog(layer('msg_fes:clm',t)+layer('ir108',t+900),t),{clm:t});
 });
 
-test('Un catalogue sans masque valide ne permet aucune observation',()=>{
+test('Un catalogue MSG sans masque valide ne permet aucune observation',()=>{
     for(const xml of ['',layer('ir108',t),layer('clm',t+900),layer('clm',t-60),
         layer('clm',t,t,'PT1H'),layer('clm',t).replace('default=','unused=')]){
         assert.throws(()=>catalog(xml,t));
     }
 });
 
-test('Deux heures de radar à pas de cinq minutes sont encadrées par les quarts d’heure satellite',()=>{
+test('Les trois produits MTG suivent leur propre date et restent indépendants du masque MSG',()=>{
+    const colour=layer('mtg_fd:rgb_geocolour',t,t-600,'PT10M');
+    const infrared=layer('ir105_hrfi',t,t,'PT10M');
+    const visible=layer('mtg_fd:vis06_hrfi',t-1200,t,'PT10M');
+    const xml=colour+layer('clm',t)+infrared+visible;
+    assert.deepEqual(catalog(xml,t,true),{rgb_geocolour:t-600,ir105_hrfi:t,vis06_hrfi:t-1200});
+    assert.deepEqual(catalog(xml,t),{clm:t});
+    assert.deepEqual(catalog(visible,t,true),{vis06_hrfi:t-1200});
+    for(const invalid of [layer('clm',t),layer('rgb_geocolour',t),layer('ir105_hrfi',t-300,t,'PT10M'),
+        layer('vis06_hrfi',t+600,t+600,'PT10M')])assert.throws(()=>catalog(invalid,t,true));
+});
+
+test('Deux heures de radar à pas de cinq minutes sont encadrées par les dates satellite publiées',()=>{
     const first=t-7200+300,last=t+300;
-    const times=Array.from({length:10},(_,i)=>t-7200+i*900);
-    assert.deepEqual(timeline(first,last,t+900),times);
-    assert.deepEqual(timeline(first,last,t),times.slice(0,-1));
-    assert.deepEqual(timeline(t,t,t),[t]);
-    assert.deepEqual(timeline(t+1800,t+2100,t),[t]);
-    for(const args of [[t+1801,t+2100,t],[t+1,t,t],[t,NaN,t],[t,t,undefined]]){
-        assert.deepEqual(timeline(...args),[]);
+    assert.deepEqual(new Set(products),new Set([...hd,'clm']));
+    for(const product of products){
+        const step=product==='clm'?900:600;
+        assert.equal(period(product),step);
+        const times=Array.from({length:7200/step+2},(_,i)=>t-7200+i*step);
+        assert.deepEqual(timeline(first,last,t+step,step),times);
+        assert.deepEqual(timeline(first,last,t,step),times.slice(0,-1));
+        assert.deepEqual(timeline(t,t+300,t,step),[t]);
+        assert.deepEqual(timeline(t+1,t+300,t,step),[]);
     }
+    assert.deepEqual(timeline(t,t,t),[t]);
+    for(const args of [[t+1800,t+2100,t],[t+1,t,t],[t,NaN,t],[t,t,undefined]])assert.deepEqual(timeline(...args),[]);
 });
 
 test('Le rectangle Mercator garde le cadrage Leaflet quelle que soit la densité de pixels',()=>{
@@ -55,8 +72,41 @@ test('Les vues larges sont bornées et les zones hors du disque sont écartées'
     const a=area(globe);
     assert.ok(a.left>0&&a.top>0&&a.left+a.cssW<256&&a.top+a.cssH<256);
     assert.equal(Math.max(a.width,a.height),480);
+    for(const product of hd){
+        const wide=area(globe,product);
+        assert.equal(wide.bbox,a.bbox);
+        assert.equal(Math.max(wide.width,wide.height),720);
+    }
     assert.equal(area({...globe,cssW:30}),null);
     assert.equal(area({...globe,cssH:10}),null);
+});
+
+// Project a padded mobile viewport into Leaflet's global pixel coordinates.
+function view(lat,lon,z){
+    const size=256*2**z,cssW=498,cssH=740;
+    const x=(lon/360+.5)*size,y=(.5-Math.asinh(Math.tan(lat*Math.PI/180))/(2*Math.PI))*size;
+    return {z,cssW,cssH,left:Math.round(x-cssW/2),top:Math.round(y-cssH/2)};
+}
+
+test('Le zoom et le déplacement entre Reignier, Chamonix et Annecy réutilisent toute la scène HD',()=>{
+    const towns=[[46.134,6.268],[45.923,6.869],[45.899,6.129]];
+    const reference=area(view(...towns[0],8),'rgb_geocolour');
+    for(const product of hd){
+        const local=area(view(...towns[0],8),product);
+        assert.equal(local.bbox,reference.bbox);
+        assert.equal(local.width,product==='vis06_hrfi'?768:640);
+        assert.equal(local.height,local.width);
+        for(const [lat,lon] of towns)for(const z of [8,8.35,10,14]){
+            const v=view(lat,lon,z),a=area(v,product);
+            assert.equal(a.key,local.key);
+            assert.equal(url(a,product,t),url(local,product,t));
+            assert.equal(a.z,z);
+            assert.ok(a.left<=v.left&&a.top<=v.top);
+            assert.ok(a.left+a.cssW>=v.left+v.cssW&&a.top+a.cssH>=v.top+v.cssH);
+        }
+        assert.notEqual(area(view(48.86,2.35,10),product).key,local.key);
+        assert.notEqual(area(view(...towns[0],6),product).key,local.key);
+    }
 });
 
 test('GetMap demande une géométrie commune et un horodatage UTC exact pour le masque et l’infrarouge',()=>{
@@ -71,7 +121,22 @@ test('GetMap demande une géométrie commune et un horodatage UTC exact pour le 
         for(const [key,value] of Object.entries(expected))assert.equal(p.get(key),value,key);
     }
     assert.throws(()=>url(a,'clm',t+300));
+    assert.throws(()=>url(a,'clm',t+600));
     assert.throws(()=>url(a,'vis006',t));
+});
+
+test('Les requêtes HD ciblent MTG à dix minutes, sans arrondir un créneau invalide',()=>{
+    for(const product of hd){
+        const a=area(view(46.134,6.268,9),product);
+        const p=new URL(url(a,product,t+600)).searchParams;
+        assert.equal(p.get('LAYERS'),'mtg_fd:'+product);
+        assert.equal(p.get('TIME'),'2026-12-20T10:40:00Z');
+        assert.equal(p.get('FORMAT'),'image/jpeg');
+        assert.equal(p.get('BBOX'),a.bbox);
+        assert.equal(+p.get('WIDTH'),a.width);
+        assert.equal(+p.get('HEIGHT'),a.height);
+        for(const dt of [1,300,900])assert.throws(()=>url(a,product,t+dt));
+    }
 });
 
 // CLM PNG8 colours for clear land, clear sea, clouds and missing coverage.
@@ -107,20 +172,33 @@ test('Les bords du masque sont adoucis sans remplir les pixels hors couverture',
 });
 
 test('La lecture interpole uniquement deux observations consécutives du satellite',()=>{
-    const a={time:t-900},b={time:t},c={time:t+900};
-    assert.deepEqual(pair([a,b],t-600,t),{a,b,f:1/3,held:false});
-    assert.deepEqual(pair([a,b],t-300,t),{a,b,f:2/3,held:false});
-    assert.deepEqual(pair([a,c],a.time,c.time),{a,b:null,f:0,held:false});
-    for(const time of [a.time-1,t-600,t,t+300,NaN])assert.equal(pair([a,c],time,c.time),null);
-    assert.equal(pair([],t,t),null);
+    for(const step of [600,900]){
+        const a={time:t-step},b={time:t},c={time:t+step};
+        for(let dt=300;dt<step;dt+=300){
+            assert.deepEqual(pair([a,b],a.time+dt,t,step),{a,b,f:dt/step});
+        }
+        assert.deepEqual(pair([a,c],a.time,c.time,step),{a,b:null,f:0});
+        for(const time of [a.time-1,a.time+300,t,t+300,NaN])assert.equal(pair([a,c],time,c.time,step),null);
+        assert.equal(pair([],t,t,step),null);
+    }
 });
 
-test('La dernière observation est conservée au plus trente minutes sans extrapolation',()=>{
-    const a={time:t};
-    assert.deepEqual(pair([a],t,t),{a,b:null,f:0,held:false});
-    for(const dt of [1,300,900,1800]){
-        assert.deepEqual(pair([a],t+dt,t),{a,b:null,f:0,held:true});
+test('En pause, seule la scène réelle la plus proche apparaît, la plus ancienne à égalité',()=>{
+    for(const step of [600,900]){
+        const a={time:t-step},b={time:t};
+        for(const dt of [0,step/2-1,step/2,step/2+1,step-1,step]){
+            const nearest=dt<=step/2?a:b;
+            assert.deepEqual(pair([a,b],a.time+dt,t,step,true),{a:nearest,b:null,f:0});
+        }
+        assert.equal(pair([a],t-1,t,step,true),null);
     }
-    assert.equal(pair([a],t+1801,t),null);
+});
+
+test('Au-delà de la dernière publication le radar reste seul, en lecture comme en pause',()=>{
+    const a={time:t};
+    for(const step of [600,900])for(const paused of [false,true]){
+        assert.deepEqual(pair([a],t,t,step,paused),{a,b:null,f:0});
+        for(const dt of [1,300,600,900,1800])assert.equal(pair([a],t+dt,t,step,paused),null);
+    }
     assert.equal(pair([a],t+300,t+900),null);
 });

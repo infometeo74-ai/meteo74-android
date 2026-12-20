@@ -8,7 +8,7 @@ const period=playback.observationDuration;
 
 // Run the real player and its animation clock. Only the map, I/O and GPU are doubles.
 // Wall time (catalogues) and display time (RAF) can advance independently.
-function setup(){
+function setup(withSatellite=false){
     const s={now:Date.UTC(2026,11,20,10),elapsed:1000,requests:[],prepared:[],closed:[],renders:[]};
     s.times=Array.from({length:9},(_,i)=>s.now/1000-(8-i)*300);
     const elements=new Map(),raf=new Map(),timeouts=new Map();
@@ -52,6 +52,14 @@ function setup(){
             else finish();
         }}
     };
+    if(withSatellite){
+        let zoom=9;
+        map.getZoom=()=>zoom;
+        map.on=(event,listener)=>{if(event==='moveend resize')s.zoom=()=>{zoom++;listener();};};
+        ctx.RadarCloudLayer={create:()=>({
+            prepare(){},show(time){s.cloudTime=time;},reposition(){},stop(){},poll(){},isEnabled:()=>true
+        })};
+    }
     ctx.window=ctx;
     vm.runInNewContext(player,ctx);
     const radar=ctx.MeteoRadar.create({$,place:()=>null,storage:{get:(_,v)=>v,set(){}},icon:()=>''});
@@ -68,6 +76,7 @@ function setup(){
         for(const [id,fn] of [...timeouts]){timeouts.delete(id);fn();}
         await flush();
     };
+    s.latest=$('radar-last');
     s.play=$('radar-play');
     s.range=$('radar-range');
     return s;
@@ -176,3 +185,36 @@ for(const delayed of [false,true]){
         assert.deepEqual(s.requests.slice(s.times.length).map(f=>[f.time,f.operaUrl]),[[missing,'local-'+missing]]);
     });
 }
+
+test('Le radar défile au-delà de la dernière image satellite et la touche de fin reste accessible',async()=>{
+    const s=setup(true);
+    s.satellite=s.times.at(-3);
+    await s.start();
+    let max=0,wraps=0,previous=s.times[0];
+    for(let i=0;i<80;i++){
+        const now=await s.tick(period/8);
+        assert.equal(Math.round(s.cloudTime),now);
+        if(now<previous)wraps++;
+        previous=now;max=Math.max(max,now);
+    }
+    assert.equal(wraps,1);
+    assert.ok(max>s.satellite);
+    assert.equal(max,s.times.at(-1));
+    assert.equal(Number(s.range.max),s.times.at(-1));
+    s.latest.onclick();
+    assert.equal(await s.tick(),s.times.at(-1));
+    assert.equal(s.play['aria-pressed'],'false');
+});
+
+test('Le zoom garde la lecture et libère les anciennes images quand la nouvelle carte est prête',async()=>{
+    const s=setup(true);
+    await s.start();
+    const before=await s.tick(100);
+    s.defer=()=>true;
+    s.zoom();await flush();
+    assert.equal(s.prepared.length,2);
+    assert.equal(s.closed.length,0);
+    assert.ok(await s.tick(100)>before);
+    s.play.onclick();
+    assert.equal(s.closed.length,s.times.length);
+});

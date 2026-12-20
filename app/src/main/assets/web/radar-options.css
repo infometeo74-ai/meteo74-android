@@ -142,3 +142,14 @@ html[data-theme=dark] #map.has-clouds .leaflet-base-pane{filter:brightness(calc(
     #view-radar .snow-control,#view-radar .cloud-control{gap:4px}
     #view-radar.with-clouds .map-badge{padding-inline:6px;font-size:10px}
 }
+
+#radar-panel .cloud-product{margin:12px 0 0;gap:8px;flex-wrap:wrap}
+#radar-panel .cloud-product select{min-width:0;max-width:100%;font-size:14px;padding:7px 8px}
+#view-radar #radar-last{font:inherit;color:inherit;padding:5px 0 5px 8px;margin:-5px 0;background:none}
+#view-radar.with-clouds #radar-last{color:var(--blue);text-decoration:underline;text-underline-offset:3px}
+#view-radar #radar-cloud-message:has(#radar-cloud-window:not([hidden])){margin-top:5px}
+#radar-cloud-window:not([hidden]){display:block;color:var(--ink);font-size:12px;line-height:1.2;font-weight:600;margin-bottom:10px}
+@media(max-width:389px){
+    #radar-cloud-window:not([hidden]){font-size:11px}
+    #view-radar.with-clouds .radar-controls{margin-top:6px}
+}

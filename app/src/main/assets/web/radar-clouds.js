@@ -1,50 +1,62 @@
-/* Meteosat MSG, full disk, EUMETView WMS. Cloud mask determines coverage.
-   The optional 10.8 µm channel adds texture only inside detected clouds. */
+/* EUMETView WMS. MTG scenes stay in their original colours, including at
+   the boundaries between scans. The separate MSG mask remains optional. */
 (function(root){
 'use strict';
-const cadence=900,hold=1800;
+const cadence=900,hd=['rgb_geocolour','ir105_hrfi','vis06_hrfi'];
+const products=[...hd,'clm'];
+const period=product=>hd.includes(product)?600:cadence;
 const service='https://view.eumetsat.int/geoserver/';
-const capabilities=service+'msg_fes/wms?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetCapabilities';
+const capabilities=mtg=>service+(mtg?'mtg_fd':'msg_fes')+'/wms?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetCapabilities';
 const earth=40075016.68557849;
 const clamp=(v,a,b)=>Math.max(a,Math.min(v,b));
-function catalog(xml,now=Date.now()/1000){
+function catalog(xml,now=Date.now()/1000,mtg=false){
+    const step=mtg?600:cadence;
     // A request past the advertised end can silently return the previous image.
     // Read each layer separately, including when the namespace is omitted.
     const last={};
     for(const block of xml.split(/<Layer\b/)){
-        const name=block.match(/<Name>\s*(?:msg_fes:)?(clm|ir108)\s*<\/Name>/)?.[1];
+        const name=mtg?block.match(/<Name>\s*(?:mtg_fd:)?(rgb_geocolour|vis06_hrfi|ir105_hrfi)\s*<\/Name>/)?.[1]:
+            block.match(/<Name>\s*(?:msg_fes:)?(clm|ir108)\s*<\/Name>/)?.[1];
         if(!name)continue;
         const dim=block.match(/<Dimension\b([^>]*\bname=["']time["'][^>]*)>([^<]*)<\/Dimension>/i);
         if(!dim)continue;
         const ranges=dim[2].trim().split('/');
         const value=dim[1].match(/\bdefault=["']([^"']+)["']/i)?.[1];
         const stamp=Date.parse(value)/1000,end=Date.parse(ranges[1])/1000;
-        if(ranges[2]!=='PT15M'||!Number.isFinite(end)||!Number.isFinite(stamp))continue;
+        if(ranges[2]!==('PT'+step/60+'M')||!Number.isFinite(end)||!Number.isFinite(stamp))continue;
         const t=Math.min(stamp,end);
-        if(t%cadence===0&&t<=now+60)last[name]=t;
+        if(t%step===0&&t<=now+60)last[name]=t;
     }
-    if(!last.clm)throw Error('Catalogue Meteosat indisponible');
+    if(mtg?!Object.keys(last).length:!last.clm)throw Error('Catalogue Meteosat indisponible');
     return last;
 }
-function timeline(first,last,latest){
-    if(![first,last,latest].every(Number.isFinite)||first>last||first-latest>hold)return [];
-    const start=Math.min(latest,Math.floor(first/cadence)*cadence);
-    const end=Math.min(latest,Math.ceil(last/cadence)*cadence);
+function timeline(first,last,latest,step=cadence){
+    if(![first,last,latest].every(Number.isFinite)||first>last||first>latest)return [];
+    const start=Math.min(latest,Math.floor(first/step)*step);
+    const end=Math.min(latest,Math.ceil(last/step)*step);
     const times=[];
-    for(let time=start;time<=end&&times.length<15;time+=cadence)times.push(time);
+    for(let time=start;time<=end&&times.length<15;time+=step)times.push(time);
     return times;
 }
 // Request the same projected rectangle as Leaflet, including the pan margin.
 // Cap network and GPU work independently of the phone's pixel density.
-function area(v){
+function area(v,product){
     const meters=earth/(256*2**v.z);
     const west=v.left*meters-earth/2,north=earth/2-v.top*meters;
     const east=west+v.cssW*meters,south=north-v.cssH*meters;
     const x=earth*77/360,y=earth/(2*Math.PI)*Math.asinh(Math.tan(77*Math.PI/180));
-    const box=[Math.max(-x,west),Math.max(-y,south),Math.min(x,east),Math.min(y,north)];
+    let box=[Math.max(-x,west),Math.max(-y,south),Math.min(x,east),Math.min(y,north)];
+    // One fixed Mercator image covers the whole department, even when
+    // panning from Geneva to Chamonix or zooming into individual valleys.
+    const alps=[450000,5500000,994000,6044000];
+    const local=hd.includes(product)&&west>=alps[0]-.001&&south>=alps[1]-.001&&east<=alps[2]+.001&&north<=alps[3]+.001;
+    if(local)box=alps;
     const dx=box[2]-box[0],dy=box[3]-box[1];
     if(dx<=0||dy<=0)return null;
-    const resolution=clamp(1250,Math.max(dx,dy)/480,Math.max(dx,dy)/144);
+    const longest=Math.max(dx,dy);
+    const resolution=local?longest/(product==='vis06_hrfi'?768:640):
+        hd.includes(product)?clamp(product==='vis06_hrfi'?700:950,longest/720,longest/144):
+        clamp(1250,longest/480,longest/144);
     const width=Math.max(2,Math.round(dx/resolution)),height=Math.max(2,Math.round(dy/resolution));
     const bbox=box.map(m=>m.toFixed(2)).join(',');
     const latitude=Math.atan(Math.sinh(Math.PI*(box[3]+box[1])/earth));
@@ -52,8 +64,8 @@ function area(v){
         left:(box[0]+earth/2)/meters,top:(earth/2-box[3])/meters,cssW:dx/meters,cssH:dy/meters,z:v.z};
 }
 function url(a,layer,time){
-    if(!['clm','ir108'].includes(layer)||!Number.isInteger(time)||time%cadence)throw Error('Image invalide');
-    const params=new URLSearchParams({SERVICE:'WMS',VERSION:'1.3.0',REQUEST:'GetMap',LAYERS:'msg_fes:'+layer,
+    if(![...products,'ir108'].includes(layer)||!Number.isInteger(time)||time%period(layer))throw Error('Image invalide');
+    const params=new URLSearchParams({SERVICE:'WMS',VERSION:'1.3.0',REQUEST:'GetMap',LAYERS:(hd.includes(layer)?'mtg_fd:':'msg_fes:')+layer,
         STYLES:'',CRS:'EPSG:3857',BBOX:a.bbox,WIDTH:a.width,HEIGHT:a.height,
         FORMAT:layer==='clm'?'image/png8':'image/jpeg',TRANSPARENT:'TRUE',
         TIME:new Date(time*1000).toISOString().replace('.000Z','Z')});
@@ -108,27 +120,30 @@ function compose(mask,ir,a){
     }
     return {rgba,signal,infrared:!!ir};
 }
-function pair(frames,time,latest){
-    // Never bridge a missing satellite scan or invent a position after the last one.
-    if(!frames.length||!Number.isFinite(time))return null;
-    const start=Math.floor(time/cadence)*cadence;
-    const t=Math.min(start,latest),a=frames.find(f=>f.time===t);
-    if(!a)return null;
-    if(time===t)return {a,b:null,f:0,held:false};
-    if(t===latest)return time-t<=hold?{a,b:null,f:0,held:true}:null;
-    const b=frames.find(f=>f.time===t+cadence);
-    return b?{a,b,f:(time-t)/cadence,held:false}:null;
+function pair(frames,time,latest,step=cadence,paused=false){
+    // This function pairs real observations only. Forecasts are kept separately.
+    if(!frames.length||!Number.isFinite(time)||time>latest)return null;
+    const t=Math.floor(time/step)*step;
+    const a=frames.find(f=>f.time===t);
+    if(time===t)return a?{a,b:null,f:0}:null;
+    const b=frames.find(f=>f.time===t+step);
+    if(paused){
+        const near=time-t<=step/2?a:b;
+        return near?{a:near,b:null,f:0}:null;
+    }
+    return a&&b?{a,b,f:(time-t)/step}:null;
 }
 function canvas(w,h){
     if(typeof OffscreenCanvas==='function')return new OffscreenCanvas(w,h);
     const c=document.createElement('canvas');c.width=w;c.height=h;return c;
 }
-async function pixels(blob,a){
+async function pixels(blob,a,direct=false){
     let image,link;
     try{
         if(typeof createImageBitmap==='function')image=await createImageBitmap(blob);
         else {image=new Image();link=URL.createObjectURL(blob);image.src=link;await image.decode();}
         if(image.width!==a.width||image.height!==a.height)throw Error('Dimensions Meteosat inattendues');
+        if(direct){const result=image;image=null;return result;}
         const ctx=canvas(a.width,a.height).getContext('2d',{willReadFrequently:true});
         ctx.drawImage(image,0,0);
         return ctx.getImageData(0,0,a.width,a.height).data;
@@ -139,22 +154,98 @@ function bitmap(data,a){
     ctx.putImageData(new ImageData(data,a.width,a.height),0,0);
     return c.transferToImageBitmap?c.transferToImageBitmap():c;
 }
-async function request(href,signal,a){
+async function request(href,signal,a,stamp){
     const ctl=new AbortController(),abort=()=>ctl.abort();
     if(signal.aborted)throw Error('Annulé');
     signal.addEventListener('abort',abort,{once:true});
-    const timer=setTimeout(abort,12000);
+    const timer=setTimeout(abort,8500);
     try{
         const res=await fetch(href,{signal:ctl.signal,credentials:'omit',referrerPolicy:'no-referrer',cache:a?'default':'no-store'});
         if(!res.ok)throw Object.assign(Error('Meteosat '+res.status),{status:res.status});
         if(!a)return await res.text();
         if(!/^image\/(png|jpeg)\b/i.test(res.headers.get('content-type')||''))throw Error('Image satellite absente');
+        if(stamp){
+            const nearest=res.headers.get('warning')?.match(/time=([^ ]+)/i)?.[1];
+            if(nearest&&Date.parse(nearest)!==stamp*1000)throw Error('Heure satellite différente');
+            // A WMS can silently select a previous file. A file predating
+            // the start of the requested scan cannot contain that scan.
+            if(Date.parse(res.headers.get('last-modified'))<stamp*1000)throw Error('Scène antérieure');
+            return await res.blob();
+        }
         return await pixels(await res.blob(),a);
     }finally{clearTimeout(timer);signal.removeEventListener('abort',abort);}
 }
 function engine(emit){
-    let job,listing=null,checked=0;
-    const cache=new Map();
+    let job;
+    const cache=new Map(),catalogs=new Map(),compressed=new Map();
+    // Retain a single triplet of original JPEGs across radar sessions.
+    // Store it atomically, never mix bands or apply an old footprint to a
+    // different map. Disabled or over-quota storage must not stop playback.
+    const saveKey='https://appassets.androidplatform.net/satellite/recent';
+    let saved='';
+    function recent(a,product,last){
+        const times=[],end=Math.ceil(last/600)*600;
+        for(let t=end;t>=last-4800;t-=600)
+            if(compressed.has(url(a,product,t)))times.push(t);
+        return times;
+    }
+    function remember(href,blob){
+        compressed.delete(href);compressed.set(href,blob);
+        while(compressed.size>40)compressed.delete(compressed.keys().next().value);
+    }
+    async function restore(a,product,last,signal){
+        try{
+            if(!root.caches||recent(a,product,last).length>=3)return;
+            const entry=await (await root.caches.open('meteo74-mtg-v1')).match(saveKey);
+            if(!entry)return;
+            const data=await entry.formData();
+            if(signal.aborted||data.get('area')!==a.key||data.get('band')!==product)return;
+            for(const [stamp,blob] of data){
+                const time=Number(stamp);
+                if(!Number.isInteger(time)||time%600||time<last-4800||time>Math.ceil(last/600)*600||
+                    !(blob instanceof Blob)||blob.size>3000000)continue;
+                const href=url(a,product,time);
+                if(!compressed.has(href))remember(href,blob);
+            }
+        }catch{}
+    }
+    async function save(a,product,last,signal){
+        try{
+            if(!root.caches)return;
+            const times=recent(a,product,last).slice(0,3);
+            const key=[a.key,product,...times].join(':');
+            if(times.length<2||times[0]<last-3600||key===saved)return;
+            const data=new FormData();
+            data.append('area',a.key);data.append('band',product);
+            for(const time of times)data.append(String(time),compressed.get(url(a,product,time)),'scan.jpg');
+            const disk=await root.caches.open('meteo74-mtg-v1');
+            if(signal.aborted)return;
+            await disk.put(saveKey,new Response(data));
+            saved=key;
+        }catch{}
+    }
+    async function directScene(a,product,time,signal,last){
+        // Keep compressed files, never a second full decoded animation.
+        const href=url(a,product,time),hit=compressed.get(href);
+        const blob=hit||await request(href,signal,a,time);
+        if(signal.aborted)return;
+        const image=await pixels(blob,a,true);
+        if(signal.aborted){image.close?.();return;}
+        if(product==='vis06_hrfi'){
+            // A night-time visible scan is a black rectangle. Use the IR
+            // observation at the same instant, and report the change of band.
+            const ctx=canvas(16,16).getContext('2d',{willReadFrequently:true});
+            ctx.drawImage(image,0,0,16,16);
+            const rgb=ctx.getImageData(0,0,16,16).data;
+            if(!rgb.some((n,i)=>i%4===0&&n>8)){
+                image.close?.();
+                if(last.ir105_hrfi>=time)return directScene(a,'ir105_hrfi',time,signal,last);
+                throw Object.assign(Error('Canal visible sans éclairage'),{status:404});
+            }
+        }
+        remember(href,blob);
+        return {image,product};
+    }
     async function scene(a,time,last,signal){
         const key=a.key+'/'+time;
         const hit=cache.get(key);
@@ -171,26 +262,79 @@ function engine(emit){
         while(cache.size>18)cache.delete(cache.keys().next().value);
         return image;
     }
+    // Work entirely from cached observations. This job never fetches a
+    // "future" satellite tile and never competes with radar downloads.
+    async function project(m,signal){
+        const {id,area:a,samples,interval}=m;
+        try{
+            const last=samples.at(-1),step=last.time-samples.at(-2).time;
+            if(!root.SatelliteNowcast||!(step>0)||!(interval>0)||samples.length>3||
+                samples.some((f,i)=>f.product!==last.product||last.time-f.time!==step*(samples.length-i-1)))throw Error();
+            const images=await Promise.all(samples.map(async f=>{
+                if(f.product==='clm')return cache.get(a.key+'/'+f.time)?.rgba;
+                const file=compressed.get(url(a,f.product,f.time));
+                if(file)return pixels(file,a);
+            }));
+            if(signal.aborted)return;
+            if(images.some(img=>!img))throw Error();
+            const field=root.SatelliteNowcast.estimate(images,a,step);
+            if(!field)throw Error();
+            const end=Math.min(m.end,last.time+root.SatelliteNowcast.horizon);
+            for(let time=last.time+interval;time<=end;time+=interval){
+                if(signal.aborted)return;
+                const rgba=root.SatelliteNowcast.project(images.at(-1),field,(time-last.time)/step);
+                const image=bitmap(rgba,a);
+                emit({type:'forecast',id,frame:{time,image}},[image]);
+                // Yield to panning, cancellation and observed satellite requests.
+                await new Promise(resolve=>setTimeout(resolve,0));
+            }
+            if(!signal.aborted)emit({type:'forecastEnd',id});
+        }catch{
+            if(!signal.aborted)emit({type:'forecastError',id});
+        }
+    }
     return async function handle(m){
+        if(m.type==='project'&&job)return project(m,job.signal);
         job?.abort();
         if(m.type!=='load')return;
         job=new AbortController();
         const {signal}=job,{area:a,id}=m,frames=[];
         let delivered=false;
         try{
-            if(!listing||m.force||Date.now()-checked>=120000||Date.now()<checked){
-                const current=catalog(await request(capabilities,signal));
-                if(signal.aborted)return;
-                listing=current;checked=Date.now();
+            const product=m.product||'clm',mtg=hd.includes(product),step=period(product);
+            if(!products.includes(product))throw Error('Produit satellite inconnu');
+            let listing=catalogs.get(mtg),offline=false;
+            const age=Date.now()-listing?.checked;
+            const recovery=mtg?restore(a,product,m.last,signal):null;
+            if(!listing||m.force||age>=90000||age<0){
+                try{
+                    const current=catalog(await request(capabilities(mtg),signal),Date.now()/1000,mtg);
+                    if(signal.aborted)return;
+                    listing={last:current,checked:Date.now()};catalogs.set(mtg,listing);
+                }catch(e){
+                    if(!mtg)throw e;
+                    offline=true;
+                }
             }
-            const last=listing,times=timeline(m.first,m.last,last.clm);
+            if(mtg)await Promise.race([recovery,new Promise(resolve=>setTimeout(resolve,300))]);
+            if(signal.aborted)return;
+            const backup=mtg?recent(a,product,m.last):[];
+            if(mtg&&!listing?.last[product])offline=true;
+            const last=offline?{[product]:backup[0]}:listing.last,latest=last[product];
+            const times=timeline(m.first,m.last,latest,step);
             if(!times.length)throw Error('Image trop ancienne');
             // Prioritize the two images at the cursor. A slow tile elsewhere
             // in the loop should not delay a pause or the start of playback.
-            const start=clamp(Math.floor(((m.target||times[0])-times[0])/cadence),0,times.length-1);
-            const order=times.map((_,i)=>(i+start)%times.length);
+            const start=clamp(Math.floor(((m.target||times[0])-times[0])/step),0,times.length-1);
+            // Refresh only newly published images. The main thread already
+            // owns the decoded bitmaps for the overlapping time span.
+            const keep=mtg&&!m.stream&&Array.isArray(m.retained)?new Set(m.retained):null;
+            const order=times.map((_,i)=>(i+start)%times.length).filter(i=>!keep?.has(times[i]));
+            // When the catalogue is unavailable, limit playback to the
+            // observations we actually have. Never guess a server timestamp.
+            if(offline)order.splice(0,order.length,...order.filter(i=>backup.includes(times[i])));
             const reduced=[],retry=[];
-            let next=0,done=0,count=0;
+            let next=0,done=times.length-order.length,count=done;
             function track(i){
                 if(!reduced[i]||!reduced[i+1])return;
                 try{
@@ -199,14 +343,14 @@ function engine(emit){
             }
             async function load(i,again=false){
                 let picture;
-                try{picture=await scene(a,times[i],last,signal);}
+                try{picture=mtg?await directScene(a,product,times[i],signal,last):await scene(a,times[i],last,signal);}
                 catch(e){
                     if(!again&&(!e.status||e.status>=500||e.status===408))retry.push(i);
                 }
-                if(signal.aborted||!picture)return;
-                const f={time:times[i],infrared:picture.infrared,image:bitmap(picture.rgba,a)};
+                if(signal.aborted||!picture){picture?.image?.close?.();return;}
+                const f={time:times[i],product:picture.product||product,infrared:picture.infrared,image:picture.image||bitmap(picture.rgba,a)};
                 frames[i]=f;count++;
-                if(m.motion&&root.RadarMotion){
+                if(!mtg&&m.motion&&root.RadarMotion){
                     try{reduced[i]=root.RadarMotion.reduce(picture.signal,a.width,a.height);}catch{}
                     // Either neighbour may already be available. Each pair is
                     // computed and transferred exactly once, in chronological order.
@@ -217,7 +361,7 @@ function engine(emit){
                     const previous=frames[i-1]?.move,transfer=[f.image];
                     if(f.move)transfer.push(f.move.data.buffer);
                     if(previous)transfer.push(previous.data.buffer);
-                    emit({type:'scene',id,frame:f,previous,latest:last.clm},transfer);
+                    emit({type:'scene',id,frame:f,previous,latest},transfer);
                 }
             }
             async function run(){
@@ -225,7 +369,9 @@ function engine(emit){
                     await load(order[next++]);
                     if(signal.aborted)return;
                     emit({type:'progress',id,done:++done,total:times.length});
-                    if(!count&&done>=3)next=order.length;
+                    if(!count&&done>=3){
+                        while(next<order.length&&!backup.includes(times[order[next]]))next++;
+                    }
                 }
             }
             await Promise.all([run(),run(),run()]);
@@ -235,7 +381,8 @@ function engine(emit){
             if(count&&retry.length<=2)await Promise.all(retry.map(i=>load(i,true)));
             if(signal.aborted)return;
             if(!count)throw Error('Images manquantes');
-            const result={id,latest:last.clm,partial:count<times.length};
+            if(mtg&&!offline)save(a,product,m.last,signal);
+            const result={id,latest,partial:offline||count<times.length};
             if(m.stream)emit({type:'complete',...result});
             else{
                 const sorted=frames.filter(Boolean);
@@ -252,6 +399,6 @@ function engine(emit){
         }
     };
 }
-root.RadarClouds={catalog,timeline,area,url,compose,pair,engine,cadence,hold};
+root.RadarClouds={catalog,timeline,area,url,compose,pair,engine,cadence,products,period};
 if(typeof module==='object'&&module.exports)module.exports=root.RadarClouds;
 })(globalThis);
