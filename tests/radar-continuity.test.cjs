@@ -10,7 +10,7 @@ const extended=time=>'fr/'+time+'.fusion.bin';
 
 // Run the real player and its animation clock. Only the map, I/O and GPU are doubles.
 // Wall time (catalogues) and display time (RAF) can advance independently.
-function setup(withSatellite=false,withMotion=false){
+function setup(withSatellite=false,withMotion=false,estimate=withMotion){
     const s={now:Date.UTC(2026,11,20,10),elapsed:1000,requests:[],prepared:[],closed:[],renders:[],quality:new Set(),swissCalls:0};
     s.times=Array.from({length:9},(_,i)=>s.now/1000-(8-i)*300);
     const elements=new Map(),raf=new Map(),timeouts=new Map();
@@ -21,14 +21,15 @@ function setup(withSatellite=false,withMotion=false){
         getContext:()=>({clearRect(){}})
     });
     const $=id=>{if(!elements.has(id))elements.set(id,node());return elements.get(id);};
+    const handlers=new Map();let zoom=9;
     const map={
-        setView(){return this;},createPane:node,getPane:node,on(){},closePopup(){},invalidateSize(){},
+        setView(){return this;},createPane:node,getPane:node,on(events,fn){for(const e of events.split(" "))handlers.set(e,fn);},closePopup(){},invalidateSize(){},
         attributionControl:{setPrefix(){},addAttribution(){}},
-        getSize:()=>({x:320,y:480}),getPixelBounds:()=>({min:{x:0,y:0}}),getZoom:()=>9,unproject:([x,y])=>({x,y}),latLngToLayerPoint:p=>p
+        getSize:()=>({x:320,y:480}),getPixelBounds:()=>({min:{x:0,y:0}}),getZoom:()=>zoom,unproject:([x,y])=>({x,y}),latLngToLayerPoint:p=>p
     };
     const ctx={
         URL,AbortController,document:{createElement:node},Date:class extends Date{static now(){return s.now;}},
-        performance:{now:()=>s.elapsed},L:{map:()=>map,circleMarker(){},DomUtil:{setPosition(){}}},
+        performance:{now:()=>s.elapsed},L:{map:()=>map,circleMarker(){},DomUtil:{setPosition(){s.positions=(s.positions||0)+1;}}},
         MeteoMapPlaces:{attach(){}},fetch:async()=>{throw Error('offline');},
         setInterval(fn){s.poll=fn;},
         setTimeout(fn){timeouts.set(++sequence,fn);return sequence;},clearTimeout:id=>timeouts.delete(id),
@@ -78,16 +79,15 @@ function setup(withSatellite=false,withMotion=false){
         };
     }
     if(withSatellite){
-        let zoom=9;
-        map.getZoom=()=>zoom;
-        map.on=(event,listener)=>{if(event==='moveend resize')s.zoom=()=>{zoom++;listener();};};
         ctx.RadarCloudLayer={create:()=>({
             prepare(){},show(time){s.cloudTime=time;},reposition(){},stop(){},poll(){},isEnabled:()=>true
         })};
     }
+    s.zoom=()=>{zoom++;handlers.get('zoom')?.();handlers.get('moveend')?.();};
+    s.panFrame=()=>handlers.get('move')?.();
     ctx.window=ctx;
     vm.runInNewContext(player,ctx);
-    const radar=ctx.MeteoRadar.create({$,place:()=>null,storage:{get:(_,v)=>v,set(){}},icon:()=>''});
+    const radar=ctx.MeteoRadar.create({$,place:()=>null,storage:{get:(k,v)=>k==='radar.motion'?estimate:v,set(){}},icon:()=>''});
     s.tick=async(ms=0)=>{
         s.elapsed+=ms;
         const jobs=[...raf.values()];raf.clear();
@@ -303,8 +303,8 @@ test('Le radar défile au-delà de la dernière image satellite et la touche de 
     assert.equal(s.play['aria-pressed'],'false');
 });
 
-test('Le zoom garde la lecture et libère les anciennes images quand la nouvelle carte est prête',async()=>{
-    const s=setup(true);
+for(const clouds of [false,true])test('Le zoom garde la lecture (nuages '+clouds+') et libère les anciennes images quand la nouvelle carte est prête',async()=>{
+    const s=setup(clouds);
     await s.start();
     const before=await s.tick(100);
     s.defer=()=>true;
@@ -338,3 +338,20 @@ for(const i of [0,1]){
         assert.equal(s.requests.filter(f=>f.time===late).length,1);
     });
 }
+
+test('Le fondu par défaut est continu sans déplacement estimé même si WebGL est disponible',async()=>{
+    const s=setup(false,true,false);await s.start();
+    assert.equal(s.prepared[0].motion,false);
+    await s.tick(100);
+    assert.ok(s.renders.at(-1).fade>0);
+    assert.equal(s.gpu[2],null);
+});
+
+test('Le déplacement du parent Leaflet n’entraîne pas de repositionnement des surfaces à chaque geste',async()=>{
+    const s=setup();await s.start();
+    const positions=s.positions;
+    for(let i=0;i<20;i++)s.panFrame();
+    assert.equal(s.positions,positions);
+    s.zoom();
+    assert.ok(s.positions>positions);
+});

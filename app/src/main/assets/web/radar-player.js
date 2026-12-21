@@ -35,6 +35,7 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
     // No saved 'radar.fusion' value can reactivate numerical blending.
     let common=storage.get('radar.common',true)!==false,comparisonTime=null;
     let blend=storage.get('radar.blend',true)!==false,compare=storage.get('radar.compare',false)===true;
+    let estimateMotion=storage.get('radar.motion',false)===true;
     const usesOpera=()=>common||provider==='france';
     const catalogs={swiss:{list:[],at:0},france:{list:[],at:0}};
     let mosaics=[];
@@ -69,6 +70,7 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
         $('radar-play').setAttribute('aria-pressed',String(wants));$('radar-play').disabled=!frames.length;
         $('radar-common').checked=common;$('radar-blend').checked=blend;
         $('radar-compare').checked=compare;
+        $('radar-motion').checked=estimateMotion;$('radar-motion').disabled=!blend;
         $('radar-range').disabled=frames.length<2;$('radar-speed').value=String(speed);$('radar-snow').checked=snow;$('radar-opacity').value=String(Math.round(opacity*100));
     }
     function legend(){
@@ -116,7 +118,9 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
         if(usesOpera())notes.push('Intensité estimée avec OPERA seul sur sa grille.');
         else notes.push('Source d’origine de cette vue. Les valeurs peuvent différer.');
         notes.push(snow?'La couleur passe progressivement de la pluie au violet de la neige. Les teintes intermédiaires indiquent que pluie et neige peuvent se mêler. Touchez un écho pour voir les sources.':'Touchez la carte pour lire l’intensité.');
-        if(blend&&wants)notes.push('≈ Entre deux relevés, le mouvement est estimé. La pause affiche le relevé le plus proche.');
+        if(blend&&wants)notes.push(estimateMotion
+            ?'≈ Entre deux relevés, le déplacement peut être estimé. La pause affiche le relevé le plus proche.'
+            :'≈ Fondu entre deux relevés, sans déplacer les échos. La pause affiche le relevé le plus proche.');
         if(!wants&&comparisonTime&&comparisonTime!==time)notes.push('Relevé de '+clock(comparisonTime)+' indisponible. Heure affichée · '+clock(time)+'.');
         ui('radar-message',notes.join(' '));
     }
@@ -163,7 +167,9 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
             L.polygon([world,...rings],{pane,interactive,stroke:false,fillColor:'#2a4056',fillOpacity:.12,fillRule:'evenodd',smoothFactor:.3}).addTo(map);
             L.geoJSON(feature,{pane,interactive,style:{pane,color:'#356071',opacity:.82,weight:1.7,fill:false,smoothFactor:.3}}).addTo(map);
         }).catch(()=>{ui('radar-message','Contour départemental indisponible.');});
-        map.on('move zoom resize',reposition);
+        // Panning moves the parent pane itself. Reposition the georeferenced
+        // surfaces only when the pixel origin, zoom or viewport changes.
+        map.on('zoom viewreset resize',reposition);
         map.on('dragstart zoomstart',()=>{if(!framing)franceOverview=false;});
         map.on('resize',()=>{if(visible()&&provider==='france'&&franceOverview)frameZone();});
         map.on('moveend resize',()=>{if(visible()&&frames.length)prepare();});map.on('click',inspect);
@@ -190,7 +196,7 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
     }
     function previewCovers(g){
         const old=preview?.view||view;
-        if(!old||!wants||!clouds?.isEnabled()||(!preview&&ready.size!==frames.length))return false;
+        if(!old||!wants||(!preview&&ready.size!==frames.length))return false;
         // Only reuse a previous sequence if the same observations cover
         // the new centre. Leaflet keeps the old footprint georeferenced.
         const factor=2**(old.z-g.z);
@@ -217,7 +223,7 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
         closeImages(keep);lastLabel=null;terrainFailed=false;
         if(!keep){lastTick=null;buffering=true;}
         const stations=snow?liveStations?.radarStations?.()||[]:[];
-        const motion=!!(worker&&blend&&painter.motionAvailable?.());
+        const motion=!!(worker&&blend&&estimateMotion&&painter.motionAvailable?.());
         const g={...geom,id:++sequence,provider,snow,common,blend,motion,cadence:cadence(),stations,renewModel,firstTime:frames[0].time,lastTime:frames[frames.length-1].time};view=g;
         send({type:'prepare',view:g});pump();schedule();if(!fromCatalog)clouds?.prepare(g);
     }
@@ -517,7 +523,7 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
         const rendering=preview?.view||view;
         if(paintView!==rendering){paintView=rendering;position(paint,rendering);}
         const continuous=presenting&&adjacent&&blend;
-        let flow=continuous&&a.move?.to===n.time&&a.move.after===b.serial?a.move.field:null;
+        let flow=continuous&&rendering.motion&&a.move?.to===n.time&&a.move.after===b.serial?a.move.field:null;
         if(motionPair){
             if(continuous&&motionPair.rendering===rendering&&motionPair.a.key===f.time&&motionPair.b.key===n.time){
                 ({a,b,flow}=motionPair);
@@ -763,6 +769,10 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
     $('radar-blend').onchange=()=>{
         blend=$('radar-blend').checked;storage.set('radar.blend',blend);
         map?.closePopup();++sampleToken;controls();legend();prepare(true);messages();
+    };
+    $('radar-motion').onchange=()=>{
+        estimateMotion=$('radar-motion').checked;storage.set('radar.motion',estimateMotion);
+        if(blend)prepare(true);controls();messages();
     };
     $('radar-common').onchange=()=>{
         common=$('radar-common').checked;storage.set('radar.common',common);
