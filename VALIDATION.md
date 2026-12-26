@@ -1,3 +1,12 @@
+# Météo74 0.10.42
+
+26 décembre 2026 · Android 86
+
+- 279 communes du département et 279 sources distinctes. Les entrées de recherche locales utilisent les coordonnées des mairies. Les homonymes hors du secteur sont exclus de la sélection des photos.
+- 245 nouvelles photographies converties en WebP, téléchargées à la demande. Un échec de chargement déclenche une tentative sur Wikimedia Commons pour ces ajouts. La vue de Loisin est une archive signalée. La photo de Reignier-Ésery est prise depuis Lucinges.
+- Paramètres avec crédits et liens vers les licences. Recadrage et réglages de contraste et saturation à l’affichage.
+- 503 tests Node. Vérification sous Chromium mobile avec fichiers locaux et météo de test, chargement des 279 photos, affichage des 279 crédits, accueil et détail à Reignier. Aucun essai sur appareil physique.
+
 # Météo74 0.10.41
 
 26 décembre 2026 · Android 85

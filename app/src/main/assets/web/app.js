@@ -1,4 +1,4 @@
-/* Météo74 · Android 0.10.41 · Interface embarquée, données publiques en ligne. */
+/* Météo74 · Android 0.10.42 · Interface embarquée, données publiques en ligne. */
 (()=>{'use strict';
 const C=window.MeteoCore,$=id=>document.getElementById(id);
 for(const id of ['station-credits','map-credits','model-credits','radar-credits']){
@@ -887,7 +887,11 @@ function showResults(list){
         if(state.view==='now')homeNodes.get(C.placeKey(p))?.scrollIntoView({block:'nearest'});
     });
 }
-$('search-input').addEventListener('input',()=>{clearTimeout(state.searchTimer);state.searchController?.abort();const seq=++state.searchSeq,q=$('search-input').value.trim();if(q.length<2){showResults(suggestedPlaces());return;}$('search-results').innerHTML='<p class="empty-text">Recherche…</p>';state.searchTimer=setTimeout(async()=>{state.searchController=new AbortController();try{const d=await fetchJSON('https://geocoding-api.open-meteo.com/v1/search?'+new URLSearchParams({name:q,count:'15',language:'fr',format:'json',countryCode:'FR'}),state.searchController.signal,12000);if(seq!==state.searchSeq)return;const list=(d.results||[]).filter(C.validPlace).sort((a,b)=>Number(b.admin2==='Haute-Savoie')-Number(a.admin2==='Haute-Savoie'));showResults(list);}catch(e){if(seq===state.searchSeq)$('search-results').innerHTML='<p class="empty-text">Recherche indisponible. Vérifiez la connexion ou choisissez une commune déjà enregistrée.</p>'; }},350);});
+$('search-input').addEventListener('input',()=>{clearTimeout(state.searchTimer);state.searchController?.abort();const seq=++state.searchSeq,q=$('search-input').value.trim();if(q.length<2){showResults(suggestedPlaces());return;}$('search-results').innerHTML='<p class="empty-text">Recherche…</p>';state.searchTimer=setTimeout(async()=>{state.searchController=new AbortController();try{const d=await fetchJSON('https://geocoding-api.open-meteo.com/v1/search?'+new URLSearchParams({name:q,count:'15',language:'fr',format:'json',countryCode:'FR'}),state.searchController.signal,12000);if(seq!==state.searchSeq)return;const list=(d.results||[]).filter(C.validPlace).sort((a,b)=>Number(b.admin2==='Haute-Savoie')-Number(a.admin2==='Haute-Savoie'));showResults(window.PlacePhoto?.search(q,list)||list);}catch(e){
+    if(seq!==state.searchSeq)return;
+    const local=window.PlacePhoto?.search(q);
+    if(local?.length){showResults(local);return;}
+    $('search-results').innerHTML='<p class="empty-text">Recherche indisponible. Vérifiez la connexion ou choisissez une commune déjà enregistrée.</p>'; }},350);});
 const locationWatch=MeteoLocation.create({fetchJSON,onPosition(p){
     if(!state.following)return;
     const moved=!equal(p,state.position),renamed=p.name!==state.position?.name;

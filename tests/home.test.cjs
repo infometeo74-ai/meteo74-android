@@ -59,7 +59,7 @@ test('Les photos sont rattachées au nom et au secteur de la même commune',()=>
  assert.match(base,/\/[0-9a-f]{40}\/lieux-41\/$/);
  assert.equal(new Set(items.map(x=>x.code)).size,items.length);
  for(const item of items){
-   assert.ok(['CC0','Domaine public'].includes(item.license));
+   assert.ok(['CC0','Domaine public'].includes(item.license)||/^CC BY(-SA)? [1-4][.][05]$/.test(item.license));
    assert.match(item.url,/^https:\/\/commons\.wikimedia\.org\/wiki\/File:/);
    const [w,s,e,n]=item.bounds;
    assert.equal(match({name:item.name,latitude:(s+n)/2,longitude:(e+w)/2}),item);
@@ -71,4 +71,28 @@ test('Les photos sont rattachées au nom et au secteur de la même commune',()=>
  assert.equal(match({...town,latitude:46.8}),null);
  assert.equal(match(null),null);
  assert.equal(match({name:'La Clusaz',latitude:45.9047,longitude:6.4234}).code,'74080');
+});
+test('Les 279 communes ont chacune une source distincte et sont disponibles localement',()=>{
+ const {match,search,photoURL,licenseURL}=require('../app/src/main/assets/web/places-photo.js');
+ const {items}=require('../app/src/main/assets/web/places-data.js');
+ assert.equal(items.length,279);
+ assert.equal(new Set(items.map(i=>i.url)).size,279);
+ assert.equal(new Set(items.map(i=>photoURL(i))).size,279);
+ for(const item of items){
+  const first=search(item.name)[0];
+  assert.equal(match(first),item,item.name);
+  assert.ok(item.author.trim());
+  if(item.file){
+   assert.ok(decodeURIComponent(item.file).endsWith(decodeURIComponent(item.url.split('File:')[1])));
+   assert.equal(new URL(photoURL(item)).host,'raw.githubusercontent.com');
+   assert.equal(new URL(photoURL(item,960)).host,'upload.wikimedia.org');
+   assert.match(photoURL(item,500),/\/500px-/);
+  }
+  if(item.license.startsWith('CC BY'))assert.match(licenseURL(item.license),/^https:\/\/creativecommons.org\/licenses\/by(-sa)?\//);
+ }
+ const town=search('Reignier')[0];
+ assert.equal(match(town).code,'74220');
+ assert.equal(search('Reignier',[town]).filter(x=>x===town).length,1);
+ assert.equal(match({...town,name:'Reignier'}).code,'74220');
+ assert.equal(match(search('Arbusigny')[0]).code,'74015');
 });

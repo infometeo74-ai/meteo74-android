@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 85,
-  "versionName": "0.10.41",
-  "file": "Meteo74-0.10.41.apk",
-  "size": 12539073,
-  "sha256": "a8cc4507ece699c2741e8e6937349d811cf68b55731a785c7282941a65935ab0",
-  "notes": "Nouvel accueil avec logo agrandi, altitude et graphique horaire. Photos prises au sol dans 34 communes, en CC0 ou dans le domaine public. Fond météo ailleurs.",
-  "sourceCommit": "5ebdd85ef6ff12e472ab997a0a0ad52c0a3ed434"
+  "versionCode": 86,
+  "versionName": "0.10.42",
+  "file": "Meteo74-0.10.42.apk",
+  "size": 12559553,
+  "sha256": "b30fe3432f65452fc10338abe3bbefb61fcf1c3bf0f0b8612e6429551c8c512d",
+  "notes": "Photos réelles des 279 communes de Haute-Savoie, dont Reignier-Ésery. Recherche locale enrichie et crédits dans les paramètres. Loisin est illustrée par une photo d’archive.",
+  "sourceCommit": "4c2e58a041fcd57a5a6658bc839cc24ebed6386f"
 }
