@@ -754,6 +754,125 @@ function valleyDistance(site,elevation){
   return (cost[k]*(1-u)+cost[k+1]*u)*(1-v)+(cost[k+width]*(1-u)+cost[k+width+1]*u)*v;
  };
 }
+// Static drainage topology, independent of administrative boundaries.
+// Points are ordered downstream first, so tributaries share their outlet
+// but never inherit observations from the other side of a divide.
+let drainage;
+// Each outlet encodes its index and downstream direction. Each following
+// byte marks which neighbours drain into that point, in depth-first order.
+function* valleyCells(){
+ const bytes=atob(globalThis.MeteoValleyBranches),n=1080,dirs=[-1,1,-n,n,-n-1,-n+1,n-1,n+1];
+ const stack=[];
+ for(let i=0;i<bytes.length;){
+  if(!stack.length){
+   stack.push(bytes.charCodeAt(i)+256*bytes.charCodeAt(i+1)+65536*bytes.charCodeAt(i+2));
+   i+=3;
+  }
+  const packed=stack.pop(),k=packed>>3,d=packed&7,mask=bytes.charCodeAt(i++);
+  yield {k,down:k+dirs[d],diagonal:d>=4};
+  for(let j=0;j<8;j++)if(mask&(1<<j))stack.push((k-dirs[j])*8+j);
+ }
+}
+function channels(){
+ if(drainage)return drainage;
+ const n=1080,byCell=new Map(),nodes=[];
+ for(const {k,down,diagonal} of valleyCells()){
+  nodes.push({k,lon:5+k%n*.2/77.25,lat:45.1+Math.floor(k/n)*.2/111.2,
+   step:diagonal?.2*Math.SQRT2:.2,parent:byCell.get(down)??-1});
+  byCell.set(k,nodes.length-1);
+ }
+ return drainage=nodes;
+}
+function drainageFloor(at,elevation,bins,inside,ease){
+ const nodes=channels(),n=1080,count=nodes.length;
+ const heights=new Float32Array(count),depths=new Float32Array(count).fill(NaN);
+ const measured=new Uint8Array(count),floor=new Map(),ground=new Map(),baseDepth=new Map();
+ // Compare only uncorrected estimates. A correction cannot re-seed
+ // itself indefinitely or turn missing observations into a measurement.
+ for(let i=0;i<count;i++){
+  const {lon,lat,k,parent,step}=nodes[i];
+  if(!inside(lon,lat))continue;
+  const z=heights[i]=elevation(lon,lat),cm=depths[i]=at(lon,lat,z);
+  if(!Number.isFinite(cm))continue;
+  ground.set(k,z);baseDepth.set(k,cm);
+  for(const s of bins[Math.floor(gy(lat))*sx+Math.floor(gx(lon))]){
+   if(s.freshness<.6||Math.abs(s.alt-z)>110)continue;
+   if(((s.lon-lon)*77.25)**2+((s.lat-lat)*111.2)**2<.8**2){
+    measured[i]=s.cm===0?2:1;
+    if(s.cm===0)break;
+   }
+  }
+  if(measured[i]||parent<0)continue;
+  let target=cm;
+  for(let j=parent,km=step;j>=0&&km<12;km+=nodes[j].step,j=nodes[j].parent){
+   const rise=z-heights[j],lower=depths[j];
+   if(measured[j]===2||!Number.isFinite(lower)||rise>700||rise< -20)break;
+   if(lower>cm&&rise>0){
+    const support=ease(rise/45)*ease((700-rise)/400)*ease((12-km)/7)*
+     (measured[j]?1:ease((z-900)/200));
+    // A resort base can be groomed. Let the model and local reports
+    // govern most of a large discrepancy away from the measurement.
+    const extra=Math.min(lower-cm,12+Math.max(0,lower-cm-12)*.35);
+    target=Math.max(target,cm+extra*support*(measured[j]?1:.65));
+   }
+   if(measured[j])break;
+  }
+  if(target>cm+.2)floor.set(k,target-cm);
+ }
+ // Carry a correction up the adjoining slopes with a smooth taper.
+ // Do not descend again behind a ridge or fill a neighbouring hollow.
+ function height(k){
+  if(!ground.has(k))ground.set(k,elevation(5+k%n*.2/77.25,45.1+Math.floor(k/n)*.2/111.2));
+  return ground.get(k);
+ }
+ // Check the upstream end too. A large gain at the lower end of
+ // an otherwise flat reach would merely move the abrupt drop uphill.
+ const cap=new Map();
+ for(let i=0;i<count;i++)if(measured[i])cap.set(nodes[i].k,0);
+ for(let i=count-1;i>=0;i--){
+  const {parent,k,step}=nodes[i];
+  if(parent<0||!Number.isFinite(depths[i]+depths[parent]))continue;
+  const down=nodes[parent].k;
+  if(!floor.has(down))continue;
+  const upstream=depths[i]+(floor.get(k)||0);
+  const ceiling=Math.max(0,upstream-depths[parent]+step*.75);
+  cap.set(down,Math.min(cap.get(down)??Infinity,ceiling));
+  floor.set(down,Math.min(floor.get(down),ceiling));
+ }
+ const seeds=[...floor];
+ for(const [k,gain] of seeds){
+  const target=baseDepth.get(k)+gain;
+  const z=height(k);
+  for(let y=-6;y<=6;y++)for(let x=-6;x<=6;x++){
+   const r2=x*x+y*y;
+   if(!r2||r2>=36||k%n+x<0||k%n+x>=n)continue;
+   const dest=k+y*n+x,amount=gain*ease((36-r2)/32);
+   if(amount<=(floor.get(dest)||0))continue;
+   const top=height(dest);
+   if(!Number.isFinite(top)||top<z-15||top>z+400)continue;
+   const steps=Math.max(Math.abs(x),Math.abs(y));
+   let peak=z;
+   for(let j=1;j<steps;j++){
+    const mid=height(k+Math.round(y*j/steps)*n+Math.round(x*j/steps));
+    if(mid<peak-15){peak=Infinity;break;}
+    peak=Math.max(peak,mid);
+   }
+   if(!(peak<=top+15))continue;
+   if(!baseDepth.has(dest))baseDepth.set(dest,at(5+dest%n*.2/77.25,45.1+Math.floor(dest/n)*.2/111.2,top));
+   const extra=Math.min(target-baseDepth.get(dest),amount*ease((z+400-top)/180));
+   if(extra>(floor.get(dest)||0))floor.set(dest,Math.min(extra,cap.get(dest)??Infinity));
+  }
+ }
+ return (lon,lat,h,cm,local)=>{
+  const x=(lon-5)*77.25/.2,y=(lat-45.1)*111.2/.2,i=Math.floor(x),j=Math.floor(y),k=j*n+i;
+  const a=floor.get(k)||0,b=floor.get(k+1)||0,c=floor.get(k+n)||0,d=floor.get(k+n+1)||0;
+  if(!(a||b||c||d))return cm;
+  const u=x-i,v=y-j,target=(a+(b-a)*u)*(1-v)+(c+(d-c)*u)*v;
+  if(target<=0)return cm;
+  const dz=Math.abs(elevation(lon,lat)-h);
+  return cm+target*(1-local)*ease((180-dz)/130);
+ };
+}
 function snowField(dem,records,frame,now,outline,sample){
  const inside=snowBoundary(dem,outline),base=hasModel('snow',frame)?snowProfiles(frame):null;
  // Always use the same bundled terrain level, regardless of zoom or network.
@@ -867,6 +986,7 @@ function snowField(dem,records,frame,now,outline,sample){
   }
   return Math.min(1,Math.max(0,(delta-120)/170));
  }
+ let adjust;
  function at(lon,lat,h){
   if(!Number.isFinite(h)||!inside(lon,lat))return NaN;
   const modeled=base?base(lon,lat,h):NaN,available=Number.isFinite(modeled);
@@ -964,6 +1084,7 @@ function snowField(dem,records,frame,now,outline,sample){
    raw+=floor*(1-local);
   }
   const segments=links.get(cell);
+  if(adjust)raw=adjust(lon,lat,h,raw,local);
   if(!segments)return raw;
   let amount=0,weight=0,mix=0;
   for(const {a,b,dx,dy,l2,dz,len} of segments){
@@ -973,8 +1094,10 @@ function snowField(dem,records,frame,now,outline,sample){
    const w=ease((.95-across)/.6)*ease((155-vertical)/95)*ease(Math.min(t,1-t)*6);
    amount+=w*(a.cm+(b.cm-a.cm)*ease(t));weight+=w;mix=Math.max(mix,w);
   }
-  return weight?raw+(amount/weight-raw)*mix:raw;
+  if(weight)raw+=(amount/weight-raw)*mix;
+  return raw;
  }
+ if(base&&sample&&globalThis.MeteoValleyBranches)adjust=drainageFloor(at,elevation,bins,inside,ease);
  for(let y=0;y<grid.height;y++)for(let x=0;x<grid.width;x++){
   const k=y*grid.width+x;
   values[k]=at(cols[x],rows[y],dem[k]&32767);
@@ -1059,5 +1182,5 @@ function localSnow(bytes,central,records,now,sample,fade){
   return k<0?0:fade(distance[k]/10,k);
  }};
 }
-return {nearbySnow,regionalSnow,localSnow,grid,metrics,cols,rows,indexAt,rgb,snowAlpha,terrain,interpolate,sampleRain,analyze,hasModel,bulletinAge,parisDay,tempUse,nearbyTemperature,temperatureSite,separated,regionalBias};
+return {valleyCells,nearbySnow,regionalSnow,localSnow,grid,metrics,cols,rows,indexAt,rgb,snowAlpha,terrain,interpolate,sampleRain,analyze,hasModel,bulletinAge,parisDay,tempUse,nearbyTemperature,temperatureSite,separated,regionalBias};
 });

@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 63,
-  "versionName": "0.10.19",
-  "file": "Meteo74-0.10.19.apk",
-  "size": 12483344,
-  "sha256": "84c17ea69cac47d060eb6c0f4ea5c03069eca17086f5a577938c840be9c37224",
-  "notes": "Neige au sol · Meilleure continuité dans les vallées sinueuses, notamment entre Flumet et La Giettaz. Transitions plus progressives sur les versants.",
-  "sourceCommit": "fa73c0c4e5a6445b04f3a3822b2d014019947f86"
+  "versionCode": 64,
+  "versionName": "0.10.20",
+  "file": "Meteo74-0.10.20.apk",
+  "size": 12510539,
+  "sha256": "91559c057d7ed60ed0348441313aff8cbbd515d5d174d85e62f88662b0e1d265",
+  "notes": "Neige au sol · Le calcul s’appuie sur le relief des vallées de toute la région pour limiter les coupures en amont. Les relevés locaux restent prioritaires.",
+  "sourceCommit": "f4b59981e940a2cae21fd12a9c6a2923bc78aacf"
 }
