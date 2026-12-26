@@ -48,7 +48,7 @@ function create({$,C,escape:esc,icon,weather}){
             metric=esc(snow.depth);
             sub=esc(snow.where);
         }else{
-            desc=(entry.key==='location'?'Ma position · ':'')+text('condition');
+            desc=[entry.key==='location'?'Ma position':'',esc(node.dataset.altitude||''),text('condition')].filter(Boolean).join(' · ');
             metric=actual?temp:'—';
             sub=f('bounds').hidden?'':text('bounds');
         }

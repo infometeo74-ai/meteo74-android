@@ -49,7 +49,11 @@
    </div>
    <div class="section-title"><h2>Les prochaines heures</h2><button class="text-button" data-view="forecast">10 jours</button></div>
    <div id="hourly" class="hourly-scroll"><p class="empty-text">Chargement des prévisions…</p></div>
-   <article class="chart-card"><div class="section-title"><h2>Température sur 24 h</h2><span class="muted">°C</span></div><div id="temperature-chart" aria-label="Évolution de la température sur vingt-quatre heures"></div></article>
+   <article class="chart-card"><div class="section-title"><h2>Température (°C)</h2>
+    <select id="chart-days" aria-label="Durée des prévisions de température">
+     <option value="1">24 h</option><option value="2">2 jours</option><option value="3">3 jours</option>
+     <option value="4">4 jours</option><option value="5">5 jours</option><option value="6">6 jours</option><option value="7">7 jours</option>
+    </select></div><div id="temperature-chart"></div></article>
    <div class="section-title"><h2>Votre journée en détail</h2></div><div id="details" class="detail-grid"></div>
    <button class="radar-teaser" data-view="radar"><span class="radar-ring" data-icon="radar"></span><span><strong>Où sont les précipitations ?</strong><small>Consulter le radar animé · 2 dernières heures</small></span><span data-icon="chevron"></span></button>
 
@@ -301,7 +305,7 @@
      <label><input type="radio" name="app-theme" value="dark"><span>Sombre</span></label>
     </div>
    </fieldset>
-   <img src="assets/logo.jpg" alt="Météo74" class="about-logo"><p><strong>Votre météo en Haute-Savoie.</strong><br>Version Android 0.10.30</p><a id="app-update" class="update-button" href="meteo74://updates"><span data-icon="refresh"></span><span>Rechercher une mise à jour<small>Téléchargement dans l’application</small></span><span data-icon="chevron"></span></a><details id="artwork-collection" class="artwork-collection"><summary>Collection de pictogrammes</summary><div id="artwork-gallery" class="artwork-gallery"></div></details><section class="notice74"><h3>Estimations et responsabilité</h3>
+   <img src="assets/logo.jpg" alt="Météo74" class="about-logo"><p><strong>Votre météo en Haute-Savoie.</strong><br>Version Android 0.10.31</p><a id="app-update" class="update-button" href="meteo74://updates"><span data-icon="refresh"></span><span>Rechercher une mise à jour<small>Téléchargement dans l’application</small></span><span data-icon="chevron"></span></a><details id="artwork-collection" class="artwork-collection"><summary>Collection de pictogrammes</summary><div id="artwork-gallery" class="artwork-gallery"></div></details><section class="notice74"><h3>Estimations et responsabilité</h3>
     <p>Les stations fournissent des relevés ponctuels. Entre ces points, Météo74 estime les conditions météo et l’enneigement à partir des mesures, des modèles et du relief. Les altitudes et les données radar peuvent aussi être approximatives.</p>
     <p>Les données peuvent être incomplètes ou retardées. Pour votre sécurité, consultez les alertes officielles et les consignes locales.</p>
     <a href="https://vigilance.meteofrance.fr/fr/haute-savoie">Vigilance Météo-France ↗</a>

@@ -464,7 +464,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
   const records=visibleRecords();
   const model=currentModel(),acc=inRain()?currentRain():null;
   const now=Date.now();
-  const signature=[metric,inSnow()?0:snapshot?.retrievedAt,inSnow()?snowSnapshot?.retrievedAt:0,records.map(s=>s.id).join('.'),model?.time,acc?.time,!!terrain,!!regionalBytes,metric==='temp'?Math.floor(now/minute):0].join('/');
+  const signature=[metric,inSnow()?0:snapshot?.retrievedAt,inSnow()?snowSnapshot?.retrievedAt:0,records.map(s=>s.id).join('.'),model?.time,model?.region?.source,model?.region?.partial,acc?.time,!!terrain,!!regionalBytes,metric==='temp'?Math.floor(now/minute):0].join('/');
   updateStation();
   if(terrain&&signature!==fieldKey){
    if(layer){map.removeLayer(layer);layer=null;}
@@ -497,7 +497,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
   $('obs-caption').textContent=caption;
   $('obs-method').textContent=inSnow()&&(!model?.region||!complete(model))?' · Hachures = hauteur inconnue':'';
   const warnings=[];
-  if(model?.region===null)warnings.push('Modèle des alentours indisponible.');
+  if(model?.region===null||(model?.region&&R&&!R.hasModel(metric,model.region)))warnings.push('Modèle des alentours indisponible.');
   if(geometryError)warnings.push('Fond départemental indisponible.');
   if(!navigator.onLine)warnings.push('Hors connexion.');
   if(inRain()&&failed.rain)warnings.push(acc?'Dernier cumul radar enregistré.':model?'Radar indisponible. Cumul du modèle.':'Cumul radar indisponible.');
@@ -534,7 +534,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
    // but request the extra high-elevation samples even in the same hour.
    const oldSnowGrid=inSnow()&&frame?.snowValleys?.length===54;
    const oldAirGrid=metric==='temp'&&frame&&!Array.isArray(frame.airPoints)&&modelHour!==t;
-   const oldRegion=frame&&!frame.region;
+   const oldRegion=frame&&(!frame.region||frame.region.partial);
    if(!oldRegion&&!oldSnowGrid&&!oldAirGrid&&complete(currentModel())&&!previousCycle(frame))return;
    if(modelHour===t&&recent(lastModelAttempt,3*minute))return pending.field?.done;
   }

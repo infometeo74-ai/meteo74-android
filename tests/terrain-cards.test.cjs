@@ -123,13 +123,26 @@ test('Le suivi GPS ne demande le relief que sur action explicite et pour une pos
 
 test('Le relief embarqué estime aussi les altitudes des autres cartes sans appel supplémentaire',async()=>{
     const s=setup({position:first,favorites:[second],overview:true});await flush();
-    assert.match(s.field('home-primary').textContent,/485/);
+    assert.match(s.field('home-primary').textContent,/Altitude 485/);
     assert.match(s.field('home-others').textContent,/448/);
     assert.equal(s.requests.length,0);
     s.open('location');await flush();
     assert.match(s.$('temp-support').innerHTML,/Mapterhorn/);
     s.$('temp-support').children.at(-1).onclick();
     s.requests[0].resolve(height);await flush();
-    assert.match(s.field('detail-card').textContent,/· 484/);
+    assert.match(s.field('detail-card').textContent,/· Altitude 484/);
     assert.equal(s.requests.length,1);
+});
+
+test('Le graphique conserve les heures manquantes et limite le choix à sept jours',()=>{
+ const now=Date.UTC(2026,9,24,18)/1000;
+ const hourly={time:Array.from({length:240},(_,i)=>now+3600*i),temperature_2m:Array(240).fill(4)};
+ hourly.temperature_2m[27]=null;
+ for(let days=1;days<=7;days++){
+  const h=C.hours({hourly},now,days);
+  assert.equal(h.length,24*days);
+  assert.equal(h.at(-1).time,now+(days*24-1)*3600);
+  if(days>1)assert.equal(h[27].temperature,null);
+ }
+ for(const days of [undefined,0,8,2.1])assert.equal(C.hours({hourly},now,days).length,24);
 });

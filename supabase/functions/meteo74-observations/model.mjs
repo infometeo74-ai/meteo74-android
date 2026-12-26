@@ -65,8 +65,10 @@ export async function pressureLevels(cycle,json){
   }).filter(Boolean)]);
  });
 }
-async function regionalMesh(cycle,json,model){
-    const {nx,ny,west,east,south,north}=region;
+// Single-request reserve for a failed multi-batch download.
+const compact={...region,nx:7,ny:6};
+async function regionalMesh(cycle,json,model,grid=region){
+    const {nx,ny,west,east,south,north}=grid;
     const points=Array.from({length:nx*ny},(_,i)=>[
         south+Math.floor(i/nx)*(north-south)/(ny-1),west+(i%nx)*(east-west)/(nx-1)]);
     const names=[...Object.values(vars),'snow_depth'];
@@ -82,12 +84,16 @@ async function regionalMesh(cycle,json,model){
             if(data.length!==part.length)throw Error('Grille régionale incomplète');
             return data.map((p,i)=>{
                 const h=p.hourly;
-                if(!Number.isFinite(p.elevation)||Math.abs(p.latitude-part[i][0])>.08||
+                if(![p.elevation,p.latitude,p.longitude].every(Number.isFinite)||Math.abs(p.latitude-part[i][0])>.08||
                     Math.abs(p.longitude-part[i][1])>.11||p.utc_offset_seconds!==0||
-                    p.hourly_units.snow_depth!=='m'||p.hourly_units.temperature_2m!=='°C'||
-                    h.time.length!==6||h.time.some((v,j)=>v!==format(cycle+j*hour))||
-                    names.some(key=>h[key]?.length!==6||!h[key].slice(0,3).every(Number.isFinite)))throw Error('Maille régionale invalide');
-                return {z:p.elevation,v:names.map(key=>h[key])};
+                    h.time.length!==6||h.time.some((v,j)=>v!==format(cycle+j*hour)))throw Error('Maille régionale invalide');
+                const v=names.map(key=>{
+                    const unit=p.hourly_units?.[key];
+                    if(h[key]?.length!==6||(key==='snow_depth'&&unit!=='m')||
+                       (key==='temperature_2m'&&unit!=='°C'))return Array(6).fill(null);
+                    return h[key].map(x=>Number.isFinite(x)&&(key!=='snow_depth'||x>=0)?x:null);
+                });
+                return {z:p.elevation,v};
             });
         });
     }
@@ -103,29 +109,51 @@ function regionalFrame(model,time){
     const values={},elevation=sites.map(p=>p.z);
     Object.keys(vars).forEach((key,j)=>values[key]=sites.map(p=>p.v[j][i]));
     values.snow=sites.map(p=>{const m=p.v[6][i];return Number.isFinite(m)&&m>=0?Math.round(m*100):null;});
-    return {...region,time,values,elevation,snowElevation:elevation,source:model.meshSource||'MétéoSuisse ICON-CH1'};
+    return {...(sites.length===compact.nx*compact.ny?compact:region),partial:!!model.partialMesh,time,values,elevation,snowElevation:elevation,source:model.meshSource||'MétéoSuisse ICON-CH1'};
 }
 export async function loadModel(cycle,json,previous,extend=false) {
     const pressure=extend?(previous?.cycle===cycle&&previous.pressure||pressureLevels(cycle,json).catch(()=>null)):null;
     // Keep a single model across the entire surrounding grid. An unavailable
     // Swiss batch must not truncate all seven layers at the department line.
     const mesh=extend?(async()=>{
-        if(previous?.cycle===cycle&&previous.mesh&&previous.meshSource&&!previous.carry)
-            return {mesh:previous.mesh,meshSource:previous.meshSource};
-        for(const [id,meshSource] of [['meteoswiss_icon_ch1','MétéoSuisse ICON-CH1'],['icon_d2','DWD ICON-D2']]){
-            try{return {mesh:await regionalMesh(cycle,json,id),meshSource};}
-            catch(e){console.warn("Grille régionale",id,String(e).slice(0,100));}
+        if(previous?.cycle===cycle&&previous.mesh&&previous.meshSource&&!previous.carry&&!previous.partialMesh)
+            return {mesh:previous.mesh,meshSource:previous.meshSource,partialMesh:false};
+        // Compare whole grids. Mixing native elevations between models would
+        // introduce false temperature steps. A missing variable stays null.
+        let best=null,score=0;
+        function consider(mesh,meshSource,reserve=false){
+            let available=0;
+            for(const p of mesh)for(const series of p.v)
+                for(let h=0;h<3;h++)if(Number.isFinite(series[h]))available++;
+            const quality=available/(mesh.length*7*3);
+            if(quality>score){
+                best={mesh,meshSource,partialMesh:reserve||quality<1};
+                score=quality;
+            }
+        }
+        if(previous?.cycle===cycle&&previous.mesh)
+            consider(previous.mesh,previous.meshSource,previous.carry||previous.mesh.length!==region.nx*region.ny);
+        for(const [id,source] of [['meteoswiss_icon_ch1','MétéoSuisse ICON-CH1'],['icon_d2','DWD ICON-D2']]){
+            try{
+                const mesh=await regionalMesh(cycle,json,id);
+                const candidate=mesh.every(p=>p.v.every(v=>v.slice(0,3).every(Number.isFinite)));
+                if(candidate)return {mesh,meshSource:source,partialMesh:false};
+                consider(mesh,source);
+            }catch(e){console.warn("Grille régionale",id,String(e).slice(0,100));}
         }
         // The previous run covers three hours of the new cycle. Use only
         // samples valid at the exact requested hour and retry on the next lease.
         if(previous?.cycle===cycle-3*hour&&previous.mesh&&!previous.carry){
             const shifted=previous.mesh.map(p=>({z:p.z,v:p.v.map(series=>series.slice(3).concat([null,null,null]))}));
-            if(shifted.every(p=>p.v.every(series=>series.slice(0,3).every(Number.isFinite))))
-                return {mesh:shifted,meshSource:previous.meshSource||'MétéoSuisse ICON-CH1',carry:true};
+            if(previous.mesh.length===region.nx*region.ny&&shifted.every(p=>p.v.every(series=>series.slice(0,3).every(Number.isFinite))))
+                return {mesh:shifted,meshSource:previous.meshSource||'MétéoSuisse ICON-CH1',carry:true,partialMesh:true};
+            consider(shifted,previous.meshSource,true);
         }
-        if(previous?.cycle===cycle&&previous.mesh)
-            return {mesh:previous.mesh,meshSource:previous.meshSource||'MétéoSuisse ICON-CH1',carry:!!previous.carry};
-        return {mesh:null};
+        if(score<.99){
+            try{consider(await regionalMesh(cycle,json,'icon_eu',compact),'DWD ICON-EU',true);}
+            catch(e){console.warn('Grille de secours',String(e).slice(0,100));}
+        }
+        return best||{mesh:null};
     })():null;
     // A missing outer mesh alone must not trigger another download
     // of the 54-hour central weather and snow series.

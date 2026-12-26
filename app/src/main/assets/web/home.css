@@ -143,3 +143,11 @@ html[data-theme=dark] .is-night .weather-scene{--sky-left:#172a46;--sky-right:#0
 .about-body .notice74 p{margin:7px 0}
 .about-body .notice74 p:last-child{margin-bottom:0}
 .about-body .notice74 a{display:inline-block;padding:5px 0;font-weight:650}
+
+#chart-days{font:inherit;font-size:14px;font-weight:650;color:inherit;background:transparent;border:1px solid var(--line);border-radius:12px;padding:8px 6px;min-height:42px}
+#chart-days option{color:#143552;background:white}
+#chart-value{display:block;text-align:center;font-size:14px;font-weight:650}
+#chart-hour{display:block;box-sizing:border-box;width:94%;margin:7px auto 0;height:36px;accent-color:#2487ba}
+#temperature-chart svg{cursor:crosshair}
+.temp-chart text{font-size:12px}
+#temperature-chart .temp-chart text.day-tick{font-size:13px;font-weight:600}

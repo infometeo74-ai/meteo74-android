@@ -1,3 +1,11 @@
+# Météo74 0.10.31
+
+26 décembre 2026 · Android 75
+
+485 tests réussis. Vue mobile simulée à Gex en thème sombre, largeurs 320 et 390 px. Contrôle du libellé de l’altitude, des sept durées, de la dernière heure et du maintien de la sélection. Vérification du rendu régional avec les données téléchargées et en simulant la panne des deux modèles fins avec une réponse réelle ICON-EU de 42 points. Contrôle des valeurs calculées à Gex, Saint-Claude et Nyon et du cas sans aucune grille régionale.
+
+Java recompilé avec JDK 17 et D8, bibliothèques et ressources natives reprises de la version 74. Fichiers web comparés aux sources et APK aligné, signatures v2 et v3 vérifiées avec le certificat existant. Aucun test sur téléphone physique.
+
 # Météo74 0.10.30
 
 26 décembre 2026 · Android 74

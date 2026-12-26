@@ -83,3 +83,44 @@ test('La grille périphérique bascule sur ICON-D2 et ne reconduit que des heure
  assert.equal(next.carry,true);
  assert.equal(modelFrame(next,cycle+3*hour).region.values.snow[0],64);
 });
+
+async function outage(mode){
+ const {loadModel,modelFrame}=await import(modulePath);
+ const f=service(new Set());
+ const m=await loadModel(cycle,async url=>{
+  const q=new URL(url).searchParams;
+  if(q.get('start_hour')===new Date(cycle-48*hour).toISOString().slice(0,16))return f.json(url);
+  if(!q.get('hourly').includes('snow_depth'))throw Error('Profil absent');
+  const reserve=q.get('models')==='icon_eu';
+  if(mode==='total'||(mode==='reserve'&&!reserve))throw Error('Panne simulée');
+  const data=await f.json(url);
+  for(const p of data)for(const key in p.hourly)p.hourly[key]=p.hourly[key].slice(48);
+  if(mode==='snow')data[0].hourly.snow_depth[0]=null;
+  return data;
+ },null,true);
+ return modelFrame(m,cycle);
+}
+test('Une lacune de neige ne coupe pas les températures des alentours',async()=>{
+ const {region}=await outage('snow');
+ assert.ok(region.partial);
+ assert.equal(region.values.snow[0],null);
+ assert.equal(region.values.temp.length,306);
+ assert.ok(region.values.temp.every(Number.isFinite));
+});
+test('La grille de secours couvre le Jura en cas de panne des deux grilles fines',async()=>{
+ const {region}=await outage('reserve');
+ assert.equal(region.source,'DWD ICON-EU');
+ assert.ok(region.partial);
+ const R=require('../app/src/main/assets/web/observations-field.js').regional();
+ const dem=new Uint16Array(R.grid.width*R.grid.height).fill(32768+800);
+ for(const key of ['temp','humidity','wind','rain','gust','pressure']){
+  const surface=R.analyze(key,dem,[],region,null,cycle);
+  for(const [lon,lat] of [[6.06,46.33],[5.86,46.39],[6.23,46.42]])
+   assert.ok(Number.isFinite(surface.values[R.indexAt(lon,lat)]),key);
+ }
+});
+test('Une panne totale laisse le champ régional inconnu et conserve le centre',async()=>{
+ const frame=await outage('total');
+ assert.equal(frame.region,null);
+ assert.ok(frame.values.temp.every(Number.isFinite));
+});
