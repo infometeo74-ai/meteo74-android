@@ -212,14 +212,16 @@ function temperatureSite(site,now){
  // Hourly reference stations can deliver the next sample a few minutes
  // after the hour. Keep the timestamp and decay through that handover.
  const hourly=!local&&time%3600000===0&&/^(mf|crea)-/.test(site.id)&&site.tempUse==='reference';
- const age=(now-time)/60000,limit=local?30:hourly?75:60;
+ // RAVDA provides an hour window. Decay from its end, with lower trust.
+ const interval=local&&site.id?.startsWith('vda-')&&site.windowEnd-time===3600000;
+ const age=(now-(interval?site.windowEnd:time))/60000,limit=local?30:hourly?75:60;
  if(!Number.isFinite(age)||age< -1||age>=limit)return null;
  const freshness=Math.min(1,(limit-age)/(hourly?20:limit*2/3));
  const x=Math.floor((lon-grid.west)*grid.width/(grid.east-grid.west));
  const y=Math.floor((merc(lat)-northY)*grid.height/(southY-northY));
  if(!Number.isFinite(y))return null;
  return {site,x,y,z:alt,temp,radius:local?4:metrics.temp.radius,vertical:local?100:metrics.temp.vertical,
-  reliability:freshness*(local ? .35 : 1)};
+  reliability:freshness*(interval ? .21 : local ? .35 : 1)};
 }
 // Reject transfers across a ridge or a deep valley, including when both
 // endpoints are at exactly the same elevation. The DEM also covers the border.

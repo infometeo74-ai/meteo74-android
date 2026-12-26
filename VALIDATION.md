@@ -1,3 +1,11 @@
+# Météo74 0.10.12
+
+26 décembre 2026 · Android 56. Signature identique à la version précédente. APK de 12 482 712 octets. Pas de test sur téléphone physique.
+
+À 08 h 30 UTC, 260 stations avec température dont 198 hors du département contre 71 hors département à 08 h 23. Parmi les 198, 177 satisfont les critères de fraîcheur et de qualité du calcul avant le filtrage géographique. Réponse partielle LiveStation. Pour la neige, 124 postes dont 111 extérieurs, 71 points de domaines localisés et 15 indications approximatives.
+
+Contrôle de neige par retrait sur les 84 postes extérieurs de moins de 12 heures, hors bulletins. Même modèle de 08 h UTC et même relief dans les deux calculs, lots de stations de 08 h 23 et 08 h 30. Pour chaque estimation à l’altitude du poste, exclusion de son identifiant et des points à moins de 1 km et 120 m de dénivelé. Erreur absolue moyenne de 28,6 puis 21,0 cm. Amélioration sur 59 points, dégradation sur 17 et stabilité sur 8. Ce contrôle ponctuel ne mesure ni les températures ni la performance sur toute la saison.
+
 # Météo74 0.10.11
 
 26 décembre 2026. APK Android version 55, 12 482 192 octets. SHA-256 `39e287fd6d9f786c02b31081bc01838323dfacca12bf0aa5f89ee55e9ea6bb4b`. Même certificat que la version 54. Les 253 fichiers embarqués correspondent aux sources. Les 459 tests passent. Aucun essai sur téléphone physique.

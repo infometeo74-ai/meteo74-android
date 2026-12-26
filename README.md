@@ -1,10 +1,10 @@
 # Météo74 pour Android
 
-Version 0.10.11 · 26 décembre 2026 · `fr.meteo74.android`
+Version 0.10.12 · 26 décembre 2026 · `fr.meteo74.android`
 
 ## Installation et mises à jour
 
-[Télécharger Météo74 0.10.11 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.11.apk)
+[Télécharger Météo74 0.10.12 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.12.apk)
 
 Pour une première installation sur Android 7 ou plus récent, ouvre le lien depuis le téléphone, puis ouvre le fichier APK téléchargé et confirme l’installation. Si tu utilises Météo74 0.3.3 ou une version antérieure, installe cet APK par-dessus l’application pour conserver tes favoris.
 
@@ -61,7 +61,9 @@ Sur l’accueil et les fiches de ski, la température actuelle se lit de quatre 
 - **Estimation régionale** utilise l’écart entre les relevés de référence et les températures calculées à leur altitude et à leur heure. Cette correction est limitée à 3 °C. Elle exige au moins trois écarts de même sens dans des conditions comparables. Elle peut aussi compléter l’ajustement local.
 - **Modèle** conserve la valeur fournie par Open-Meteo lorsque les stations ne permettent pas de correction. La température ressentie, les minimales et maximales prévues et les prochaines heures gardent leur origine prévisionnelle. La frise débute à la prochaine heure pleine.
 
-Les références sont Météo-France via LiveStation, METAR, les thermomètres à 2 m du CREA Mont-Blanc et SwissMetNet. Les balises locales ont une influence limitée. Les températures Sensor.Community sont consultables à titre indicatif. Un capteur secondaire très éloigné d’au moins deux références comparables peut être écarté sans perdre son relevé de vent. L’heure de mesure est distincte de l’heure de téléchargement.
+Les références sont Météo-France via LiveStation, METAR, les thermomètres à 2 m du CREA Mont-Blanc, SwissMetNet et IMIS. Les balises locales ont une influence limitée. Les températures Sensor.Community sont consultables à titre indicatif. Un capteur secondaire très éloigné d’au moins deux références comparables peut être écarté sans perdre son relevé de vent. L’heure de mesure est distincte de l’heure de téléchargement.
+
+Dans la bande de 50 km, les relevés adaptés de l’[Institut WSL pour l’étude de la neige et des avalanches SLF](https://www.slf.ch/) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)) incluent IMIS et les postes manuels. La neige au sol intègre également les hauteurs totales de MétéoSuisse et du [Centre fonctionnel de la Vallée d’Aoste](https://presidi2.regione.vda.it/str_dataview). Les températures italiennes sont locales, avec un poids réduit pendant 30 minutes à partir de la fin de la fenêtre publiée d’une heure.
 
 L’application consulte le lot partagé toutes les trois minutes pendant l’utilisation. Les échanges Météo-France et Suisse sont mutualisés sur des cycles de douze minutes, sous réserve de disponibilité des sources. Les références expirent à 60 minutes et les mesures locales à 30 minutes. Pour les références Météo-France et CREA horodatées à l’heure ronde, l’influence décroît de 55 à 75 minutes pour couvrir le délai de publication. Les relevés de proximité affichés directement sur la carte ont moins d’une heure. La liste limite l’affichage aux 90 dernières minutes.
 

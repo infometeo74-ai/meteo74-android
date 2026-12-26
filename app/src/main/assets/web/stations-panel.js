@@ -4,6 +4,7 @@
 const minute=60000;
 const names=new Intl.Collator('fr',{sensitivity:'base',numeric:true});
 const number=new Intl.NumberFormat('fr-FR',{maximumFractionDigits:1});
+const hour=new Intl.DateTimeFormat('fr-FR',{timeZone:'Europe/Paris',hour:'2-digit',minute:'2-digit'});
 const stamp=new Intl.DateTimeFormat('fr-FR',{timeZone:'Europe/Paris',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
 const sources=[
     ['ROMMA','https://www.romma.fr/'],
@@ -73,12 +74,12 @@ function create({$,C,escape:esc,icon,liveStations,openDialog,locate}){
         const info=[Number.isFinite(s.alt)?number.format(Math.round(s.alt))+' m':'',km===null?'':km<.1?'< 100 m':number.format(km)+' km',s.outside?'Hors 74':''].filter(Boolean).join(' · ');
         const quality=s.tempUse||root.ObservationField?.tempUse?.(s);
         const age=Math.floor((Date.now()-s.time)/minute);
-        const flags=[quality==='indicative'?'Mesure indicative':'',age>=(quality==='local'?30:60)?'Il y a '+age+' min':''].filter(Boolean);
+        const flags=[quality==='indicative'?'Mesure indicative':'',!s.windowEnd&&age>=(quality==='local'?30:60)?'Il y a '+age+' min':''].filter(Boolean);
         const flag=flags.length?'<span class="stations-note">'+flags.join(' · ')+'</span>':'';
-        const time=stamp.format(s.time).replace(' à ',' · ');
+        const time=s.windowEnd?hour.format(s.time)+' – '+hour.format(s.windowEnd):stamp.format(s.time).replace(' à ',' · ');
         return '<button class="stations-row" data-reading="'+index+'"><span><b>'+esc(s.name)+'</b><small>'+esc(s.source)+'</small>'+
             (info?'<small>'+esc(info)+'</small>':'')+flag+'</span><span class="stations-value"><b>'+number.format(s.values.temp)+' °C</b>'+
-            '<time datetime="'+new Date(s.time).toISOString()+'">'+time+'</time></span>'+icon('pin')+'</button>';
+            (s.windowEnd?'<time>':'<time datetime="'+new Date(s.time).toISOString()+'">')+time+'</time></span>'+icon('pin')+'</button>';
     }
     function link(row){
         return '<a class="stations-row" href="'+esc(row.url)+'" rel="noreferrer"><span><b>'+esc(row.name)+'</b><small>'+
@@ -95,7 +96,10 @@ function create({$,C,escape:esc,icon,liveStations,openDialog,locate}){
             'Par distance depuis '+(point.name||'le lieu choisi')+' · Touchez une station pour la situer.':'Haute-Savoie et environs · Touchez une station pour la situer.';
         if(external)$('stations-context').innerHTML='Ouvrir les relevés sur les sites de '+
             sources.map(([label,site])=>'<a href="'+site+'" rel="noreferrer">'+label+'</a>').join(' et d’')+'.';
-        else $('stations-context').textContent=hint;
+        else {
+            const outside=visible.filter(row=>row.s.outside).length;
+            $('stations-context').textContent=(outside?outside+' hors Haute-Savoie · ':'')+hint;
+        }
         const missing=Array.isArray(snapshot?.missing)?snapshot.missing:[];
         const warning=external?'':busy?'Actualisation…':failed?(all.length?'Hors connexion ou service indisponible. Derniers relevés enregistrés.':'Relevés indisponibles. Réessayez ou consultez les autres réseaux.'):
             !all.length?'Aucune température récente.':missing.length?'Données partielles · '+missing.join(', '):'';

@@ -39,10 +39,15 @@ function nearDepartmentBorder(lon,lat,area,tolerance=100){
     return false;
 }
 export function recent(time,now) { return Number.isFinite(time) && time>=now-90*60000 && time<=now+60000; }
-function station(id,name,lon,lat,alt,time,source,values,area,departmentAssigned=false) {
+function station(id,name,lon,lat,alt,time,source,values,area,departmentAssigned=false,regional=false) {
     lon=number(lon);lat=number(lat);alt=number(alt);
     if(!Object.keys(values).length||!Number.isFinite(time))return null;
-    if(!contains(lon,lat,area)&&!(departmentAssigned&&nearDepartmentBorder(lon,lat,area)))return null;
+    if(!contains(lon,lat,area)&&!(departmentAssigned&&nearDepartmentBorder(lon,lat,area))){
+        if(!regional||![lat,lon].every(Number.isFinite)||lon<5||lon>7.73||lat<45.1||lat>47)return null;
+        const km=borderDistance(lon,lat,area.rings);
+        if(!(km<=50))return null;
+        return {id,name,lon,lat,alt,time,source,values,outside:true,borderKm:Math.round(km*10)/10};
+    }
     return {id,name,lon,lat,alt,time,source,values};
 }
 function latest(stations) {
@@ -51,26 +56,27 @@ function latest(stations) {
     return [...byId.values()];
 }
 export function ffvl(registry,observations,area,now) {
-    const sites=new Map(registry.filter(s=>String(s.departement)==='74'&&!Number(s.en_maintenance)).map(s=>[String(s.idBalise),s]));
+    const sites=new Map(registry.filter(s=>['74','73','01','1','39','38','25'].includes(String(s.departement))&&!Number(s.en_maintenance)).map(s=>[String(s.idBalise),s]));
     return latest(observations.map(o=>{
         const s=sites.get(String(o.idbalise)),time=Date.parse(o.date);
         if(!s||!recent(time,now))return null;
         const v={};
         measure(v,'wind',o.vitesseVentMoy);measure(v,'gust',o.vitesseVentMax);measure(v,'dir',o.directVentMoy);
         measure(v,'temp',o.temperature);
-        return station('ff-'+o.idbalise,s.nom,s.longitude,s.latitude,s.altitude,time,'FFVL',v,area,true);
+        return station('ff-'+o.idbalise,s.nom,s.longitude,s.latitude,s.altitude,time,'FFVL',v,area,true,true);
     }));
 }
 export function sensors(observations,area,now) {
     return latest(observations.map(o=>{
         const s=o.location,t=Date.parse(String(o.timestamp).replace(' ','T')+'Z');
-        if(!s||Number(s.indoor)!==0||!recent(t,now)||!contains(+s.longitude,+s.latitude,area))return null;
+        if(!s||Number(s.indoor)!==0||!recent(t,now))return null;
         const v={},fields={temperature:['temp',1],humidity:['humidity',1],pressure:['stationPressure',.01],pressure_at_sealevel:['pressure',.01]};
         for(const item of o.sensordatavalues||[]){const f=fields[item.value_type];if(f)measure(v,f[0],item.value,f[1]);}
         if(!Object.keys(v).length)return null;
         let best=null,distance=Infinity;
         for(const town of area.towns){const d=((town[1]-s.longitude)*.695)**2+(town[2]-s.latitude)**2;if(d<distance){distance=d;best=town[0];}}
-        return station('sc-'+s.id,'Près de '+best,s.longitude,s.latitude,s.altitude,t,'Sensor.Community',v,area);
+        const name=distance<.004?'Près de '+best:'Capteur '+s.id+' · '+String(s.country||'').slice(0,2);
+        return station('sc-'+s.id,name,s.longitude,s.latitude,s.altitude,t,'Sensor.Community',v,area,false,true);
     }));
 }
 export function aviation(records,area,now) {
@@ -78,7 +84,7 @@ export function aviation(records,area,now) {
         const t=number(o.obsTime)*1000,v={};if(!recent(t,now))return null;
         measure(v,'temp',o.temp);measure(v,'wind',o.wspd,1.852);measure(v,'gust',o.wgst,1.852);
         measure(v,'dir',o.wdir);measure(v,'qnh',o.altim);
-        return station('metar-'+o.icaoId,o.icaoId==='LFLP'?'Annecy–Meythet':o.icaoId,o.lon,o.lat,o.elev,t,'METAR',v,area);
+        return station('metar-'+o.icaoId,o.icaoId==='LFLP'?'Annecy–Meythet':o.icaoId,o.lon,o.lat,o.elev,t,'METAR',v,area,false,true);
     }));
 }
 // WeatherLink v2 reports Fahrenheit, mph and inHg, regardless of display preferences.
@@ -234,9 +240,9 @@ export function frenchLiveSites(registry,area){
     return registry.stations.filter(s=>/^74\d{6}$/.test(s.Id_station)&&
         (contains(s.Longitude,s.Latitude,area)||nearDepartmentBorder(s.Longitude,s.Latitude,area)));
 }
-export function frenchLive(site,report,area,now){
+export function frenchLive(site,report,area,now,regional=false){
     const id=String(site.Id_station),time=Date.parse(report.timestamps?.validityTime);
-    if(report.location?.inseeId!==id||!recent(time,now))return null;
+    if(String(report.location?.inseeId).padStart(8,'0')!==id||!recent(time,now))return null;
     const v={};
     if(report.temperature?.unit==='°C')measure(v,'temp',report.temperature.air);
     if(report.humidity?.unit==='%')measure(v,'humidity',report.humidity.relative);
@@ -248,9 +254,19 @@ export function frenchLive(site,report,area,now){
     }
     if(report.snow?.unit==='m')measure(v,'snow',report.snow.snowDepth,100);
     // The six-minute rain amount cannot be used as an hourly total.
-    return station('mf-'+id,stationName(site.Nom_usuel),site.Longitude,site.Latitude,site.Altitude,time,'Météo-France · LiveStation',v,area,true);
+    return station('mf-'+id,stationName(site.Nom_usuel),site.Longitude,site.Latitude,site.Altitude,time,'Météo-France · LiveStation',v,area,true,regional);
 }
 export function uniqueAirfield(stations){
+    // An airfield weather report often republishes a national instrument.
+    // Prefer the dedicated station when both are available and still fresh.
+    const counterparts={'metar-LSGG':'smn-GVE','metar-LSGS':'smn-SIO','metar-LFLB':'mf-73329001'};
+    const stationsById=new Map(stations.map(s=>[s.id,s]));
+    stations=stations.filter(s=>{
+        if(!s.id.startsWith('metar-'))return true;
+        const main=stationsById.get(counterparts[s.id]);
+        if(main&&Number.isFinite(main.values.temp)&&main.time>=s.time-30*60000)return false;
+        return s.id!=='metar-LIMW'||!stations.some(p=>p.id.startsWith('vda-')&&/aeroporto/i.test(p.name)&&Math.hypot((s.lat-p.lat)*111,(s.lon-p.lon)*77)<2);
+    });
     const mf=stations.find(s=>s.id==='mf-74182001'),metar=stations.find(s=>s.id==='metar-LFLP');
     if(!mf||!metar)return stations;
     const main=mf.time>=metar.time?mf:metar;

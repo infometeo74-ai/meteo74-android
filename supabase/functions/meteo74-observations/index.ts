@@ -1,3 +1,4 @@
+import { alpineNetworks } from "./alpine-networks.mjs";
 import territory from "./territory.json" with { type: "json" };
 import skiPoints from "./ski-points.json" with { type: "json" };
 import { ffvl, sensors, aviation, nearbySnow, meteoFrance, validDay, hourlyGauge, resortDepths } from "./normalize.mjs";
@@ -43,8 +44,8 @@ const feeds=[
     ["FFVL",async()=>{const [sites,obs]=await Promise.all([
         memo("ff-sites",86400000,()=>json(resource+"8d795154-9145-4ab2-99de-6768a36f31ea")),
         json(resource+"047b2ab9-627f-4e5f-9d68-5b948433c61d")]);return ffvl(sites,obs,territory,Date.now());}],
-    ["Sensor.Community",async()=>sensors(await json("https://data.sensor.community/airrohr/v1/filter/box=45.66,5.76,46.46,7.06"),territory,Date.now())],
-    ["METAR",async()=>aviation(await json("https://aviationweather.gov/api/data/metar?format=json&bbox=45.65,5.78,46.44,7.06&hours=2"),territory,Date.now())]
+    ["Sensor.Community",async()=>sensors(await json("https://data.sensor.community/airrohr/v1/filter/box=45.1,5,47,7.73"),territory,Date.now())],
+    ["METAR",async()=>aviation(await json("https://aviationweather.gov/api/data/metar?format=json&bbox=45.10,5.00,47.00,7.73&hours=2"),territory,Date.now())]
 ] as const;
 const staticKey=Deno.env.get("INFOCLIMAT_API_TOKEN");
 const staticSites=Deno.env.get("INFOCLIMAT_SITES");
@@ -97,22 +98,25 @@ async function fetchFrench(previous:any){
 async function regionalStations(){
     const now=Date.now(),period=12*60000;
     // A single lease across phones, even when several application screens refresh.
-    const cycle=Math.floor(now/period)*period+83;
+    const cycle=Math.floor(now/period)*period+84;
     return sharedCache("stations",cycle,async previous=>{
         const prior=previous?.schema>=3?previous:null;
         const eligible=!!(staticKey&&staticSites);
-        const [fr,ch,ic]=await Promise.allSettled([
+        const [extra,fr,ch,ic]=await Promise.allSettled([
+            alpineNetworks(territory,memo,prior?.alps,now),
             fetchFrench(prior),
             swissStations(territory,memo),
             eligible&&(!prior?.staticAt||now-prior.staticAt>=15*60000)?
                 sharedInfoclimat({token:staticKey,sites:staticSites,nonCommercial:Deno.env.get("INFOCLIMAT_NON_COMMERCIAL")==="true",area:territory,signal:AbortSignal.timeout(11500)}):null
         ]);
-        const missing=[];
+        const alps=extra.status==="fulfilled"?extra.value:{snow:prior?.alps?.snow||[],live:[],missing:["Réseaux alpins"]};
+        const missing=[...alps.missing];
         if(fr.status==="rejected"||fr.value.partial)missing.push("Météo-France · LiveStation");
         if(ch.status==="rejected")missing.push("MétéoSuisse");
         if(ic.status==="rejected"||ic.value?.partial)missing.push("Infoclimat");
         const old=(prior?.stations||previous?.stations||[]).filter((s:any)=>!s.id.startsWith("ic-")||eligible);
         const rows=[
+            ...alps.live,
             ...(fr.status==="fulfilled"?fr.value.stations:[]),
             ...(ch.status==="fulfilled"?ch.value:[]),
             ...(ic.status==="fulfilled"&&ic.value?ic.value.stations:[])
@@ -120,7 +124,7 @@ async function regionalStations(){
         const forecast=fr.status==="fulfilled"?fr.value.forecast:prior?.forecast;
         const stations=mergeSites(old,rows,Date.now()).map(s=>attachModel(s,forecast));
         if(!stations.length)throw Error("Aucun réseau disponible");
-        return {schema:4,retrievedAt:Date.now(),stations,missing,forecast,
+        return {schema:4,retrievedAt:Date.now(),stations,missing,forecast,alps:{...alps,live:[]},
             retry:fr.status==="fulfilled"?fr.value.retry:{},staticAt:eligible&&(ic.status==="rejected"||ic.value)?now:prior?.staticAt};
     },v=>v?.schema===4&&Number.isFinite(v?.retrievedAt)&&v.retrievedAt>Date.now()-80*60000);
 }
@@ -200,18 +204,29 @@ async function snowSurface(){
     const now=Date.now(),today=parisDay(now),yesterday=new Date(Date.parse(today)-86400000).toISOString().slice(0,10);
     const sources=await Promise.allSettled([storedDepths(yesterday,today),networks.mountainDay(today),networks.mountainDay(yesterday),
         memo("mf-snow-hour",1800000,()=>hourlySnow().catch(hourly)),
-        ...["73","01"].map(dept=>memo("snow-hour-"+dept,1800000,()=>hourlySnow(dept)))]);
+        ...["73","01"].map(dept=>memo("snow-hour-"+dept,1800000,()=>hourlySnow(dept))),
+        memo("regional-live",150000,regionalStations).then(result=>({
+            stations:[...(result.alps?.snow||[]),...result.stations.filter((s:any)=>s.id.startsWith("mf-")&&Number.isFinite(s.values.snow))],
+            missing:result.alps?.missing||[]
+        }))]);
     const stations=new Map(),missing:string[]=[];
     sources.forEach((r,i)=>{
-        if(r.status==="rejected"){missing.push(["Bulletins ski","Réseau nivo","Réseau nivo","Météo-France horaire","Météo-France Savoie","Météo-France Ain"][i]);return;}
+        if(r.status==="rejected"){missing.push(["Bulletins ski","Réseau nivo","Réseau nivo","Météo-France horaire","Météo-France Savoie","Météo-France Ain","Réseaux alpins"][i]);return;}
+        if(i===6)missing.push(...(r.value.missing||[]));
         const rows=i>=3?r.value.stations:r.value;
         for(const s of rows){
-            if(!Number.isFinite(s.values.snow)||!Number.isFinite(s.alt)||(!s.bulletinDay&&(!Number.isFinite(s.time)||s.time<now-36*3600000||s.time>now+60000)))continue;
+            if((s.windowEnd&&now-s.windowEnd>=30*60000)||!Number.isFinite(s.values.snow)||!Number.isFinite(s.alt)||(!s.bulletinDay&&(!Number.isFinite(s.time)||s.time<now-36*3600000||s.time>now+60000)))continue;
             if(!stations.has(s.id)||(s.time||0)>stations.get(s.id).time)stations.set(s.id,s);
         }
     });
     if(sources.every(s=>s.status==="rejected"))throw Error("Relevés neige indisponibles");
-    return {mode:"snow",retrievedAt:now,stations:[...stations.values()],missing:[...new Set(missing)]};
+    // Shared manual plots can occur in both national catalogues.
+    const all=[...stations.values()].sort((a,b)=>(b.time||0)-(a.time||0)),unique:any[]=[];
+    for(const s of all){
+        if(!s.bulletinDay&&unique.some(p=>!p.bulletinDay&&Math.abs(p.alt-s.alt)<35&&Math.hypot((s.lat-p.lat)*111.2,(s.lon-p.lon)*77.25)<.2))continue;
+        unique.push(s);
+    }
+    return {mode:"snow",retrievedAt:now,stations:unique,missing:[...new Set(missing)]};
 }
 Deno.serve(async req=>{
     if(req.method==="OPTIONS")return new Response(null,{status:204,headers:cors});

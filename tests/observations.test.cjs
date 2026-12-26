@@ -21,7 +21,7 @@ test('Stations and colored grid use the same department, including its relief',a
  assert.ok((terrain[F.indexAt(6.129,45.899)]&32767)<540);
  assert.ok((terrain[F.indexAt(6.8652,45.8326)]&32767)>4200);
 });
-test('Recent wind and METAR reports retain valid zero, convert only knots and exclude stale and foreign sites',async()=>{
+test('Recent wind and METAR reports retain valid zero, convert only knots and exclude stale sites while retaining nearby foreign sites',async()=>{
  const {ffvl,aviation}=await import(path.join(server,'normalize.mjs'));
  const registry=[{departement:'74',idBalise:4,nom:'Balise',longitude:place.lon,latitude:place.lat,altitude:455,en_maintenance:0,contact_email_adr:'private'}];
  const obs={idbalise:4,date:new Date(now).toISOString(),temperature:0,vitesseVentMoy:13,vitesseVentMax:null,directVentMoy:0};
@@ -31,7 +31,7 @@ test('Recent wind and METAR reports retain valid zero, convert only knots and ex
  assert.equal(ffvl([{...registry[0],en_maintenance:1}],[obs],area,now).length,0);
  const metar={...place,icaoId:'LFLP',obsTime:now/1000,temp:4,wspd:5,wgst:10,wdir:'VRB',altim:1008};
  const result=aviation([metar,{...metar,icaoId:'LSGG',lon:6.11,lat:46.24}],area,now);
- assert.equal(result.length,1);assert.deepEqual(result[0].values,{temp:4,wind:9.3,gust:18.5,qnh:1008});
+ assert.equal(result.length,2);assert.ok(result[1].outside);assert.deepEqual(result[0].values,{temp:4,wind:9.3,gust:18.5,qnh:1008});
 });
 test('Outdoor sensors keep UTC, sea-level and station pressure distinct, and discard missing readings',async()=>{
  const {sensors}=await import(path.join(server,'normalize.mjs'));

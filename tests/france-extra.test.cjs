@@ -26,7 +26,7 @@ test('Le thermomètre extérieur utilise l’heure de validité, conserve le zé
     const s=frenchRegionalLive(col,report(col,-1.1),area,now);
     assert.equal(s.id,'mf-73132003');
     assert.equal(s.time,now-7*60000);
-    assert.deepEqual(s.values,{temp:-1.1});
+    assert.deepEqual(s.values,{temp:-1.1,humidity:93});
     assert.ok(s.outside&&s.borderKm>=6&&s.borderKm<=6.5);
     assert.equal(frenchRegionalLive(cessy,report(cessy,0),area,now).values.temp,0);
     const local=frenchRegionalLive(cran,report(cran,1.6),area,now);
