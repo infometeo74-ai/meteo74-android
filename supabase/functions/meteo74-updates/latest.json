@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 67,
-  "versionName": "0.10.23",
-  "file": "Meteo74-0.10.23.apk",
-  "size": 12516559,
-  "sha256": "f8b04e069775d86988d7913866650e66c34f852b4f71a74c3babbcb84aa8bff7",
-  "notes": "Webcams en plein écran · Pincez pour zoomer, glissez pour explorer et touchez pour masquer les commandes.",
-  "sourceCommit": "89563b24e9e813caacedfe1f12fc2ebe1efb8a88"
+  "versionCode": 68,
+  "versionName": "0.10.24",
+  "file": "Meteo74-0.10.24.apk",
+  "size": 12520099,
+  "sha256": "813b5668f5bd75928eeb3d0a436a36c33f02ceb91a393437123410e08a0c1553",
+  "notes": "93 webcams supplémentaires · 211 vues au total, nouveaux filtres par département et accès depuis les fiches des stations voisines.",
+  "sourceCommit": "bd9ed1d0973741f4af806bca68f0b2375010fe8c"
 }

@@ -1,3 +1,13 @@
+# Météo74 0.10.24
+
+26 décembre 2026 · Android 68 · 474 tests réussis.
+
+## Catalogue des webcams
+
+211 vues dans 77 lieux. Les 93 ajouts comprennent 32 vues en Haute-Savoie, 37 en Savoie, 9 dans l’Ain et 15 dans le Jura. Vingt fiches de ski hors Haute-Savoie donnent accès à la galerie, dont le plateau de Retord avec la mention Aux alentours pour Les Plans d’Hotonnes.
+
+Les 93 grandes images et 87 vignettes distinctes ont été téléchargées et décodées. Contrôle de la date de modification annoncée par le serveur au 26 décembre. Certaines images intégrées directement ne communiquent pas leur date à l’application. Les images du jour ont été rejouées dans Chromium en simulation mobile, avec contrôle de la largeur native de chaque nouvelle vue et des quatre filtres départementaux. Aucun essai sur téléphone physique. L’actualisation ultérieure dépend des diffuseurs.
+
 # Météo74 0.10.23
 
 26 décembre 2026 · Android 67 · 473 tests réussis.

@@ -99,11 +99,11 @@ function create({$,icon,escape,openDialog,catalog,normalize,backToStation}){
     const groups=[...new Set(cameras.map(c=>c.area))].sort(cmp.compare);
     const searchText=text=>normalize(text).replace(/\bst\b/g,'saint').replace(/\bste\b/g,'sainte');
     const entries=cameras.map((camera,id)=>({
-        camera,id,text:searchText([camera.town,camera.title,camera.area].join(' '))
+        camera,id,text:searchText([camera.town,camera.title,camera.area,camera.department].join(' '))
     })).sort((a,b)=>cmp.compare(a.camera.town,b.camera.town)||cmp.compare(a.camera.title,b.camera.title));
     const byCamera=new Map(entries.map(entry=>[entry.camera,entry]));
     let origin=null,stationOnly=false;
-    area.innerHTML='<option value="">Toute la Haute-Savoie</option>'+groups.map(g=>'<option>'+escape(g)+'</option>').join('');
+    area.innerHTML='<option value="">Tous les secteurs</option><option>Haute-Savoie</option><option>Savoie</option><option>Ain</option><option>Jura</option>'+groups.map(g=>'<option>'+escape(g)+'</option>').join('');
 
     const cache=new Map(),pending=new Map(),nearby=new Set(),queue=new Map();
     const imageData=new WeakMap(),cardRequests=new WeakMap();
@@ -220,7 +220,7 @@ function create({$,icon,escape,openDialog,catalog,normalize,backToStation}){
         forgetCards();
         const terms=searchText(search.value).split(' ').filter(Boolean);
         const pool=stationOnly?origin.entries:entries;
-        const list=pool.filter(({camera,text})=>(!area.value||camera.area===area.value)&&terms.every(t=>text.includes(t)));
+        const list=pool.filter(({camera,text})=>(!area.value||camera.department===area.value||camera.area===area.value)&&terms.every(t=>text.includes(t)));
         const places=new Set(list.map(item=>item.camera.town)).size;
         $('cam-count').textContent=list.length+' webcam'+(list.length>1?'s':'')+(places?' · '+places+' lieu'+(places>1?'x':''):'');
         grid.innerHTML=list.map(({camera:c,id})=>
@@ -288,7 +288,7 @@ function create({$,icon,escape,openDialog,catalog,normalize,backToStation}){
         if(origin){area.value='';search.value='';}
         $('cam-back').hidden=!origin||!backToStation;
         $('cam-back-label').textContent=origin?.name||'';
-        $('cam-scope').textContent=stationOnly?(origin.nearby?'Aux alentours':'Secteur de la station'):'Haute-Savoie';
+        $('cam-scope').textContent=stationOnly?(origin.nearby?'Aux alentours':'Secteur de la station'):'Haute-Savoie et alentours';
         $('cam-switch').hidden=!origin;
         $('cam-switch').textContent=stationOnly?'Toutes les webcams':'Vues du secteur';
         $('cam-nearby').hidden=!stationOnly||!origin.nearby;

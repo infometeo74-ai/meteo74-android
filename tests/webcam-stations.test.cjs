@@ -28,7 +28,7 @@ test('Les domaines composés et les pistes de fond ouvrent leur point de vue pr�
     assert.ok(views('chamonix-mont-blanc').some(c=>c.town==='Vallorcine'));
     assert.deepEqual(views('fond-plaine-joux-les-brasses').map(c=>c.town),['Les Brasses']);
     assert.deepEqual(views('passy-plaine-joux').map(c=>c.town),['Passy']);
-    assert.deepEqual(views('abondance').map(c=>c.town),['Abondance']);
+    assert.deepEqual(views('abondance').map(c=>c.town),['Abondance','Abondance']);
     for(const id of ['cordon','fond-orange','lullin-col-du-feu','mont-saxonnex','fond-val-de-tamie'])
         assert.equal(catalog.forStation(station(id)).nearby,true);
 });
@@ -69,10 +69,10 @@ test('Les vues du secteur se filtrent indépendamment de la galerie générale e
     assert.equal($('cam-count').textContent,'1 webcam · 1 lieu');
     assert.doesNotMatch($('cam-grid').innerHTML,/Argentière/);
     $('cam-switch').onclick();
-    assert.match($('cam-count').textContent,/^118 webcams/);
+    assert.match($('cam-count').textContent,/^211 webcams/);
     assert.equal($('cam-area-label').hidden,false);
     $('cam-switch').onclick();
-    assert.match($('cam-count').textContent,/^6 webcams/);
+    assert.match($('cam-count').textContent,/^10 webcams/);
     $('cam-back').onclick();
     assert.equal(returned(),1);
     gallery.leave();gallery.enter();
@@ -93,8 +93,27 @@ test('Les vues voisines sont signalées, la galerie complète reste joignable ap
     $('cam-reset').onclick();
     assert.equal($('cam-nearby').hidden,true);
     assert.equal($('cam-empty').hidden,true);
-    assert.match($('cam-count').textContent,/^118 webcams/);
+    assert.match($('cam-count').textContent,/^211 webcams/);
     assert.equal($('cam-back').hidden,false);
     gallery.enter();
     assert.equal($('cam-back').hidden,true);
+});
+
+test('Les filtres départementaux couvrent le catalogue et les nouveaux raccourcis respectent les domaines',()=>{
+    const {gallery,$}=setup();
+    gallery.enter();
+    for(const [name,count] of [['Haute-Savoie',150],['Savoie',37],['Ain',9],['Jura',15],['Val d’Arly',8]]){
+        $('cam-area').value=name;$('cam-area').onchange();
+        assert.equal($('cam-count').textContent.split(' ')[0],String(count),name);
+    }
+    assert.deepEqual(views('flumet-st-nicolas-la-chapelle').map(c=>c.town),['Flumet']);
+    assert.equal(views('la-giettaz')[0].title,'Tête du Torraz');
+    assert.equal(views('notre-dame-de-bellecombe').length,3);
+    assert.ok(views('monts-jura').some(c=>c.title==='La Vattay'));
+    assert.equal(views('fond-les-saisies')[0].title,'Domaine nordique · biathlon');
+    assert.ok(catalog.forStation(station('les-plans-dhotonnes-plateau-de-retord')).nearby);
+    for(const c of catalog.cameras.filter(c=>c.imageOnly)){
+        const policy=fs.readFileSync(require.resolve('../app/src/main/assets/web/index.html'),'utf8').match(/img-src [^;]+/)[0];
+        assert.ok(policy.includes(new URL(catalog.photo(c,true)).origin));
+    }
 });
