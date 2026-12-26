@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 79,
-  "versionName": "0.10.35",
-  "file": "Meteo74-0.10.35.apk",
+  "versionCode": 80,
+  "versionName": "0.10.36",
+  "file": "Meteo74-0.10.36.apk",
   "size": 12575652,
-  "sha256": "b9ca1b02fc2c1b70a303a33e91002ffd92fc06f0fba19e5a525b6efd14dd2838",
-  "notes": "Graphique de J−7 à J+7 avec une vue de 12 h par défaut. En 6 h et 12 h, chaque heure est indiquée. Naviguez avec les flèches ou le curseur.",
-  "sourceCommit": "f6d2489892224e873f1f179d35fa52496711e531"
+  "sha256": "02947ecc14c5d74398e49fbf6f4d36f8035d77acc6a53414f6ef1b28bb1719e7",
+  "notes": "Courbe horaire lissée et défilement continu. Priorité à AROME à court terme et aux modèles ICON selon les heures disponibles.",
+  "sourceCommit": "f720c5646b638cb89babfa299ba6abc58238742d"
 }

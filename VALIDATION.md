@@ -1,3 +1,13 @@
+# Météo74 0.10.36
+
+26 décembre 2026 · Android 80
+
+495 tests réussis, dont cinq nouveaux contrôles sur le lissage sans dépassement, les heures manquantes, les changements de modèle, le repli et la synchronisation avec le graphique. Essais dans Chromium mobile simulé avec des données de Gex, en vérifiant le déplacement entre deux heures, l’inertie, les deux directions et l’axe fixe. Pas de mesure de performance sur téléphone physique.
+
+Dans la réponse de Gex, les séries AROME, ICON-CH1 et ICON-CH2 avaient des durées différentes. Le calcul vérifie la disponibilité à chaque heure. Aucune réduction d’erreur mesurée sur un historique de stations à ce stade.
+
+Java recompilé, ressources et bibliothèques natives reprises de la base signée du code 74. Signature v2 et v3 vérifiée avec le certificat existant et comparaison des fichiers web embarqués.
+
 # Météo74 0.10.35
 
 26 décembre 2026 · Android 79

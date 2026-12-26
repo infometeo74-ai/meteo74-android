@@ -155,6 +155,28 @@ function chartTemperatureScale(hours){
 }
 // Keep gaps aligned to their UTC hour, including changes in local time.
 const chartRadius=7*24;
+// Cubic Hermite segments with harmonic-mean slopes. Opposing slopes
+// flatten at the measured extremum. Missing samples split the path.
+function temperaturePaths(values,x,y){
+ let line='',fill='',first=-1;
+ const pt=(i,v)=>x(i).toFixed(2)+' '+y(v).toFixed(2);
+ function slope(i){
+  const a=values[i-1],b=values[i],c=values[i+1];
+  if(!finite(a))return finite(c)?c-b:0;
+  if(!finite(c))return b-a;
+  const left=b-a,right=c-b;
+  return left*right>0?2*left*right/(left+right):0;
+ }
+ values.forEach((v,i)=>{
+  if(!finite(v))return;
+  let cmd;
+  if(first<0){first=i;cmd='M'+pt(i,v);}
+  else cmd='C'+pt(i-2/3,values[i-1]+slope(i-1)/3)+' '+pt(i-1/3,v-slope(i)/3)+' '+pt(i,v);
+  line+=cmd;fill+=cmd;
+  if(!finite(values[i+1])){fill+='V207H'+x(first).toFixed(2)+'Z';first=-1;}
+ });
+ return {line,fill};
+}
 function chartHours(data,now){
  const hour=Math.floor(now/3600)*3600,byTime=new Map();
  data.hourly.time.forEach((time,i)=>{
@@ -165,6 +187,17 @@ function chartHours(data,now){
   const time=hour+(i-chartRadius)*3600;
   return byTime.get(time)||{time,temperature:null,rain:null};
  });
+}
+function alignForecast(rows,hourly,now){
+ const stamps=new Map(hourly.time.map((t,i)=>[t,i]));
+ for(const h of rows){
+  if(h.time<=now||h.time>now+120*3600)continue;
+  const i=stamps.get(h.time);
+  if(i===undefined)continue;
+  const t=hourly.temperature_2m?.[i],mm=hourly.precipitation?.[i];
+  if(finite(t))h.temperature=t;
+  if(finite(mm)&&mm>=0)h.rain=mm;
+ }
 }
 function hours(data,now=Date.now()/1000,days=1){days=Number.isInteger(days)&&days>=1&&days<=7?days:1;const h=data?.hourly;if(!Array.isArray(h?.time))return [];const floor=Math.floor(now/3600)*3600;return h.time.map((time,i)=>({time,i,temperature:h.temperature_2m?.[i],probability:h.precipitation_probability?.[i],code:h.weather_code?.[i],cloud:h.cloud_cover?.[i],precip:h.precipitation?.[i],details:{cloud_cover_low:h.cloud_cover_low?.[i],lowAllowed:h.lowAllowed?.[i],sunnyBreaks:percentage(h.cloud_cover?.[i])&&h.cloud_cover[i]<85&&hourSunshine(h,i)>=600,wind_speed_10m:h.wind_speed_10m?.[i],wind_gusts_10m:h.wind_gusts_10m?.[i],rain:h.rain?.[i],showers:h.showers?.[i],snowfall:h.snowfall?.[i]},isDay:h.is_day?.[i]!==0})).filter(x=>x.time>=floor&&x.time<floor+days*24*3600);}
 // Sunshine is a total for the preceding hour. Use the value ending the displayed hour.
@@ -234,6 +267,6 @@ function dailyCloud(data,i){
 function validForecast(d){return d&&finite(d.current?.time)&&Array.isArray(d.hourly?.time)&&Array.isArray(d.daily?.time)&&typeof d.timezone==='string';}
 function direction(v){return finite(v)?['N','NE','E','SE','S','SO','O','NO'][Math.round(v/45)%8]:'—';}
 function scale(values){const clean=values.filter(finite);if(!clean.length)return null;let low=Math.floor(Math.min(...clean))-1,high=Math.ceil(Math.max(...clean))+1;return {low,high,ratio:v=>(v-low)/(high-low)};}
-const api={chartRadius,chartTemperatureScale,chartHours,finite,fmt,normalizeSearch,condition,weatherSymbol,wetHour,validPlace,placeKey,forecastURL,date,clock,hours,dailyCloud,dailyClouds,periodClouds,daytimeClouds,hasLowCloudLayer,validForecast,direction,scale};
+const api={temperaturePaths,alignForecast,chartRadius,chartTemperatureScale,chartHours,finite,fmt,normalizeSearch,condition,weatherSymbol,wetHour,validPlace,placeKey,forecastURL,date,clock,hours,dailyCloud,dailyClouds,periodClouds,daytimeClouds,hasLowCloudLayer,validForecast,direction,scale};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.MeteoCore=api;
 })(typeof window!=='undefined'?window:globalThis);

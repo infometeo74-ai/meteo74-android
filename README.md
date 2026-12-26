@@ -1,8 +1,12 @@
 # Météo74 pour Android
 
-Version 0.10.35 · 26 décembre 2026 · `fr.meteo74.android`
+Version 0.10.36 · 26 décembre 2026 · `fr.meteo74.android`
 
 La fiche météo associe la température horaire (courbe orange) aux précipitations (barres bleues, en mm d’eau par heure). Le graphique couvre 7 jours avant et 7 jours après l’heure actuelle. La vue initiale de 12 h et le zoom de 6 h indiquent chaque heure et permettent d’avancer ou de reculer d’une heure avec les flèches. Le curseur parcourt les 337 heures de la série Open-Meteo. Les durées de 24 h à 7 jours restent disponibles. Faire glisser vers la droite pour remonter le temps et vers la gauche pour avancer. Le bouton « Maintenant » recentre le graphique. L’axe thermique est fixé à partir de toutes les heures disponibles pour le lieu, quelle que soit la durée affichée. Les graduations restent en place lors du défilement. Le trait bleu horizontal indique 0 °C. Minimum, maximum, moyenne et cumul concernent la fenêtre affichée. Toucher un extrême sélectionne son heure. Une heure manquante interrompt le tracé et le cumul reste vide si des précipitations sont inconnues. L’altitude dans « Ma position » correspond au terrain, avec l’altitude du modèle en secours.
+
+La courbe lissée passe par les valeurs horaires. Le glissement est continu avec une décélération en fin de geste, désactivée en mode de réduction des animations.
+
+Sur les 120 prochaines heures, la température donne davantage de poids à AROME au début, avec ICON-CH1 en complément, puis à ICON-CH2 et ICON. Les poids diminuent à l’approche de la fin des données disponibles. Pour les précipitations et le ciel, chaque heure reprend un seul ensemble complet. Le vent est traité séparément. La prévision initiale reste disponible si la comparaison échoue. Ces priorités ne constituent pas une mesure de la précision locale.
 
 Les paramètres expliquent comment les valeurs sont estimées. Les crédits sont regroupés par thème sous « Sources ». Les paramètres donnent accès à la vigilance officielle et aux limites de responsabilité.
 
@@ -16,7 +20,7 @@ Les cartes d’observations utilisent une seule grille de 300 × 300 cellules, d
 
 ## Installation et mises à jour
 
-[Télécharger Météo74 0.10.35 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.35.apk)
+[Télécharger Météo74 0.10.36 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.36.apk)
 
 Pour une première installation sur Android 7 ou plus récent, ouvre le lien depuis le téléphone, puis ouvre le fichier APK téléchargé et confirme l’installation. Si tu utilises Météo74 0.3.3 ou une version antérieure, installe cet APK par-dessus l’application pour conserver tes favoris.
 

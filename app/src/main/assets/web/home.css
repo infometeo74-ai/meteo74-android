@@ -192,3 +192,5 @@ html[data-theme=dark] #temperature-chart{--heat:#ffb063}
  .history-range small{grid-column:1/-1;text-align:left}
  .history-range small:empty{display:none}
 }
+.history-plot.moving :is(#chart-guide,#chart-point,#chart-halo,#history-low,#history-high){opacity:0}
+.history-plot.moving .time-tick.chosen{fill:var(--muted)}
