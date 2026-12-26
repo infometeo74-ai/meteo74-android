@@ -65,3 +65,42 @@ test('Neige continue entre la Gittaz et le Bonhomme, à altitude identique',()=>
  model.region.time-=3600000;
  assert.equal(R.regionalSnow(bytes,model,[],time,null,T.fade),null);
 });
+
+test('Tarentaise · pas de bande sèche au-dessus d’un relevé, les autres niveaux restent indépendants',()=>{
+ const time=Date.UTC(2026,11,26,8),grid={time,nx:12,ny:12,snowElevation:Array(144).fill(1500),values:{snow:Array(144).fill(0)}};
+ const model={...grid,...F.grid,region:{...grid,...R.grid}};
+ const site=(id,lon,alt,snow)=>({id,lon,lat:45.57,alt,values:{snow},bulletinDay:'2026-12-26'});
+ const sites=[site('village',6.73,1250,15),site('station',6.76,2000,86),site('haut',6.79,2300,73)];
+ const field=R.regionalSnow(bytes,model,sites,time,null,T.fade);
+ for(const s of sites)assert.equal(Math.round(field.at(s.lon,s.lat,s.alt)),s.values.snow);
+ for(let x=6.71;x<6.82;x+=.005){
+  let prev=0;
+  for(let z=800;z<=3000;z+=10){
+   const value=field.at(x,45.57,z);
+   assert.ok(value>=prev-.001,[x,z,prev,value].join(' '));
+   prev=value;
+  }
+ }
+ assert.ok(field.at(6.73,45.57,1400)>=15);
+ assert.ok(field.at(6.744,45.57,1500)>0);
+});
+test('Une crête isole la neige du versant voisin et un niveau générique ne force pas la carte',()=>{
+ const time=Date.UTC(2026,11,26,8),grid={time,nx:12,ny:12,snowElevation:Array(144).fill(1500),values:{snow:Array(144).fill(0)}};
+ const model={...grid,...F.grid,region:{...grid,...R.grid}};
+ const s={id:'a',lon:6.73,lat:45.57,alt:1500,time,values:{snow:100}};
+ const run=(s,ridge)=>R.regionalSnow(bytes,model,[s],time,(_,x)=>({z:ridge&&Math.abs(x-6.75)<.005?2400:1500}),T.fade);
+ const valley=run(s,false),ridge=run(s,true);
+ assert.ok(valley.at(6.77,45.57,1500)>50);
+ assert.ok(ridge.at(6.77,45.57,1500)<5);
+ assert.ok(run({...s,approxLevel:true},false).at(s.lon,s.lat,s.alt)<40);
+ assert.equal(run({...s,time:time-40*3600000},false).used,0);
+});
+test('Les jauges horaires de Savoie et de l’Ain conservent le zéro, la qualité et le bon département',async()=>{
+ const {nearbySnow}=await import('../supabase/functions/meteo74-observations/normalize.mjs');
+ const area=require('../supabase/functions/meteo74-observations/territory.json');
+ const o={LAT:45.62,LON:6.77,ALTI:865,NUM_POSTE:73054001,NOM_USUEL:'BOURG ST MAURICE',NEIGETOT:0,AAAAMMJJHH:2026122605};
+ const rows=nearbySnow([o,{...o,QNEIGETOT:3,NEIGETOT:80,AAAAMMJJHH:2026122606},{...o,NUM_POSTE:73054002,NEIGETOT:null}],area,'73');
+ assert.equal(rows.length,1);assert.equal(rows[0].values.snow,0);
+ assert.equal(nearbySnow([o],area,'01').length,0);
+ assert.equal(nearbySnow([{...o,NUM_POSTE:1071001,LAT:46.31,LON:6.08}],area,'01')[0].id,'mf-01071001');
+});

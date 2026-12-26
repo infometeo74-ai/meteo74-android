@@ -15,7 +15,7 @@ const reply = (body:unknown,status=200) => Response.json(body,{status,headers:{.
 
 type Feed = {kind:string,url:string,scope?:string,planUrl?:string,planArea?:string,alternative?:string,alternativeKind?:string};
 async function syncBulletins(){
-    const cycle=Math.floor(Date.now()/1800000)*1800000+5;
+    const cycle=Math.floor(Date.now()/1800000)*1800000+6;
     if(!await claimSync(cycle))return {actualise:false};
     const {previous,radar}=await syncState();
     const doc=documents(parseHTML,radar);

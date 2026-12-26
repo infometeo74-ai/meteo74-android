@@ -569,6 +569,16 @@ function snowProfiles(frame){
    const fraction=wet[j]/total[j];
    table[(y*sx+x)*nz+j]=fraction<=.30?0:sum[j]/wet[j]*Math.min(1,(fraction-.30)/.69);
   }
+  if(region){
+   const start=(y*sx+x)*nz,profile=table.subarray(start,start+nz);
+   const mass=total.map(v=>.001+v);
+   increasing(profile,mass);
+   // Smooth the model snow line before applying the measured constraints.
+   for(let pass=0;pass<6;pass++){
+    const p=profile.slice();
+    for(let j=1;j<nz-1;j++)if(Number.isFinite(p[j-1]+p[j+1]))profile[j]=(p[j-1]+2*p[j]+p[j+1])/4;
+   }
+  }
  }
  return (lon,lat,h)=>{
   if(lon<west||lon>east||lat<south||lat>north)return NaN;
@@ -853,6 +863,171 @@ function sampleRain(frame,read,dem){
  }
  return values;
 }
+// Weighted isotonic regression. Only unsupported reversals are pooled.
+// Explicit measurements are retained separately, including true decreases.
+function increasing(a,w){
+ const end=new Uint8Array(a.length),mass=new Float64Array(a.length);
+ let n=0;
+ for(let j=0;j<a.length;j++){
+  if(!Number.isFinite(a[j])){n=0;continue;}
+  let left=j,value=a[j],weight=w[j];
+  while(n&&a[end[n-1]]>value){
+   left=end[--n];
+   value=(a[left]*mass[n]+value*weight)/(mass[n]+weight);
+   weight+=mass[n];
+  }
+  end[n]=left;mass[n++]=weight;
+  for(let i=left;i<=j;i++)a[i]=value;
+ }
+}
+// Interpolate vertical profiles, not the snow depths of adjacent pixels.
+// The terrain between a gauge and the target determines its sector. Build
+// only the visible columns, reusing them across pans, zoom and point reads.
+function sectorSnow(dem,records,frame,now,sample){
+ const inside=snowBoundary(dem),base=snowProfiles(frame),{width:w,height:h}=grid;
+ const bins=new Array(w*h),cache=new Array(w*h),stations=[],seen=new Set();
+ const height=(x,y)=>sample?.(y,x,9)?.z??snowTerrain(dem,x,y);
+ const validTime=Math.max(frame.time,now),today=parisDay(validTime);
+ for(const s of records){
+  const {lon,lat,alt,bulletinDay}=s,cm=s.values?.snow;
+  if(![lon,lat,alt,cm].every(Number.isFinite)||!inside(lon,lat)||alt<0||alt>5000||cm<0||cm>1000)continue;
+  const age=bulletinDay?24*bulletinAge(bulletinDay,validTime):(validTime-s.time)/3600000;
+  if(!Number.isFinite(age)||age< -1||age>=36||(!bulletinDay&&!Number.isFinite(s.time)))continue;
+  const id=s.id||[lon,lat,alt].join('/');
+  if(seen.has(id))continue;
+  seen.add(id);stations.push(s);
+  const reach=s.approxLevel?4:12,k=indexAt(lon,lat),x=k%w,y=Math.floor(k/w);
+  const pad=Math.ceil(reach/.67)+1;
+  const fresh=1-Math.max(0,age)/36;
+  const site={lon,lat,alt,cm,reach,weight:fresh*(s.approxLevel ? .12 : bulletinDay?1:1.6),pin:s.approxLevel?0:age<=6?1:fresh};
+  for(let j=Math.max(0,y-pad);j<=Math.min(h-1,y+pad);j++)
+   for(let i=Math.max(0,x-pad);i<=Math.min(w-1,x+pad);i++)(bins[j*w+i]??=[]).push(site);
+ }
+ const n=101,weights=new Float64Array(n),sum=new Float64Array(n);
+ // A broad, height-matched background fills gaps between measured sectors.
+ // One isolated point never defines the regional snow line. Require several
+ // effective contributors after weighting by distance and altitude.
+ const climate=new Array(sx*sy);
+ function background(i,j){
+  const k=j*sx+i;
+  if(climate[k])return climate[k];
+  const lon=grid.west+i*(grid.east-grid.west)/(sx-1),lat=grid.south+j*(grid.north-grid.south)/(sy-1);
+  const local=[];
+  for(const s of stations){
+   if(s.approxLevel)continue;
+   const d2=((lon-s.lon)*77.25)**2+((lat-s.lat)*111.2)**2;
+   if(d2>=1600)continue;
+   const weight=(1-d2/1600)**2/(1+d2/225)*(s.bulletinDay&&s.bulletinDay!==today? .4:1);
+   local.push({alt:s.alt,cm:s.values.snow,weight});
+  }
+  const a=new Float32Array(n);
+  for(let l=0;l<n;l++){
+   const z=l*step,prior=base(lon,lat,z);
+   if(!Number.isFinite(prior)||z<600){a[l]=prior;continue;}
+   let sum=0,mass=0,squares=0;
+   for(const p of local){
+    const dz=z-p.alt;
+    if(Math.abs(dz)>850)continue;
+    const wt=p.weight/(1+(dz/320)**4);
+    sum+=wt*Math.max(0,p.cm+(p.cm>0||dz<0 ? .09 : 0)*dz);
+    mass+=wt;squares+=wt*wt;
+   }
+   const mix=mass/(mass+.42)*Math.min(1,Math.max(0,mass*mass/(squares||1)-1)/3)*Math.max(0,Math.min(1,(z-850)/500));
+   a[l]=mass?prior*(1-mix)+sum/mass*mix:prior;
+  }
+  climate[k]=a;
+  return a;
+ }
+ function column(k){
+  if(cache[k])return cache[k];
+  const lon=cols[k%w],lat=rows[Math.floor(k/w)],ground=height(lon,lat);
+  const a=new Float32Array(n);
+  weights.fill(0);sum.fill(0);
+  for(const s of bins[k]||[]){
+   const dx=s.lon-lon,dy=s.lat-lat,d2=(dx*77.25)**2+(dy*111.2)**2;
+   if(d2>=s.reach*s.reach)continue;
+   // Screen both an intervening ridge and a plunge into a different valley.
+   let obstacle=0;
+   const steps=Math.ceil(Math.sqrt(d2)/.4);
+   for(let i=1;i<steps;i++){
+    const t=i/steps,z=height(lon+t*dx,lat+t*dy);
+    if(Number.isFinite(z)&&Number.isFinite(ground))
+     obstacle=Math.max(obstacle,z-Math.max(s.alt,ground),Math.min(s.alt,ground)-z);
+   }
+   const barrier=Math.max(0,obstacle-90)/155;
+   const influence=s.weight*(1-d2/s.reach**2)**2/(1+d2/14)/(1+barrier**4);
+   if(influence<.001)continue;
+   const lo=Math.max(0,Math.ceil((s.alt-750)/step)),hi=Math.min(n-1,Math.floor((s.alt+900)/step));
+   for(let j=lo;j<=hi;j++){
+    const dz=j*step-s.alt,delta=dz/(dz<0?750:900);
+    const wt=influence*(1-delta*delta)**2/(1+(dz/155)**2);
+    // Project only a modest rise between levels. A bare station alone
+    // cannot create snow higher up. Downhill the estimate can reach zero.
+    const expected=Math.max(0,s.cm+(dz<0 ? .105 : s.cm>0 ? .065 : 0)*dz);
+    weights[j]+=wt;sum[j]+=expected*wt;
+   }
+  }
+  const x=gx(lon),y=gy(lat),i=Math.min(sx-2,Math.floor(x)),row=Math.min(sy-2,Math.floor(y)),u=x-i,v=y-row;
+  const nw=background(i,row),ne=background(i+1,row),sw=background(i,row+1),se=background(i+1,row+1);
+  for(let j=0;j<n;j++){
+   const prior=(nw[j]*(1-u)+ne[j]*u)*(1-v)+(sw[j]*(1-u)+se[j]*u)*v,wt=weights[j];
+   if(!Number.isFinite(prior)&&wt<.08){a[j]=NaN;continue;}
+   const modelWeight=Number.isFinite(prior) ? .32 : 0;
+   weights[j]+=modelWeight;
+   a[j]=(sum[j]+(modelWeight?prior*modelWeight:0))/weights[j];
+   // A long stack of unobserved, dry model levels must not outweigh
+   // a measured snowpack lower on the same connected slope.
+   weights[j]=wt+.008;
+  }
+  increasing(a,weights);
+  cache[k]=a;
+  return a;
+ }
+ function at(lon,lat,z){
+  if(!Number.isFinite(z)||!inside(lon,lat))return NaN;
+  const x=(lon-grid.west)*w/(grid.east-grid.west)-.5,y=(merc(lat)-northY)*h/(southY-northY)-.5;
+  const i=Math.floor(x),j=Math.floor(y),k=j*w+i,u=x-i,v=y-j;
+  if(i<0||j<0||i>=w-1||j>=h-1)return NaN;
+  const level=Math.min(n-1,Math.max(0,z/step)),l=Math.min(n-2,Math.floor(level)),t=level-l;
+  const read=q=>{const a=column(q);return a[l]*(1-t)+a[l+1]*t;};
+  const cm=(read(k)*(1-u)+read(k+1)*u)*(1-v)+(read(k+w)*(1-u)+read(k+w+1)*u)*v;
+
+  // Each anchor defines a monotone curve through the reading. Its weight
+  // depends on horizontal distance only, so climbing never makes a lower
+  // observation disappear. A second, measured level can still contradict it.
+  let total=0,sum=0,best=0;
+  for(const s of bins[indexAt(lon,lat)]||[]){
+   if(!s.pin)continue;
+   const d2=((s.lon-lon)*77.25)**2+((s.lat-lat)*111.2)**2;
+   if(d2>=4)continue;
+   const dz=z-s.alt;
+   if(!Number.isFinite(cm)){if(d2<.01&&Math.abs(dz)<30)return s.cm;continue;}
+   let strength=s.pin*(1-d2/4)**2;
+   if(d2>.09){
+    const ground=height(lon,lat);
+    let excess=0;
+    for(let i=1;i<=3;i++){
+     const mid=height(lon+(s.lon-lon)*i/4,lat+(s.lat-lat)*i/4);
+     if(Number.isFinite(mid)&&Number.isFinite(ground))
+      excess=Math.max(excess,mid-Math.max(s.alt,ground),Math.min(s.alt,ground)-mid);
+    }
+    strength/=1+(Math.max(0,excess-80)/125)**4;
+   }
+   const rise=s.cm>0 ? .06 : 0;
+   const bound=Math.max(0,s.cm+(dz<0 ? .12*dz : rise*Math.min(250,dz)));
+   const blend=Math.min(1,Math.abs(dz)/180);
+   const target=dz>=0?Math.max(bound,bound+(cm-bound)*blend):
+    Math.min(bound,bound+(cm-bound)*blend);
+   const weight=strength/Math.max(1e-8,d2);
+   best=Math.max(best,strength);sum+=target*weight;total+=weight;
+  }
+  return total?cm*(1-best)+best*sum/total:cm;
+ }
+ // Only the canvas and point queries consume this field. Do not compute
+ // all 90,000 grid samples synchronously on the Android UI thread.
+ return {at,inside,used:stations.length,stations,resorts:stations.filter(s=>s.bulletinDay).length,model:true,radar:false};
+}
+
 // Build one altitude profile on both sides of the border. The inner
 // grid and valley samples refine the model without clipping at the 74.
 function regionalSnow(bytes,model,records,now,sample,fade){
@@ -867,7 +1042,7 @@ function regionalSnow(bytes,model,records,now,sample,fade){
  const {nx,ny,west,east,south,north}=model;
  if(hasModel('snow',model))model.values.snow.forEach((v,i)=>snowValleys.push([
   south+Math.floor(i/nx)*(north-south)/(ny-1),west+i%nx*(east-west)/(nx-1),model.snowElevation[i],v]));
- const field=snowField(dem,records,{...outer,snowValleys},now,null,sample);
+ const field=sectorSnow(dem,records,{...outer,snowValleys},now,sample);
  return Object.assign(field,{dem,spatial:{grid,indexAt},fade:(lon,lat)=>alpha[indexAt(lon,lat)]||0});
 }
 return {regionalSnow,grid,metrics,cols,rows,indexAt,rgb,snowAlpha,terrain,interpolate,sampleRain,analyze,hasModel,bulletinAge,parisDay,tempUse,nearbyTemperature,temperatureSite,separated,regionalBias};

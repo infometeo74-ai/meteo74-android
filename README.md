@@ -1,10 +1,10 @@
 # Météo74 pour Android
 
-Version 0.10.10 · 26 décembre 2026 · `fr.meteo74.android`
+Version 0.10.11 · 26 décembre 2026 · `fr.meteo74.android`
 
 ## Installation et mises à jour
 
-[Télécharger Météo74 0.10.10 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.10.apk)
+[Télécharger Météo74 0.10.11 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.11.apk)
 
 Pour une première installation sur Android 7 ou plus récent, ouvre le lien depuis le téléphone, puis ouvre le fichier APK téléchargé et confirme l’installation. Si tu utilises Météo74 0.3.3 ou une version antérieure, installe cet APK par-dessus l’application pour conserver tes favoris.
 
@@ -107,11 +107,11 @@ Le sol nu laisse apparaître le fond de carte. Les hachures signalent une hauteu
 
 Le modèle [MétéoSuisse ICON-CH1](https://open-meteo.com/en/docs/meteoswiss-api) est complété par ICON-D2 en secours. La grille de 132 points est complétée par 54 points de vallée et 34 points sur les versants et en altitude. Ces 220 échantillons proviennent du modèle, à l’altitude native des mailles. Le zoom affine le relief sans multiplier les observations de neige. La carte combine ces estimations avec les bulletins des stations de ski et les mesures de Météo-France. Chaque poste garde son propre horaire. L’altitude, l’ancienneté, la distance et les crêtes intermédiaires limitent l’influence d’un relevé. L’épaisseur réelle peut varier fortement entre deux points de mesure.
 
-Dans un fond de vallée encaissé, la carte suit les passages que le relief laisse ouverts autour du poste. Sur les versants attenants, elle part de l’altitude du relevé et cherche par paliers de 50 m un niveau où le modèle prévoit davantage de neige. Elle utilise l’altitude du terrain pour raccorder ces deux hauteurs. La montée finale ne compte plus une deuxième fois comme un obstacle. Le raccord s’arrête à la crête et ne se prolonge pas sur la pente opposée.
+Sur la grille régionale, la carte calcule un profil par pas de 50 m pour chaque colonne du relief. Les mesures récentes du secteur priment. Les crêtes et les vallées intermédiaires réduisent le poids des points voisins. À défaut de données locales, un profil régional pondéré par l’altitude et la distance complète le modèle. Le calcul regroupe les niveaux qui produiraient une baisse sans observation à l’appui. Il respecte les écarts réellement publiés entre deux endroits, y compris si le point haut indique moins de neige.
 
-Lorsque deux points d’un même bulletin du jour indiquent une hausse entre le fond de vallée et un versant accessible, la carte peut calculer la progression en centimètres par mètre de dénivelé entre ces deux points. Elle vérifie la continuité du terrain et limite ce raccord aux niveaux proches, espacés de 150 à 600 m en altitude. Une crête ou un autre domaine ne fournissent pas de second point par simple proximité.
+Les jauges horaires de Météo-France en Savoie et dans l’Ain complètent celles de Haute-Savoie dans un rayon de 50 km. Les bulletins [des Arcs](https://bulletinv3.lumiplan.pro/bulletin.php?station=les-arcs&lang=fr&isSoir=false), [de La Plagne](https://bulletinv3.lumiplan.pro/bulletin.php?station=la-plagne&lang=fr&isSoir=false), [des Saisies](https://bulletinv3.lumiplan.pro/bulletin.php?station=les-saisies&lang=fr&isSoir=false) et des autres domaines raccordés alimentent plusieurs points nommés. Les coordonnées d’un secteur sont des repères approximatifs. Dans les domaines où seul un niveau générique est disponible, celui-ci garde une faible influence locale et ne sert pas de référence pour une lecture ponctuelle.
 
-Aux Contamines-Montjoie, la carte distingue le village, l’Étape, le Signal et l’arrivée du télésiège de l’Aiguille Croche. Le [bulletin en direct](https://www.lescontamines.net/meteo.html) et l’[historique du domaine](https://www.lescontamines.net/meteo_neige.html) distinguent les mesures automatiques des estimations du village et du sommet. Les valeurs sont actualisées à partir du bulletin.
+Aux Contamines-Montjoie, la carte distingue le village, l’Étape, la Ruelle, le Signal et l’arrivée du télésiège de l’Aiguille Croche. Le [bulletin en direct](https://www.lescontamines.net/meteo.html) et l’[historique du domaine](https://www.lescontamines.net/meteo_neige.html) distinguent les mesures automatiques des estimations du village et du sommet. Les valeurs sont actualisées à partir du bulletin.
 
 La carte choisit le relevé de comparaison en fonction de la distance, de l’écart d’altitude et de la date. Elle signale l’absence de relevé proche à une altitude comparable. En haute montagne, une couleur peut reposer uniquement sur les mailles du modèle. La précision des altitudes affichées ne garantit pas celle des hauteurs de neige.
 
@@ -131,7 +131,7 @@ L’onglet **Neige** réunit 40 stations et accès de ski alpin et 22 sites de s
 
 En Haute-Savoie, les 40 fiches alpines distinguent 49 secteurs de prévision. Chaque secteur a un point de départ et un sommet de pistes nommé, avec ses propres coordonnées et son altitude. Le catalogue conserve la référence de chaque sommet. Le signe ≈ distingue les hauteurs déterminées à partir des tracés de pistes de la DDT et du relief IGN. Les sites nordiques utilisent un point météo identifié. Les deux pratiques disposent de cinq jours de prévisions.
 
-Dans les quatre secteurs voisins, les points météo alpins correspondent à des extrémités de remontées identifiées, sans garantie de représenter les extrêmes du domaine. Les points nordiques utilisent le centre du secteur et une altitude estimée. Données géographiques adaptées d’[OpenSkiMap](https://openskimap.org/) et © contributeurs [OpenStreetMap](https://www.openstreetmap.org/copyright), ODbL. Les 38 fiches alpines consultent quatre tableaux régionaux Skiinfo. Les ouvertures exigent une publication du jour. Une hauteur régionale estimée ne contribue à la carte que si son niveau correspond à un repère de la même station à 25 m de dénivelé près. Les 14 nouveaux sites nordiques ne sont pas reliés aux bulletins d’ouverture.
+Dans les quatre secteurs voisins, les points météo alpins correspondent à des extrémités de remontées identifiées, sans garantie de représenter les extrêmes du domaine. Les points nordiques utilisent le centre du secteur et une altitude estimée. Données géographiques adaptées d’[OpenSkiMap](https://openskimap.org/) et © contributeurs [OpenStreetMap](https://www.openstreetmap.org/copyright), ODbL. Les 38 fiches alpines consultent quatre tableaux régionaux Skiinfo, complétés par les niveaux de neige des bulletins Lumiplan de 11 domaines et secteurs. Les ouvertures exigent une publication du jour. Une hauteur régionale estimée ne contribue à la carte que si son niveau correspond à un repère de la même station à 25 m de dénivelé près. Les 14 nouveaux sites nordiques ne sont pas reliés aux bulletins d’ouverture.
 
 Le bouton **Carte** passe de la liste à la carte de neige et le bouton **Liste** revient aux lignes par secteur. L’application mémorise ce choix. La recherche, la pratique, les favoris, le secteur et le filtre **Pistes ouvertes** s’appliquent aux deux vues. Les flocons sur la carte ouvrent les fiches des stations. Les points proches se séparent en zoomant.
 

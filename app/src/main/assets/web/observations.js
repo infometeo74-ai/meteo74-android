@@ -289,7 +289,8 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
     if(!Number.isFinite(value))return;
     return metrics[metric].label+' · estimation régionale<br><b>≈ '+formatter.format(inSnow()?Math.round(value):value)+' '+metrics[metric].unit+'</b><br><small>ICON-CH1 · '+clock.format(frame.time)+(inRain()&&rain?.outer?' · radar si disponible':'')+'</small>';
    }
-   const v=Number.isFinite(altitude)&&field.at?field.at(lng,lat,altitude):field.values[k],m=metrics[metric];
+   const elevation=altitude??(field.dem?field.dem[k]&32767:undefined);
+   const v=Number.isFinite(elevation)&&field.at?field.at(lng,lat,elevation):field.values?.[k],m=metrics[metric];
    if(inRain()){
     if(!Number.isFinite(v)||v<0)return 'Cumul indisponible ici';
     const mm=v>0&&v<=Math.fround(.01)?'≤ 0,01':amountFormatter.format(rainHundredths(v)/100);
@@ -312,7 +313,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
    const now=Date.now();
    for(const s of field.stations){
     const dz=Math.abs(h-s.alt),d=Math.hypot((lat-s.lat)*111.2,(lng-s.lon)*77.25);
-    if(dz>220||d>5)continue;
+    if(dz>220||d>5||s.approxLevel)continue;
     const age=s.bulletinDay?24*Field.bulletinAge(s.bulletinDay,now):(now-s.time)/hour;
     const score=(d/5)**2+(dz/220)**2+.1*(Math.max(0,age)/36)**2;
     if(!nearby||score<nearby.score)nearby={s,d,score};
@@ -473,7 +474,8 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
      (n?' · '+stationText:'')+'. Touchez une commune pour voir la source et l’heure du relevé disponible.';
    }
    if(inSnow()&&origin){
-    method=origin+(n?' · '+n+' relevé'+(n>1?'s':'')+' par altitude':'')+'. '+
+    const points=field.stations.filter(s=>!s.approxLevel).length;
+    method=origin+(points?' · '+points+' relevé'+(points>1?'s':'')+' par secteur et altitude':'')+'. '+
      (resortStations?'Touchez la carte pour lire la hauteur ou un flocon pour ouvrir la station.':'Touchez un point pour lire la hauteur et les relevés proches.');
     if(!model||!complete(model))method+=' Hachures = hauteur inconnue.';
    }

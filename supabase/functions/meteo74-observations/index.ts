@@ -1,6 +1,6 @@
 import territory from "./territory.json" with { type: "json" };
 import skiPoints from "./ski-points.json" with { type: "json" };
-import { ffvl, sensors, aviation, meteoFrance, validDay, hourlyGauge, resortDepths } from "./normalize.mjs";
+import { ffvl, sensors, aviation, nearbySnow, meteoFrance, validDay, hourlyGauge, resortDepths } from "./normalize.mjs";
 
 import { frenchRegionalSites, frenchRegionalLive } from "./france-extra.mjs";
 import { swissStations } from "./swiss.mjs";
@@ -148,10 +148,10 @@ async function live(){
     const now=Date.now();
     return {mode:"live",retrievedAt:now,stations:currentStations(stations,now),missing};
 }
-async function latestResource(){
-    const url="https://www.data.gouv.fr/api/2/datasets/6569b4473bedf2e7abad3b72/resources/?q=HOR_departement_74_periode&page_size=25";
+async function latestResource(dept="74"){
+    const url="https://www.data.gouv.fr/api/2/datasets/6569b4473bedf2e7abad3b72/resources/?q=HOR_departement_"+dept+"_periode&page_size=25";
     const list=await json(url);
-    const item=list.data.filter((x:any)=>/\/H_74_latest-\d{4}-\d{4}\.csv\.gz$/i.test(x.url)).sort((a:any,b:any)=>b.url.localeCompare(a.url))[0];
+    const item=list.data.filter((x:any)=>x.url.includes("/H_"+dept+"_latest-")&&/\/H_\d{2}_latest-\d{4}-\d{4}\.csv\.gz$/i.test(x.url)).sort((a:any,b:any)=>b.url.localeCompare(a.url))[0];
     if(!item || !/^[\da-f-]{36}$/i.test(item.id))throw Error("Ressource absente");
     return item.id;
 }
@@ -159,12 +159,12 @@ async function hourlyTable(){
     const id=await memo("mf-resource",86400000,latestResource).catch(()=>cache.get("mf-resource")?.value||"ecc5739f-2e98-4600-a1c4-79e05a7991c9");
     return "https://tabular-api.data.gouv.fr/api/resources/"+id+"/data/?";
 }
-async function hourlySnow(){
+async function hourlySnow(dept="74"){
     // Not all snow gauges report in the newest departmental hour. Request
     // actual heights only (zero included), then select the latest per site.
-    const url=await hourlyTable();
+    const url=dept==="74"?await hourlyTable():"https://tabular-api.data.gouv.fr/api/resources/"+await memo("snow-resource-"+dept,86400000,()=>latestResource(dept))+"/data/?";
     const body=await json(url+"AAAAMMJJHH__sort=desc&NEIGETOT__greater=-1&page_size=200&columns=NUM_POSTE,NOM_USUEL,LAT,LON,ALTI,AAAAMMJJHH,NEIGETOT,QNEIGETOT");
-    const stations=meteoFrance(body.data,territory);
+    const stations=dept==="74"?meteoFrance(body.data,territory):nearbySnow(body.data,territory,dept);
     if(!stations.length)throw Error("Hauteurs horaires indisponibles");
     return {stations};
 }
@@ -199,11 +199,12 @@ async function storedDepths(from:string,to:string){
 async function snowSurface(){
     const now=Date.now(),today=parisDay(now),yesterday=new Date(Date.parse(today)-86400000).toISOString().slice(0,10);
     const sources=await Promise.allSettled([storedDepths(yesterday,today),networks.mountainDay(today),networks.mountainDay(yesterday),
-        memo("mf-snow-hour",1800000,()=>hourlySnow().catch(hourly))]);
+        memo("mf-snow-hour",1800000,()=>hourlySnow().catch(hourly)),
+        ...["73","01"].map(dept=>memo("snow-hour-"+dept,1800000,()=>hourlySnow(dept)))]);
     const stations=new Map(),missing:string[]=[];
     sources.forEach((r,i)=>{
-        if(r.status==="rejected"){missing.push(["Bulletins ski","Réseau nivo","Réseau nivo","Météo-France horaire"][i]);return;}
-        const rows=i===3?r.value.stations:r.value;
+        if(r.status==="rejected"){missing.push(["Bulletins ski","Réseau nivo","Réseau nivo","Météo-France horaire","Météo-France Savoie","Météo-France Ain"][i]);return;}
+        const rows=i>=3?r.value.stations:r.value;
         for(const s of rows){
             if(!Number.isFinite(s.values.snow)||!Number.isFinite(s.alt)||(!s.bulletinDay&&(!Number.isFinite(s.time)||s.time<now-36*3600000||s.time>now+60000)))continue;
             if(!stations.has(s.id)||(s.time||0)>stations.get(s.id).time)stations.set(s.id,s);

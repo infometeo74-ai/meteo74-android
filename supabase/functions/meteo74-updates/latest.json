@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 54,
-  "versionName": "0.10.10",
-  "file": "Meteo74-0.10.10.apk",
-  "size": 12479524,
-  "sha256": "b657ec08d44f3509e0d997e08ca37a33bebd5eb5f4d1e99419ed3d4798f438fe",
-  "notes": "Neige continue au-delà des limites de Haute-Savoie. Ajout de 38 stations alpines et 14 sites nordiques en Savoie, dans l’Ain et le Jura, en Suisse et en Vallée d’Aoste. Bulletins alpins selon disponibilité et nouvelles observations régionales.",
-  "sourceCommit": "416f717c1fd25582ab8c73fa6875bcbb6b435a12"
+  "versionCode": 55,
+  "versionName": "0.10.11",
+  "file": "Meteo74-0.10.11.apk",
+  "size": 12482192,
+  "sha256": "39e287fd6d9f786c02b31081bc01838323dfacca12bf0aa5f89ee55e9ea6bb4b",
+  "notes": "Neige au sol recalculée par secteur et altitude. Niveaux distincts dans les bulletins des Arcs, de La Plagne, des Saisies et d’autres domaines. Ajout des hauteurs horaires de Météo-France en Savoie et dans l’Ain. Meilleure continuité entre vallée et versants.",
+  "sourceCommit": "8b8f3a03bf8422d46f97d627ff4a7a75a8321486"
 }

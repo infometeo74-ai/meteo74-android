@@ -136,6 +136,17 @@ export function mfTime(raw){
 function stationName(raw){
     return String(raw).replaceAll('_',' ').replace(/- +/g,'-').toLocaleLowerCase('fr').replace(/(^|[ -])\p{L}/gu,x=>x.toLocaleUpperCase('fr')).replace(/\b(Sapc|Sa)$/,s=>s.toUpperCase());
 }
+export function nearbySnow(records,area,department){
+    return latest(records.map(o=>{
+        const id=String(o.NUM_POSTE).padStart(8,'0'),lat=number(o.LAT),lon=number(o.LON),alt=number(o.ALTI),time=mfTime(o.AAAAMMJJHH);
+        if(!/^(01|73)\d{6}$/.test(id)||!id.startsWith(department)||![lon,lat,alt,time].every(Number.isFinite)||
+           alt<0||alt>5000||[2,3].includes(number(o.QNEIGETOT)))return null;
+        const values={};
+        measure(values,'snow',o.NEIGETOT,1);
+        if(values.snow==null||borderDistance(lon,lat,area.rings)>50)return null;
+        return {id:'mf-'+id,name:stationName(o.NOM_USUEL),lat,lon,alt,time,values,source:'Météo-France',outside:true};
+    }));
+}
 export function meteoFrance(records,area) {
     const fields={T:['temp',1],RR1:['rain',1],FF:['wind',3.6],FXI:['gust',3.6],DD:['dir',1],U:['humidity',1],PMER:['pressure',1],PSTAT:['stationPressure',1],NEIGETOT:['snow',1]};
     return latest(records.map(o=>{
@@ -288,7 +299,7 @@ export function resortDepths(rows,points,area){
             const old=unique.get(id),primary=owner===row.station_id;
             if(old&&(old.site.bulletinDay>row.day||old.site.bulletinDay===row.day&&(old.primary||!primary)))continue;
             const source=meta?.estimated?'Estimation du domaine skiable':'Bulletin du domaine skiable';
-            unique.set(id,{primary,site:{id,resortId:owner,name:meta?.display||reading.name,alt,lat,lon,time:null,bulletinDay:row.day,source,values:{snow:cm}}});
+            unique.set(id,{primary,site:{id,resortId:owner,name:meta?.display||reading.name,...(meta?.regional&&['bas des pistes','haut des pistes'].includes(name)?{approxLevel:true}:{}),alt,lat,lon,time:null,bulletinDay:row.day,source,values:{snow:cm}}});
         }
     }
     return [...unique.values()].map(item=>item.site);

@@ -1,3 +1,24 @@
+# Météo74 0.10.11
+
+26 décembre 2026. APK Android version 55, 12 482 192 octets. SHA-256 `39e287fd6d9f786c02b31081bc01838323dfacca12bf0aa5f89ee55e9ea6bb4b`. Même certificat que la version 54. Les 253 fichiers embarqués correspondent aux sources. Les 459 tests passent. Aucun essai sur téléphone physique.
+
+La réponse neige contenait 35 relevés de Météo-France, 71 points de bulletins localisés par secteur dont quatre datés de la veille, et 15 indications génériques de domaine à faible poids. Les hauteurs des bulletins peuvent concerner de la neige travaillée. Un repère de secteur reste une position approximative.
+
+## Contrôle par retrait de points
+
+Grille du 26 décembre à 08 h UTC. Même relief embarqué de niveau 9, mêmes observations et mêmes altitudes pour les deux calculs. Pour chaque point du jour hors niveaux génériques, retrait du point et des voisins à moins de 1 km et à 120 m de dénivelé près. Reconstruction complète de la carte, puis lecture à la position et à l’altitude retirées.
+
+| Altitude | Points | Erreur absolue moyenne 0.10.10 | Erreur absolue moyenne 0.10.11 |
+|---|---:|---:|---:|
+| Moins de 1 000 m | 19 | 0,84 cm | 0,81 cm |
+| De 1 000 à moins de 1 800 m | 45 | 20,33 cm | 14,89 cm |
+| Dès 1 800 m | 38 | 36,49 cm | 29,67 cm |
+| Ensemble | 102 | 22,72 cm | 17,77 cm |
+
+L’erreur absolue médiane passe de 12,53 à 11,16 cm. Le biais moyen passe de −15,39 à −5,64 cm. Ce contrôle a servi à la mise au point de la méthode. Il ne préjuge pas des performances sur une autre journée. Certaines erreurs dépassent un mètre en haute montagne lorsque le seul relevé proche est retiré.
+
+Une fois tous les relevés rétablis, les 102 valeurs du jour sont retrouvées au centimètre arrondi à leur altitude publiée. Le profil de contrôle à 45,57° N et 6,73° E donne 48, 57 et 68 cm à 1 700, 1 800 et 1 900 m. Ces valeurs à position fixe testent la continuité verticale. Le contrôle horizontal du Bonhomme à 2 300 m conserve 301 valeurs finies avec un saut maximal inférieur à 0,02 cm entre deux positions consécutives.
+
 # Météo74 0.10.10
 
 26 décembre 2026. APK Android version 54, 12 479 524 octets. SHA-256 `b657ec08d44f3509e0d997e08ca37a33bebd5eb5f4d1e99419ed3d4798f438fe`. Même certificat que la version 53. Les 253 fichiers embarqués correspondent aux sources. Les 456 tests passent. Aucun essai sur téléphone physique.

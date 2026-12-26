@@ -226,12 +226,12 @@ test('Les Contamines · le bulletin alimente la carte du village à l’arrivée
  ];
  const read=s=>resortDepths([{station_id,day:'2026-12-20',snow:s}],points,area);
  const readings=read(data),field=snow(readings);
- assert.equal(readings.length,4);assert.equal(field.used,4);
- assert.deepEqual(readings.map(s=>[s.alt,s.values.snow]),[[2450,115],[1870,89],[1450,39],[1160,20]]);
+ assert.equal(readings.length,5);assert.equal(field.used,4);
+ assert.deepEqual(readings.map(s=>[s.alt,s.values.snow]),[[2450,115],[1870,89],[1600,84],[1450,39],[1160,20]]);
  assert.deepEqual([readings[0].lat,readings[0].lon,readings[0].alt],summit);
  assert.ok(Math.hypot((summit[0]-45.79972)*111.2,(summit[1]-6.66024)*77.25)<.05);
- assert.equal(readings[3].source,'Estimation du domaine skiable');
- for(const s of readings)assert.equal(field.at(s.lon,s.lat,s.alt),s.values.snow);
+ assert.equal(readings[4].source,'Estimation du domaine skiable');
+ for(const s of readings.filter(s=>s.alt!==1600))assert.equal(field.at(s.lon,s.lat,s.alt),s.values.snow);
  assert.equal(Math.round(field.at(6.7267,45.8225,1161)),20);
  assert.equal(Math.round(field.at(6.727,45.821,1158)),20);
  for(const cm of [0,12,35]){
