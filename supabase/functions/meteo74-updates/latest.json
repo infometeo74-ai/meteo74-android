@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 51,
-  "versionName": "0.10.7",
-  "file": "Meteo74-0.10.7.apk",
-  "size": 12515114,
-  "sha256": "058415af3c2382aa7072149104956e15d81c2728a268d4eff509894f72b0770e",
-  "notes": "Températures • La carte tient compte des inversions entre vallée et versant grâce aux relevés de stations proches à différentes altitudes. Le relief limite le transfert des mesures entre vallées.",
-  "sourceCommit": "33758c6a12a34ec9edf1172da5cf017ed9dc60bb"
+  "versionCode": 52,
+  "versionName": "0.10.8",
+  "file": "Meteo74-0.10.8.apk",
+  "size": 12516634,
+  "sha256": "3468f22bfd3e7dc71cb2c82d4f5282d00aafa2bd2b742582b315ca88f6d98e70",
+  "notes": "Températures • Relevés proches avec leur heure et leur source. Les températures du modèle suisse ICON-CH1 complètent Météo-France. Meilleure prise en compte des fonds de vallée et des stations horaires.",
+  "sourceCommit": "527464cdb5ed7421fd9adad87ab56ca07b743e47"
 }

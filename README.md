@@ -1,10 +1,10 @@
 # Météo74 pour Android
 
-Version 0.10.7 · 26 décembre 2026 · `fr.meteo74.android`
+Version 0.10.8 · 26 décembre 2026 · `fr.meteo74.android`
 
 ## Installation et mises à jour
 
-[Télécharger Météo74 0.10.7 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.7.apk)
+[Télécharger Météo74 0.10.8 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.8.apk)
 
 Pour une première installation sur Android 7 ou plus récent, ouvre le lien depuis le téléphone, puis ouvre le fichier APK téléchargé et confirme l’installation. Si tu utilises Météo74 0.3.3 ou une version antérieure, installe cet APK par-dessus l’application pour conserver tes favoris.
 
@@ -63,7 +63,7 @@ Sur l’accueil et les fiches de ski, la température actuelle se lit de quatre 
 
 Les références sont Météo-France via LiveStation, METAR, les thermomètres à 2 m du CREA Mont-Blanc et SwissMetNet. Les balises locales ont une influence limitée. Les températures Sensor.Community sont consultables à titre indicatif. Un capteur secondaire très éloigné d’au moins deux références comparables peut être écarté sans perdre son relevé de vent. L’heure de mesure est distincte de l’heure de téléchargement.
 
-L’application consulte le lot partagé toutes les trois minutes pendant l’utilisation. Les échanges Météo-France et Suisse sont mutualisés sur des cycles de douze minutes, sous réserve de disponibilité des sources. Une température de référence de 60 minutes ou plus ou une mesure locale de 30 minutes ou plus ne corrige plus le modèle. La liste limite l’affichage aux 90 dernières minutes.
+L’application consulte le lot partagé toutes les trois minutes pendant l’utilisation. Les échanges Météo-France et Suisse sont mutualisés sur des cycles de douze minutes, sous réserve de disponibilité des sources. Les références expirent à 60 minutes et les mesures locales à 30 minutes. Pour les références Météo-France et CREA horodatées à l’heure ronde, l’influence décroît de 55 à 75 minutes pour couvrir le délai de publication. Les relevés de proximité affichés directement sur la carte ont moins d’une heure. La liste limite l’affichage aux 90 dernières minutes.
 
 **Autres réseaux** rassemble les liens directs vers les observations des éditeurs. Les 39 entrées [ROMMA](https://www.romma.fr/reglement.php) et les 21 entrées [Infoclimat](https://www.infoclimat.fr/opendata/) sont distinctes des données intégrées. Aucun relevé ROMMA n’est importé. Le connecteur StatIC est inactif en l’absence de clé et de sélection autorisée. Pour le configurer côté serveur seulement, utiliser les secrets `INFOCLIMAT_API_TOKEN` et `INFOCLIMAT_SITES` (tableau JSON de fiches avec `id`, `name`, `lat`, `lon`, `alt`, `author`, `license`). Les licences prises en charge sont Etalab et CC BY. Les fiches CC BY-NC ne sont acceptées que pour un usage non commercial explicitement déclaré par `INFOCLIMAT_NON_COMMERCIAL=true`. Vérifier les droits et les réponses réelles avant toute activation.
 
@@ -86,6 +86,8 @@ Les pictogrammes des villes et des stations tiennent compte de la nébulosité. 
 Sur les radars, les cartes d’observations et la carte des stations de ski, les noms des villes se superposent aux données météo. Un point indique leur emplacement. Le fond dessine les routes, les lacs et les frontières sans texte. Les noms des communes sont espacés selon la taille de la carte. Les villes principales sont prioritaires et les villages apparaissent en zoomant. Les noms sont embarqués dans l’application.
 
 Le fond vectoriel provient d’[OpenStreetMap](https://www.openstreetmap.org/copyright). Les communes françaises sont géolocalisées en priorité à leur mairie avec l’[API Découpage administratif](https://geo.api.gouv.fr/). Les autres localités proviennent de [GeoNames](https://www.geonames.org/) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), avec les noms français de [Natural Earth](https://www.naturalearthdata.com/) lorsqu’ils sont disponibles. Le script `artwork/prepare-map-places.py` reconstruit l’index des noms.
+
+Dans **Carte**, les températures à deux mètres d’ICON-CH1 ou, à défaut, ICON-D2 complètent la grille française selon la distance et l’altitude des mailles. Les fonds de vallée sont repérés par deux versants opposés. Leur correction régionale demande au moins trois références concordantes dans des fonds de vallée comparables.
 
 Dans **Carte**, deux stations de référence proches peuvent préciser la température entre leurs altitudes, même si le versant est plus chaud que le fond de vallée. Les relevés doivent être espacés de 20 minutes au maximum et les stations de 12 km au maximum. Le calcul vérifie le relief entre elles et le point estimé. Il conserve les mesures locales récentes et ne prolonge pas cette pente au-delà des deux altitudes.
 

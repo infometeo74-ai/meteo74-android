@@ -104,11 +104,44 @@ function hasModel(metric,frame){
  return Number.isInteger(nx)&&nx>1&&Number.isInteger(ny)&&ny>1&&[west,east,south,north].every(Number.isFinite)&&west<east&&south<north&&
   data.some((value,i)=>Number.isFinite(value)&&(metric!=='snow'||(value>=0&&Number.isFinite(elev[i]))));
 }
+// ICON supplies native cell heights, including extra valley and ridge samples.
+// Bucket by position so that each pixel visits only neighbouring cells.
+function mountainAir(points,dem){
+ if(!Array.isArray(points)||!points.length)return null;
+ const bins=new Map(),seen=new Set();
+ for(const p of points){
+  if(!Array.isArray(p)||p.length!==4||!p.every(Number.isFinite))continue;
+  const [lat,lon,z,t]=p,k=indexAt(lon,lat);
+  if(k<0||z<100||z>5000||Math.abs(t)>55||seen.has(k))continue;
+  seen.add(k);
+  const x=k%grid.width,y=Math.floor(k/grid.width);
+  for(let i=(x>>4)-1;i<=(x>>4)+1;i++)for(let j=(y>>4)-1;j<=(y>>4)+1;j++){
+   const key=i+32*j;
+   if(!bins.has(key))bins.set(key,[]);
+   bins.get(key).push({x,y,lat,lon,z,t});
+  }
+ }
+ return (base,lon,lat,h)=>{
+  const k=indexAt(lon,lat);
+  if(k<0||!Number.isFinite(h)||!Number.isFinite(base))return base;
+  const x=k%grid.width,y=Math.floor(k/grid.width);
+  let sum=0,total=0,best=0;
+  for(const s of bins.get((x>>4)+32*(y>>4))||[]){
+   const d2=((lon-s.lon)*77.25)**2+((lat-s.lat)*111.2)**2;
+   const norm=d2/49+((h-s.z)/350)**2;
+   if(norm>=1||separated(dem,s,x,y,h))continue;
+   const weight=(1-norm)**2;
+   sum+=weight*s.t;total+=weight;best=Math.max(best,weight);
+  }
+  return total?base+.55*best*(sum/total-base):base;
+ };
+}
 function modelSurface(metric,frame,dem){
  if(!hasModel(metric,frame))return null;
  const data=frame.values[metric],elev=frame.elevation;
  const {nx,ny,west,east,south,north}=frame;
  const slopes=new Float32Array(data.length);
+ const air=metric==='temp'&&mountainAir(frame.airPoints,dem);
  if(metric==='temp'){
   for(let i=0;i<data.length;i++){
    const cx=i%nx,cy=Math.floor(i/nx);let n=0,z=0,t=0,zz=0,zt=0;
@@ -132,7 +165,8 @@ function modelSurface(metric,frame,dem){
    const adjust=metric==='temp'&&Number.isFinite(height)&&Number.isFinite(elev[k])?Math.max(-10,Math.min(10,(height-elev[k])*slopes[k])):0;
    sum+=w*(data[k]+adjust);total+=w;
   }
-  return total?sum/total:NaN;
+  const base=total?sum/total:NaN;
+  return air?air(base,lon,lat,height):base;
  }
  const values=new Float32Array(dem.length).fill(NaN);
  for(let y=0;y<grid.height;y++)for(let x=0;x<grid.width;x++){
@@ -153,9 +187,12 @@ function temperatureSite(site,now){
  if(![lon,lat,alt,time,temp].every(Number.isFinite)||Math.abs(temp)>55||alt<100||alt>4900)return null;
  const use=tempUse(site),local=use==='local';
  if(!local&&use!=='reference')return null;
- const age=(now-time)/60000,limit=local?30:60;
+ // Hourly reference stations can deliver the next sample a few minutes
+ // after the hour. Keep the timestamp and decay through that handover.
+ const hourly=!local&&time%3600000===0&&/^(mf|crea)-/.test(site.id)&&site.tempUse==='reference';
+ const age=(now-time)/60000,limit=local?30:hourly?75:60;
  if(!Number.isFinite(age)||age< -1||age>=limit)return null;
- const freshness=Math.min(1,(limit-age)/(limit*2/3));
+ const freshness=Math.min(1,(limit-age)/(hourly?20:limit*2/3));
  const x=Math.floor((lon-grid.west)*grid.width/(grid.east-grid.west));
  const y=Math.floor((merc(lat)-northY)*grid.height/(southY-northY));
  if(!Number.isFinite(y))return null;
@@ -230,6 +267,52 @@ function temperatureProfiles(dem,eligible){
  }
  return estimate;
 }
+// Look for two opposing slopes. A single hillside is not a valley floor.
+// Cache the highest enclosing saddle in each of four cross-sections.
+const valleyCache=new WeakMap();
+function enclosure(dem,x,y,h){
+ let levels=valleyCache.get(dem);
+ if(!levels){levels=new Uint16Array(dem.length);valleyCache.set(dem,levels);}
+ const k=y*grid.width+x;
+ if(k<0||k>=levels.length)return 0;
+ if(!levels[k]){
+  let rim=0;
+  for(const [dx,dy] of [[1,0],[0,1],[1,1],[1,-1]]){
+   let a=0,b=0;
+   for(let i=1;i<=(dx&&dy?5:7);i++){
+    if(x-i*dx<0||x+i*dx>=grid.width||y-i*Math.abs(dy)<0||y+i*Math.abs(dy)>=grid.height)break;
+    const d=i*(dx+dy*grid.width);
+    a=Math.max(a,dem[k-d]&32767);b=Math.max(b,dem[k+d]&32767);
+   }
+   rim=Math.max(rim,Math.min(a,b));
+  }
+  levels[k]=rim+1;
+ }
+ const depth=levels[k]-1-h;
+ if(depth<180)return 0;
+ let bottom=h;
+ for(let j=Math.max(0,y-3);j<=Math.min(grid.height-1,y+3);j++)
+  for(let i=Math.max(0,x-3);i<=Math.min(grid.width-1,x+3);i++)
+   bottom=Math.min(bottom,dem[j*grid.width+i]&32767);
+ return Math.min(1,(depth-180)/260)*Math.max(0,1-(h-bottom)/240);
+}
+function valleyAdjustment(dem,sites,x,y,h,base){
+ const floor=enclosure(dem,x,y,h);
+ if(!floor)return base;
+ let sum=0,total=0,cold=0,warm=0;
+ for(const {s,residual,depth} of sites){
+  const d2=((cols[x]-s.site.lon)*77.25)**2+((rows[y]-s.site.lat)*111.2)**2;
+  const norm=d2/1600+((s.z-h)/650)**2;
+  if(norm>=1)continue;
+  const w=(1-norm)*depth*s.reliability;
+  if(w<.05)continue;
+  if(residual<0)cold++;else if(residual>0)warm++;
+  sum+=w*Math.max(-6,Math.min(6,residual));total+=w;
+ }
+ if((sum<0?cold:warm)<3)return base;
+ const strength=floor*Math.min(1,total/1.8);
+ return base+strength*(sum/total-base);
+}
 function temperatureField(dem,stations,model,now){
  const values=model?model.values.slice():new Float32Array(dem.length).fill(NaN);
  const confidence=model?null:new Uint8Array(dem.length);
@@ -284,6 +367,12 @@ function temperatureField(dem,stations,model,now){
   }
  }
  const profile=temperatureProfiles(dem,eligible);
+ const valleys=regional.filter(({s})=>indexAt(s.site.lon,s.site.lat)>=0)
+  .map(r=>({...r,depth:enclosure(dem,r.s.x,r.s.y,r.s.z)})).filter(r=>r.depth>.15);
+ function bias(x,y,lat,lon,h,base){
+  const regionalValue=regionalBias(regional,lat,lon,h,base);
+  return valleys.length>=3?valleyAdjustment(dem,valleys,x,y,h,regionalValue):regionalValue;
+ }
  for(let k=0;k<values.length;k++){
   if(!(dem[k]&32768))continue;
   if(confidence)confidence[k]=Math.round(206*support[k]);
@@ -291,7 +380,7 @@ function temperatureField(dem,stations,model,now){
   if(anchor){values[k]=anchor.values.temp;continue;}
   if(regional.length>=3&&Number.isFinite(values[k])){
    const y=Math.floor(k/grid.width),x=k%grid.width;
-   values[k]+=(1-support[k])*regionalBias(regional,rows[y],cols[x],dem[k]&32767,values[k]);
+   values[k]+=(1-support[k])*bias(x,y,rows[y],cols[x],dem[k]&32767,values[k]);
   }
   if(weights[k]>0)values[k]=(model?values[k]:0)+sums[k]/weights[k];
   if(!model||Number.isFinite(values[k])){
@@ -321,7 +410,7 @@ function temperatureField(dem,stations,model,now){
   }
   if(exact)return exact.values.temp;
   if(!model&&!total)return profile(NaN,lon,lat,h,x,y,0);
-  const corrected=base+(total?sum/total:0)+(1-best)*regionalBias(regional,lat,lon,h,base);
+  const corrected=base+(total?sum/total:0)+(1-best)*bias(x,y,lat,lon,h,base);
   return profile(corrected,lon,lat,h,x,y,best);
  }
  return {values,confidence,used:used.length,stations:used,resorts:0,model:!!model,radar:false,at};

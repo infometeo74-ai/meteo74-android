@@ -13,7 +13,7 @@ function service(missing){
         return q.get('latitude').split(',').map((lat,index)=>{
             const hourly={time};
             for(const v of q.get('hourly').split(','))hourly[v]=time.map((_,i)=>v==='snow_depth'?missing.has(model)&&i===49?null:0.64:8);
-            return {latitude:Number(lat),longitude:lon[index],elevation:900,utc_offset_seconds:0,hourly,hourly_units:{snow_depth:'m'}};
+            return {latitude:Number(lat),longitude:lon[index],elevation:900,utc_offset_seconds:0,hourly,hourly_units:{snow_depth:'m',temperature_2m:'°C'}};
         });
     }
     return {json,calls};
@@ -45,4 +45,18 @@ test('Incomplete model can retry in the same three-hour cycle and reuse valid we
     assert.equal(completeModel(next,cycle),true);
     assert.ok(!retry.calls.includes('meteofrance'));
     assert.equal(completeModel(model,cycle),false);
+});
+test('Les températures ICON gardent les coordonnées, altitudes et heures natives de la grille',async()=>{
+    const {loadModel,modelFrame}=await import(modulePath);
+    const f=service(new Set());
+    const m=await loadModel(cycle,f.json);
+    m.air[0].t[48]=-2.5;
+    m.air[1].t[48]=null;
+    const frame=modelFrame(m,cycle);
+    assert.equal(frame.airSource,'MétéoSuisse ICON-CH1');
+    assert.equal(frame.airPoints.length,219);
+    assert.deepEqual(frame.airPoints[0],[45.65,5.77,900,-2.5]);
+    assert.equal(modelFrame(m,cycle+hour).airPoints[0][3],8);
+    assert.equal(f.calls.length,8);
+    assert.equal(modelFrame({...m,air:undefined},cycle).airSource,'');
 });

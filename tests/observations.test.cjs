@@ -507,3 +507,40 @@ test('Le profil mesuré entre vallée et versant peut inverser la pente du modè
  assert.equal(run().values[k],baseline);
  assert.ok(Math.abs(run().at(lon,lat,800)-baseline)<1e-5);
 });
+
+test('Thermomètre horaire en vallée, transition au changement d’heure et expiration',()=>{
+ const t=Math.floor(now/hour)*hour;
+ const s={id:'mf-74266001',tempUse:'reference',...place,alt:815,time:t,values:{temp:-.9}};
+ assert.equal(F.temperatureSite(s,t+51*minute).reliability,1);
+ assert.ok(F.temperatureSite(s,t+65*minute).reliability<1);
+ assert.equal(F.temperatureSite(s,t+75*minute),null);
+ assert.equal(F.temperatureSite({...s,time:t+6*minute},t+66*minute),null);
+ assert.equal(F.temperatureSite({...s,tempUse:'local'},t+31*minute),null);
+});
+test('La température ICON reste locale et la mesure de référence est prioritaire',()=>{
+ const x=100,y=90,k=y*F.grid.width+x,lon=F.cols[x],lat=F.rows[y];
+ const dem=new Uint16Array(terrain.length).fill(32768+500);
+ const model=observationGrid(now);
+ const run=(points,sites=[])=>F.analyze('temp',dem,sites,{...model,airPoints:points},null,now);
+ assert.equal(run([[lat,lon,500,null],[lat,lon,1200,-6]]).values[k],6);
+ const points=[[lat,F.cols[x+4],500,-5]];
+ const f=run(points);
+ assert.ok(f.values[k]<3&&f.values[k]>-5);
+ assert.ok(Math.abs(f.at(lon,lat,500)-f.values[k])<.001);
+ const ref={id:'mf-test',lon,lat,alt:500,time:now,values:{temp:0}};
+ assert.equal(run(points,[ref]).values[k],0);
+ dem[k+2]=32768+1200;
+ assert.equal(run(points).values[k],6);
+});
+test('Trois écarts concordants renforcent le froid en fond encaissé sans refroidir autant un versant ouvert',()=>{
+ const x=90,y=90,k=y*F.grid.width+x;
+ const dem=new Uint16Array(terrain.length).fill(32768+500);
+ for(const offset of [-5,5])for(let i=0;i<F.grid.width;i++)dem[(y+offset)*F.grid.width+i]=32768+1100;
+ const model=observationGrid(now);
+ const sites=[28,32,36].map(i=>({id:'mf-'+i,lon:F.cols[x+i],lat:F.rows[y],alt:500,time:now,values:{temp:0}}));
+ const run=(terrain,refs)=>F.analyze('temp',terrain,refs,model,null,now).values[k];
+ assert.equal(run(dem,sites.slice(0,2)),6);
+ const open=dem.slice();
+ open.fill(32768+500,(y-5)*F.grid.width,(y-4)*F.grid.width);
+ assert.ok(run(dem,sites)<run(open,sites)-1);
+});

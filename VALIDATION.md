@@ -1,3 +1,18 @@
+# Météo74 0.10.8
+
+26 décembre 2026. APK Android `fr.meteo74.android`, version 52, 12 516 634 octets. SHA-256 `3468f22bfd3e7dc71cb2c82d4f5282d00aafa2bd2b742582b315ca88f6d98e70`.
+
+Les 451 tests passent. Certificat de la version 51 conservé. Les 252 fichiers embarqués correspondent aux sources. La réponse du service contient 220 températures ICON-CH1 avec coordonnées et altitude de la maille.
+
+Contrôle ponctuel en retirant successivement chaque référence admissible dans la version précédente, dans le masque du département. La température est estimée aux coordonnées et à l’altitude du capteur retiré. Erreurs absolues moyennes sur deux lots proches, en heure de Paris.
+
+| Lot | Références | 0.10.7 | 0.10.8 |
+|---|---:|---:|---:|
+| 07 h 50 | 27 | 2,91 °C | 2,17 °C |
+| 08 h 02 | 35 | 2,18 °C | 1,75 °C |
+
+Ces deux lots partagent des mesures. Le gain varie selon les sites et ne préjuge pas des performances sur une saison. Pour le premier lot avec les stations rétablies, le test des étiquettes avec le relief embarqué donne −0,9 °C à Servoz (relevé de 07 h à 815 m), 0,2 °C à Passy et 4 °C à Saint-Gervais-les-Bains (estimations). Le relief affiné peut modifier les estimations. Aucun essai sur téléphone physique.
+
 # Météo74 0.10.7
 
 26 décembre 2026. APK Android `fr.meteo74.android`, version 51, 12 515 114 octets. SHA-256 `058415af3c2382aa7072149104956e15d81c2728a268d4eff509894f72b0770e`.

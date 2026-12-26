@@ -104,11 +104,19 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
    (model.snowElevation.every(Number.isFinite)&&!model.snowValleys?.some(point=>!Number.isFinite(point?.[3]))));
  }
  function fit(){if(map){map.invalidateSize({pan:false});map.fitBounds(domain,{padding:[12,12],animate:false});}}
+ function townReading(lng,lat,z){
+  if(!field?.stations||!terrain||!Number.isFinite(z))return;
+  const near=Field.nearbyTemperature(lng,lat,terrain,field.stations,Date.now(),z);
+  if(near&&near.distance<=.3&&Math.abs(z-near.site.alt)<=50&&
+     Field.tempUse(near.site)==='reference'&&recent(near.site.time,60*minute))return near.site;
+ }
  function townTemperature([lat,lng]){
   if(metric!=='temp'||!field||!terrain)return;
   const k=Field.indexAt(lng,lat);
   if(k<0||!(terrain[k]&32768)||!Number.isFinite(field.values[k]))return;
-  const z=root.MeteoTerrain?.sample(lat,lng)?.z;
+  const z=root.MeteoTerrain?.sample(lat,lng)?.z??(terrain[k]&32767);
+  const reading=townReading(lng,lat,z);
+  if(reading)return formatter.format(reading.values.temp)+'°';
   const value=Number.isFinite(z)&&field.at?field.at(lng,lat,z):field.values[k];
   if(!Number.isFinite(value))return;
   // Keep the sign of a light frost even when rounding to whole degrees.
@@ -220,6 +228,8 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
  }
  function pointLabel({lng,lat},altitude){
    if(metric==='temp'){
+    const reading=townReading(lng,lat,altitude??(terrain?.[Field.indexAt(lng,lat)]&32767));
+    if(reading)return 'Relevé de proximité<br>'+stationLabel(reading);
     let atSite=null,closest=.08;
     for(const s of snapshot?.stations||[]){
      if(!readable(s))continue;
@@ -403,6 +413,10 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
     caption='Température · dernier relevé à '+clock.format(last);
     method=field.model?'Estimation à partir du modèle Météo-France de '+clock.format(model.time)+' via Open-Meteo et de '+stationText+'.':'Estimation à partir de '+stationText+'.';
    }
+   if(metric==='temp'&&model?.airPoints?.length&&model.airSource){
+    method='Météo-France + '+model.airSource+' à '+clock.format(model.time)+' via Open-Meteo'+
+     (n?' · '+stationText:'')+'. Touchez une commune pour voir la source et l’heure du relevé disponible.';
+   }
    if(inSnow()&&origin){
     method=origin+(n?' · '+n+' relevé'+(n>1?'s':'')+' par altitude':'')+'. '+
      (resortStations?'Touchez la carte pour lire la hauteur ou un flocon pour ouvrir la station.':'Touchez un point pour lire la hauteur et les relevés proches.');
@@ -448,7 +462,8 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
    // Keep the old 54-point valley supplement visible during an upgrade,
    // but request the extra high-elevation samples even in the same hour.
    const oldSnowGrid=inSnow()&&frame?.snowValleys?.length===54;
-   if(!oldSnowGrid&&complete(currentModel())&&!previousCycle(frame))return;
+   const oldAirGrid=metric==='temp'&&frame&&!Array.isArray(frame.airPoints)&&modelHour!==t;
+   if(!oldSnowGrid&&!oldAirGrid&&complete(currentModel())&&!previousCycle(frame))return;
    if(modelHour===t&&recent(lastModelAttempt,3*minute))return pending.field?.done;
   }
   return load('field',async signal=>{
