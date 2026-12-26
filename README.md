@@ -1,8 +1,8 @@
 # Météo74 pour Android
 
-Version 0.10.21 · 26 décembre 2026 · `fr.meteo74.android`
+Version 0.10.22 · 26 décembre 2026 · `fr.meteo74.android`
 
-Les cartes utilisent les stations des départements voisins, de Suisse et de la Vallée d’Aoste jusqu’à 50 km du département. La carte de neige suit les fonds de vallée repérés sur le relief embarqué, même quand les relevés sont espacés. Le réseau régional se régénère avec `python release/prepare-valleys.py` à partir de `alps.bin`. Le profil de neige en remontant une vallée utilise les écarts entre les étages du même domaine ou entre des stations du secteur. Les crêtes réduisent le poids des stations éloignées dans la correction du modèle. La carte conserve le poids maximal des mesures horaires pendant six heures, puis le réduit progressivement. Les bulletins de Praz-sur-Arly et de Flumet sont distincts. La hauteur entre deux points reste une estimation.
+Les cartes utilisent les stations des départements voisins, de Suisse et de la Vallée d’Aoste jusqu’à 50 km du département. La carte de neige suit les fonds de vallée repérés sur le relief embarqué, même quand les relevés sont espacés. Le réseau régional se régénère avec `python release/prepare-valleys.py` à partir de `alps.bin`. Le profil de neige en remontant une vallée utilise les écarts entre les étages du même domaine ou entre des stations du secteur. Les crêtes réduisent le poids des stations éloignées dans la correction du modèle. Sur les versants, le calcul suit les montées et les crêtes connectées par pas de 200 m. Une descente atténue le signal et les mesures locales restent prioritaires. La carte conserve le poids maximal des mesures horaires pendant six heures, puis le réduit progressivement. Les bulletins de Praz-sur-Arly et de Flumet sont distincts. La hauteur entre deux points reste une estimation.
 
 Les réseaux voisins incluent les données adaptées de l’[Institut WSL pour l’étude de la neige et des avalanches SLF](https://www.slf.ch/) (IMIS et postes manuels, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), de MétéoSuisse et du [Centre fonctionnel de la Vallée d’Aoste](https://presidi2.regione.vda.it/str_dataview). Les températures italiennes sont associées à la plage d’une heure publiée. Les cumuls sur une heure exigent six intervalles suisses de dix minutes ou dix intervalles français de six minutes.
 
@@ -10,7 +10,7 @@ La grille régionale est calculée avec ICON-CH1 ou, en secours, ICON-D2. Si ces
 
 ## Installation et mises à jour
 
-[Télécharger Météo74 0.10.21 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.21.apk)
+[Télécharger Météo74 0.10.22 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.22.apk)
 
 Pour une première installation sur Android 7 ou plus récent, ouvre le lien depuis le téléphone, puis ouvre le fichier APK téléchargé et confirme l’installation. Si tu utilises Météo74 0.3.3 ou une version antérieure, installe cet APK par-dessus l’application pour conserver tes favoris.
 

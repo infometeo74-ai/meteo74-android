@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 65,
-  "versionName": "0.10.21",
-  "file": "Meteo74-0.10.21.apk",
-  "size": 12512955,
-  "sha256": "3d4a1cdeec3bcce8949195130f34c1af98a6e700ddd58712b05539a9e5805012",
-  "notes": "Neige au sol · Progression de l’épaisseur avec le dénivelé en vallée, relevés par étage et correction du modèle selon les crêtes et l’altitude.",
-  "sourceCommit": "494a5df1d906a1a16c556354d625d6bb4997468c"
+  "versionCode": 66,
+  "versionName": "0.10.22",
+  "file": "Meteo74-0.10.22.apk",
+  "size": 12514475,
+  "sha256": "17cdb3ca6e1ed5a9b745a96214f5fc5048c26dec8602763cee3008d676449405",
+  "notes": "Neige au sol · Progression sur les versants et continuité le long des crêtes, notamment dans le Jura.",
+  "sourceCommit": "960760e70777f348c637bec8a273130a1726160a"
 }

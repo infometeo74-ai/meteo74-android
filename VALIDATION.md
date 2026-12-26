@@ -1,34 +1,22 @@
-# Météo74 0.10.21
+# Météo74 0.10.22
 
-26 décembre 2026 · Android 65. APK signé avec le certificat de la 0.10.20. 471 tests automatisés réussis. Pas d’essai sur téléphone physique.
+26 décembre 2026 · Android 66 · 472 tests réussis. Pas d’essai sur téléphone physique.
 
-## Neige et relief
+## Neige au sol
 
-Comparaison des versions 0.10.20 et 0.10.21 sur les mêmes données du 26 décembre. Modèle de 10 h UTC et 217 points récupérés à 10 h 32 UTC, dont 96 niveaux de domaines. Les valeurs calculées entre les postes ne sont pas des mesures de terrain.
+Comparaison avec la 0.10.21 sur le même instantané du 26 décembre, 216 points utilisés. Les bulletins des domaines du jour sont conservés à leur position et à leur altitude. La correction des pentes nécessite le modèle régional, le relief, le réseau de vallées et au moins six points de calibration. Elle ne modifie pas les hauteurs sous 1 000 m.
 
-Le contrôle parcourt 34 433 points du réseau de drainage. Pour évaluer la hausse, on descend de chaque point vers le premier point situé au moins 100 m plus bas, dans la limite de 35 mailles. On conserve les dénivelés de 100 à 200 m avec au moins 1 cm en aval dans les deux versions. Ces 6 791 comparaisons peuvent partager une partie du même trajet.
+Grille de 200 m. Paires adjacentes, diagonales comprises, déjà enneigées des deux côtés (au moins 1 cm en 0.10.21), avec un dénivelé de 20 à moins de 200 m. Le secteur Jura testé couvre 5,83 à 6,12° E et 46,15 à 46,47° N. Ces chiffres mesurent la continuité, indépendamment de la justesse des hauteurs.
 
-| Évolution de l’épaisseur en montant | 0.10.20 | 0.10.21 |
+| Indicateur | 0.10.21 | 0.10.22 |
 |---|---:|---:|
-| Hausse stricte | 5 757 | 6 281 |
-| Dont hausse de plus de 1 cm | 5 248 | 5 846 |
-| Baisse de plus de 1 cm | 532 | 161 |
+| Baisses supérieures à 5 cm en montée, Jura (17 412 paires) | 99 | 8 |
+| Idem, région (981 047 paires) | 8 093 | 1 880 |
+| Écarts absolus supérieurs à 20 cm, région | 31 400 | 17 288 |
+| Écarts absolus supérieurs à 20 cm, Jura | 130 | 116 |
 
-Un second contrôle relève la plus forte baisse par point par rapport aux 35 mailles en aval, avec un dénivelé strictement compris entre 20 et 300 m.
+Contrôle complémentaire au pas de 50 m dans des carrés de 8 km de côté. Les baisses de plus de 2 cm pour au moins 5 m de montée diminuent autour de La Vattay (455 à 169) et de la Faucille (406 à 135). Elles augmentent près du Crêt de la Neige (8 à 13) et dans le secteur Flumet – La Giettaz (0 à 2).
 
-| Seuil dépassé | 0.10.20 | 0.10.21 | Nouveaux cas |
-|---|---:|---:|---:|
-| 3 cm | 601 | 215 | 23 |
-| 5 cm | 410 | 144 | 5 |
-| 10 cm | 212 | 68 | 4 |
-| 20 cm | 35 | 3 | 0 |
+## Écart aux mesures masquées
 
-Les six baisses de plus de 3 cm vers moins de 0,5 cm se concentrent autour de Gsteig, où le poste à 1 190 m indique 0 cm. La carte ne doit pas masquer un relevé plus faible en amont. Pour répéter ces contrôles, exécuter `node release/check-valleys.cjs model.json snow.json chemin/vers/ancienne-version/observations-field.js` avec les deux réponses du service et les sources de la version de référence.
-
-Sur la grille de contrôle régionale de 200 m, on compare aussi les voisins nord et est avec moins de 50 m de dénivelé. Les écarts de plus de 10 cm passent de 3 520 à 2 069. Ceux de plus de 3 cm augmentent de 58 142 à 64 441. De petites variations restent donc plus fréquentes. Le premier calcul demande davantage de travail. Les profils de relief entre stations et mailles sont mis en cache pour les actualisations.
-
-## Contrôle par retrait de postes
-
-Chaque point non approximatif est retiré à son tour avec ses voisins à moins de 1 km et moins de 120 m de dénivelé. Sur les 195 points testés, l’écart absolu moyen passe de 22,22 à 18,53 cm et la médiane de 13,77 à 12,26 cm. Sur les 81 postes sous 1 500 m, la moyenne passe de 7,69 à 7,47 cm. Pour les 114 postes à partir de 1 500 m, elle passe de 32,55 à 26,39 cm. Le contrôle porte sur un seul instantané utilisé pendant le développement. Il ne garantit pas les mêmes performances à d’autres dates.
-
-Certains points se dégradent en l’absence du poste. Aux Aiguilles Rouges, la simulation sans le relevé donne 147 cm contre 105 cm auparavant pour une mesure de 49 cm. Les mesures de la station gardent leur priorité quand elle est présente. Les 85 niveaux de domaines datés du jour sont conservés à leurs coordonnées et altitudes de référence.
+Dix groupes de blocs géographiques de 6 km. Pour chaque groupe, retrait des points testés et de leurs voisins à moins de 1 km et 120 m de dénivelé. Exclusion des étages approximatifs du calcul de l’erreur. Erreur absolue moyenne sur 194 relevés de 19,33 à 18,63 cm, dont 18,86 à 16,09 cm sur les neuf relevés du secteur Jura. Certains points se dégradent, notamment Notre-Dame-de-Bellecombe. Cette comparaison sur une seule situation a servi au réglage. Elle ne mesure pas la performance sur toute la saison.

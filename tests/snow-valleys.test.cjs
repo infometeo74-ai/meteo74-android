@@ -67,3 +67,27 @@ test('Le relief intermédiaire atténue les écarts de modèle sans effacer un z
  assert.equal(read(flat,[...reports,{lon,lat,alt:2000,time,values:{snow:0}}]),0);
  assert.equal(read(flat,reports,900),40);
 });
+
+test('Une montée enneigée garde le signal du poste sans franchir une vallée sèche',()=>{
+ const F=require(path.join(web,'observations-field.js')).regional();
+ const time=Date.UTC(2026,11,26,10),size=300*300;
+ const terrain=new ArrayBuffer(size*4);new Uint16Array(terrain,0,size).fill(1300);
+ const model={time,...F.grid,nx:10,ny:10,snowElevation:Array(100).fill(1300),values:{snow:Array(100).fill(12)}};
+ const lon=x=>5+(400+x)*.2/77.25,lat=45.1+700*.2/111.2;
+ const sample=(y,x)=>{
+  const d=(x-lon(0))*77.25;
+  return {z:Math.abs(d-3)<.6?800:1300+Math.max(0,Math.min(200,d*100))};
+ };
+ const post=(x,cm)=>({lon:lon(x),lat,time,alt:sample(lat,lon(x)).z,values:{snow:cm}});
+ const sites=[post(0,65),...[-100,-110,-120,-130,-140].map(x=>post(x,12))];
+ const read=reports=>{
+  const f=F.regionalSnow(terrain,{...model,region:model},reports,time,sample,()=>1);
+  return x=>f.at(lon(x),lat,sample(lat,lon(x)).z);
+ };
+ const at=read(sites);
+ assert.equal(at(0),65);
+ for(const x of [3,6,9])assert.ok(at(x)>at(x-3));
+ assert.ok(at(10)>at(9));
+ assert.ok(at(20)<40);
+ assert.equal(read([...sites,post(10,0)])(10),0);
+});

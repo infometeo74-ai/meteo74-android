@@ -983,6 +983,118 @@ function terrainSnowBias(sites,elevation,model,sample){
   return Math.max(-cm*.75,Math.min(delta,.6*cm))*ramp*ramp*(3-2*ramp);
  };
 }
+// Follow the terrain up from snowy patches and along continuous ridges.
+// A descent costs much more than a traverse, so a signal dies at a saddle.
+const slopeTerrain=new WeakMap();
+function slopeAdjustment(at,elevation,sample,inside,stations,ease,bins){
+ const n=1080,dx=.2/77.25,dy=.2/111.2,size=n*n;
+ let height=slopeTerrain.get(sample);
+ if(!height){
+  height=new Float32Array(size);
+  for(let y=1;y<n-1;y++)for(let x=1;x<n-1;x++){
+   const lon=5+x*dx,lat=45.1+y*dy;
+   if(inside(lon,lat))height[y*n+x]=elevation(lon,lat);
+  }
+  slopeTerrain.set(sample,height);
+ }
+ const depth=new Float32Array(size),level=new Float32Array(size),locked=new Uint8Array(size);
+ for(const s of stations){
+  if(s.freshness<.6)continue;
+  const x0=Math.round((s.lon-5)/dx),y0=Math.round((s.lat-45.1)/dy);
+  for(let y=y0-6;y<=y0+6;y++)for(let x=x0-6;x<=x0+6;x++){
+   if(x<0||y<0||x>=n||y>=n)continue;
+   const k=y*n+x;
+   const d2=((5+x*dx-s.lon)/dx)**2+((45.1+y*dy-s.lat)/dy)**2+((height[k]-s.alt)/40)**2;
+   const r2=s.cm===0?36:4;
+   if(d2<r2)locked[k]=Math.max(locked[k],Math.round(255*ease(1-d2/r2)));
+  }
+ }
+ for(let k=0;k<size;k++){
+  const z=height[k];
+  if(z>900)level[k]=depth[k]=at(5+k%n*dx,45.1+Math.floor(k/n)*dy,z);
+ }
+ // A lower level close to a known station must not receive more
+ // than that higher station from a different, snowier shoulder.
+ const ceiling=new Float32Array(size).fill(Infinity);
+ for(const s of stations){
+  if(s.freshness<.8)continue;
+  const x0=Math.round((s.lon-5)/dx),y0=Math.round((s.lat-45.1)/dy);
+  for(let y=y0-11;y<=y0+11;y++)for(let x=x0-11;x<=x0+11;x++){
+   if(x<0||y<0||x>=n||y>=n)continue;
+   const k=y*n+x,d=Math.hypot(y-y0,x-x0)*.2,dz=s.alt-height[k];
+   if(d>=2.2||dz< -80||dz>550)continue;
+   const limit=Math.max(0,s.cm-dz*.025)+20*Math.max(0,d-.7)**2;
+   ceiling[k]=Math.min(ceiling[k],limit+Math.max(0,-dz-30)*.8);
+  }
+ }
+ const dirs=[1,-1,n,-n,n+1,n-1,-n+1,-n-1];
+ // Do not carry a neighbouring slope down into a separate drainage.
+ // A valley bottom can inherit snow from its own downstream reach.
+ const outlet=new Int32Array(size);
+ for(const {k,parent} of channels())outlet[k]=parent>=0?channels()[parent].k:-1;
+ const next=new Int32Array(size),queued=new Uint8Array(size);
+ let head=0,tail=0;
+ function lift(i){
+  const v=level[i];
+  for(let j=0;j<8;j++){
+   const k=i+dirs[j],z=height[k],dz=z-height[i];
+   if((outlet[k]&&outlet[k]!==i)||!(z>1000)||locked[k]===255||level[k]>=v+Math.max(0,dz)*.055)continue;
+   const step=j<4?.2:.283;
+   const loss=(1.65+.045*v+.12*Math.max(0,v-100))*step;
+   const climb=Math.max(0,dz);
+   const candidate=v+Math.min(0,dz)*.12+climb*.03-Math.max(loss*.48,loss-climb*.025);
+   if(!(candidate>level[k]+.05))continue;
+   const gain=(candidate-depth[k])*(1-locked[k]/255);
+   const cap=55-25*ease((z-1800)/800);
+   const target=Math.min(ceiling[k],depth[k]+Math.min(gain,cap,(z-1000)*.14));
+   if(target<=level[k]+.05)continue;
+   level[k]=target;
+   if(!queued[k]){next[tail++%size]=k;queued[k]=1;}
+  }
+ }
+ for(let i=0;i<size;i++)if(level[i]>1)lift(i);
+ while(head<tail){
+  const i=next[head++%size];queued[i]=0;lift(i);
+ }
+ // Taper only the added depth on the edge of a correction.
+ for(let pass=0;pass<2;pass++){
+  ceiling.fill(0);
+  for(let k=0;k<size;k++){
+   if(!(level[k]>depth[k])||outlet[k])continue;
+   let top=level[k];
+   for(let j=0;j<8;j++){
+    const i=k+dirs[j];
+    if(height[i]>900)top=Math.min(top,level[i]+(j<4?8:11)+.068*Math.abs(height[k]-height[i]));
+   }
+   ceiling[k]=Math.max(depth[k],top);
+  }
+  for(let k=0;k<size;k++)if(level[k]>depth[k]&&!outlet[k])level[k]=ceiling[k];
+ }
+ // Limit additional snow downstream where the next reach has a lower reading.
+ const network=channels();
+ for(let i=network.length-1;i>=0;i--){
+  const {k,parent}=network[i];
+  if(parent<0||!(height[k]>900))continue;
+  const d=network[parent].k;
+  if(level[d]>depth[d])level[d]=Math.max(depth[d],Math.min(level[d],level[k]));
+ }
+ for(let i=0;i<size;i++)level[i]=level[i]>depth[i]?level[i]-depth[i]:0;
+ return (lon,lat,h,cm)=>{
+  const x=(lon-5)/dx,y=(lat-45.1)/dy,i=Math.floor(x),j=Math.floor(y),k=j*n+i;
+  const a=level[k],b=level[k+1],c=level[k+n],d=level[k+n+1];
+  if(!(a||b||c||d))return cm;
+  const u=x-i,v=y-j,gain=(a+(b-a)*u)*(1-v)+(c+(d-c)*u)*v;
+  const z=(height[k]*(1-u)+height[k+1]*u)*(1-v)+(height[k+n]*(1-u)+height[k+n+1]*u)*v;
+  if(!(gain>0)||h<=1000)return cm;
+  const near=bins[Math.floor(gy(lat))*sx+Math.floor(gx(lon))];
+  let openness=1;
+  for(const s of near){
+   const d2=((lon-s.lon)*77.25)**2+((lat-s.lat)*111.2)**2+((h-s.alt)/230)**2;
+   openness=Math.min(openness,ease(d2/(s.cm===0?1:.16)));
+  }
+  return cm+gain*openness*ease((180-Math.abs(z-h))/120)*ease((h-1000)/120);
+ };
+}
 function snowField(dem,records,frame,now,outline,sample){
  const inside=snowBoundary(dem,outline),base=hasModel('snow',frame)?snowProfiles(frame):null;
  // Always use the same bundled terrain level, regardless of zoom or network.
@@ -1143,7 +1255,7 @@ function snowField(dem,records,frame,now,outline,sample){
  }
  const bias=calibration.length>=3?terrainSnowBias(calibration,elevation,base,sample):null;
  let adjust;
- function at(lon,lat,h){
+ function rawAt(lon,lat,h){
   if(!Number.isFinite(h)||!inside(lon,lat))return NaN;
   const modeled=base?base(lon,lat,h):NaN,available=Number.isFinite(modeled);
   const cell=Math.floor(gy(lat))*sx+Math.floor(gx(lon)),near=bins[cell];
@@ -1254,7 +1366,13 @@ function snowField(dem,records,frame,now,outline,sample){
   if(weight)raw+=(amount/weight-raw)*mix;
   return raw;
  }
- if(base&&sample&&globalThis.MeteoValleyBranches)adjust=drainageFloor(at,elevation,bins,inside,ease,base);
+ if(base&&sample&&globalThis.MeteoValleyBranches)adjust=drainageFloor(rawAt,elevation,bins,inside,ease,base);
+ const slope=region&&base&&sample&&globalThis.MeteoValleyBranches&&calibration.length>5?
+  slopeAdjustment(rawAt,elevation,sample,inside,calibration,ease,bins):null;
+ function at(lon,lat,h){
+  const cm=rawAt(lon,lat,h);
+  return slope&&Number.isFinite(cm)?slope(lon,lat,h,cm):cm;
+ }
  for(let y=0;y<grid.height;y++)for(let x=0;x<grid.width;x++){
   const k=y*grid.width+x;
   values[k]=at(cols[x],rows[y],dem[k]&32767);
