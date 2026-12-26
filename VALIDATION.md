@@ -1,3 +1,11 @@
+# Météo74 0.10.10
+
+26 décembre 2026. APK Android version 54, 12 479 524 octets. SHA-256 `b657ec08d44f3509e0d997e08ca37a33bebd5eb5f4d1e99419ed3d4798f438fe`. Même certificat que la version 53. Les 253 fichiers embarqués correspondent aux sources. Les 456 tests passent. Aucun essai sur téléphone physique.
+
+Le contrôle entre la Gittaz et le Bonhomme suit le méridien 6,706° E entre 45,710 et 45,740° N. À 2 300 m fixés pour isoler le raccord, les 301 positions renvoient une valeur finie. Avec la grille de 07 h UTC et les 71 relevés retenus, la série varie de 116,71 à 117,97 cm. Ce contrôle vérifie la continuité du calcul, sans mesurer son erreur absolue sur le terrain.
+
+Le répertoire a renvoyé les 38 nouvelles fiches alpines. À la vérification, 26 comprenaient des hauteurs récentes et 9 des compteurs d’ouverture du jour. La réponse neige comportait 23 points de ces domaines. Les repères de bulletin sont des estimations et ne valent pas une mesure hors piste.
+
 # Météo74 0.10.9
 
 26 décembre 2026. APK Android `fr.meteo74.android`, version 53, 12 475 396 octets. SHA-256 `8a3f4bfe1ceafe12de532836c241e05bac2624c9a58892cca484d5334cbe0eec`.

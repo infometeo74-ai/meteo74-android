@@ -49,3 +49,19 @@ test('Les niveaux de pression aident sur un sommet exposé, sans extrapolation h
  assert.equal(run([[46,6.4,[3100,3],[4100,-3]]]),-6);
  assert.ok(run([[F.rows[90],F.cols[100],[2500,3],[3500,1]]])>-2);
 });
+test('Neige continue entre la Gittaz et le Bonhomme, à altitude identique',()=>{
+ const time=Date.UTC(2026,11,26,7);
+ const grid={time,nx:12,ny:12,snowElevation:Array(144).fill(2300),values:{snow:Array(144).fill(82)}};
+ const model={...grid,...F.grid,region:{...grid,...R.grid}};
+ const field=R.regionalSnow(bytes,model,[],time,null,T.fade);
+ const distance=new Int16Array(bytes,bytes.byteLength/2);
+ assert.ok(distance[R.indexAt(6.706,45.71)]>0&&distance[R.indexAt(6.706,45.74)]<0);
+ for(let i=0;i<=300;i++){
+  const lat=45.71+i/10000;
+  assert.equal(field.fade(6.706,lat),1);
+  assert.equal(Math.round(field.at(6.706,lat,2300)),82);
+ }
+ assert.equal(field.fade(5,45.12),0);
+ model.region.time-=3600000;
+ assert.equal(R.regionalSnow(bytes,model,[],time,null,T.fade),null);
+});

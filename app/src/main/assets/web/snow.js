@@ -424,8 +424,8 @@ function create({liveStations,$,C,storage,icon,weather,escape:esc,fetchJSON,cata
     }
     function levelCard(a,pt,i){
         const cur=getWeather(pt)?.value?.current;
-        const caption=a.points.length===1?'Site nordique':i?'Sommet':'Départ';
-        const altitude=(i&&a.approx?'≈ ':'')+number(pt[2])+' m';
+        const caption=a.points.length===1?'Site nordique':i?(a.reference==='osm'?'Point haut':'Sommet'):'Départ';
+        const altitude=(a.reference==='osm'||(i&&a.approx)?'≈ ':'')+number(pt[2])+' m';
         const condition=cur?C.condition(cur.weather_code,cur.is_day===1,cur.cloud_cover,cur.precipitation,cur).label:
             loadingWeather?'Chargement…':'Indisponible';
         const reading=airTemperature(pt,cur);
@@ -459,7 +459,7 @@ function create({liveStations,$,C,storage,icon,weather,escape:esc,fetchJSON,cata
         const err=weatherError?'<p class="snow-note">Actualisation météo indisponible. '+retry+'</p>':'';
         $('snow-current').hidden=!showWeather&&!weatherError;
         $('snow-current').innerHTML='<div class="snow-context"><b>'+esc(pointName)+' · '+value+'</b><span>'+esc(status)+'</span></div>'+weatherStrip(cur)+note+err;
-        $('snow-forecast-place').textContent=pointName+' · '+(level&&a.approx?'≈ ':'')+number(p[2])+' m';
+        $('snow-forecast-place').textContent=pointName+' · '+(a.reference==='osm'||(level&&a.approx)?'≈ ':'')+number(p[2])+' m';
         const daily=row?.daily;
         const expandedDays=new Set([...($('snow-days').querySelectorAll?.('details[open]')||[])].map(el=>el.dataset.day));
         const ids=(daily?.time||[]).map((t,i)=>({t,i})).filter(({t})=>stampDay(t*1000)>=stampDay(Date.now()));
@@ -724,7 +724,7 @@ function create({liveStations,$,C,storage,icon,weather,escape:esc,fetchJSON,cata
         level=s.areas[area].points[saved?.level]?saved.level:0;
         showWeather=!!saved?.showWeather;
         $('snow-back-label').textContent=home?'Accueil':'Stations';paintPin();
-        $('snow-webcams').hidden=!openWebcams;
+        $('snow-webcams').hidden=!openWebcams||!root.MeteoWebcamCatalog?.forStation(s).views.length;
         $('snow-directory').hidden=true;$('snow-detail').hidden=false;
         $('snow-name').textContent=s.name;$('snow-domain').textContent=s.domain;
         $('snow-domain').hidden=s.areas.length>1||!s.domain||s.domain===s.name;
@@ -829,7 +829,7 @@ function create({liveStations,$,C,storage,icon,weather,escape:esc,fetchJSON,cata
         const label=current?current.key==='km'?'Km ouverts':current.key==='trails'?'Pistes ouvertes':'Remontées':status?'Domaine':homeReportErrors.has(s.id)||delayed(r)?'Bulletin ancien':'Ouverture';
         stat('humidity',label,current?openCount(r[current.key]):status||'—','calendar');
         const top=s.kind==='alpin'?s.areas.reduce((b,a)=>a.points[1][2]>b.points[1][2]?a:b):null;
-        stat('range',top?'Sommet':'Altitude',top?(top.approx?'≈ ':'')+number(top.points[1][2])+' m':number(base[2])+' m','mountain');
+        stat('range',top?(top.reference==='osm'?'Point haut':'Sommet'):'Altitude',top?(top.approx?'≈ ':'')+number(top.points[1][2])+' m':number(base[2])+' m','mountain');
         node.querySelector('.card-hit').setAttribute('aria-label','Ouvrir la fiche de '+s.name+' · '+field('following').textContent);
         node.classList.toggle('stale-data',!!cur&&cached);
         const trail=today&&r.trails;

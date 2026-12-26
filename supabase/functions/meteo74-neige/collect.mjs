@@ -6,13 +6,17 @@ import {chablais} from './chablais.mjs';
 import {montblanc} from './montblanc.mjs';
 import {semnoz} from './semnoz.mjs';
 import {nordicReport} from './nordic.mjs';
-import {alpineReport} from './alpine.mjs';
+import {alpineReport,skiReport} from './alpine.mjs';
 import {combine} from './merge.mjs';
 import {readBulletin,readPlan,nordicNotice,today} from './reports.mjs';
 
 export async function collect(id,source,doc,parseHTML,previous,bulk){
     const signal=AbortSignal.timeout(11500);
     const safe=fn=>Promise.resolve().then(fn).catch(()=>null);
+    if(source.kind==='region'){
+        const report=skiReport(await doc.text(source.url,signal),id,Date.now(),source);
+        return combine([report],previous);
+    }
     const read=async config=>{
         const item=readBulletin(await doc(config.url,signal),config);
         item.publisher ||= ({tourism:'Cluses Arve & montagnes',local:'Bulletin local',lumi:'Lumiplan',leman:'Alpes du Léman'})[config.kind];

@@ -29,7 +29,9 @@ async function load(rows,{metadata=stations,clock=now,memo=(_,__,load)=>load(),r
 
 test('Les stations frontalières gardent coordonnées, altitude, distance au contour et heure UTC',async()=>{
     const rows=await load(['GVE','MAR','DOL','BAD','XXX'].map(code=>line(code)));
-    assert.equal(rows.length,2);
+    assert.equal(rows.length,3);
+    assert.equal(rows[2].id,'smn-DOL');
+    assert.ok(rows[2].borderKm>15&&rows[2].borderKm<50);
     assert.deepEqual(rows[0],{id:'smn-GVE',name:'Genève / Cointrin',outside:true,borderKm:8.6,
         lat:46.247519,lon:6.127742,alt:411,source:'MétéoSuisse · SwissMetNet',time:Date.UTC(2026,11,20,9),
         values:{temp:3.9,humidity:93.7,dir:258,wind:2.5,gust:6.8,stationPressure:949.1,pressure:998.2,qnh:997}});

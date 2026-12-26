@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 53,
-  "versionName": "0.10.9",
-  "file": "Meteo74-0.10.9.apk",
-  "size": 12475396,
-  "sha256": "8a3f4bfe1ceafe12de532836c241e05bac2624c9a58892cca484d5334cbe0eec",
-  "notes": "Températures • Stations comparables selon le relief et profils en altitude. Les sept couches météo et les prévisions s’étendent à environ 50 km au-delà de la Haute-Savoie, avec un fondu progressif.",
-  "sourceCommit": "52ba93212d122bd1358ee0dd9539fc8fcf54829c"
+  "versionCode": 54,
+  "versionName": "0.10.10",
+  "file": "Meteo74-0.10.10.apk",
+  "size": 12479524,
+  "sha256": "b657ec08d44f3509e0d997e08ca37a33bebd5eb5f4d1e99419ed3d4798f438fe",
+  "notes": "Neige continue au-delà des limites de Haute-Savoie. Ajout de 38 stations alpines et 14 sites nordiques en Savoie, dans l’Ain et le Jura, en Suisse et en Vallée d’Aoste. Bulletins alpins selon disponibilité et nouvelles observations régionales.",
+  "sourceCommit": "416f717c1fd25582ab8c73fa6875bcbb6b435a12"
 }

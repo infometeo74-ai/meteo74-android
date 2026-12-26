@@ -8,10 +8,11 @@ const src=fs.readFileSync(require.resolve('../app/src/main/assets/web/webcams.js
 const station=id=>stations.find(s=>s.id===id);
 const views=id=>catalog.forStation(station(id)).views;
 
-test('Chaque fiche propose uniquement des images du catalogue, sans doublons ni sélection vide',()=>{
+test('Webcams du catalogue sans doublons et couverture intégrale du 74',()=>{
     for(const s of stations){
         const {views,nearby}=catalog.forStation(s);
-        assert.ok(views.length,s.id);
+        if(s.region<6)assert.ok(views.length,s.id);
+        else if(!views.length)assert.equal(nearby,false);
         assert.equal(typeof nearby,'boolean');
         assert.equal(new Set(views).size,views.length);
         assert.ok(views.every(c=>catalog.cameras.includes(c)),s.id);

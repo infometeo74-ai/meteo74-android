@@ -87,24 +87,39 @@ const skiTable = table(html => {
     }
     const fields = new Map(), rows = new Map();
     for (const line of fragments.join('').split('\n')) {
+        // Some regional pages inline all resorts under the skireport route.
+        if(line.length<2000000 && line.includes('"route":"skireport"')){
+            try{
+                let node=JSON.parse(line.slice(line.indexOf(':')+1));
+                for(let depth=0;depth<10&&Array.isArray(node);depth++){
+                    const props=node[3];
+                    if(props?.route==='skireport'){
+                        for(const page of Object.values(props.resorts||{}))
+                            for(const row of page?.data||[])if(row?.slug&&row.updatedAt)rows.set(row.slug,row);
+                        break;
+                    }
+                    node=props?.children;
+                }
+            }catch{ /* Ignore incomplete stream records. */ }
+        }
         const part = /^([a-f0-9]+):(\{.{1,4096}\})$/.exec(line);
         if (!part) continue;
         try { fields.set(part[1], JSON.parse(part[2])); } catch { /* Non-JSON flight record. */ }
     }
     const resolve = v => typeof v === 'string' && v.startsWith('$') ? fields.get(v.slice(1)) : v;
     for (const item of fields.values()) {
-        if (item.country_code !== 'FR-FR' || item.region !== 'alpes-du-nord' || !item.slug || !item.updatedAt) continue;
+        if (!item.slug || !item.updatedAt) continue;
         const row = {...item};
         for (const key of ['snow','status','runs','lifts','km']) row[key] = resolve(row[key]);
         rows.set(item.slug,row);
     }
     return rows;
 });
-function skiReport(html, id, now) {
-    const slug = skiIds.get(id) || id;
+export function skiReport(html, id, now, source) {
+    const slug = source ? id : skiIds.get(id) || id;
     const row = skiTable(html,slug);
-    if (!row) return null;
-    const out = empty('Skiinfo','https://www.skiinfo.fr/alpes-du-nord/'+slug+'/bulletin-neige',domains.get(id) || label(row.title));
+    if (!row || row.country_code!==(source?.country||'FR-FR') || row.region!==(source?.region||'alpes-du-nord')) return null;
+    const out = empty('Skiinfo','https://www.skiinfo.fr/'+row.region+'/'+slug+'/bulletin-neige',domains.get(id) || label(row.title));
     // Calendar dates are forecasts. They can be current even when the counters
     // are still from the preceding winter, but never imply an operating status.
     const {openingDate:start, closingDate:end} = row.status || {};
@@ -117,6 +132,10 @@ function skiReport(html, id, now) {
     if (when) {
         const snow = row.snow || {};
         out.snow = [point('Bas des pistes',snow.base),point('Mi-pente',snow.middle),point('Haut des pistes',snow.summit)].filter(Boolean);
+        for(const reading of out.snow){
+            const z=reading.name==='Bas des pistes'?source?.base:reading.name==='Haut des pistes'?source?.summit:null;
+            if(Number.isFinite(z))reading.altitude=z;
+        }
         out.lifts = count(row.lifts);
         out.trails = count(row.runs);
         out.km = count(row.km,true);

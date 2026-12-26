@@ -38,7 +38,12 @@ export function createNetworks(json,memo,area) {
     }
     function mountainDay(day){
         const start=Date.parse(day+'T00:00:00Z'),end=start+dayMs-1,year=day.slice(0,4);
-        return memo('nivo-resource-'+year,dayMs,()=>resource(nivoDataset,'nivo_'+year,new RegExp('/nivo_'+year+'\\.csv\\.gz$'))).then(id=>table(id,{geo_id_wigos__contains:'0-250-0-74',validity_time__greater:asIso(start-1),validity_time__less:asIso(end+1),page_size:100,columns:'geo_id_wigos,validity_time,name,Altitude,lat,lon,ht_neige,t,ff,dd,u'})).then(rows=>mountainReports(rows,area,start,end));
+        return memo('nivo-resource-'+year,dayMs,()=>resource(nivoDataset,'nivo_'+year,new RegExp('/nivo_'+year+'\\.csv\\.gz$'))).then(async id=>{
+            const load=dept=>table(id,{geo_id_wigos__contains:'0-250-0-'+dept,validity_time__greater:asIso(start-1),validity_time__less:asIso(end+1),page_size:200,columns:'geo_id_wigos,validity_time,name,Altitude,lat,lon,ht_neige,t,ff,dd,u'});
+            const results=await Promise.allSettled([load('74'),load('73')]);
+            if(results.every(r=>r.status==='rejected'))throw results[0].reason;
+            return mountainReports(results.flatMap(r=>r.status==='fulfilled'?r.value:[]),area,start,end,true);
+        });
     }
     async function dayObservations(day) {
         const start=Date.parse(day+'T00:00:00Z');

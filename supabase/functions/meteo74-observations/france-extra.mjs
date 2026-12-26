@@ -4,11 +4,11 @@ import {borderDistance} from './border.mjs';
 // Météo-France via LiveStation. The registry uses numeric IDs, including
 // seven digits for Ain. Keep the eight-digit identifier used by observations.
 const siteId=value=>/^\d{7,8}$/.test(String(value))?String(value).padStart(8,'0'):'';
-const neighbor=id=>/^(01|73)\d{6}$/.test(id);
+const neighbor=id=>/^(01|39|73)\d{6}$/.test(id);
 function validSite(s){
     return s&&siteId(s.Id_station)&&typeof s.Nom_usuel==='string'&&s.Nom_usuel.trim()&&
         Number.isFinite(s.Longitude)&&Number.isFinite(s.Latitude)&&
-        s.Longitude>=5.5&&s.Longitude<=7.3&&s.Latitude>=45.5&&s.Latitude<=46.6&&
+        s.Longitude>=5&&s.Longitude<=7.73&&s.Latitude>=45.1&&s.Latitude<=47&&
         Number.isFinite(s.Altitude)&&s.Altitude>=0&&s.Altitude<=5000;
 }
 function distance(s,area){
@@ -26,7 +26,7 @@ export function frenchRegionalSites(registry,area){
         const id=siteId(s.Id_station);
         if(!neighbor(id))continue;
         const km=distance(s,area);
-        if(km<=15)extra.push({...s,Id_station:id,borderKm:km,outside:true});
+        if(km<=50)extra.push({...s,Id_station:id,borderKm:km,outside:true});
     }
     extra.sort((a,b)=>a.borderKm-b.borderKm);
     const unique=new Map();
@@ -53,7 +53,7 @@ export function frenchRegionalLive(site,report,area,now){
     const time=Date.parse(stamp),t=report.temperature?.air;
     if(!recent(time,now)||report.temperature?.unit!=='°C'||!Number.isFinite(t)||Math.abs(t)>55)return null;
     const km=distance(site,area);
-    if(!(km<=15))return null;
+    if(!(km<=50))return null;
     const name=site.Nom_usuel.replaceAll('_',' ').trim().toLocaleLowerCase('fr')
         .replace(/(^|[ -])\p{L}/gu,x=>x.toUpperCase()).replace(/\bSapc$/,'SAPC');
     return {id:'mf-'+id,name,lon:site.Longitude,lat:site.Latitude,alt:site.Altitude,

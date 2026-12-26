@@ -5,7 +5,7 @@ import {borderDistance} from './border.mjs';
 // https://opendatadocs.meteoswiss.ch/a-data-groundbased/a1-automatic-weather-stations
 const registry='https://data.geo.admin.ch/ch.meteoschweiz.ogd-smn/ogd-smn_meta_stations.csv';
 const current='https://data.geo.admin.ch/ch.meteoschweiz.messwerte-aktuell/VQHA80.csv';
-const limitKm=15;
+const limitKm=50;
 
 function rows(text,required){
     const [header,...lines]=text.replace(/^\uFEFF/,'').trimEnd().split(/\r?\n/);
@@ -23,7 +23,7 @@ function locations(text,area){
         const lat=decimal(row.station_coordinates_wgs84_lat),lon=decimal(row.station_coordinates_wgs84_lon);
         const alt=decimal(row.station_height_masl);
         if(!/^[A-Z]{3}$/.test(code)||!name||!(alt>=0&&alt<=5000))continue;
-        if(!(lat>=45.5&&lat<=46.6&&lon>=5.5&&lon<=7.3))continue;
+        if(!(lat>=45.1&&lat<=47&&lon>=5&&lon<=7.73))continue;
         const distance=borderDistance(lon,lat,area.rings);
         if(distance>limitKm)continue;
         sites.set(code,{id:'smn-'+code,name,lon,lat,alt,source:'MétéoSuisse · SwissMetNet',

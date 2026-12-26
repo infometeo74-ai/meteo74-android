@@ -14,7 +14,7 @@ export function creaSites(streams,area){
         const [lon,lat,alt]=coords.map(numeric);
         if(![lon,lat,alt].every(Number.isFinite)||alt<0||alt>5000||contains(lon,lat,area))continue;
         const km=borderDistance(lon,lat,area.rings);
-        if(km<=15)sites.push({id,stationId,name:loc.name,lon,lat,alt,outside:true,borderKm:Math.round(km*10)/10});
+        if(km<=50)sites.push({id,stationId,name:loc.name,lon,lat,alt,outside:true,borderKm:Math.round(km*10)/10});
     }
     return sites;
 }

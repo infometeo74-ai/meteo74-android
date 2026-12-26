@@ -101,7 +101,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
  function regionalLayer(model,records,acc,now,signature){
   if(!R||!regionalBytes||typeof Worker==='undefined')return;
   const region=model?.region;
-  const key=region&&field?signature:'';
+  const key=!inSnow()&&region&&field?signature:'';
   if(key===outerKey)return;
   outerWorker?.terminate();outerWorker=null;
   outerKey=key;
@@ -191,7 +191,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
   function candidate(pos,priority){
    const {lat,lng}=pos;
    if(!field.inside(lng,lat))return;
-   const z=root.MeteoTerrain?.sample(lat,lng,level)?.z??(terrain[Field.indexAt(lng,lat)]&32767);
+   const z=root.MeteoTerrain?.sample(lat,lng,level)?.z??((field.dem||terrain)[(field.spatial||Field).indexAt(lng,lat)]&32767);
    const cm=Math.round(field.at(lng,lat,z));
    if(Number.isFinite(cm)&&(cm>0||priority<2))points.push({pos,cm,z,priority:priority+(cm===0?4:0)});
   }
@@ -283,7 +283,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
     }
     if(atSite)return stationLabel(atSite);
    }
-   const k=Field.indexAt(lng,lat);
+   const k=(field?.spatial||Field).indexAt(lng,lat);
    if(!field||k<0||!(inSnow()?field.inside(lng,lat):terrain?.[k]&32768)){
     const value=outerValue(lng,lat);
     if(!Number.isFinite(value))return;
@@ -305,7 +305,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
    if(!inSnow())return Number.isFinite(v)?m.label+'<br><b>'+formatter.format(v)+' '+m.unit+'</b>':'Donnée indisponible ici';
    const label=Number.isFinite(v)?'<b>'+formatter.format(Math.round(v))+' cm</b> '+(Number.isFinite(reading?.mapHeight)?
     'sur la carte à '+formatter.format(Math.round(altitude))+' m':'au sol · estimation'):'Hauteur inconnue ici';
-   const h=altitude??(terrain[k]&32767);
+   const h=altitude??((field.dem||terrain)[k]&32767);
    // Compare like elevations. Stations almost sharing coordinates can
    // also have different observation days, notably at a resort base.
    let nearby;
@@ -436,13 +436,16 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
   const records=visibleRecords();
   const model=currentModel(),acc=inRain()?currentRain():null;
   const now=Date.now();
-  const signature=[metric,inSnow()?0:snapshot?.retrievedAt,inSnow()?snowSnapshot?.retrievedAt:0,records.map(s=>s.id).join('.'),model?.time,acc?.time,!!terrain,metric==='temp'?Math.floor(now/minute):0].join('/');
+  const signature=[metric,inSnow()?0:snapshot?.retrievedAt,inSnow()?snowSnapshot?.retrievedAt:0,records.map(s=>s.id).join('.'),model?.time,acc?.time,!!terrain,!!regionalBytes,metric==='temp'?Math.floor(now/minute):0].join('/');
   updateStation();
   if(terrain&&signature!==fieldKey){
    if(layer){map.removeLayer(layer);layer=null;}
-   fieldKey=signature;field=model||acc||records.length?Field.analyze(metric,terrain,records,model,acc,now,outline,snowSample):null;
+   fieldKey=signature;
+   const wide=inSnow()&&root.MeteoSnowLayer&&root.MeteoTerrain&&root.ForecastTemperature&&
+    R?.regionalSnow(regionalBytes,model,records,now,snowSample,root.ForecastTemperature.fade);
+   field=wide||(model||acc||records.length?Field.analyze(metric,terrain,records,model,acc,now,outline,snowSample):null);
    if(inSnow()&&field&&root.MeteoSnowLayer&&root.MeteoTerrain){
-    layer=root.MeteoSnowLayer.attach(map,{pane:'obsField',field,dem:terrain,onDraw:refreshNames?.repaint??refreshNames});
+    layer=root.MeteoSnowLayer.attach(map,{pane:'obsField',field,dem:field.dem||terrain,onDraw:refreshNames?.repaint??refreshNames});
    }else if(field&&field.values.some(Number.isFinite))layer=L.imageOverlay(colored(metric,field.values,field.confidence),bounds,{pane:'obsField',opacity:inSnow()?1:metric==='temp' ? .94 : .88,interactive:false,alt:'Carte en couleurs · '+metrics[metric].label}).addTo(map);
    refreshNames?.();
    if(inRain()&&layer)layer.getElement().style.imageRendering='pixelated';

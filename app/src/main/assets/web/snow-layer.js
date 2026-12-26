@@ -48,7 +48,7 @@ async function raster(v,level,sheets,field,dem,palette,valid){
             const py=v.y+(j+.5)*dy,sy=py*scale-ty*512-.5,b=lat[j];
             for(let i=x0,k=(j*w+x0)*4;i<x1;i++,k+=4){
                 const px=v.x+(i+.5)*dx,sx=px*scale-tx*512-.5,a=lon[i];
-                const height=(data&&t.interpolate(data,sx,sy,z,tx,ty))||(dem[F.indexAt(a,b)]&32767);
+                const height=(data&&t.interpolate(data,sx,sy,z,tx,ty))||(dem[(field.spatial||F).indexAt(a,b)]&32767);
                 const cm=height?field.at(a,b,height):NaN;
                 if(!Number.isFinite(cm)){
                     // Distinguish an unavailable estimate from known bare ground.
@@ -60,6 +60,7 @@ async function raster(v,level,sheets,field,dem,palette,valid){
                     const c=palette[Math.min(palette.length-1,Math.round(cm))];
                     pixels[k]=c[0];pixels[k+1]=c[1];pixels[k+2]=c[2];pixels[k+3]=c[3];
                 }
+                if(field.fade&&pixels[k+3])pixels[k+3]*=field.fade(a,b);
             }
             if((j&3)===3&&performance.now()-start>6){
                 await frame();
@@ -89,7 +90,7 @@ function attach(map,{pane,field,dem,onDraw}){
     function refresh(){
         if(!active)return;
         const id=++revision,valid=()=>active&&revision===id;
-        const v=area(map,F.grid);
+        const v=area(map,(field.spatial||F).grid);
         if(!v)return;
         async function paint(level,sheets,current){
             const image=await raster(v,level,sheets,field,dem,palette,current);

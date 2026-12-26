@@ -13,12 +13,12 @@ const report=(site,temp,minutes=7)=>({
     timestamps:{validityTime:new Date(now-minutes*60000).toISOString(),referenceTime:new Date(now).toISOString()},
     temperature:{air:temp,unit:'°C',ground10cm:27},humidity:{unit:'%',relative:93},rain:{amount6Min:0,unit:'mm'}
 });
-test('Le 74 reste prioritaire, suivi de la Savoie et de l’Ain dans un rayon de 15 km, sans doublons',async()=>{
+test('Le 74 reste prioritaire, suivi de la Savoie et de l’Ain dans un rayon de 50 km, sans doublons',async()=>{
     const {frenchRegionalSites}=await lib;
     const stations=[far,col,cessy,ugine,{...cessy,Id_station:'01071001'},cran,cran,null,{...col,Id_station:73132004,Altitude:null}];
     const sites=frenchRegionalSites({stations},area);
-    assert.deepEqual(sites.map(s=>String(s.Id_station)),['74093001','73303005','73132003','01071001']);
-    assert.ok(sites.slice(1).every(s=>s.outside&&s.borderKm<=15));
+    assert.deepEqual(sites.map(s=>String(s.Id_station)),['74093001','73303005','73132003','01071001','01014002']);
+    assert.ok(sites.slice(1).every(s=>s.outside&&s.borderKm<=50));
     assert.equal(cessy.Id_station,1071001);
 });
 test('Le thermomètre extérieur utilise l’heure de validité, conserve le zéro et signale sa distance à la limite du département',async()=>{
@@ -41,6 +41,8 @@ test('Les observations incohérentes, absentes, non datées ou périmées ne son
         {...obs,location:{...obs.location,lat:45.9}},{...obs,location:{...obs.location,lon:null}}]){
         assert.equal(frenchRegionalLive(col,row,area,now),null);
     }
-    assert.equal(frenchRegionalLive(far,report(far,1),area,now),null);
+    assert.ok(frenchRegionalLive(far,report(far,1),area,now).borderKm>15);
+    const beyond={...far,Latitude:46.92};
+    assert.equal(frenchRegionalLive(beyond,report(beyond,1),area,now),null);
     assert.equal(frenchRegionalLive(cran,{...report(cran,2),location:{...report(cran,2).location,lon:6.8}},area,now),null);
 });

@@ -522,7 +522,7 @@ function snowBoundary(dem,outline){
 // interpolation supports, not extra observations. Sample each with a smooth
 // horizontal kernel and an exponential falloff in elevation. Past the highest
 // sample the relative weights stay fixed instead of favouring low valleys.
-const sx=52,sy=45,nz=101,step=50;
+const sx=region?106:52,sy=region?106:45,nz=101,step=50;
 const gx=lon=>(lon-grid.west)*(sx-1)/(grid.east-grid.west),gy=lat=>(lat-grid.south)*(sy-1)/(grid.north-grid.south);
 function snowProfiles(frame){
  const {nx,ny,west,east,south,north}=frame;
@@ -853,5 +853,22 @@ function sampleRain(frame,read,dem){
  }
  return values;
 }
-return {grid,metrics,cols,rows,indexAt,rgb,snowAlpha,terrain,interpolate,sampleRain,analyze,hasModel,bulletinAge,parisDay,tempUse,nearbyTemperature,temperatureSite,separated,regionalBias};
+// Build one altitude profile on both sides of the border. The inner
+// grid and valley samples refine the model without clipping at the 74.
+function regionalSnow(bytes,model,records,now,sample,fade){
+ const n=grid.width*grid.height,outer=model?.region;
+ if(!region||bytes?.byteLength!==4*n||outer?.time!==model?.time||!hasModel('snow',outer))return null;
+ const dem=terrain(bytes.slice(0,n*2)),distance=new Int16Array(bytes,n*2),alpha=new Float32Array(n);
+ for(let i=0;i<n;i++){
+  alpha[i]=fade(distance[i]/10,i);
+  if(alpha[i]>0)dem[i]|=32768;
+ }
+ const snowValleys=[...(model.snowValleys||[])];
+ const {nx,ny,west,east,south,north}=model;
+ if(hasModel('snow',model))model.values.snow.forEach((v,i)=>snowValleys.push([
+  south+Math.floor(i/nx)*(north-south)/(ny-1),west+i%nx*(east-west)/(nx-1),model.snowElevation[i],v]));
+ const field=snowField(dem,records,{...outer,snowValleys},now,null,sample);
+ return Object.assign(field,{dem,spatial:{grid,indexAt},fade:(lon,lat)=>alpha[indexAt(lon,lat)]||0});
+}
+return {regionalSnow,grid,metrics,cols,rows,indexAt,rgb,snowAlpha,terrain,interpolate,sampleRain,analyze,hasModel,bulletinAge,parisDay,tempUse,nearbyTemperature,temperatureSite,separated,regionalBias};
 });

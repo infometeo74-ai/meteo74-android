@@ -5,18 +5,19 @@ const {matches, forecastURL} = require('../app/src/main/assets/web/snow.js');
 const feeds = require('../supabase/functions/meteo74-neige/feeds.json');
 
 test('The two ski directories have stable distinct keys and Haute-Savoie forecast points', () => {
-    assert.equal(stations.filter(s=>s.kind==='alpin').length,40);
-    assert.equal(stations.filter(s=>s.kind==='fond').length,22);
-    assert.equal(new Set(stations.map(s=>s.id)).size,62);
+    assert.equal(stations.filter(s=>s.region<6&&s.kind==='alpin').length,40);
+    assert.equal(stations.filter(s=>s.region<6&&s.kind==='fond').length,22);
+    assert.equal(new Set(stations.map(s=>s.id)).size,114);
     for(const station of stations) {
         assert.ok(regions[station.region]);
         assert.ok(!('url' in station) && !('widget' in station));
-        assert.ok(feeds[station.id].url.startsWith('https://'));
+        if(station.report)assert.ok(feeds[station.id].url.startsWith('https://'));
         assert.equal(station.report,Object.hasOwn(feeds,station.id));
         for(const area of station.areas) {
             assert.equal(area.points.length,station.kind==='fond'?1:2);
             for(const [lat,lon,alt] of area.points) {
-                assert.ok(lat>45.6 && lat<46.5 && lon>5.9 && lon<7.1);
+                if(station.region>=6)assert.ok(lat>45.1&&lat<47&&lon>5&&lon<7.73);
+                else assert.ok(lat>45.6 && lat<46.5 && lon>5.9 && lon<7.1);
                 assert.ok(alt>500 && alt<4000);
             }
             if(area.points.length===2){assert.ok(area.points[0][2]<area.points[1][2]);assert.ok(area.summit && area.reference);}
@@ -70,7 +71,7 @@ test('Summits use the highest ski sector and its own forecast coordinates',()=>{
     assert.notDeepEqual(argent.points[0].slice(0,2),argent.points[1].slice(0,2));
     assert.equal(stations.find(x=>x.id==='flaine').areas[0].points[1][2],2500);
     assert.equal(stations.find(x=>x.id==='avoriaz').areas[0].points[1][2],2277);
-    assert.equal(stations.filter(x=>x.kind==='alpin').reduce((n,s)=>n+s.areas.length,0),49);
+    assert.equal(stations.filter(x=>x.kind==='alpin').reduce((n,s)=>n+s.areas.length,0),87);
 });
 
 test('A planned weekend expires independently of the date of the snow report',async()=>{
@@ -109,4 +110,24 @@ test('Nordic totals count confirmed openings and preserve unreported trail state
     labels.push('Non communiqué');
     assert.equal(read().trails,null);
     assert.equal(read().routes.at(-1).status,'unknown');
+});
+
+test('Le bulletin régional exige le bon pays et ne localise que les niveaux référencés',async()=>{
+ const {skiReport}=await import('../supabase/functions/meteo74-neige/alpine.mjs');
+ const {resortDepths}=await import('../supabase/functions/meteo74-observations/normalize.mjs');
+ const points=require('../supabase/functions/meteo74-observations/ski-points.json');
+ const area=require('../supabase/functions/meteo74-observations/territory.json');
+ const slug='les-saisies',source=feeds[slug],now=Date.UTC(2026,11,26,8);
+ const row={slug,region:source.region,country_code:source.country,title:'Les Saisies',updatedAt:new Date(now).toISOString(),
+     snow:{base:78,middle:90,summit:100},runs:{open:87,total:98},lifts:{open:29,total:31}};
+ const line='5:'+JSON.stringify(['$','list',null,{route:'skireport',resorts:{1:{data:[row]}}}])+'\n';
+ const html='<script>self.__next_f.push('+JSON.stringify([1,line])+')</script>';
+ assert.equal(skiReport(html,slug,now,{...source,country:'IT'}),null);
+ const r=skiReport(html,slug,now,source);
+ assert.equal(r.trails.open,87);
+ assert.equal(r.snow[1].altitude,undefined);
+ const sites=resortDepths([{station_id:slug,day:r.date,snow:r.snow}],points,area);
+ assert.equal(sites.length,1);
+ assert.equal(sites[0].values.snow,100);
+ assert.equal(sites[0].source,'Estimation du domaine skiable');
 });

@@ -6,29 +6,44 @@ const Field=root.ObservationField||require('./observations-field.js');
 const minute=60000, fresh=3*minute;
 const finite=Number.isFinite;
 const recent=(t,age,now)=>finite(t)&&now-t<age&&t-now<=minute;
-const region=(point)=>!!point&&[point.latitude,point.longitude].every(finite)&&Field.indexAt(point.longitude,point.latitude)>=0;
+const Wide=Field.regional();
+const region=(point)=>!!point&&[point.latitude,point.longitude].every(finite)&&Wide.indexAt(point.longitude,point.latitude)>=0;
 
-function resolve(point,current,rows,dem,now=Date.now()){
+async function loadGrids(){
+    const local=await (await fetch('assets/observations-terrain.bin')).arrayBuffer();
+    const dem=Field.terrain(local);
+    try{
+        const bytes=await (await fetch('assets/forecast/altitudes.bin')).arrayBuffer();
+        const n=Wide.grid.width*Wide.grid.height;
+        if(bytes.byteLength===4*n){
+            const wide=Wide.terrain(bytes.slice(0,2*n)),distance=new Int16Array(bytes,2*n);
+            for(let i=0;i<n;i++)if(distance[i]<=500)wide[i]|=32768;
+            return {local:dem,wide};
+        }
+    }catch{ /* The local grid is still usable. */ }
+    return dem;
+}
+function resolve(point,current,rows,dem,now=Date.now(),spatial=Field){
     const raw=current?.temperature_2m;
     const fallback={kind:'model',raw,temperature:raw,sites:[],regional:[]};
     if(!finite(raw)||!recent(current.time*1000,45*minute,now)||!region(point)||!dem||!Array.isArray(rows))return fallback;
     const {latitude:lat,longitude:lon,elevation:h}=point;
-    const k=Field.indexAt(lon,lat);
+    const k=spatial.indexAt(lon,lat);
     if(!(dem[k]&32768)||!finite(h)||h<100||h>4900)return fallback;
-    const x=k%Field.grid.width,y=Math.floor(k/Field.grid.width);
+    const x=k%spatial.grid.width,y=Math.floor(k/spatial.grid.width);
     const candidates=[],matches=[];
     for(const row of rows){
         if(!row?.id)continue;
-        const s=Field.temperatureSite(row,now);
+        const s=spatial.temperatureSite(row,now);
         if(!s)continue;
-        if(Field.tempUse(row)==='reference'&&finite(row.modelTemp)&&Math.abs(row.modelTemp)<=55){
+        if(spatial.tempUse(row)==='reference'&&finite(row.modelTemp)&&Math.abs(row.modelTemp)<=55){
             matches.push({s,reference:row.modelTemp,residual:s.temp-row.modelTemp});
         }
         const km=Math.hypot((s.site.lat-lat)*111.2,(s.site.lon-lon)*77.25);
         const dz=Math.abs(s.z-h);
         const norm=(km/s.radius)**2+(dz/s.vertical)**2;
-        if(norm>=1||Field.separated(dem,s,x,y,h))continue;
-        const reference=Field.tempUse(row)==='reference';
+        if(norm>=1||spatial.separated(dem,s,x,y,h))continue;
+        const reference=spatial.tempUse(row)==='reference';
         if(!reference&&Math.abs(raw-s.temp)>4)continue;
         const influence=s.reliability*(1-norm)**2;
         if(influence<.04)continue;
@@ -37,7 +52,7 @@ function resolve(point,current,rows,dem,now=Date.now()){
     }
     const strong=candidates.filter(c=>c.reference).sort((a,b)=>b.weight-a.weight);
     const regional=[];
-    const bias=Field.regionalBias(matches,lat,lon,h,raw,regional);
+    const bias=spatial.regionalBias(matches,lat,lon,h,raw,regional);
     if(!bias)regional.length=0;
     if(!strong.length){
         if(Math.abs(bias)<.05)return fallback;
@@ -85,7 +100,7 @@ function reconcile(next,old,at){
     return {...next,stations:[...rows.values()]};
 }
 function create({storage,fetchJSON,service,now=()=>Date.now(),online=()=>navigator.onLine,
-    loadTerrain=async()=>Field.terrain(await (await fetch('assets/observations-terrain.bin')).arrayBuffer())}){
+    loadTerrain=loadGrids}){
     let snapshot=storage.get('obs-v1-live',null),active=null,terrain=null,loading;
     if(snapshot?.mode!=='live'||!Array.isArray(snapshot.stations)||!recent(snapshot.retrievedAt,90*minute,now()))snapshot=null;
     // Keep three hours of measured temperatures across WebView restarts.
@@ -199,7 +214,10 @@ function create({storage,fetchJSON,service,now=()=>Date.now(),online=()=>navigat
     }
     function suspend(){active?.controller.abort();active=null;}
     function temperature(point,current){
-        return resolve(point,current,snapshot?.stations,terrain,now());
+        const local=terrain?.local||terrain;
+        if(terrain?.wide&&point&&!(local[Field.indexAt(point.longitude,point.latitude)]&32768))
+            return resolve(point,current,snapshot?.stations,terrain.wide,now(),Wide);
+        return resolve(point,current,snapshot?.stations,local,now());
     }
     return {peek:()=>snapshot,get,suspend,temperature,prepare,radarStations,onRadarChange};
 }

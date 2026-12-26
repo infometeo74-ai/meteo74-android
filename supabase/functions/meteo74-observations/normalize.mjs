@@ -1,3 +1,4 @@
+import {borderDistance} from './border.mjs';
 // Only observations and public station metadata leave this service.
 function number(value) {
     if (value === null || value === undefined || String(value).trim() === "") return null;
@@ -190,15 +191,22 @@ export function dailyStations(rows,area,day) {
         return s&&{...s,day};
     }));
 }
-export function mountainReports(rows,area,start,end) {
+export function mountainReports(rows,area,start,end,regional=false) {
     return latest(rows.map(row=>{
-        const id=/^0-250-0-(74\d{6})$/.exec(row.geo_id_wigos)?.[1],time=Date.parse(row.validity_time);
+        const id=/^0-250-0-((?:73|74)\d{6})$/.exec(row.geo_id_wigos)?.[1],time=Date.parse(row.validity_time);
         if(!id||time<start||time>end)return null;
         const values={};
         measure(values,'snow',row.ht_neige,100);
         const kelvin=number(row.t);
         if(kelvin!==null)measure(values,'reportTemp',kelvin-273.15);
         measure(values,'wind',row.ff,3.6);measure(values,'dir',row.dd);measure(values,'humidity',row.u);
+        if(id.startsWith('73')){
+            const lon=number(row.lon),lat=number(row.lat),alt=number(row.Altitude);
+            if(!regional||![lon,lat,alt,time].every(Number.isFinite)||!Object.keys(values).length||alt<0||alt>5000)return null;
+            const km=borderDistance(lon,lat,area.rings);
+            if(km>50)return null;
+            return {id:'mf-'+id,name:stationName(row.name),lon,lat,alt,time,values,outside:true,borderKm:km,source:'Météo-France · réseau nivo-météorologique'};
+        }
         return station('mf-'+id,stationName(row.name),row.lon,row.lat,row.Altitude,time,'Météo-France · réseau nivo-météorologique',values,area,true);
     }));
 }
@@ -274,7 +282,7 @@ export function resortDepths(rows,points,area){
             const [label,,lat,lon,meta]=place,owner=typeof meta==='string'?meta:row.station_id;
             const id='ski-'+owner+'-'+pointName(label).replaceAll(' ','-');
             // Match the client's 12 m tolerance at mapped boundary passes.
-            if(!contains(lon,lat,area)&&!nearDepartmentBorder(lon,lat,area,12))continue;
+            if(!contains(lon,lat,area)&&!(meta?.regional ? borderDistance(lon,lat,area.rings)<=50 : nearDepartmentBorder(lon,lat,area,12)))continue;
             // Same instrument, same day: prefer the named owner to a copy
             // in a neighbouring resort's report, regardless of DB row order.
             const old=unique.get(id),primary=owner===row.station_id;
