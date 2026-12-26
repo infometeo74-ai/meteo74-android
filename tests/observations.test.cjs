@@ -21,7 +21,7 @@ test('Stations and colored grid use the same department, including its relief',a
  assert.ok((terrain[F.indexAt(6.129,45.899)]&32767)<540);
  assert.ok((terrain[F.indexAt(6.8652,45.8326)]&32767)>4200);
 });
-test('Recent wind and METAR reports retain valid zero, convert only knots and exclude stale and foreign sites',async()=>{
+test('Recent wind and METAR reports retain valid zero, convert only knots and exclude stale sites while retaining nearby foreign sites',async()=>{
  const {ffvl,aviation}=await import(path.join(server,'normalize.mjs'));
  const registry=[{departement:'74',idBalise:4,nom:'Balise',longitude:place.lon,latitude:place.lat,altitude:455,en_maintenance:0,contact_email_adr:'private'}];
  const obs={idbalise:4,date:new Date(now).toISOString(),temperature:0,vitesseVentMoy:13,vitesseVentMax:null,directVentMoy:0};
@@ -31,7 +31,7 @@ test('Recent wind and METAR reports retain valid zero, convert only knots and ex
  assert.equal(ffvl([{...registry[0],en_maintenance:1}],[obs],area,now).length,0);
  const metar={...place,icaoId:'LFLP',obsTime:now/1000,temp:4,wspd:5,wgst:10,wdir:'VRB',altim:1008};
  const result=aviation([metar,{...metar,icaoId:'LSGG',lon:6.11,lat:46.24}],area,now);
- assert.equal(result.length,1);assert.deepEqual(result[0].values,{temp:4,wind:9.3,gust:18.5,qnh:1008});
+ assert.equal(result.length,2);assert.ok(result[1].outside);assert.deepEqual(result[0].values,{temp:4,wind:9.3,gust:18.5,qnh:1008});
 });
 test('Outdoor sensors keep UTC, sea-level and station pressure distinct, and discard missing readings',async()=>{
  const {sensors}=await import(path.join(server,'normalize.mjs'));
@@ -108,7 +108,7 @@ test('Dated totals and mountain reports preserve units, quality flags, dates and
 test('Live Météo-France values use validity time and six-minute rain is never treated as an hour',async()=>{
  const {frenchLive,uniqueAirfield}=await import(path.join(server,'normalize.mjs'));
  const site={Id_station:74182001,Nom_usuel:'MEYTHET',Longitude:6.09,Latitude:45.93,Altitude:455};
- const report={location:{inseeId:'74182001'},timestamps:{validityTime:new Date(now).toISOString()},temperature:{air:0,unit:'°C'},rain:{amount6Min:4,unit:'mm'},wind:{averageSpeed:2,directionDegrees:0,gustInstant10Min:7,unit:'km/h'}};
+ const report={location:{inseeId:'74182001'},timestamps:{validityTime:new Date(now).toISOString()},snow:{snowDepth:0,unit:'m'},temperature:{air:0,unit:'°C'},rain:{amount6Min:4,unit:'mm'},wind:{averageSpeed:2,directionDegrees:0,gustInstant10Min:7,unit:'km/h'}};
  const mf=frenchLive(site,report,area,now);assert.deepEqual(mf.values,{temp:0,wind:2,gust:7,dir:0});
  assert.equal(frenchLive(site,report,area,now+100*60000),null);
  const records=uniqueAirfield([mf,{...mf,id:'metar-LFLP',values:{temp:1,qnh:1002}}]);

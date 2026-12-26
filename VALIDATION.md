@@ -1,3 +1,11 @@
+# Météo74 0.10.17
+
+26 décembre 2026 · Android 61. Calcul de neige de la 0.10.16 conservé. Les fonctions de repli utilisent les mêmes profils quand seule la grille intérieure est disponible.
+
+Contrôle en ligne à 09 h 25 UTC pour les observations. 268 stations dont 204 hors du département et 198 températures extérieures. 30 cumuls horaires extérieurs dont 16 français et 14 suisses. Pour la neige, 109 postes extérieurs hors bulletins. Ces nombres dépendent des publications et des contrôles de fraîcheur.
+
+La grille régionale était initialement absente. Contrôle après déploiement sur les 306 points de la grille ICON-CH1. Valeurs disponibles sur les sept couches aux points testés à Genève, Lausanne, Chambéry et Aoste. Contrôle de repli sans modèle régional, de l’expiration et des cumuls incomplets. 464 tests réussis. Pas d’essai sur téléphone physique.
+
 # Météo74 0.10.16
 
 Retour au code de la version 0.10.10, révision 7c53864. Le numéro Android 60 permet de mettre à jour les installations plus récentes. Les deux services de neige et d’observations ont été rétablis sans modification des données enregistrées. Les 456 tests de la version restaurée passent. Comparaison avec l’APK 0.10.10 d’origine, les ressources web sont identiques après prise en compte du numéro de version. Signature vérifiée, sans essai sur téléphone physique.

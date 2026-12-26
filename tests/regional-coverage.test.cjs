@@ -65,3 +65,22 @@ test('Neige continue entre la Gittaz et le Bonhomme, à altitude identique',()=>
  model.region.time-=3600000;
  assert.equal(R.regionalSnow(bytes,model,[],time,null,T.fade),null);
 });
+test('Les jauges horaires de Savoie et de l’Ain conservent le zéro, la qualité et le bon département',async()=>{
+ const {nearbySnow}=await import('../supabase/functions/meteo74-observations/normalize.mjs');
+ const area=require('../supabase/functions/meteo74-observations/territory.json');
+ const o={LAT:45.62,LON:6.77,ALTI:865,NUM_POSTE:73054001,NOM_USUEL:'BOURG ST MAURICE',NEIGETOT:0,AAAAMMJJHH:2026122605};
+ const rows=nearbySnow([o,{...o,QNEIGETOT:3,NEIGETOT:80,AAAAMMJJHH:2026122606},{...o,NUM_POSTE:73054002,NEIGETOT:null}],area,'73');
+ assert.equal(rows.length,1);assert.equal(rows[0].values.snow,0);
+ assert.equal(nearbySnow([o],area,'01').length,0);
+ assert.equal(nearbySnow([{...o,NUM_POSTE:1071001,LAT:46.31,LON:6.08}],area,'01')[0].id,'mf-01071001');
+});
+test('Sans grille extérieure, la neige reste consultable près des postes et inconnue loin de tout relevé',()=>{
+ const time=Date.UTC(2026,11,26,8);
+ const central={inside:(lon,lat)=>lon===6.12&&lat===45.9,model:true,at:()=>27};
+ const site={id:'a',lon:6.14,lat:46.2,alt:410,time,values:{snow:12}};
+ const f=R.localSnow(bytes,central,[site],time,null,T.fade);
+ assert.equal(f.at(6.12,45.9,660),27);
+ assert.equal(f.at(6.14,46.2,410),12);
+ assert.ok(Number.isNaN(f.at(6.63,46.52,500)));
+ assert.equal(f.fade(5,45.12),0);
+});

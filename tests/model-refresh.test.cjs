@@ -60,3 +60,26 @@ test('Les températures ICON gardent les coordonnées, altitudes et heures nativ
     assert.equal(f.calls.length,8);
     assert.equal(modelFrame({...m,air:undefined},cycle).airSource,'');
 });
+test('La grille périphérique bascule sur ICON-D2 et ne reconduit que des heures encore valables',async()=>{
+ const {loadModel,modelFrame}=await import(modulePath);
+ const f=service(new Set());
+ let offline=false;
+ const read=async url=>{
+  const q=new URL(url).searchParams;
+  if(q.get('start_hour')===new Date(cycle-48*hour).toISOString().slice(0,16))return f.json(url);
+  if(q.get('models')!=='icon_d2'||offline)throw Error('Indisponible');
+  const data=await f.json(url);
+  for(const p of data)for(const key in p.hourly)p.hourly[key]=p.hourly[key].slice(48);
+  return data;
+ };
+ const m=await loadModel(cycle,read,null,true);
+ const r=modelFrame(m,cycle).region;
+ assert.equal(r.source,'DWD ICON-D2');
+ assert.equal(r.values.snow.length,306);
+ assert.equal(r.values.snow[0],64);
+ offline=true;
+ const next=await loadModel(cycle+3*hour,url=>new URL(url).searchParams.get('start_hour')===new Date(cycle-45*hour).toISOString().slice(0,16)?
+  f.json(url).then(data=>data.map(p=>{p.hourly.time=p.hourly.time.map(t=>new Date(Date.parse(t+'Z')+3*hour).toISOString().slice(0,16));return p})):read(url),m,true);
+ assert.equal(next.carry,true);
+ assert.equal(modelFrame(next,cycle+3*hour).region.values.snow[0],64);
+});

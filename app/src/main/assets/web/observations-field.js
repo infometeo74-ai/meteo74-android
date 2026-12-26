@@ -212,14 +212,16 @@ function temperatureSite(site,now){
  // Hourly reference stations can deliver the next sample a few minutes
  // after the hour. Keep the timestamp and decay through that handover.
  const hourly=!local&&time%3600000===0&&/^(mf|crea)-/.test(site.id)&&site.tempUse==='reference';
- const age=(now-time)/60000,limit=local?30:hourly?75:60;
+ // RAVDA provides an hour window. Decay from its end, with lower trust.
+ const interval=local&&site.id?.startsWith('vda-')&&site.windowEnd-time===3600000;
+ const age=(now-(interval?site.windowEnd:time))/60000,limit=local?30:hourly?75:60;
  if(!Number.isFinite(age)||age< -1||age>=limit)return null;
  const freshness=Math.min(1,(limit-age)/(hourly?20:limit*2/3));
  const x=Math.floor((lon-grid.west)*grid.width/(grid.east-grid.west));
  const y=Math.floor((merc(lat)-northY)*grid.height/(southY-northY));
  if(!Number.isFinite(y))return null;
  return {site,x,y,z:alt,temp,radius:local?4:metrics.temp.radius,vertical:local?100:metrics.temp.vertical,
-  reliability:freshness*(local ? .35 : 1)};
+  reliability:freshness*(interval ? .21 : local ? .35 : 1)};
 }
 // Reject transfers across a ridge or a deep valley, including when both
 // endpoints are at exactly the same elevation. The DEM also covers the border.
@@ -870,5 +872,19 @@ function regionalSnow(bytes,model,records,now,sample,fade){
  const field=snowField(dem,records,{...outer,snowValleys},now,null,sample);
  return Object.assign(field,{dem,spatial:{grid,indexAt},fade:(lon,lat)=>alpha[indexAt(lon,lat)]||0});
 }
-return {regionalSnow,grid,metrics,cols,rows,indexAt,rgb,snowAlpha,terrain,interpolate,sampleRain,analyze,hasModel,bulletinAge,parisDay,tempUse,nearbyTemperature,temperatureSite,separated,regionalBias};
+// If the regional forecast is unavailable, keep the normal departmental
+// field and use only reports supported by nearby terrain elsewhere.
+function localSnow(bytes,central,records,now,sample,fade){
+ const n=grid.width*grid.height;
+ if(!region||!central||bytes?.byteLength!==4*n)return null;
+ const dem=terrain(bytes.slice(0,n*2)),distance=new Int16Array(bytes,n*2);
+ for(let i=0;i<n;i++)if(distance[i]<600)dem[i]|=32768;
+ const outer=snowField(dem,records,null,now,null,sample);
+ const at=(lon,lat,z)=>central.inside(lon,lat)?central.at(lon,lat,z):outer.at(lon,lat,z);
+ return {...outer,at,model:central.model,dem,spatial:{grid,indexAt},fade:(lon,lat)=>{
+  const k=indexAt(lon,lat);
+  return k<0?0:fade(distance[k]/10,k);
+ }};
+}
+return {regionalSnow,localSnow,grid,metrics,cols,rows,indexAt,rgb,snowAlpha,terrain,interpolate,sampleRain,analyze,hasModel,bulletinAge,parisDay,tempUse,nearbyTemperature,temperatureSite,separated,regionalBias};
 });

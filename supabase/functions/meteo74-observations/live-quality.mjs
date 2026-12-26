@@ -1,6 +1,6 @@
 import {recent,uniqueAirfield} from './normalize.mjs';
 
-const reference=s=>/^(mf|metar|smn|crea)-/.test(s.id);
+const reference=s=>/^(mf|metar|smn|crea|slf)-/.test(s.id);
 const distance=(a,b)=>Math.hypot((a.lat-b.lat)*111.2,(a.lon-b.lon)*77.25);
 const validAltitude=z=>Number.isFinite(z)&&z>=100&&z<=4900;
 
@@ -15,7 +15,7 @@ function quality(s,anchors){
         const {temp,...values}=s.values;
         return {...s,values,tempUse:'excluded'};
     }
-    const local=validAltitude(s.alt)&&/^(ff|ic|wl)-/.test(s.id);
+    const local=validAltitude(s.alt)&&/^(ff|ic|wl|vda)-/.test(s.id);
     return {...s,tempUse:local?'local':'indicative'};
 }
 

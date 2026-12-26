@@ -59,7 +59,7 @@ function readings(text,sites,now){
     return [...latest.values()];
 }
 
-export async function swissStations(area,memo,{fetcher=fetch,now=Date.now}={}){
+export async function swissStations(area,memo,{fetcher=fetch,now=Date.now,hourlyRain=false}={}){
     async function read(url){
         const r=await fetcher(url,{signal:AbortSignal.timeout(8500),redirect:'error'});
         if(!r.ok){await r.body?.cancel();throw Error('SwissMetNet indisponible');}
@@ -76,5 +76,41 @@ export async function swissStations(area,memo,{fetcher=fetch,now=Date.now}={}){
         return readings(text,sites,now());
     });
     const time=now();
-    return snapshot.filter(s=>recent(s.time,time));
+    const sites=snapshot.filter(s=>recent(s.time,time));
+    if(hourlyRain)await appendRain(sites,read);
+    return sites;
+}
+
+// rre150z0 contains one ten-minute total in mm. Match the exact end time
+// of VQHA80 and require six separate contiguous measurements, including zero.
+export function swissHour(csv,code,time){
+    const data=new Map();
+    for(const row of rows(csv,['station_abbr','reference_timestamp','rre150z0'])){
+        if(row.station_abbr!==code)continue;
+        const parts=/^(\d\d)\.(\d\d)\.(\d{4}) (\d\d):(\d\d)$/.exec(row.reference_timestamp);
+        if(!parts)continue;
+        const t=Date.parse(parts[3]+'-'+parts[2]+'-'+parts[1]+'T'+parts[4]+':'+parts[5]+'Z');
+        const i=(time-t)/600000;
+        if(!Number.isInteger(i)||i<0||i>5)continue;
+        const mm=decimal(row.rre150z0);
+        if(!(mm>=0&&mm<=100)||data.has(i)&&data.get(i)!==mm)return null;
+        data.set(i,mm);
+    }
+    const total=[...data.values()].reduce((a,b)=>a+b,0);
+    return data.size===6&&total<=400?Math.round(total*10)/10:null;
+}
+async function appendRain(sites,read){
+    let pos=0;
+    const deadline=Date.now()+10000;
+    async function worker(){
+        while(pos<sites.length&&Date.now()<deadline){
+            const site=sites[pos++],code=site.id.slice(4),key=code.toLowerCase();
+            try{
+                const csv=await read('https://data.geo.admin.ch/ch.meteoschweiz.ogd-smn/'+key+'/ogd-smn_'+key+'_t_now.csv');
+                const mm=swissHour(csv,code,site.time);
+                if(mm!==null)site.values.rain=mm;
+            }catch{/* Leave the hour absent without losing the weather station. */}
+        }
+    }
+    await Promise.all(Array.from({length:5},worker));
 }

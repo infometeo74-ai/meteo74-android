@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 60,
-  "versionName": "0.10.16",
-  "file": "Meteo74-0.10.16.apk",
-  "size": 12479528,
-  "sha256": "c1fd9762f73c6490f5b9ac04ed209c3bae83cc5cd7259f427a94e02c02cf9d4a",
-  "notes": "Retour au fonctionnement de Météo74 0.10.10, avant les modifications des calculs de neige et des réseaux de stations.",
-  "sourceCommit": "65573052ea8a570ddb41f6053c6a4cf474c43b11"
+  "versionCode": 61,
+  "versionName": "0.10.17",
+  "file": "Meteo74-0.10.17.apk",
+  "size": 12480804,
+  "sha256": "a4636cc78209c145f1fb3cca336e39836e2ba3acc9acb4845de7f293f5922dc9",
+  "notes": "Retour des relevés des alentours sur les cartes, jusqu’à 50 km autour de la Haute-Savoie. Calcul de neige de la 0.10.16 conservé.",
+  "sourceCommit": "f49d20dfac861e542bd3eb6b25a2f09d766551a8"
 }

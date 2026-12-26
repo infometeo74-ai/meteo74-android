@@ -1,11 +1,16 @@
 # Météo74 pour Android
 
-Version 0.10.16 · 26 décembre 2026 · `fr.meteo74.android`
+Version 0.10.17 · 26 décembre 2026 · `fr.meteo74.android`
 
-Cette mise à jour rétablit le fonctionnement de la version 0.10.10. Le numéro a été augmenté pour permettre une installation par-dessus les versions suivantes.
+Les cartes utilisent les stations des départements voisins, de Suisse et de la Vallée d’Aoste jusqu’à 50 km du département. Le calcul de neige de la version 0.10.16 est conservé.
+
+Les réseaux voisins incluent les données adaptées de l’[Institut WSL pour l’étude de la neige et des avalanches SLF](https://www.slf.ch/) (IMIS et postes manuels, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), de MétéoSuisse et du [Centre fonctionnel de la Vallée d’Aoste](https://presidi2.regione.vda.it/str_dataview). Les températures italiennes sont associées à la plage d’une heure publiée. Les cumuls sur une heure exigent six intervalles suisses de dix minutes ou dix intervalles français de six minutes.
+
+La grille régionale est calculée avec ICON-CH1 ou, en secours, ICON-D2. Si ces deux grilles sont absentes, les heures encore valables du cycle précédent peuvent être utilisées. À défaut, l’affichage s’appuie sur les relevés locaux et signale les lacunes.
+
 ## Installation et mises à jour
 
-[Télécharger Météo74 0.10.16 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.16.apk)
+[Télécharger Météo74 0.10.17 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.17.apk)
 
 Pour une première installation sur Android 7 ou plus récent, ouvre le lien depuis le téléphone, puis ouvre le fichier APK téléchargé et confirme l’installation. Si tu utilises Météo74 0.3.3 ou une version antérieure, installe cet APK par-dessus l’application pour conserver tes favoris.
 

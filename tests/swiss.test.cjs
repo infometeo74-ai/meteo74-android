@@ -67,3 +67,14 @@ test('Un fichier pour toutes les mesures et un répertoire mis en cache séparé
     assert.equal(requests.filter(u=>u.includes('VQHA80')).length,2);
     await assert.rejects(load([line('GVE')],{metadata:'<html>Erreur</html>'}),/Colonnes/);
 });
+test('La pluie suisse exige six intervalles complets et synchronisés, même à minuit',async()=>{
+ const {swissHour}=await swiss;
+ const t=Date.UTC(2026,11,26,0,10);
+ const hour=['26.12.2026 00:10','26.12.2026 00:00','25.12.2026 23:50','25.12.2026 23:40','25.12.2026 23:30','25.12.2026 23:20'];
+ const csv=values=>['station_abbr;reference_timestamp;rre150z0',...values.map((v,i)=>'GVE;'+hour[i]+';'+v)].join('\n');
+ assert.equal(swissHour(csv([0,0,0,0,0,0]),'GVE',t),0);
+ assert.equal(swissHour(csv([0,1.1,0,.2,0,2]),'GVE',t),3.3);
+ assert.equal(swissHour(csv([1,1,1,1,1]),'GVE',t),null);
+ assert.equal(swissHour(csv([1,1,1,'',1,1]),'GVE',t),null);
+ assert.equal(swissHour(csv([1,1,1,1,1,1]),'GVE',t+600000),null);
+});
