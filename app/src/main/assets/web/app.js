@@ -1,4 +1,4 @@
-/* Météo74 · Android 0.10.40 · Interface embarquée, données publiques en ligne. */
+/* Météo74 · Android 0.10.41 · Interface embarquée, données publiques en ligne. */
 (()=>{'use strict';
 const C=window.MeteoCore,$=id=>document.getElementById(id);
 for(const id of ['station-credits','map-credits','model-credits','radar-credits']){
@@ -224,6 +224,7 @@ function makeCard(key,clickable) {
 function paintCard(node,entry,record) {
     const following=entry.key==='location',p=entry.place;
     const field=n=>node.querySelector('[data-field="'+n+'"]');
+    window.PlacePhoto?.apply(node,entry);
     const town=p?.name||'Ma position';
     field('town').textContent=town;
     field('following').hidden=!following||town==='Ma position';
@@ -255,13 +256,12 @@ function paintCard(node,entry,record) {
     }else if(temp)hit.setAttribute('aria-label',hit.getAttribute('aria-label')+', '+label+' °C, '+sourceNames[temp.kind]);
     field('condition').textContent=c?C.condition(c.weather_code,c.is_day!==0,c.cloud_cover,c.precipitation,c).label:!p?'Recherche de la position…':errors.get(C.placeKey(p))||'Chargement…';
     const level=C.finite(elevation)?C.fmt(elevation)+' m':'';
-    field('feels').textContent=following&&state.geoMessage?state.geoMessage:
-        [c?'Ressenti '+C.fmt(c.apparent_temperature)+'°':'',following&&level?'Altitude '+level:level].filter(Boolean).join(' · ');
+    field('feels').textContent=following&&state.geoMessage?state.geoMessage:(c?'Ressenti '+C.fmt(c.apparent_temperature)+'°':'');
     node.dataset.altitude=level;
     field('symbol').innerHTML=c?weather(c.weather_code,c.is_day!==0,c.cloud_cover,c.precipitation,c):'';
     field('wind').textContent=c?C.fmt(c.wind_speed_10m)+' km/h':'—';
     field('humidity').textContent=c?C.fmt(c.relative_humidity_2m)+' %':'—';
-    field('range').textContent=di<0?'—':C.fmt(a.temperature_2m_min[di])+'° / '+C.fmt(a.temperature_2m_max[di])+'°';
+    field('range').textContent=level||'—';
 }
 function paintHomeEntry(entry) {
     const node=homeNodes.get(entry.key);
@@ -287,6 +287,7 @@ function renderPlaces() {
         if(container.children[position]!==node)container.insertBefore(node,container.children[position]||null);
         paintHomeEntry(e);
     });
+    if(state.view==='now')arrangeWeather(list[0]);
     $('home-empty').hidden=list.length>0;
     $('home-cards').hidden=!list.length;
     $('home-others').classList.toggle('is-compact',!state.fullCards);
@@ -295,6 +296,18 @@ function renderPlaces() {
     $('favorites-list').innerHTML=list.map((e,i)=>home.controls(e,i,list.length)).join('');
     if(state.view==='now')updateHeight();
     updateCredits();
+}
+// The chart lives in one place at a time. Preserve its selected hour and cache.
+function arrangeWeather(first){
+    const detail=state.view==='detail';
+    const local=detail||state.view==='now'&&first&&!first.station;
+    document.body.classList.toggle('weather-page',!!local);
+    const card=$('shared-chart');
+    if(!card?.nodeType)return;
+    const slot=$(detail?'detail-chart-slot':'home-chart-slot');
+    if(local&&slot&&slot.parentNode&&slot.nextElementSibling!==card)slot.after(card);
+    card.hidden=!local||!detail&&!first?.place;
+    if(local&&!detail&&first?.place&&(!historyPlace||!equal(first.place,historyPlace)||!chart.firstElementChild))loadHistory(first.place);
 }
 function updateCredits(){
     const show=state.view==='now'?(state.stationIds.length>0||entries().some(e=>e.place&&cached(e.place))):['detail','forecast'].includes(state.view)&&!!state.data;
@@ -364,6 +377,8 @@ async function fetchJSON(url,signal,timeout=30000,headers){const ctl=new AbortCo
 async function loadHome(force=false) {
     updateHeight(force);
     const seq=++refreshSequence,list=entries().filter(e=>e.place);
+    const top=homeEntries()[0]?.place;
+    if(state.view==='now'&&top&&$('shared-chart')?.nodeType&&(force||!historyRequest))loadHistory(top,force);
     let i=0;
     async function next(){
         while(i<list.length&&seq===refreshSequence){
@@ -371,6 +386,10 @@ async function loadHome(force=false) {
             if(seq!==refreshSequence)return;
             const current=entries().find(x=>x.key===e.key);
             if(current)paintHomeEntry(current);
+            if(top&&equal(e.place,top)&&state.view==='now'){
+                const series=historyCache.get(C.placeKey(top));
+                if(series&&series.hour===Math.floor(Date.now()/3600000)*3600&&series.forecast!==cached(top)?.data)drawHistory(series,series.hour);
+            }
         }
     }
     const temperatures=updateTemperatures(force);
@@ -797,7 +816,8 @@ function goBack(){
     switchView('now');return true;
 }
 function switchView(view,stationId,options={}){
-    if(view!=='detail'){stopHistory();window.MeteoClimate?.stop();}
+    if(view!==state.view)stopHistory();
+    if(view!=='detail'){window.MeteoClimate?.stop();}
     if(!['now','detail','map','radar','forecast','snow','webcams'].includes(view))return;
     const before=state.view;
     if(options.restore||view==='now'||view==='detail'||view===returnPoint?.view)returnPoint=null;
@@ -813,6 +833,7 @@ function switchView(view,stationId,options={}){
     if(before==='map'&&view!=='map')observations.leave();
     if(before==='now'&&view!=='now'){state.homeScroll=window.scrollY;winter.stopHome();}
     state.view=view;++refreshSequence;notice('');finishManualRefresh();
+    if(view!=='now')arrangeWeather();
     if(view!=='now'&&view!=='detail')cancelHeight();
     document.body.classList.toggle('radar-active',view==='radar');
     document.querySelectorAll('.view').forEach(v=>v.hidden=v.id!=='view-'+view);

@@ -1,0 +1,39 @@
+html body .topbar .brand,html body .about-logo{mix-blend-mode:normal;filter:none}
+.weather-page .topbar{position:absolute;inset:0 0 auto;z-index:6;pointer-events:none;background:transparent;height:94px;margin:0 auto;padding:0 14px;min-height:0}
+.weather-page .topbar .brand{width:min(37vw,152px);margin:-30px 0}
+.weather-page .topbar .top-actions{pointer-events:auto;gap:8px}
+.weather-page .top-actions button,.weather-page #back-places{display:grid;place-items:center;width:44px;height:44px;background:#08243eb5;border:1px solid #ffffff50;border-radius:50%;color:white}
+.weather-page #back-places{position:absolute;z-index:5;right:118px;top:25px;margin:0;font-size:0;padding:0;gap:0;display:flex;justify-content:center}
+#back-places .icon{width:21px;height:21px}
+.weather-page #view-detail{position:relative}
+.weather-page #home-cards #home-primary,.weather-page #detail-card{margin:0 -16px}
+.weather-page #home-primary .weather-hero,.weather-page #detail-card .weather-hero{border-radius:0 0 24px 24px;overflow:hidden}
+.weather-page :is(#home-primary,#detail-card) .weather-scene{border-radius:0;padding:99px 21px 0;color:white;background:linear-gradient(115deg,#18395d,#437caa);text-shadow:0 1px 5px #071b31}
+.weather-scene .local-view{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-1;opacity:0;filter:contrast(1.05) saturate(1.12)}
+.local-view[data-code="74215"]{object-position:center 83%}
+.local-view.loaded{opacity:1}
+.weather-scene:has(.loaded):before{opacity:0}
+.weather-page :is(#home-primary,#detail-card) .weather-scene:after,.weather-scene:has(.loaded):after{background:linear-gradient(90deg,#061e38d9,#071e3899 44%,#091d3420 98%),linear-gradient(#04152966,transparent 30%,#06182e35 60%,#041529b8)}
+.weather-page :is(#home-primary,#detail-card) .weather-scene :is(h2,.feels,.hero-top,[data-field=date],small),.weather-scene:has(.loaded) :is(h2,.feels,.hero-top,[data-field=date],small),.weather-scene:has(.loaded){color:#fff}
+.weather-page :is(#home-primary,#detail-card) .weather-scene h2{font-size:clamp(25px,7vw,34px);line-height:1.13}
+.weather-page .weather-scene .hero-symbol{width:39%;top:1px;filter:drop-shadow(0 3px 8px #08233a80)}
+.weather-page .weather-scene .hero-main{padding:9px 0 26px}
+.weather-page .weather-scene .feels{font-size:14px}
+.weather-page .weather-scene .hero-range{background:#071d35bf;color:white;bottom:19px;right:18px}
+.weather-page :is(#home-primary,#detail-card) .hero-stats{grid-template-columns:repeat(3,minmax(0,1fr));padding:15px 3px}
+.weather-page :is(#home-primary,#detail-card) .hero-stats>div:nth-child(3){display:flex}
+.hour-risk{display:flex;align-items:center;color:var(--blue);gap:2px;font-size:11px}
+.hour-risk .icon{width:12px;height:13px}
+#shared-chart{margin-top:16px}
+#photo-credits{display:grid;gap:10px;font-size:13px;text-align:left}
+.weather-page main{display:flex;flex-direction:column}
+.weather-page .view{min-width:0}
+.weather-page #status{order:1}
+@media(max-width:440px){
+ #home-hourly .home-hour:last-child{display:none}
+ #home-hourly .home-hour{width:20%}
+}
+#home-others .weather-hero:not(.compact,.ski-hero) .hero-stats{grid-template-columns:repeat(3,minmax(0,1fr))}
+#home-others .weather-hero:not(.compact,.ski-hero) .hero-stats>div:nth-child(3){display:flex}
+#home-others .weather-scene:has(.loaded){text-shadow:0 1px 5px #071b31}
+.weather-page .topbar .top-actions .icon-button{background:#07223fcc;color:white}

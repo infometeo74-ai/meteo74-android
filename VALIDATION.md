@@ -1,3 +1,12 @@
+# Météo74 0.10.41
+
+26 décembre 2026 · Android 85
+
+- Accueil et fiche avec logo sur le fond, contraste renforcé, altitude séparée et graphique horaire partagé.
+- Catalogue de 34 communes. Vérification du nom, des limites rectangulaires et du pays lorsqu’il est connu. Images CC0 ou domaine public, prises au sol. Les 34 fichiers WebP servis en ligne ont été comparés aux originaux optimisés.
+- 502 tests Node réussis. Vérification sous Chromium mobile avec données de test, thème clair à 320 px et sombre à 390 px, navigation et fiche sans photo. Aucun essai sur appareil physique.
+- APK signé, signatures v2 et v3 contrôlées.
+
 # Météo74 0.10.40
 
 26 décembre 2026 · Android 84

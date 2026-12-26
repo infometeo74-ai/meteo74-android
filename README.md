@@ -1,6 +1,8 @@
 # Météo74 pour Android
 
-Version 0.10.40 · 26 décembre 2026 · `fr.meteo74.android`
+Version 0.10.41 · 26 décembre 2026 · `fr.meteo74.android`
+
+Les fiches de 34 communes présentent une photographie prise au sol, sous CC0 ou dans le domaine public. Les photos illustrent le lieu indépendamment du temps actuel. Le nom et le secteur doivent correspondre. En cas d’absence ou d’échec du téléchargement, le fond météo reste visible. Les références figurent dans les paramètres.
 
 La fiche météo résume les six prochaines heures si les précipitations sont renseignées. Elle affiche la durée du jour, les horaires du soleil, le point de rosée calculé et les rafales lorsque les données le permettent.
 
@@ -26,7 +28,7 @@ Les cartes d’observations utilisent une seule grille de 300 × 300 cellules, d
 
 ## Installation et mises à jour
 
-[Télécharger Météo74 0.10.40 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.40.apk)
+[Télécharger Météo74 0.10.41 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.41.apk)
 
 Pour une première installation sur Android 7 ou plus récent, ouvre le lien depuis le téléphone, puis ouvre le fichier APK téléchargé et confirme l’installation. Si tu utilises Météo74 0.3.3 ou une version antérieure, installe cet APK par-dessus l’application pour conserver tes favoris.
 

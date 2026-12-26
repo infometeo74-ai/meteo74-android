@@ -35,7 +35,7 @@ test('Aux deux extrémités, un déplacement impossible laisse les favoris en pl
 test('La frise affiche au plus six heures et ne reste pas visible pour une station',()=>{
     const nodes={'home-outlook':{},'home-hourly':{dataset:{}},'home-forecast':{dataset:{}}};
     const C={hours:d=>d.hours,date:String,fmt:String};
-    const home=create({$:k=>nodes[k],C,weather:()=>'',escape:String});
+    const home=create({$:k=>nodes[k],C,icon:()=>'',weather:()=>'',escape:String});
     home.renderHourly(rows[1],{hours:Array.from({length:10},(_,time)=>({time,temperature:time+5}))});
     assert.equal(nodes['home-outlook'].hidden,false);
     assert.equal(nodes['home-hourly'].innerHTML.match(/class="home-hour"/g).length,6);
@@ -52,4 +52,23 @@ test('Le fond suit les conditions de la commune ou de la station, même sans cou
     assert.equal(sky({weather_code:63,cloud_cover:100}),'wet');
     assert.equal(sky({weather_code:2,precipitation:1}),'wet');
     assert.equal(sky({weather_code:0,cloud_cover:5}),'sunny');
+});
+test('Les photos sont rattachées au nom et au secteur de la même commune',()=>{
+ const {match}=require('../app/src/main/assets/web/places-photo.js');
+ const {items,base}=require('../app/src/main/assets/web/places-data.js');
+ assert.match(base,/\/[0-9a-f]{40}\/lieux-41\/$/);
+ assert.equal(new Set(items.map(x=>x.code)).size,items.length);
+ for(const item of items){
+   assert.ok(['CC0','Domaine public'].includes(item.license));
+   assert.match(item.url,/^https:\/\/commons\.wikimedia\.org\/wiki\/File:/);
+   const [w,s,e,n]=item.bounds;
+   assert.equal(match({name:item.name,latitude:(s+n)/2,longitude:(e+w)/2}),item);
+ }
+ const town={name:'Alleves',latitude:45.7518,longitude:6.0809};
+ assert.equal(match(town).code,'74004');
+ assert.equal(match({...town,name:'Arbusigny'}),null);
+ assert.equal(match({...town,country_code:'CH'}),null);
+ assert.equal(match({...town,latitude:46.8}),null);
+ assert.equal(match(null),null);
+ assert.equal(match({name:'La Clusaz',latitude:45.9047,longitude:6.4234}).code,'74080');
 });

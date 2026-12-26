@@ -28,7 +28,7 @@ function create({$,C,escape:esc,icon,weather}){
         const el=$('home-hourly');
         el.innerHTML=hours.map(h=>'<span class="home-hour"><span>'+
             esc(C.date(h.time,d.timezone,{hour:'numeric'}))+'</span>'+
-            weather(h.code,h.isDay,h.cloud,h.precip,h.details)+'<b>'+C.fmt(h.temperature)+'°</b></span>').join('');
+            weather(h.code,h.isDay,h.cloud,h.precip,h.details)+'<b>'+C.fmt(h.temperature)+'°</b><small class="hour-risk">'+icon('drop')+C.fmt(h.probability)+' %</small></span>').join('');
         el.dataset.key=entry.key;
         $('home-forecast').dataset.place=entry.key;
     }

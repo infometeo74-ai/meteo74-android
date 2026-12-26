@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 84,
-  "versionName": "0.10.40",
-  "file": "Meteo74-0.10.40.apk",
-  "size": 12551143,
-  "sha256": "d341bc1d811719239d81723236a322bd71a537e00462667c68aabbc40ba8c452",
-  "notes": "Courbe sans chiffres superposés. Bilan annuel du climat avec températures, précipitations et jours de gel.",
-  "sourceCommit": "9d3f6b7b8a912edc28174b2a9a57fab211960d7a"
+  "versionCode": 85,
+  "versionName": "0.10.41",
+  "file": "Meteo74-0.10.41.apk",
+  "size": 12539073,
+  "sha256": "a8cc4507ece699c2741e8e6937349d811cf68b55731a785c7282941a65935ab0",
+  "notes": "Nouvel accueil avec logo agrandi, altitude et graphique horaire. Photos prises au sol dans 34 communes, en CC0 ou dans le domaine public. Fond météo ailleurs.",
+  "sourceCommit": "5ebdd85ef6ff12e472ab997a0a0ad52c0a3ed434"
 }

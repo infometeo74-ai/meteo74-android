@@ -72,11 +72,12 @@ test('Une seule altitude au premier plan ajuste le choix des stations et laisse 
     assert.equal(s.requests.length,1);
     assert.equal(s.requests[0].initialized,1);
     assert.equal(s.requests[0].lat,first.latitude);
-    assert.match(s.field('home-primary').textContent,/920/);
+    assert.match(s.field('home-primary','range').textContent,/920/);
     s.open(C.placeKey(first));await flush();
     assert.equal(s.requests.length,1);
     s.requests[0].resolve(height);await flush();
-    assert.match(s.field('detail-card').textContent,/Ressenti 5° · 484/);
+    assert.match(s.field('detail-card').textContent,/Ressenti 5°/);
+    assert.match(s.field('detail-card','range').textContent,/484/);
     assert.match(s.field('detail-card','temperature').innerHTML,/2,4/);
     assert.match(s.$('temp-support').innerHTML,/6 °C à 920\sm/);
     assert.match(s.$('temp-support').innerHTML,/IGN LiDAR HD · maille de 0,5\sm/);
@@ -84,7 +85,7 @@ test('Une seule altitude au premier plan ajuste le choix des stations et laisse 
     assert.equal(s.station.alt,483);assert.equal(s.data.elevation,920);
     assert.equal(s.data.current.temperature_2m,6);
     s.$('back-places').onclick();await flush();
-    assert.match(s.field('home-primary').textContent,/484/);
+    assert.match(s.field('home-primary','range').textContent,/484/);
     assert.equal(s.requests.length,1);
 });
 
@@ -93,13 +94,13 @@ test('Les retours tardifs après changement de lieu ou mise en veille sont ignor
     assert.equal(s.requests[0].signal.aborted,true);
     assert.equal(s.requests[1].lat,second.latitude);
     s.requests[0].resolve(height);await flush();
-    assert.match(s.field('detail-card').textContent,/920/);
+    assert.match(s.field('detail-card','range').textContent,/920/);
     s.app.pause();assert.equal(s.requests[1].signal.aborted,true);
     s.requests[1].resolve(height);await flush();
     s.app.resume();await flush();
     assert.equal(s.requests.length,3);
     s.requests[2].resolve(null);await flush();
-    assert.match(s.field('detail-card').textContent,/920/);
+    assert.match(s.field('detail-card','range').textContent,/920/);
     assert.equal(setup({favorites:[{name:'Paris',latitude:48.86,longitude:2.35}]}).requests.length,0);
 });
 
@@ -110,11 +111,11 @@ test('Le suivi GPS ne demande le relief que sur action explicite et pour une pos
     s.$('temp-support').children.at(-1).onclick();
     assert.equal(s.requests.length,1);
     s.requests[0].resolve(height);await flush();
-    assert.match(s.field('detail-card').textContent,/484/);
+    assert.match(s.field('detail-card','range').textContent,/484/);
     const nearby={...first,latitude:first.latitude+.0001};
     assert.equal(C.placeKey(first),C.placeKey(nearby));
     s.move(nearby);await flush();
-    assert.match(s.field('detail-card').textContent,/920/);
+    assert.match(s.field('detail-card','range').textContent,/920/);
     assert.equal(s.requests.length,1);
     const old=setup({favorites:[{...first,name:'Ma position'}]});
     old.open(C.placeKey(first));await flush();
@@ -123,14 +124,14 @@ test('Le suivi GPS ne demande le relief que sur action explicite et pour une pos
 
 test('Le relief embarqué estime aussi les altitudes des autres cartes sans appel supplémentaire',async()=>{
     const s=setup({position:first,favorites:[second],overview:true});await flush();
-    assert.match(s.field('home-primary').textContent,/Altitude 485/);
-    assert.match(s.field('home-others').textContent,/448/);
+    assert.match(s.field('home-primary','range').textContent,/485/);
+    assert.match(s.field('home-others','range').textContent,/448/);
     assert.equal(s.requests.length,0);
     s.open('location');await flush();
     assert.match(s.$('temp-support').innerHTML,/Mapterhorn/);
     s.$('temp-support').children.at(-1).onclick();
     s.requests[0].resolve(height);await flush();
-    assert.match(s.field('detail-card').textContent,/· Altitude 484/);
+    assert.match(s.field('detail-card','range').textContent,/484/);
     assert.equal(s.requests.length,1);
 });
 
