@@ -37,7 +37,7 @@ function colored(metric,values,confidence){
    const value=metric==='snow'?Math.round(values[i]):values[i];
    const c=Field.rgb(metric,value),j=i*4;
    if(!c)continue;
-   px[j]=c[0];px[j+1]=c[1];px[j+2]=c[2];px[j+3]=metric==='snow'?Field.snowAlpha(value):confidence?confidence[i]:values[i]===0?145:220;
+   px[j]=c[0];px[j+1]=c[1];px[j+2]=c[2];px[j+3]=metric==='snow'?Field.snowAlpha(value):confidence?confidence[i]:metric==='temp'?232:values[i]===0?145:220;
   }
  });
 }
@@ -104,12 +104,23 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
    (model.snowElevation.every(Number.isFinite)&&!model.snowValleys?.some(point=>!Number.isFinite(point?.[3]))));
  }
  function fit(){if(map){map.invalidateSize({pan:false});map.fitBounds(domain,{padding:[12,12],animate:false});}}
+ function townTemperature([lat,lng]){
+  if(metric!=='temp'||!field||!terrain)return;
+  const k=Field.indexAt(lng,lat);
+  if(k<0||!(terrain[k]&32768)||!Number.isFinite(field.values[k]))return;
+  const z=root.MeteoTerrain?.sample(lat,lng)?.z;
+  const value=Number.isFinite(z)&&field.at?field.at(lng,lat,z):field.values[k];
+  if(!Number.isFinite(value))return;
+  // Keep the sign of a light frost even when rounding to whole degrees.
+  const rounded=Math.abs(value)<1 ? Math.sign(value)*Math.max(.1,Math.round(Math.abs(value)*10)/10) : Math.round(value);
+  return formatter.format(rounded||0)+'°';
+ }
  function initMap(){
   if(map)return;
   map=L.map('obs-map',{attributionControl:true,zoomSnap:.25,zoomDelta:1,minZoom:7,maxZoom:19,scrollWheelZoom:false});
   map.attributionControl.setPrefix(false);
   markers=L.layerGroup().addTo(map);map.on('zoomend',drawFlakes);
-  refreshNames=root.MeteoMapPlaces.attach(map,'tilePane',depthLabels);
+  refreshNames=root.MeteoMapPlaces.attach(map,'tilePane',depthLabels,townTemperature);
   map.createPane('obsTerrain').style.zIndex=310;map.createPane('obsField').style.zIndex=325;
   map.createPane('obsLine').style.zIndex=335;
   map.createPane('obsHD').style.zIndex=330;
@@ -312,6 +323,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
   const m=metrics[metric],ticks=m.ticks;
   $('obs-key-name').textContent=m.label;$('obs-key-unit').textContent=m.unit;
   $('obs-panel').classList?.toggle('depth-map',inSnow());
+  $('obs-panel').classList?.toggle('temperature-map',metric==='temp');
   depthToggle.hidden=!inSnow();
   if(inSnow())depthToggle.setAttribute?.('aria-pressed',String(showDepth));
   if(inSnow()){
@@ -333,6 +345,17 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
    $('obs-scale').style.background='linear-gradient(to right,'+m.colors.map((c,i)=>c+' '+edge(i)+' '+edge(i+1)).join(',')+')';
    $('obs-ticks').innerHTML=ticks.map((n,i)=>'<span style="flex:1;text-align:center">'+
     (i===0?'&lt;'+formatter.format(ticks[1]):formatter.format(n)+(i===ticks.length-1?'+':''))+'</span>').join('');
+   return;
+  }
+  if(metric==='temp'){
+   // Align every tick with the centre of its column, including the two ends.
+   const column=100/ticks.length;
+   const position=v=>{
+    const i=Math.max(1,ticks.findIndex(t=>t>=v));
+    return column*(i-.5+(v-ticks[i-1])/(ticks[i]-ticks[i-1]));
+   };
+   $('obs-scale').style.background='linear-gradient(to right,'+m.colors.map((c,i)=>c+' '+position(m.stops[i])+'%').join(',')+')';
+   $('obs-ticks').innerHTML=ticks.map(n=>'<span>'+formatter.format(n)+'</span>').join('');
    return;
   }
   const position=v=>{for(let i=1;i<ticks.length;i++)if(v<=ticks[i])return 100*(i-1+(v-ticks[i-1])/(ticks[i]-ticks[i-1]))/(ticks.length-1);return 100;};
@@ -359,7 +382,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
    fieldKey=signature;field=model||acc||records.length?Field.analyze(metric,terrain,records,model,acc,now,outline,snowSample):null;
    if(inSnow()&&field&&root.MeteoSnowLayer&&root.MeteoTerrain){
     layer=root.MeteoSnowLayer.attach(map,{pane:'obsField',field,dem:terrain,onDraw:refreshNames?.repaint??refreshNames});
-   }else if(field&&field.values.some(Number.isFinite))layer=L.imageOverlay(colored(metric,field.values,field.confidence),bounds,{pane:'obsField',opacity:inSnow()?1:.88,interactive:false,alt:'Carte en couleurs · '+metrics[metric].label}).addTo(map);
+   }else if(field&&field.values.some(Number.isFinite))layer=L.imageOverlay(colored(metric,field.values,field.confidence),bounds,{pane:'obsField',opacity:inSnow()?1:metric==='temp' ? .94 : .88,interactive:false,alt:'Carte en couleurs · '+metrics[metric].label}).addTo(map);
    refreshNames?.();
    if(inRain()&&layer)layer.getElement().style.imageRendering='pixelated';
    if(reading&&popup?.isOpen())popup.setContent(pointContent());

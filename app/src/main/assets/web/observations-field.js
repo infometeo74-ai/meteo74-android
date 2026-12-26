@@ -25,7 +25,9 @@ function indexAt(lon,lat){
 const {intensityBands}=globalThis.RadarColors||require('./radar-colors.js');
 const rainStops=intensityBands.map(b=>b.from);
 const metrics={
- temp:{label:'Température',unit:'°C',short:'°',icon:'thermometer',radius:12,vertical:250,stops:[-20,-10,-5,0,5,10,15,20,25,30,38],colors:['#604995','#6276c8','#599fda','#8dd9eb','#7ed5bc','#75c77c','#c3d872','#f0cb66','#f39a51','#e46a4c','#a83956'],ticks:[-20,-10,0,10,20,30,38]},
+ temp:{label:'Température',unit:'°C',short:'°',icon:'thermometer',radius:12,vertical:250,stops:[-20,-10,-5,-2,0,2,5,10,15,20,25,30,38],
+  colors:['#531879','#4838bd','#135cce','#009de6','#bdf5ff','#13c9a7','#16aa54','#93cf2e','#ffe348','#ffa225','#f35b21','#d91a38','#7b104c'],
+  ticks:[-20,-10,-5,0,5,10,15,20,25,30,38]},
  rain:{label:'Cumul de précipitations sur 1 h',brief:'Précipitations',unit:'mm',short:'',icon:'drop',radius:18,vertical:0,stops:rainStops,colors:intensityBands.map(b=>b.rain),ticks:rainStops},
  wind:{label:'Vent moyen',unit:'km/h',short:'',icon:'wind',radius:19,vertical:500,stops:[0,5,15,30,45,60,85,120],colors:['#d5e8e2','#acdcd3','#61c5ba','#66ad79','#debe66','#e29148','#c45261','#844c94'],ticks:[0,15,30,45,60,85,120]},
  gust:{label:'Rafales',unit:'km/h',short:'',icon:'wind',radius:19,vertical:500,stops:[0,10,25,45,65,90,120,160],colors:['#d5e8e2','#aadbd5','#63c3b4','#8fba78','#eac466','#e18d50','#b94f73','#72468b'],ticks:[0,25,45,65,90,120,160]},
