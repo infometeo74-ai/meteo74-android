@@ -39,9 +39,31 @@ test('Un poste isolé soutient son affluent amont, jamais la vallée derrière u
  const at=(f,x,y=0)=>f.at(lon(x),lat(y),sample(lat(y),lon(x)).z);
  const snowy=field([post(0,20)]);
  assert.equal(at(snowy,0),20);
- assert.ok(at(snowy,32)>1);
+ assert.ok(at(snowy,32)>15);
+ const levels=[post(0,20),{...post(20,40),alt:1600,lat:lat(2)}].map(p=>({...p,bulletinDay:'2026-12-26',resortId:'domaine'}));
+ const graded=field(levels);
+ assert.ok(at(graded,30)>20);
+ assert.ok(at(graded,35)>=at(graded,30)-.01);
  assert.equal(at(snowy,32,4),0);
  const dry=field([post(0,20),post(27,0)]);
  assert.equal(at(dry,27),0);assert.ok(at(dry,35)<.01);
  assert.equal(at(field([]),32),0);
+});
+
+test('Le relief intermédiaire atténue les écarts de modèle sans effacer un zéro local',()=>{
+ const F=require(path.join(web,'observations-field.js')).regional();
+ const time=Date.UTC(2026,11,26,10),size=300*300;
+ const terrain=new ArrayBuffer(size*4);new Uint16Array(terrain,0,size).fill(2000);
+ const model={time,...F.grid,nx:10,ny:10,snowElevation:Array(100).fill(2000),values:{snow:Array(100).fill(40)}};
+ const lon=6.4,lat=45.8;
+ const reports=[-3,0,3].map(d=>({lon:lon-8/77.25,lat:lat+d/111.2,alt:2000,time,values:{snow:80}}));
+ const ridge=(y,x)=>({z:Math.abs((x-lon)*77.25+4)<1.2?3400:2000});
+ const flat=()=>({z:2000});
+ const read=(sample,sites,z=2000)=>F.regionalSnow(terrain,{...model,region:model},sites,time,sample,()=>1).at(lon,lat,z);
+ const open=read(flat,reports),blocked=read(ridge,reports);
+ assert.ok(open>60&&blocked<open-10);
+ assert.equal(read(flat,reports),open);
+ assert.ok(read(flat,reports.map(s=>({...s,values:{snow:20}})))<40);
+ assert.equal(read(flat,[...reports,{lon,lat,alt:2000,time,values:{snow:0}}]),0);
+ assert.equal(read(flat,reports,900),40);
 });

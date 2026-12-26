@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 64,
-  "versionName": "0.10.20",
-  "file": "Meteo74-0.10.20.apk",
-  "size": 12510539,
-  "sha256": "91559c057d7ed60ed0348441313aff8cbbd515d5d174d85e62f88662b0e1d265",
-  "notes": "Neige au sol · Le calcul s’appuie sur le relief des vallées de toute la région pour limiter les coupures en amont. Les relevés locaux restent prioritaires.",
-  "sourceCommit": "f4b59981e940a2cae21fd12a9c6a2923bc78aacf"
+  "versionCode": 65,
+  "versionName": "0.10.21",
+  "file": "Meteo74-0.10.21.apk",
+  "size": 12512955,
+  "sha256": "3d4a1cdeec3bcce8949195130f34c1af98a6e700ddd58712b05539a9e5805012",
+  "notes": "Neige au sol · Progression de l’épaisseur avec le dénivelé en vallée, relevés par étage et correction du modèle selon les crêtes et l’altitude.",
+  "sourceCommit": "494a5df1d906a1a16c556354d625d6bb4997468c"
 }
