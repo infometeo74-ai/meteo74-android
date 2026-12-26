@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 77,
-  "versionName": "0.10.33",
-  "file": "Meteo74-0.10.33.apk",
-  "size": 12571556,
-  "sha256": "bbd52a9ab1e8856db7cef258c6e9fb25f8f8d6456182a2f9d258c1855853f02a",
-  "notes": "Glissez sur le graphique pour parcourir 14 jours passés et 10 jours de prévisions. Barres de précipitations horaires, cumul sur la période et retour à Maintenant.",
-  "sourceCommit": "f1dedd4ac36b5e9f8581410a03380c63b7691277"
+  "versionCode": 78,
+  "versionName": "0.10.34",
+  "file": "Meteo74-0.10.34.apk",
+  "size": 12575652,
+  "sha256": "73f6d78974738b690d34fbf9edd11e6236e4226e1e8430998bc714b30af99529",
+  "notes": "Échelle de température fixe pendant le défilement, ligne de gel, graphique agrandi et bilan de la période avec horaires des extrêmes, moyenne et cumul des précipitations.",
+  "sourceCommit": "f4272ecbb795d494fb8abc88a7b2fe0e5219bc01"
 }

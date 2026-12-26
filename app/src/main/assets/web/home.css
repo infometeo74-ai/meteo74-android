@@ -146,29 +146,45 @@ html[data-theme=dark] .is-night .weather-scene{--sky-left:#172a46;--sky-right:#0
 
 #chart-days{font:inherit;font-size:14px;font-weight:650;color:inherit;background:transparent;border:1px solid var(--line);border-radius:12px;padding:8px 6px;min-height:42px}
 #chart-days option{color:#143552;background:white}
-#temperature-chart{--heat:#ba500e;font-variant-numeric:tabular-nums}
-html[data-theme=dark] #temperature-chart{--heat:#ffb36b}
-.history-nav,.history-read,.history-info,.history-range{display:flex;align-items:center;justify-content:space-between;gap:6px}
-.history-nav{margin:10px 0 15px}
-.history-nav button{background:var(--soft);border-radius:12px;min-height:42px;color:var(--blue);font-weight:650}
+#temperature-chart{--heat:#bd5013;font-variant-numeric:tabular-nums}
+html[data-theme=dark] #temperature-chart{--heat:#ffb063}
+.history-nav,.history-info{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.history-nav{margin:8px 0 16px;padding:2px;background:var(--soft);border-radius:14px}
+.history-nav button{display:grid;place-items:center;min-height:40px;color:var(--blue);font-weight:650;width:46px}
 .history-nav button:disabled{opacity:.35}
-.history-nav button:not(#chart-now){font-size:27px;line-height:1;width:46px}
+.history-nav .icon{width:20px;height:20px}
+#chart-prev .icon{transform:rotate(180deg)}
 #chart-now{flex:1;font-size:14px}
-.history-info,#chart-period,.history-source{font-size:13px;color:var(--muted)}
-.history-read{margin:5px 0 7px;font-size:23px;font-weight:750}
-.history-read span{display:flex;align-items:center;gap:3px;color:var(--heat)}
-.history-read span:last-child{color:var(--blue);font-size:19px}
-.history-read .icon{width:20px;height:20px}
-.history-plot{position:relative;touch-action:pan-y;cursor:grab;user-select:none}
+.history-info{font-size:14px;font-weight:650;flex-wrap:wrap}
+#chart-kind{font-size:12px;padding:4px 8px;border-radius:20px;color:var(--blue);background:var(--soft)}
+.history-read,.history-range{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.history-read{margin:12px 0 2px}
+.history-read>div{display:grid;grid-template-columns:20px auto;align-items:center;gap:2px 4px;color:var(--heat)}
+.history-read>div+div{color:var(--blue);border-left:1px solid var(--line);padding-left:12px}
+.history-read span{font-size:13px;font-weight:550;color:var(--muted)}
+.history-read .icon{width:19px;height:19px}
+.history-read output{grid-column:1/-1;font-weight:750;font-size:clamp(23px,7vw,30px);letter-spacing:-.7px}
+.history-plot{position:relative;touch-action:pan-y;cursor:grab;user-select:none;margin:0 -4px}
 .history-plot:active{cursor:grabbing}
 .history-plot svg{width:100%;display:block}
 .history-plot text{fill:var(--muted);font:600 15px system-ui}
-.history-plot .guide{stroke:var(--line)}
+.history-plot .guide,.history-plot .tick path{stroke:var(--line)}
+.history-plot .freezing path{stroke:var(--blue);stroke-width:1.6;stroke-dasharray:6 3}
+.history-plot .freezing text,.history-plot .rain-title{fill:var(--blue)}
 #chart-hour{position:absolute;inset:0;width:100%;height:100%;opacity:0;pointer-events:none}
 .history-plot:focus-within{outline:2px solid var(--blue);border-radius:8px}
-#chart-period{text-align:center;margin:10px 0}
-.history-range>*{flex:1;min-width:0;background:var(--soft);border-radius:12px;color:var(--muted);font-size:12px;text-align:center;padding:8px 0}
-.history-range b{display:block;color:var(--ink);font-size:15px;margin-top:3px}
-.history-range #chart-sum{flex:1.32}
-#chart-sum b{color:var(--blue)}
-.history-source{display:block;text-align:center;font-size:12px;margin:12px auto 6px}
+#chart-period{text-align:center;margin:8px 0 12px;font-size:13px;font-weight:600}
+.history-range>*{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:2px 4px;min-width:0;background:var(--paper);border-radius:13px;color:var(--muted);font-size:13px;text-align:left;padding:10px 12px}
+.history-range span{grid-column:1/-1}
+.history-range b{display:block;color:var(--ink);font-size:18px}
+.history-range small{font-size:12px;text-align:right}
+#chart-max b{color:var(--heat)}
+#chart-min b,#chart-sum b{color:var(--blue)}
+.history-source{display:block;text-align:center;font-size:12px;margin:12px auto 6px;color:var(--muted)}
+@media(max-width:370px){
+ .history-info,.history-read span{font-size:12px}
+ .history-read>div+div{padding-left:6px}
+ .history-range>*{padding:9px}
+ .history-range small{grid-column:1/-1;text-align:left}
+ .history-range small:empty{display:none}
+}

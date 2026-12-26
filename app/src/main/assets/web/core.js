@@ -138,6 +138,21 @@ function forecastURL(p){
 }
 function date(epoch,zone,opts){if(!finite(epoch))return '—';try{return new Intl.DateTimeFormat('fr-FR',{timeZone:zone||'Europe/Paris',...opts}).format(new Date(epoch*1000));}catch{return '—';}}
 const clock=(t,z)=>date(t,z,{hour:'2-digit',minute:'2-digit'});
+// The axis depends on the entire series, never on the visible time window.
+function chartTemperatureScale(hours){
+ const values=hours.map(h=>h.temperature).filter(finite);
+ if(!values.length)return {low:-5,high:15,step:5};
+ const min=Math.min(...values),max=Math.max(...values);
+ for(const step of [1,2,5,10,15,20,25,50,100]){
+  let low=Math.floor((min-.25)/step)*step,high=Math.ceil((max+.25)/step)*step;
+  if(high-low>6*step)continue;
+  while(high-low<4*step){
+   if(min-low<high-max)low-=step;else high+=step;
+  }
+  return {low,high,step};
+ }
+ return {low:Math.floor(min),high:Math.ceil(max),step:Math.ceil((max-min)/4)};
+}
 // Keep gaps aligned to their UTC hour, including changes in local time.
 function chartHours(data,now){
  const hour=Math.floor(now/3600)*3600,byTime=new Map();
@@ -218,6 +233,6 @@ function dailyCloud(data,i){
 function validForecast(d){return d&&finite(d.current?.time)&&Array.isArray(d.hourly?.time)&&Array.isArray(d.daily?.time)&&typeof d.timezone==='string';}
 function direction(v){return finite(v)?['N','NE','E','SE','S','SO','O','NO'][Math.round(v/45)%8]:'—';}
 function scale(values){const clean=values.filter(finite);if(!clean.length)return null;let low=Math.floor(Math.min(...clean))-1,high=Math.ceil(Math.max(...clean))+1;return {low,high,ratio:v=>(v-low)/(high-low)};}
-const api={chartHours,finite,fmt,normalizeSearch,condition,weatherSymbol,wetHour,validPlace,placeKey,forecastURL,date,clock,hours,dailyCloud,dailyClouds,periodClouds,daytimeClouds,hasLowCloudLayer,validForecast,direction,scale};
+const api={chartTemperatureScale,chartHours,finite,fmt,normalizeSearch,condition,weatherSymbol,wetHour,validPlace,placeKey,forecastURL,date,clock,hours,dailyCloud,dailyClouds,periodClouds,daytimeClouds,hasLowCloudLayer,validForecast,direction,scale};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.MeteoCore=api;
 })(typeof window!=='undefined'?window:globalThis);

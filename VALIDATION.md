@@ -1,3 +1,11 @@
+# Météo74 0.10.34
+
+26 décembre 2026 · Android 78
+
+490 tests réussis. Vérification des plages froides, des valeurs constantes et des lacunes. À Gex, sur les 576 heures testées, les graduations de −10 à 15 °C restent identiques sur les sept durées et lors des glissements. Contrôles en simulation mobile à 320 et 390 px, en clair et sombre, des extrema, du retour à l’heure actuelle et du cumul.
+
+Java recompilé avec JDK 17 et D8. Ressources et bibliothèques natives de la version 74 réutilisées. APK aligné et signé avec le certificat existant, vérification v2 et v3 et comparaison des fichiers web aux sources. Aucun essai sur téléphone physique.
+
 # Météo74 0.10.33
 
 26 décembre 2026 · Android 77

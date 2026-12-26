@@ -172,3 +172,22 @@ test('Les précipitations absentes ou négatives ne sont pas assimilées à zér
  assert.equal(h[339].rain,null);
  assert.equal(h[339].temperature,null);
 });
+
+test('Axe thermique fixe sur les 576 heures, indépendamment de la fenêtre affichée',()=>{
+ const rows=Array.from({length:576},(_,i)=>({temperature:i===0?-6.3:i===575?12.3:4}));
+ const axis=C.chartTemperatureScale(rows);
+ assert.deepEqual(axis,{low:-10,high:15,step:5});
+ for(const days of [1,2,3,4,5,6,7]){
+  const h=rows.slice(200,200+24*days);
+  assert.ok(h.every(p=>p.temperature>=axis.low&&p.temperature<=axis.high));
+ }
+});
+test('Les températures extrêmes et constantes restent dans les graduations, même avec des trous',()=>{
+ for(const data of [[null,undefined,NaN],[0],[8.2,8.2],[-29,-28],[-40,45],[-0.1,0.1],[12,null,17.1]]){
+  const axis=C.chartTemperatureScale(data.map(temperature=>({temperature})));
+  assert.ok(axis.high>axis.low);
+  assert.ok((axis.high-axis.low)/axis.step<=6);
+  assert.ok(data.filter(Number.isFinite).every(v=>v>axis.low&&v<axis.high));
+  assert.equal(Math.abs(axis.low%axis.step),0);
+ }
+});
