@@ -43,3 +43,16 @@
 #cam-panel button{display:block;width:100%;text-align:left;color:var(--blue);font-size:14px;font-weight:650;min-height:46px;padding:10px 14px}
 #cam-panel button+button{border-top:1px solid #829bad42}
 @media (orientation:landscape) and (max-height:540px){#cam-map{height:clamp(210px,65dvh,310px)}}
+
+#snow-cameras{margin-top:16px}
+#snow-cameras header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:5px}
+#snow-camera-title{font-size:18px;line-height:1.2;margin:0}
+#snow-camera-map{display:flex;align-items:center;gap:5px;flex:none;font-size:13px;min-height:44px}
+#snow-camera-map .icon{width:18px;height:18px}
+#snow-camera-nearby{margin:0 0 10px}
+#snow-camera-grid .cam-card{display:flex;flex-direction:column}
+#snow-camera-grid .cam-text{width:100%}
+#snow-camera-grid .cam-text>span{order:-1;font-size:14px;font-weight:700;color:var(--ink)}
+#snow-camera-grid .cam-text>b{font-size:12px;font-weight:500;color:var(--muted)}
+#snow-camera-grid .cam-card:only-child{grid-column:1/-1}
+#snow-camera-grid .cam-card:only-child .cam-image{aspect-ratio:2.1}

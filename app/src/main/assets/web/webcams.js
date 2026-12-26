@@ -306,26 +306,34 @@ function create({$,icon,escape,openDialog,catalog,normalize,backToStation}){
         }
     }
 
+    let cardGrid=grid;
     function forgetCards(){
-        observer?.disconnect();nearby.clear();queue.clear();
-        for(const img of grid.querySelectorAll('img[src]'))detach(img);
+        observer?.disconnect();observer=null;nearby.clear();queue.clear();
+        for(const img of cardGrid.querySelectorAll('img[src]'))detach(img);
     }
 
     function render(){
-        if(!visible)return;
-        forgetCards();
+        if(!visible||cardGrid!==grid)return;
         const terms=searchText(search.value).split(' ').filter(Boolean);
         const pool=stationOnly?origin.entries:entries;
         const list=pool.filter(({camera,text})=>(!area.value||camera.department===area.value||camera.area===area.value)&&terms.every(t=>text.includes(t)));
         locations.update(list);
         const places=new Set(list.map(item=>item.camera.town)).size;
         $('cam-count').textContent=list.length+' webcam'+(list.length>1?'s':'')+(places?' · '+places+' lieu'+(places>1?'x':''):'');
-        grid.innerHTML=list.map(({camera:c,id})=>
+        $('cam-empty').hidden=list.length!==0;
+        renderCards(grid,list);
+    }
+
+    // Only one screen is visible. Share lazy loading, cache and fullscreen viewer.
+    function renderCards(target,list){
+        forgetCards();
+        cardGrid=target;
+        target.onclick=selectCard;
+        target.innerHTML=list.map(({camera:c,id})=>
             '<button class="cam-card" data-camera="'+id+'" aria-label="Agrandir la webcam · '+escape(c.town+' · '+c.title)+'">'+
             '<span class="cam-image">'+icon('camera')+'<img hidden alt="" decoding="async" referrerpolicy="no-referrer"></span>'+
             '<span class="cam-text"><b>'+escape(c.town)+'</b><span>'+escape(c.title)+'</span><time>Chargement…</time></span></button>'
         ).join('');
-        $('cam-empty').hidden=list.length!==0;
         if('IntersectionObserver' in root){
             const current=new IntersectionObserver(changes=>{
                 if(current!==observer||!visible)return;
@@ -338,9 +346,9 @@ function create({$,icon,escape,openDialog,catalog,normalize,backToStation}){
                 pump();
             },{rootMargin:'160px'});
             observer=current;
-            for(const button of grid.children)current.observe(button);
+            for(const button of target.children)current.observe(button);
         }else{
-            for(const button of grid.children){nearby.add(button);queue.set(button,false);}
+            for(const button of target.children){nearby.add(button);queue.set(button,false);}
             pump();
         }
     }
@@ -397,7 +405,7 @@ function create({$,icon,escape,openDialog,catalog,normalize,backToStation}){
     $('cam-switch').onclick=()=>showGallery(!stationOnly);
     search.addEventListener('input',()=>render());
     area.onchange=()=>render();
-    grid.onclick=e=>{const button=e.target.closest('[data-camera]');if(button)detail(Number(button.dataset.camera));};
+    function selectCard(e){const button=e.target.closest('[data-camera]');if(button)detail(Number(button.dataset.camera));}
     $('cam-reset').onclick=()=>{area.value='';search.value='';showGallery(false);};
     $('cam-retry').onclick=()=>{if(active!==null)detail(active,true);};
     dialog.addEventListener('close',()=>{if(!dialog.open){revision++;active=null;resetViewer();detach($('cam-large'));}});
@@ -408,6 +416,16 @@ function create({$,icon,escape,openDialog,catalog,normalize,backToStation}){
         pending.clear();
     }
     return {
+        stationPreview({views=[],nearby=false}={}){
+            const section=$('snow-cameras');
+            if(visible)this.leave();
+            section.hidden=!views.length;
+            if(!views.length)return;
+            visible=true;suspended=false;
+            $('snow-camera-title').textContent=(nearby?'Webcams aux alentours':'Webcams')+' · '+views.length;
+            $('snow-camera-nearby').hidden=!nearby;
+            renderCards($('snow-camera-grid'),views.map(c=>byCamera.get(c)));
+        },
         enter(station){
             clearOrigin();
             if(station&&catalog.forStation){
@@ -432,7 +450,9 @@ function create({$,icon,escape,openDialog,catalog,normalize,backToStation}){
             pump();
         },
         leave(){
-            visible=false;suspend();locations.leave();forgetCards();grid.replaceChildren();
+            visible=false;suspend();locations.leave();forgetCards();cardGrid.replaceChildren();
+            if(cardGrid!==grid)$('snow-cameras').hidden=true;
+            cardGrid=grid;
             clearOrigin();
             cache.clear();
             if(dialog.open)dialog.close();

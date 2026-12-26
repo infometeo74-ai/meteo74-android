@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 69,
-  "versionName": "0.10.25",
-  "file": "Meteo74-0.10.25.apk",
-  "size": 12523975,
-  "sha256": "4f5e0a71cd7a45002a207d2b564a97f2632509b57a8b59c99bf915dcfadee2ef",
-  "notes": "Carte interactive des 211 webcams en haut de la galerie. Touchez un groupe pour zoomer ou choisir une vue, puis une caméra pour passer en plein écran.",
-  "sourceCommit": "ef8661fd86bf71a2bb52a8a14b4ce35a330ca092"
+  "versionCode": 70,
+  "versionName": "0.10.26",
+  "file": "Meteo74-0.10.26.apk",
+  "size": 12524591,
+  "sha256": "674dcf1b9652686e92c121085e5cdfb0219f80c5c319d17395fcdbe69ac43f29",
+  "notes": "Webcams en bas des fiches de ski alpin et de fond. Touchez une image pour passer en plein écran ou ouvrez la carte de la station.",
+  "sourceCommit": "570cd203f8641d28b86eb3d54c0f3d7da7da504d"
 }

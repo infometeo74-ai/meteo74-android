@@ -1,6 +1,6 @@
 # Météo74 pour Android
 
-Version 0.10.25 · 26 décembre 2026 · `fr.meteo74.android`
+Version 0.10.26 · 26 décembre 2026 · `fr.meteo74.android`
 
 Les webcams s’ouvrent en plein écran. Pincez pour zoomer, glissez pour déplacer la vue et touchez une fois pour masquer ou retrouver les commandes. « Vue entière » affiche le panorama complet.
 
@@ -12,7 +12,7 @@ La grille régionale est calculée avec ICON-CH1 ou, en secours, ICON-D2. Si ces
 
 ## Installation et mises à jour
 
-[Télécharger Météo74 0.10.25 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.25.apk)
+[Télécharger Météo74 0.10.26 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.26.apk)
 
 Pour une première installation sur Android 7 ou plus récent, ouvre le lien depuis le téléphone, puis ouvre le fichier APK téléchargé et confirme l’installation. Si tu utilises Météo74 0.3.3 ou une version antérieure, installe cet APK par-dessus l’application pour conserver tes favoris.
 
@@ -158,6 +158,8 @@ La rubrique **Neige au sol** affiche les relevés par altitude, leur date, la qu
 - L’heure de vérification est distincte de celle de publication. Les informations sans date d’édition indiquent la date de consultation. Les hauteurs de neige gardent leur propre date dans les fiches et les archives de la carte. Quand les ouvertures du jour manquent, un dernier bilan daté de la veille ou de l’avant-veille peut rester consultable séparément. Les dates de saison sont prévisionnelles.
 
 ## Webcams
+
+En bas des fiches de ski alpin et nordique, les vignettes se chargent au défilement et ouvrent le lecteur plein écran sans quitter la fiche. « Voir la carte » ouvre la sélection de la station. Les vues des environs sont indiquées séparément. La section reste masquée si aucune caméra n’est associée.
 
 La carte au-dessus de la galerie suit la recherche et les filtres. Un chiffre rapproche la vue du groupe ou donne accès à ses webcams si elles sont trop proches. Une icône de caméra ouvre la vue en plein écran. Le bouton de recentrage cadre la sélection. Les positions sont indicatives, notamment quand le diffuseur ne fournit pas de coordonnées fiables. Repères de domaine issus des fiches de stations et des remontées [OpenSkiMap](https://openskimap.org/) © contributeurs OpenStreetMap.
 

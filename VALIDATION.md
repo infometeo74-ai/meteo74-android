@@ -1,3 +1,13 @@
+# Météo74 0.10.26
+
+26 décembre 2026 · Android 70 · 476 tests réussis.
+
+## Webcams des fiches de ski
+
+Contrôle des 114 fiches par rapport au catalogue. 60 disposent de vues associées au domaine, 22 présentent les alentours et 32 ne présentent aucune vignette. Les filtres de la galerie générale restent indépendants.
+
+Essai tactile dans Chromium en 390 × 820 avec des images enregistrées localement. Vérification des quatre rubriques, du plein écran avec zoom, du retour depuis la carte, de Notre-Dame-de-Bellecombe, de Cordon, de Flumet, de Tignes et du site nordique des Saisies en mode sombre. Pas d’essai sur appareil physique.
+
 # Météo74 0.10.25
 
 26 décembre 2026 · Android 69 · 475 tests réussis après adaptation du sélecteur simulé pour les marqueurs.

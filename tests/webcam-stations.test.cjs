@@ -117,3 +117,22 @@ test('Les filtres départementaux couvrent le catalogue et les nouveaux raccourc
         assert.ok(policy.includes(new URL(catalog.photo(c,true)).origin));
     }
 });
+
+test('Le bas de chaque fiche reprend uniquement ses vues, indépendamment des filtres de la galerie',()=>{
+    const {gallery,$}=setup();
+    $('cam-search').value='Annecy';$('cam-area').value='Lac d’Annecy';
+    for(const s of stations){
+        const selection=catalog.forStation(s);
+        gallery.stationPreview(selection);
+        assert.equal($('snow-cameras').hidden,!selection.views.length,s.id);
+        const ids=[...$('snow-camera-grid').innerHTML.matchAll(/data-camera="(\d+)"/g)].map(m=>Number(m[1]));
+        assert.deepEqual(ids,selection.views.map(c=>catalog.cameras.indexOf(c)),s.id);
+        if(ids.length)assert.equal($('snow-camera-nearby').hidden,!selection.nearby,s.id);
+        gallery.leave();
+        assert.equal($('snow-camera-grid').innerHTML,'');
+    }
+    gallery.enter();
+    assert.equal($('cam-search').value,'Annecy');
+    assert.equal($('cam-area').value,'Lac d’Annecy');
+    assert.match($('cam-grid').innerHTML,/Annecy/);
+});
