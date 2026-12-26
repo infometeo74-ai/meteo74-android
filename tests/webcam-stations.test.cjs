@@ -8,11 +8,10 @@ const src=fs.readFileSync(require.resolve('../app/src/main/assets/web/webcams.js
 const station=id=>stations.find(s=>s.id===id);
 const views=id=>catalog.forStation(station(id)).views;
 
-test('Webcams du catalogue sans doublons et couverture intégrale du 74',()=>{
+test('Webcams du catalogue sans doublons et couverture des 114 fiches',()=>{
     for(const s of stations){
         const {views,nearby}=catalog.forStation(s);
-        if(s.region<6)assert.ok(views.length,s.id);
-        else if(!views.length)assert.equal(nearby,false);
+        assert.ok(views.length,s.id);
         assert.equal(typeof nearby,'boolean');
         assert.equal(new Set(views).size,views.length);
         assert.ok(views.every(c=>catalog.cameras.includes(c)),s.id);
@@ -27,7 +26,7 @@ test('Les domaines composés et les pistes de fond ouvrent leur point de vue pr�
     assert.ok(views('chamonix-mont-blanc').some(c=>c.town==='Argentière'));
     assert.ok(views('chamonix-mont-blanc').some(c=>c.town==='Vallorcine'));
     assert.deepEqual(views('fond-plaine-joux-les-brasses').map(c=>c.town),['Les Brasses']);
-    assert.deepEqual(views('passy-plaine-joux').map(c=>c.town),['Passy']);
+    assert.deepEqual(views('passy-plaine-joux').map(c=>c.town),['Passy','Passy']);
     assert.deepEqual(views('abondance').map(c=>c.town),['Abondance','Abondance']);
     for(const id of ['cordon','fond-orange','lullin-col-du-feu','mont-saxonnex','fond-val-de-tamie'])
         assert.equal(catalog.forStation(station(id)).nearby,true);
@@ -43,7 +42,7 @@ function setup(){
         });
         return nodes.get(id);
     };
-    const ctx={document:{hidden:false}};
+    const ctx={document:{hidden:false},SnowStations:{stations}};
     vm.runInNewContext(src,ctx);
     const state={returns:0};
     state.gallery=ctx.MeteoWebcams.create({$,icon:()=>'',normalize:normalizeSearch,escape:s=>s,catalog,
@@ -69,10 +68,10 @@ test('Les vues du secteur se filtrent indépendamment de la galerie générale e
     assert.equal($('cam-count').textContent,'1 webcam · 1 lieu');
     assert.doesNotMatch($('cam-grid').innerHTML,/Argentière/);
     $('cam-switch').onclick();
-    assert.match($('cam-count').textContent,/^211 webcams/);
+    assert.match($('cam-count').textContent,/^347 webcams/);
     assert.equal($('cam-area-label').hidden,false);
     $('cam-switch').onclick();
-    assert.match($('cam-count').textContent,/^10 webcams/);
+    assert.match($('cam-count').textContent,/^14 webcams/);
     $('cam-back').onclick();
     assert.equal(returned(),1);
     gallery.leave();gallery.enter();
@@ -93,7 +92,7 @@ test('Les vues voisines sont signalées, la galerie complète reste joignable ap
     $('cam-reset').onclick();
     assert.equal($('cam-nearby').hidden,true);
     assert.equal($('cam-empty').hidden,true);
-    assert.match($('cam-count').textContent,/^211 webcams/);
+    assert.match($('cam-count').textContent,/^347 webcams/);
     assert.equal($('cam-back').hidden,false);
     gallery.enter();
     assert.equal($('cam-back').hidden,true);
@@ -102,7 +101,7 @@ test('Les vues voisines sont signalées, la galerie complète reste joignable ap
 test('Les filtres départementaux couvrent le catalogue et les nouveaux raccourcis respectent les domaines',()=>{
     const {gallery,$}=setup();
     gallery.enter();
-    for(const [name,count] of [['Haute-Savoie',150],['Savoie',37],['Ain',9],['Jura',15],['Val d’Arly',8]]){
+    for(const [name,count] of [['Haute-Savoie',166],['Savoie',72],['Ain',11],['Jura',15],['Doubs',2],['Suisse',62],['Italie',19],['Val d’Arly',8]]){
         $('cam-area').value=name;$('cam-area').onchange();
         assert.equal($('cam-count').textContent.split(' ')[0],String(count),name);
     }
@@ -111,7 +110,7 @@ test('Les filtres départementaux couvrent le catalogue et les nouveaux raccourc
     assert.equal(views('notre-dame-de-bellecombe').length,3);
     assert.ok(views('monts-jura').some(c=>c.title==='La Vattay'));
     assert.equal(views('fond-les-saisies')[0].title,'Domaine nordique · biathlon');
-    assert.ok(catalog.forStation(station('les-plans-dhotonnes-plateau-de-retord')).nearby);
+    assert.equal(catalog.forStation(station('les-plans-dhotonnes-plateau-de-retord')).nearby,false);
     for(const c of catalog.cameras.filter(c=>c.imageOnly)){
         const policy=fs.readFileSync(require.resolve('../app/src/main/assets/web/index.html'),'utf8').match(/img-src [^;]+/)[0];
         assert.ok(policy.includes(new URL(catalog.photo(c,true)).origin));
@@ -135,4 +134,39 @@ test('Le bas de chaque fiche reprend uniquement ses vues, indépendamment des fi
     assert.equal($('cam-search').value,'Annecy');
     assert.equal($('cam-area').value,'Lac d’Annecy');
     assert.match($('cam-grid').innerHTML,/Annecy/);
+});
+
+test('Le filtre nordique reprend les vues directes, sans les panoramas voisins ni les pistes alpines',()=>{
+    const {gallery,$}=setup();
+    gallery.enter();
+    $('cam-area').value='nordic';$('cam-area').onchange();
+    const ids=new Set([...$('cam-grid').innerHTML.matchAll(/data-camera="(\d+)"/g)].map(m=>Number(m[1])));
+    for(const s of stations.filter(s=>s.kind==='fond')){
+        const selection=catalog.forStation(s);
+        if(!selection.nearby)for(const cam of selection.views)assert.ok(ids.has(catalog.cameras.indexOf(cam)),s.id);
+    }
+    assert.ok(views('fond-val-ferret').every(c=>/Val Ferret/.test(c.title)));
+    assert.ok(views('courmayeur').every(c=>!ids.has(catalog.cameras.indexOf(c))));
+    assert.equal(views('fond-vallee-de-chamonix').length,2);
+    assert.ok(views('fond-plaine-joux-les-brasses').every(c=>/Foyer nordique/.test(c.title)));
+    assert.ok(catalog.forStation(station('fond-chateau-doex')).nearby);
+    $('cam-search').value='Naves';$('cam-search').oninput();
+    assert.match($('cam-grid').innerHTML,/Tovet/);
+    assert.equal($('cam-count').textContent,'1 webcam · 1 lieu');
+    gallery.leave();
+});
+
+test('Les images des nouveaux diffuseurs sont autorisées par la politique de la WebView',()=>{
+    const html=fs.readFileSync(require.resolve('../app/src/main/assets/web/index.html'),'utf8');
+    const policy=html.match(/connect-src [^;]+/)[0];
+    for(const cam of catalog.cameras.filter(c=>!c.imageOnly)){
+        for(const large of [false,true]){
+            const u=new URL(catalog.photo(cam,large));
+            if(u.hostname==='appassets.androidplatform.net'){assert.equal(u.pathname,'/live/naves.jpg');continue;}
+            if(u.hostname==='backend.roundshot.com'){
+                assert.match(u.pathname,/^\/cams\/\d+\/(thumbnail|medium)$/);
+                assert.ok(policy.includes('https://*.roundshot.com'));
+            }else assert.ok(policy.includes(u.origin),u.origin);
+        }
+    }
 });

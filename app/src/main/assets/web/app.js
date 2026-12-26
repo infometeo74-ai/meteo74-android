@@ -1,4 +1,4 @@
-/* Météo74 · Android 0.10.29 · Interface embarquée, données publiques en ligne. */
+/* Météo74 · Android 0.10.30 · Interface embarquée, données publiques en ligne. */
 (()=>{'use strict';
 const C=window.MeteoCore,$=id=>document.getElementById(id);
 for(const id of ['station-credits','map-credits','model-credits','radar-credits']){

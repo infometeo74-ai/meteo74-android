@@ -79,7 +79,19 @@ public class MainActivity extends Activity {
         settings.setUserAgentString(settings.getUserAgentString() + " Meteo74Android/"+UpdateConfig.VERSION_NAME);
         WebViewAssetLoader assets = new WebViewAssetLoader.Builder().addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this)).build();
         web.setWebViewClient(new WebViewClient() {
-            @Override public WebResourceResponse shouldInterceptRequest(WebView view,WebResourceRequest request) { return assets.shouldInterceptRequest(request.getUrl()); }
+            @Override public WebResourceResponse shouldInterceptRequest(WebView view,WebResourceRequest request) {
+                if ((ORIGIN + "/live/naves.jpg").equals(request.getUrl().toString())) {
+                    try {
+                        byte[] image = NavesWebcam.snapshot();
+                        return new WebResourceResponse("image/jpeg", null, 200, "OK",
+                            java.util.Collections.singletonMap("Cache-Control", "no-store"),
+                            new java.io.ByteArrayInputStream(image));
+                    } catch (java.io.IOException e) {
+                        return new WebResourceResponse("text/plain", "utf-8", 503, "Unavailable", null, null);
+                    }
+                }
+                return assets.shouldInterceptRequest(request.getUrl());
+            }
             @Override public boolean shouldOverrideUrlLoading(WebView view,WebResourceRequest request) {
                 Uri uri = request.getUrl();
                 if(request.isForMainFrame() && "meteo74".equals(uri.getScheme()) && "updates".equals(uri.getHost()) && web.getUrl()!=null && web.getUrl().startsWith(ORIGIN+"/assets/web/")) {

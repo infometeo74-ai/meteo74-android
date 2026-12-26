@@ -194,12 +194,27 @@ function create({$,icon,escape,openDialog,catalog,normalize,backToStation}){
     const cmp=new Intl.Collator('fr',{sensitivity:'base',numeric:true});
     const groups=[...new Set(cameras.map(c=>c.area))].sort(cmp.compare);
     const searchText=text=>normalize(text).replace(/\bst\b/g,'saint').replace(/\bste\b/g,'sainte');
-    const entries=cameras.map((camera,id)=>({
-        camera,id,text:searchText([camera.town,camera.title,camera.area,camera.department].join(' '))
-    })).sort((a,b)=>cmp.compare(a.camera.town,b.camera.town)||cmp.compare(a.camera.title,b.camera.title));
+    // Index explicit resort associations only. Nearby panoramas remain available
+    // on their station page without being presented as Nordic trail cameras.
+    const stationsByCamera=new Map();
+    for(const station of root.SnowStations?.stations||[]){
+        const selection=catalog.forStation?.(station);
+        if(!selection||selection.nearby)continue;
+        for(const view of selection.views){
+            if(!stationsByCamera.has(view))stationsByCamera.set(view,[]);
+            stationsByCamera.get(view).push(station);
+        }
+    }
+    const entries=cameras.map((camera,id)=>{
+        const sites=stationsByCamera.get(camera)||[];
+        const nordic=sites.some(s=>s.kind==='fond')||/ski de fond|domaine nordique/i.test(camera.title);
+        const text=searchText([camera.town,camera.title,camera.area,camera.department,
+            ...sites.map(s=>s.name),nordic?'ski de fond nordique':''].join(' '));
+        return {camera,id,text,nordic};
+    }).sort((a,b)=>cmp.compare(a.camera.town,b.camera.town)||cmp.compare(a.camera.title,b.camera.title));
     const byCamera=new Map(entries.map(entry=>[entry.camera,entry]));
     let origin=null,stationOnly=false;
-    area.innerHTML='<option value="">Tous les secteurs</option><option>Haute-Savoie</option><option>Savoie</option><option>Ain</option><option>Jura</option>'+groups.map(g=>'<option>'+escape(g)+'</option>').join('');
+    area.innerHTML='<option value="">Tous les secteurs</option><option value="nordic">Ski de fond</option><option>Haute-Savoie</option><option>Savoie</option><option>Ain</option><option>Jura</option><option>Doubs</option><option>Suisse</option><option>Italie</option>'+groups.map(g=>'<option>'+escape(g)+'</option>').join('');
 
     const cache=new Map(),pending=new Map(),nearby=new Set(),queue=new Map();
     const imageData=new WeakMap(),cardRequests=new WeakMap();
@@ -316,7 +331,7 @@ function create({$,icon,escape,openDialog,catalog,normalize,backToStation}){
         if(!visible||cardGrid!==grid)return;
         const terms=searchText(search.value).split(' ').filter(Boolean);
         const pool=stationOnly?origin.entries:entries;
-        const list=pool.filter(({camera,text})=>(!area.value||camera.department===area.value||camera.area===area.value)&&terms.every(t=>text.includes(t)));
+        const list=pool.filter(({camera,text,nordic})=>(area.value==='nordic'?nordic:!area.value||camera.department===area.value||camera.area===area.value)&&terms.every(t=>text.includes(t)));
         locations.update(list);
         const places=new Set(list.map(item=>item.camera.town)).size;
         $('cam-count').textContent=list.length+' webcam'+(list.length>1?'s':'')+(places?' · '+places+' lieu'+(places>1?'x':''):'');

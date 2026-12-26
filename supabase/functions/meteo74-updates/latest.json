@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 73,
-  "versionName": "0.10.29",
-  "file": "Meteo74-0.10.29.apk",
-  "size": 12555172,
-  "sha256": "e1ec918fb53eace645777022c007bf603a1d0a9d2bdae3c362bef3612c94e9b9",
-  "notes": "Affichage sans symbole devant les valeurs. Les estimations sont expliquées dans les paramètres, sous « Estimations et responsabilité ».",
-  "sourceCommit": "1bd7300edcd1ae492a00b7ddd34e999b94899ead"
+  "versionCode": 74,
+  "versionName": "0.10.30",
+  "file": "Meteo74-0.10.30.apk",
+  "size": 12563364,
+  "sha256": "f16117642b4ffddca4569ad61c31e40b6c6f88a845a3014f78af1ae852fa1bf2",
+  "notes": "136 nouvelles webcams. Les 114 fiches de ski proposent des vues du domaine ou des environs. Nouveau filtre Ski de fond.",
+  "sourceCommit": "7fa398aca501253be81e6b25480291fc44f91f0e"
 }

@@ -117,9 +117,9 @@ test('Le panorama se déplace, garde son zoom au rechargement et se recentre à 
 test('La carte garde chaque webcam une seule fois quel que soit le zoom',()=>{
     const ctx={};vm.runInNewContext(galleryScript,ctx);
     const entries=cameras.map((camera,id)=>({camera,id}));
-    assert.equal(entries.length,211);
+    assert.equal(entries.length,347);
     for(const {lat,lon,town} of cameras){
-        assert.ok(lat>45.4&&lat<46.8&&lon>5.5&&lon<7.1,town);
+        assert.ok(lat>45.35&&lat<46.8&&lon>5.5&&lon<7.4,town);
     }
     const ids=entries.map(e=>e.id);
     for(const scale of [150,1200,100000]){

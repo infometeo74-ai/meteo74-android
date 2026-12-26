@@ -1,3 +1,11 @@
+# Météo74 0.10.30
+
+26 décembre 2026 · Android 74
+
+481 tests réussis. Vérification des associations des 114 fiches, dont 36 nordiques. Décodage dans Chromium des 136 nouvelles vues et de leurs vignettes à partir des images collectées chez les diffuseurs. Test Java de l’extraction d’une image du flux de Nâves et du rejet des trames invalides. Les positions des repères sont indicatives lorsque les coordonnées exactes manquent.
+
+Simulation mobile 390 × 820 avec les sept filtres géographiques, le filtre Ski de fond et les 347 vues. Ouverture, zoom, carte et retour à la fiche pour Nâves, Plaine-Joux aux Brasses, le Val Ferret et la vallée de Chamonix. Aucun essai sur appareil physique. Ressources et bibliothèques natives de la version 70 réutilisées, Java recompilé, fichiers web comparés à ceux du projet, signatures v2 et v3 vérifiées. APK téléchargé depuis GitHub et comparé octet par octet.
+
 # Météo74 0.10.29
 
 26 décembre 2026 · Android 73
