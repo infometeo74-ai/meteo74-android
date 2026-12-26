@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 76,
-  "versionName": "0.10.32",
-  "file": "Meteo74-0.10.32.apk",
+  "versionCode": 77,
+  "versionName": "0.10.33",
+  "file": "Meteo74-0.10.33.apk",
   "size": 12571556,
-  "sha256": "1f88fedb09c1368ec441ae745bef7d5324a41edd6a24a3fb0b60b612a2daf4ec",
-  "notes": "Températures passées sur 24 h à 7 jours. Touchez la courbe, Mini ou Maxi pour retrouver une heure. Grille continue pour la Haute-Savoie et ses alentours.",
-  "sourceCommit": "7fdad88e379fddf56f80e436094c02a0739c4b89"
+  "sha256": "bbd52a9ab1e8856db7cef258c6e9fb25f8f8d6456182a2f9d258c1855853f02a",
+  "notes": "Glissez sur le graphique pour parcourir 14 jours passés et 10 jours de prévisions. Barres de précipitations horaires, cumul sur la période et retour à Maintenant.",
+  "sourceCommit": "f1dedd4ac36b5e9f8581410a03380c63b7691277"
 }

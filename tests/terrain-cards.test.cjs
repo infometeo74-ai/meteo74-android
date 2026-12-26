@@ -147,17 +147,28 @@ test('Le graphique conserve les heures manquantes et limite le choix à sept jou
  for(const days of [undefined,0,8,2.1])assert.equal(C.hours({hourly},now,days).length,24);
 });
 
-test('Historique à rebours, heure en cours incluse, lacune vide et aucune valeur future',()=>{
+test('La chronologie conserve 14 jours passés et 10 jours de prévisions au changement d’heure',()=>{
  const end=Date.UTC(2026,9,25,4)/1000;
- const hourly={time:[end-167*3600,end-3600,end,end+3600],temperature_2m:[-4,0,2,99]};
- for(let days=1;days<=7;days++){
-  const h=C.historyHours({hourly},end+3599,days);
-  assert.equal(h.length,24*days);
-  assert.equal(h.at(-1).time,end);
-  assert.equal(h.at(-1).temperature,2);
-  assert.equal(h.at(-2).temperature,0);
-  assert.equal(h.at(-3).temperature,null);
-  assert.ok(h.every((p,i)=>p.time===end-(h.length-1-i)*3600&&p.temperature!==99));
-  if(days===7)assert.equal(h[0].temperature,-4);
- }
+ const hourly={time:[end-336*3600,end-3600,end,end+3600,end+239*3600],temperature_2m:[-4,0,2,6,9],precipitation:[0,1.5,0,3,7]};
+ const h=C.chartHours({hourly},end+3599);
+ assert.equal(h.length,576);
+ assert.equal(h[0].temperature,-4);
+ assert.equal(h[0].rain,0);
+ assert.equal(h[336].time,end);
+ assert.equal(h[335].temperature,0);
+ assert.equal(h[335].rain,1.5);
+ assert.equal(h[337].temperature,6);
+ assert.equal(h.at(-1).rain,7);
+ assert.ok(h.every((p,i)=>p.time===end+(i-336)*3600));
+});
+test('Les précipitations absentes ou négatives ne sont pas assimilées à zéro',()=>{
+ const time=Date.UTC(2026,11,26,19)/1000;
+ const hourly={time:[time,time+3600,time+7200],temperature_2m:[null,3,4],precipitation:[.02,null,-1]};
+ const h=C.chartHours({hourly},time);
+ assert.equal(h[336].temperature,null);
+ assert.equal(h[336].rain,.02);
+ assert.equal(h[337].rain,null);
+ assert.equal(h[338].rain,null);
+ assert.equal(h[339].rain,null);
+ assert.equal(h[339].temperature,null);
 });

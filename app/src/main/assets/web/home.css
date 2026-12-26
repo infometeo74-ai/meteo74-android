@@ -146,15 +146,29 @@ html[data-theme=dark] .is-night .weather-scene{--sky-left:#172a46;--sky-right:#0
 
 #chart-days{font:inherit;font-size:14px;font-weight:650;color:inherit;background:transparent;border:1px solid var(--line);border-radius:12px;padding:8px 6px;min-height:42px}
 #chart-days option{color:#143552;background:white}
-.history-read,.history-range{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
-.history-read{font-size:14px;color:var(--muted);margin:12px 0 4px}
-#chart-value{color:var(--ink);font-weight:750;font-size:26px;font-variant-numeric:tabular-nums}
-.history-plot{position:relative;touch-action:pan-y;cursor:crosshair;user-select:none}
+#temperature-chart{--heat:#ba500e;font-variant-numeric:tabular-nums}
+html[data-theme=dark] #temperature-chart{--heat:#ffb36b}
+.history-nav,.history-read,.history-info,.history-range{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.history-nav{margin:10px 0 15px}
+.history-nav button{background:var(--soft);border-radius:12px;min-height:42px;color:var(--blue);font-weight:650}
+.history-nav button:disabled{opacity:.35}
+.history-nav button:not(#chart-now){font-size:27px;line-height:1;width:46px}
+#chart-now{flex:1;font-size:14px}
+.history-info,#chart-period,.history-source{font-size:13px;color:var(--muted)}
+.history-read{margin:5px 0 7px;font-size:23px;font-weight:750}
+.history-read span{display:flex;align-items:center;gap:3px;color:var(--heat)}
+.history-read span:last-child{color:var(--blue);font-size:19px}
+.history-read .icon{width:20px;height:20px}
+.history-plot{position:relative;touch-action:pan-y;cursor:grab;user-select:none}
+.history-plot:active{cursor:grabbing}
 .history-plot svg{width:100%;display:block}
 .history-plot text{fill:var(--muted);font:600 15px system-ui}
 .history-plot .guide{stroke:var(--line)}
 #chart-hour{position:absolute;inset:0;width:100%;height:100%;opacity:0;pointer-events:none}
 .history-plot:focus-within{outline:2px solid var(--blue);border-radius:8px}
-.history-range button{flex:1;background:var(--soft);border-radius:12px;min-height:46px;color:var(--muted);font-size:13px;padding:4px}
-.history-range b{display:inline-block;font-size:16px;color:var(--ink);margin-left:3px}
-.history-source{display:block;color:var(--muted);text-align:center;font-size:12px;margin:12px auto 6px}
+#chart-period{text-align:center;margin:10px 0}
+.history-range>*{flex:1;min-width:0;background:var(--soft);border-radius:12px;color:var(--muted);font-size:12px;text-align:center;padding:8px 0}
+.history-range b{display:block;color:var(--ink);font-size:15px;margin-top:3px}
+.history-range #chart-sum{flex:1.32}
+#chart-sum b{color:var(--blue)}
+.history-source{display:block;text-align:center;font-size:12px;margin:12px auto 6px}

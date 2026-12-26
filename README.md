@@ -1,8 +1,8 @@
 # Météo74 pour Android
 
-Version 0.10.32 · 26 décembre 2026 · `fr.meteo74.android`
+Version 0.10.33 · 26 décembre 2026 · `fr.meteo74.android`
 
-La fiche météo affiche les températures des dernières 24 heures à 7 jours, estimées par Open-Meteo aux coordonnées du lieu. La durée choisie est mémorisée. Toucher ou parcourir la courbe pour lire une heure précise. Mini et Maxi sélectionnent directement les extrêmes. Une heure manquante interrompt le tracé. Les prévisions restent dans « Les prochaines heures ». L’altitude dans « Ma position » correspond au terrain, avec l’altitude du modèle en secours.
+La fiche météo associe la température horaire (courbe orange) aux précipitations (barres bleues, en mm d’eau par heure). La fenêtre de 24 heures à 7 jours se déplace sur 14 jours passés et 10 jours de prévisions Open-Meteo. Faire glisser vers la droite pour remonter le temps et vers la gauche pour avancer. Le bouton « Maintenant » recentre le graphique. Mini, Maxi et Cumul concernent la fenêtre affichée. Une heure manquante interrompt le tracé et le cumul reste vide si des précipitations sont inconnues. L’altitude dans « Ma position » correspond au terrain, avec l’altitude du modèle en secours.
 
 Les paramètres expliquent comment les valeurs sont estimées. Les crédits sont regroupés par thème sous « Sources ». Les paramètres donnent accès à la vigilance officielle et aux limites de responsabilité.
 
@@ -16,7 +16,7 @@ Les cartes d’observations utilisent une seule grille de 300 × 300 cellules, d
 
 ## Installation et mises à jour
 
-[Télécharger Météo74 0.10.32 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.32.apk)
+[Télécharger Météo74 0.10.33 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.33.apk)
 
 Pour une première installation sur Android 7 ou plus récent, ouvre le lien depuis le téléphone, puis ouvre le fichier APK téléchargé et confirme l’installation. Si tu utilises Météo74 0.3.3 ou une version antérieure, installe cet APK par-dessus l’application pour conserver tes favoris.
 

@@ -1,4 +1,4 @@
-/* Météo74 · Android 0.10.32 · Interface embarquée, données publiques en ligne. */
+/* Météo74 · Android 0.10.33 · Interface embarquée, données publiques en ligne. */
 (()=>{'use strict';
 const C=window.MeteoCore,$=id=>document.getElementById(id);
 for(const id of ['station-credits','map-credits','model-credits','radar-credits']){
@@ -449,89 +449,157 @@ duration.onchange=()=>{
 async function loadHistory(p,force=false){
  historyPlace=p;
  const key=C.placeKey(p),hour=Math.floor(Date.now()/3600000)*3600;
- const old=historyCache.get(key);
+ const stored=historyCache.get(key),old=stored?.hour===hour?stored:null;
  if(old)drawHistory(old,hour);
- else chart.innerHTML='<p class="chart-empty">Chargement de l’historique…</p>';
+ else chart.innerHTML='<p class="chart-empty">Chargement du graphique…</p>';
  if(historyRequest?.key===key&&historyRequest.hour===hour)return;
  stopHistory();
  if(!force&&old?.hour===hour)return;
  const controller=new AbortController();
  historyRequest={key,hour,controller};
  try{
-  const params=new URLSearchParams({latitude:p.latitude,longitude:p.longitude,past_hours:168,forecast_hours:1,timeformat:'unixtime',timezone:'auto',hourly:'temperature_2m'});
+  const params=new URLSearchParams({latitude:p.latitude,longitude:p.longitude,past_hours:336,forecast_hours:240,timeformat:'unixtime',timezone:'auto',hourly:'temperature_2m,precipitation'});
   const data=await fetchJSON('https://api.open-meteo.com/v1/forecast?'+params,controller.signal,18000);
   if(controller.signal.aborted)return;
-  if(data.hourly_units?.temperature_2m!=='°C'||!C.historyHours(data,hour,7).some(h=>C.finite(h.temperature)))throw Error();
-  const entry={hour,hourly:data.hourly,timezone:data.timezone};
+  if(data.hourly_units?.temperature_2m!=='°C'||!Array.isArray(data.hourly?.time))throw Error();
+  if(data.hourly_units.precipitation!=='mm')delete data.hourly.precipitation;
+  if(!C.chartHours(data,hour).some(h=>C.finite(h.temperature)||C.finite(h.rain)))throw Error();
+  const entry={hour,hourly:data.hourly,timezone:data.timezone,selection:old?.selection};
   if(historyCache.size>=12)historyCache.delete(historyCache.keys().next().value);
   historyCache.set(key,entry);drawHistory(entry,hour);
  }catch{
-  if(!controller.signal.aborted&&!old)chart.innerHTML='<p class="chart-empty">Historique indisponible.</p>';
+  if(!controller.signal.aborted&&!old)chart.innerHTML='<p class="chart-empty">Graphique indisponible.</p>';
  }finally{if(historyRequest?.controller===controller)historyRequest=null;}
 }
 function drawHistory(data,hour){
- const days=Number(duration.value),hours=C.historyHours(data,hour,days),tz=data.timezone;
- const available=hours.filter(h=>C.finite(h.temperature));
- if(!available.length){chart.innerHTML='<p class="chart-empty">Historique indisponible.</p>';return;}
- const min=available.reduce((a,b)=>a.temperature<b.temperature?a:b);
- const max=available.reduce((a,b)=>a.temperature>b.temperature?a:b);
- const temp=h=>C.finite(h.temperature)?C.fmt(h.temperature,1)+' °C':'—';
- const date=h=>C.date(h.time,tz,{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
- const last=hours.length-1,span=Math.max(1,Math.ceil((max.temperature-min.temperature+1)/4));
- const low=Math.round((max.temperature+min.temperature)/2)-2*span;
- const x=i=>36+290*i/last,y=t=>176-((t-low)/(span*4))*154;
- let grid='',path='',fill='',start=null,prev,isolated='';
- for(let i=0;i<=4;i++){
-  const t=low+i*span;
-  grid+='<text x="30" y="'+(y(t)+5)+'" text-anchor="end">'+t+'°</text><path d="M36 '+y(t)+'H326" class="guide"/>';
+ const days=Number(duration.value),tz=data.timezone;
+ const hours=C.chartHours(data,hour),count=days*24,last=count-1;
+ const now=hours.findIndex(h=>h.time===hour),limit=hours.length-count;
+ const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
+ const track=data.selection||{time:hour};
+ let selected=hours.findIndex(h=>h.time===track.time);
+ if(selected<0)selected=now;
+ let start=clamp(track.days===days?track.start:selected-Math.floor(count/2),0,limit);
+ const temp=h=>C.finite(h?.temperature)?C.fmt(h.temperature,1)+'°':'—';
+ const mm=v=>C.finite(v)?C.fmt(v,v>0&&v<.1?2:1)+' mm':'—';
+ const full=new Intl.DateTimeFormat('fr-FR',{timeZone:tz,weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+ const tick=new Intl.DateTimeFormat('fr-FR',{timeZone:tz,...(days===1?{hour:'2-digit'}:{day:'2-digit',month:'2-digit'})});
+ const stamp=new Intl.DateTimeFormat('fr-FR',{timeZone:tz,day:'numeric',month:'short',hour:'2-digit'});
+ chart.innerHTML='<div class="history-nav"><button id="chart-prev" aria-label="Période précédente">‹</button>'+
+  '<button id="chart-now">Maintenant</button><button id="chart-next" aria-label="Période suivante">›</button></div>'+
+  '<div class="history-info"><span id="chart-date"></span><span id="chart-kind"></span></div>'+
+  '<div class="history-read"><span>'+icon('thermometer')+'<output id="chart-value" aria-label="Température"></output></span><span>'+icon('drop')+'<output id="chart-rain" aria-label="Précipitations horaires"></output></span></div>'+
+  '<div class="history-plot"><svg viewBox="0 0 340 261" aria-hidden="true"></svg>'+
+  '<input id="chart-hour" type="range" min="0" max="'+(hours.length-1)+'" aria-label="Heure sur le graphique"></div>'+
+  '<div id="chart-period"></div><div class="history-range"><button id="chart-min"></button><button id="chart-max"></button><div id="chart-sum"></div></div>'+
+  '<small class="history-source">Précipitations en mm par heure<br>Estimations et prévisions · Open-Meteo</small>';
+ const plot=chart.querySelector('.history-plot'),svg=plot.querySelector('svg'),slider=$('chart-hour');
+ const x=i=>39+i*290/last;
+ const short=n=>n.toFixed(2);
+ let min,max,y;
+ function pick(index){
+  selected=clamp(index,start,start+last);
+  const h=hours[selected],px=x(selected-start),date=full.format(h.time*1000);
+  data.selection={time:h.time,start,days};
+  slider.value=String(selected);
+  $('chart-date').textContent=date;
+  $('chart-kind').textContent=selected===now?'Maintenant':selected<now?'Passé':'Prévision';
+  $('chart-value').textContent=temp(h);
+  $('chart-rain').textContent=mm(h.rain);
+  slider.setAttribute('aria-valuetext',date+' · '+temp(h)+' · '+mm(h.rain));
+  $('chart-guide').setAttribute('d','M'+px+' 8V232');
+  const point=$('chart-point');
+  point.setAttribute('visibility',C.finite(h.temperature)?'visible':'hidden');
+  if(C.finite(h.temperature)){point.setAttribute('cx',px);point.setAttribute('cy',y(h.temperature));}
  }
- for(let i=0;i<=last;i++){
-  const h=hours[i],v=h.temperature;
-  if(C.finite(v)){
-   if(start===null)start=i;
-   const line=(start===i?'M':'L')+x(i).toFixed(1)+' '+y(v).toFixed(1);
-   path+=line;fill+=line;prev=i;
+ function paint(pos,focus){
+  start=clamp(pos,0,limit);
+  const rows=hours.slice(start,start+count),valid=rows.filter(h=>C.finite(h.temperature));
+  min=valid.reduce((a,b)=>a&&a.temperature<b.temperature?a:b,null);
+  max=valid.reduce((a,b)=>a&&a.temperature>b.temperature?a:b,null);
+  const lo=min?.temperature??0,hi=max?.temperature??0,step=Math.max(1,Math.ceil((hi-lo+1)/4));
+  const low=Math.round((hi+lo)/2)-2*step;
+  y=v=>140-(v-low)*31/step;
+  const rain=rows.map(h=>h.rain).filter(C.finite),top=Math.max(1,Math.ceil(Math.max(0,...rain)));
+  const current=now-start,split=x(current);
+  let html='',curve='',bars='',dots='';
+  if(current<last)html+='<rect x="'+Math.max(39,split)+'" y="6" width="'+(329-Math.max(39,split))+'" height="226" fill="var(--blue)" opacity=".065"/>';
+  if(valid.length)for(let j=0;j<=4;j++){
+   const v=low+j*step;
+   html+='<text x="32" y="'+(y(v)+5)+'" text-anchor="end">'+v+'°</text><path d="M39 '+y(v)+'H329" class="guide"/>';
   }
-  if(start!==null&&(i===last||!C.finite(v))){
-   fill+='V176H'+x(start).toFixed(1)+'Z';
-   if(prev===start)isolated+='<circle cx="'+x(start)+'" cy="'+y(hours[start].temperature)+'" r="3" fill="var(--blue)"/>';
-   start=null;
+  else html+='<text x="184" y="80" text-anchor="middle">Température indisponible</text>';
+  for(const [label,height] of [[top,174],[0,230]])html+='<text x="32" y="'+(height+4)+'" text-anchor="end">'+label+'</text><path d="M39 '+height+'H329" class="guide"/>';
+  html+='<text x="32" y="158" text-anchor="end">mm</text>';
+  const barWidth=290/last*.8;
+  rows.forEach((h,i)=>{
+   const px=x(i);
+   if(C.finite(h.temperature)){
+    const prev=rows[i-1]?.temperature,py=y(h.temperature);
+    if(C.finite(prev)){
+     const segment='M'+short(x(i-1))+' '+short(y(prev))+'L'+short(px)+' '+short(py);
+     curve+=segment;
+    }else if(!C.finite(rows[i+1]?.temperature))dots+='<circle cx="'+px+'" cy="'+py+'" r="2" fill="var(--heat)"/>';
+   }
+   if(h.rain>0){
+    const height=Math.max(1.7,h.rain*56/top);
+    bars+='<rect x="'+short(px-barWidth/2)+'" y="'+short(230-height)+'" width="'+short(barWidth)+'" height="'+short(height)+'" rx="1" opacity="'+(i>current ? .65 : 1)+'"/>';
+   }else if(h.rain===null)bars+='<path stroke="var(--muted)" d="M'+px+' 230v-4"/>';
+  });
+  html+='<g fill="var(--blue)">'+bars+'</g>'+dots+'<g stroke="var(--heat)" stroke-linecap="round" stroke-width="3" fill="none"><path d="'+curve+'"/></g>';
+  if(current>=0&&current<=last)html+='<path d="M'+split+' 6V232" stroke="var(--ink)" stroke-dasharray="4 4" opacity=".65"/>';
+  const ticks=days===1?4:Math.min(4,days);
+  for(let j=0;j<=ticks;j++){
+   const i=Math.round(j*last/ticks);
+   html+='<text x="'+x(i)+'" y="254" text-anchor="'+(j===0?'start':j===ticks?'end':'middle')+'">'+tick.format(rows[i].time*1000)+'</text>';
   }
+  svg.innerHTML=html+'<path id="chart-guide" stroke="var(--blue)" stroke-width="1.5"/><circle id="chart-point" r="5" stroke="var(--heat)" stroke-width="3" fill="var(--surface)"/>';
+  $('chart-period').textContent=stamp.format(rows[0].time*1000)+' – '+stamp.format(rows[last].time*1000);
+  $('chart-min').innerHTML='Mini<b>'+temp(min)+'</b>';
+  $('chart-max').innerHTML='Maxi<b>'+temp(max)+'</b>';
+  $('chart-sum').innerHTML='Cumul<b>'+(rain.length===count?mm(rain.reduce((a,b)=>a+b,0)):'—')+'</b>';
+  $('chart-prev').disabled=start===0;$('chart-next').disabled=start===limit;
+  $('chart-min').disabled=$('chart-max').disabled=!valid.length;
+  pick(focus);
  }
- const ticks=days===1?4:days<=4?days:3;
- for(let j=0;j<=ticks;j++){
-  const i=Math.round(j*last/ticks);
-  const label=C.date(hours[i].time,tz,days===1?{hour:'2-digit'}:{day:'2-digit',month:'2-digit'});
-  grid+='<text x="'+x(i)+'" y="201" text-anchor="'+(j===0?'start':j===ticks?'end':'middle')+'">'+label+'</text>';
+ function move(step){
+  const next=clamp(start+step,0,limit);
+  paint(next,selected+next-start);
  }
- chart.innerHTML='<div class="history-read"><output id="chart-value"></output><span id="chart-date"></span></div>'+
-  '<div class="history-plot"><svg viewBox="0 0 340 212" aria-hidden="true"><defs><linearGradient id="history-fill" x2="0" y2="1"><stop stop-color="var(--blue)" stop-opacity=".28"/><stop offset="1" stop-color="var(--blue)" stop-opacity=".02"/></linearGradient></defs>'+
-  grid+'<path d="'+fill+'" fill="url(#history-fill)"/><path d="'+path+'" stroke="var(--blue)" stroke-width="3" stroke-linejoin="round" fill="none"/>'+isolated+
-  '<path id="chart-guide" stroke="var(--blue)" stroke-dasharray="4 3"/><circle id="chart-point" r="5" stroke="var(--blue)" stroke-width="3" fill="var(--surface)"/></svg>'+
-  '<input id="chart-hour" type="range" min="0" max="'+last+'" aria-label="Heure de l’historique"></div>'+
-  '<div class="history-range"><button id="chart-min">Mini <b>'+temp(min)+'</b></button><button id="chart-max">Maxi <b>'+temp(max)+'</b></button></div>'+
-  '<small class="history-source">Estimations horaires · Open-Meteo</small>';
- const slider=$('chart-hour'),point=$('chart-point');
- function show(i){
-  const h=hours[i],valid=C.finite(h.temperature);
-  slider.value=String(i);
-  $('chart-value').textContent=temp(h);$('chart-date').textContent=date(h);
-  slider.setAttribute('aria-valuetext',date(h)+' · '+(valid?temp(h):'Indisponible'));
-  $('chart-guide').setAttribute('d','M'+x(i)+' 12V176');
-  point.setAttribute('visibility',valid?'visible':'hidden');
-  if(valid){point.setAttribute('cx',x(i));point.setAttribute('cy',y(h.temperature));}
+ $('chart-prev').onclick=()=>move(-count);
+ $('chart-next').onclick=()=>move(count);
+ $('chart-now').onclick=()=>paint(now-Math.floor(count/2),now);
+ $('chart-min').onclick=()=>pick(hours.indexOf(min));
+ $('chart-max').onclick=()=>pick(hours.indexOf(max));
+ slider.oninput=()=>{
+  const i=Number(slider.value);
+  if(i<start||i>start+last)paint(i-Math.floor(count/2),i);else pick(i);
+ };
+ let drag,frame=0;
+ function update(){
+  frame=0;
+  if(!drag)return;
+  const next=clamp(drag.start-Math.round((drag.x-drag.anchor)*drag.scale),0,limit);
+  if(next!==start)paint(next,next+drag.slot);
  }
- slider.oninput=()=>show(Number(slider.value));
- const plot=chart.querySelector('.history-plot');
- function scrub(e){
-  const rect=plot.getBoundingClientRect();
-  show(Math.max(0,Math.min(last,Math.round(((e.clientX-rect.left)*340/rect.width-36)*last/290))));
- }
- plot.onpointerdown=e=>{plot.setPointerCapture(e.pointerId);scrub(e);};
- plot.onpointermove=e=>{if(plot.hasPointerCapture(e.pointerId))scrub(e);};
- $('chart-min').onclick=()=>show(hours.indexOf(min));
- $('chart-max').onclick=()=>show(hours.indexOf(max));
- show(hours.indexOf(available.at(-1)));
+ plot.onpointerdown=e=>{
+  if(!e.isPrimary)return;
+  const rect=plot.getBoundingClientRect(),scale=340*last/(290*rect.width);
+  const slot=clamp(Math.round((e.clientX-rect.left-39*rect.width/340)*scale),0,last);
+  drag={start,anchor:e.clientX,x:e.clientX,scale,slot};
+  plot.setPointerCapture(e.pointerId);pick(start+slot);
+ };
+ plot.onpointermove=e=>{
+  if(!drag||!plot.hasPointerCapture(e.pointerId))return;
+  drag.x=e.clientX;
+  if(!frame)frame=requestAnimationFrame(update);
+ };
+ plot.onpointerup=e=>{
+  if(!drag||!e.isPrimary)return;
+  drag.x=e.clientX;cancelAnimationFrame(frame);update();drag=null;
+ };
+ plot.onpointercancel=()=>{drag=null;cancelAnimationFrame(frame);frame=0;};
+ paint(start,selected);
 }
 function renderDaily(d,di){const a=d.daily,tz=d.timezone,sc=C.scale([...a.temperature_2m_min,...a.temperature_2m_max]);$('daily-list').innerHTML=a.time.map((t,i)=>{if(di<0||i<di)return '';const lo=a.temperature_2m_min[i],hi=a.temperature_2m_max[i];
  const clouds=C.dailyClouds(d,i),code=a.weather_code[i];

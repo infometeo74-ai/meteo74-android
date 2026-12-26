@@ -1,3 +1,11 @@
+# Météo74 0.10.33
+
+26 décembre 2026 · Android 77
+
+488 tests réussis, avec contrôle du changement d’heure et des données manquantes. Simulation mobile à 320 et 390 px avec 576 heures obtenues pour Gex. Vérification des sept durées, du glissement horizontal dans les deux sens, des flèches, du début et de la fin de période, des extrêmes et du retour à l’heure actuelle. Contrôle du rendu en thèmes clair et sombre.
+
+Java recompilé avec JDK 17 et D8. Ressources et bibliothèques natives de la version 74 réutilisées. APK aligné et signé avec le certificat existant, vérification v2 et v3 et comparaison des fichiers web aux sources. Aucun essai sur téléphone physique.
+
 # Météo74 0.10.32
 
 26 décembre 2026 · Android 76
