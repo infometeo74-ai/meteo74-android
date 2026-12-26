@@ -1,4 +1,4 @@
-/* Météo74 · Android 0.10.31 · Interface embarquée, données publiques en ligne. */
+/* Météo74 · Android 0.10.32 · Interface embarquée, données publiques en ligne. */
 (()=>{'use strict';
 const C=window.MeteoCore,$=id=>document.getElementById(id);
 for(const id of ['station-credits','map-credits','model-credits','radar-credits']){
@@ -401,7 +401,7 @@ function renderFocus(p,record){
     else{
         const label=errors.get(C.placeKey(p))||'Chargement des prévisions…';
         for(const id of ['hourly','daily-list'])$(id).innerHTML='<p class="empty-text">'+escape(label)+'</p>';
-        $('temperature-chart').replaceChildren();$('details').replaceChildren();
+        $('details').replaceChildren();
     }
     updateCredits();
 }
@@ -415,6 +415,7 @@ async function loadFocus(force=false) {
     }
     selectEntry(current);
     const p=current.place,seq=++refreshSequence;
+    if(state.view==='detail')loadHistory(p,force);
     renderFocus(p,cached(p));
     const temperatures=state.view==='detail'?updateTemperatures(force):null;
     const data=await ensureWeather(p,force);
@@ -427,53 +428,110 @@ async function loadFocus(force=false) {
 function todayIndex(d){const now=C.date(Date.now()/1000,d.timezone,{year:'numeric',month:'2-digit',day:'2-digit'});return d.daily.time.findIndex(t=>C.date(t,d.timezone,{year:'numeric',month:'2-digit',day:'2-digit'})===now);}
 function renderWeather(){const d=state.data;if(!d)return;const c=d.current,tz=d.timezone,di=todayIndex(d),a=d.daily;
  const hours=C.hours(d,Date.now()/1000+3600);$('hourly').innerHTML=hours.length?hours.map((h,i)=>'<article class="hour-card"><span>'+C.date(h.time,tz,{hour:'2-digit'})+'</span>'+weather(h.code,h.isDay,h.cloud,h.precip,h.details)+'<strong>'+C.fmt(h.temperature)+'°</strong><span class="rain-prob">'+icon('drop')+C.fmt(h.probability)+' %</span></article>').join(''):'<p class="empty-text">Les prévisions enregistrées ne couvrent plus les prochaines heures. Actualisez la météo.</p>';
- renderTemperature(d);
+
  const uv=di<0?null:a.uv_index_max[di],uvLabel=!C.finite(uv)?'Non disponible':uv<3?'Faible':uv<6?'Modéré':uv<8?'Élevé':uv<11?'Très élevé':'Extrême';
  const detail=(symbol,title,value,unit,sub)=>'<article class="detail-card"><div class="detail-label">'+icon(symbol)+title+'</div><div class="detail-value">'+value+'<small>'+unit+'</small></div><p>'+sub+'</p></article>';
  $('details').innerHTML=detail('wind','Vent',C.fmt(c.wind_speed_10m),'km/h',C.direction(c.wind_direction_10m)+' · rafales '+C.fmt(c.wind_gusts_10m)+' km/h')+detail('drop','Précipitations du jour',C.fmt(di<0?null:a.precipitation_sum[di],1),'mm','Probabilité max. '+C.fmt(di<0?null:a.precipitation_probability_max[di])+' %')+detail('sun','Indice UV',C.fmt(uv,1),'',uvLabel)+detail('sunrise','Lever du soleil',C.clock(di<0?null:a.sunrise[di],tz),'','Coucher à '+C.clock(di<0?null:a.sunset[di],tz))+detail('drop','Humidité',C.fmt(c.relative_humidity_2m),'%','Humidité relative')+detail('pressure','Pression',C.fmt(c.pressure_msl),'hPa','Ramenée au niveau de la mer');
  renderDaily(d,di);
 }
-const duration=$('chart-days');
+const duration=$('chart-days'),chart=$('temperature-chart');
 const savedDays=storage.get('chart-days',1);
 duration.value=String(Number.isInteger(savedDays)&&savedDays>=1&&savedDays<=7?savedDays:1);
+const historyCache=new Map();
+let historyRequest,historyPlace;
+function stopHistory(){
+ historyRequest?.controller.abort();historyRequest=null;
+}
 duration.onchange=()=>{
  storage.set('chart-days',Number(duration.value));
- if(state.data)renderTemperature(state.data);
+ if(historyPlace)loadHistory(historyPlace);
 };
-function renderTemperature(d){
- const days=Number(duration.value);
- const hours=C.hours(d,Date.now()/1000+3600,days);
- drawChart(hours,d.timezone,days);
+async function loadHistory(p,force=false){
+ historyPlace=p;
+ const key=C.placeKey(p),hour=Math.floor(Date.now()/3600000)*3600;
+ const old=historyCache.get(key);
+ if(old)drawHistory(old,hour);
+ else chart.innerHTML='<p class="chart-empty">Chargement de l’historique…</p>';
+ if(historyRequest?.key===key&&historyRequest.hour===hour)return;
+ stopHistory();
+ if(!force&&old?.hour===hour)return;
+ const controller=new AbortController();
+ historyRequest={key,hour,controller};
+ try{
+  const params=new URLSearchParams({latitude:p.latitude,longitude:p.longitude,past_hours:168,forecast_hours:1,timeformat:'unixtime',timezone:'auto',hourly:'temperature_2m'});
+  const data=await fetchJSON('https://api.open-meteo.com/v1/forecast?'+params,controller.signal,18000);
+  if(controller.signal.aborted)return;
+  if(data.hourly_units?.temperature_2m!=='°C'||!C.historyHours(data,hour,7).some(h=>C.finite(h.temperature)))throw Error();
+  const entry={hour,hourly:data.hourly,timezone:data.timezone};
+  if(historyCache.size>=12)historyCache.delete(historyCache.keys().next().value);
+  historyCache.set(key,entry);drawHistory(entry,hour);
+ }catch{
+  if(!controller.signal.aborted&&!old)chart.innerHTML='<p class="chart-empty">Historique indisponible.</p>';
+ }finally{if(historyRequest?.controller===controller)historyRequest=null;}
 }
-function drawChart(hours,tz,days){const s=C.scale(hours.map(h=>h.temperature));if(!s){$('temperature-chart').innerHTML='<p class="chart-empty">Courbe indisponible.</p>';return;}const width=340,height=116,x=i=>27+i*(300/Math.max(1,hours.length-1)),y=v=>85-s.ratio(v)*63;
- let path='',previous=false;hours.forEach((h,i)=>{if(C.finite(h.temperature)){path+=(previous?'L':'M')+x(i).toFixed(1)+','+y(h.temperature).toFixed(1)+' ';previous=true;}else previous=false;});
- let svg='<svg class="temp-chart" viewBox="0 0 '+width+' '+height+'" role="img" aria-label="Températures horaires entre '+C.fmt(s.low)+' et '+C.fmt(s.high)+' degrés">';
- [s.low,(s.low+s.high)/2,s.high].forEach(v=>svg+='<line x1="27" y1="'+y(v)+'" x2="327" y2="'+y(v)+'" stroke="#e9f0f4"/><text x="0" y="'+(y(v)+3)+'">'+C.fmt(v)+'°</text>');svg+='<path d="'+path+'" fill="none" stroke="#438eb7" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>';
- const multi=days>1,labels=multi?Math.ceil(hours.length/24):4;
- for(let j=0;j<labels;j++){
-    const i=multi?Math.min(j*24+12,hours.length-1):Math.floor(j*(hours.length-1)/3),h=hours[i];
-    const label=C.date(h.time,tz,multi?{day:'2-digit',month:'2-digit'}:{hour:'2-digit'});
-    svg+='<text class="day-tick" x="'+x(i)+'" y="107" text-anchor="middle">'+label+'</text>';
+function drawHistory(data,hour){
+ const days=Number(duration.value),hours=C.historyHours(data,hour,days),tz=data.timezone;
+ const available=hours.filter(h=>C.finite(h.temperature));
+ if(!available.length){chart.innerHTML='<p class="chart-empty">Historique indisponible.</p>';return;}
+ const min=available.reduce((a,b)=>a.temperature<b.temperature?a:b);
+ const max=available.reduce((a,b)=>a.temperature>b.temperature?a:b);
+ const temp=h=>C.finite(h.temperature)?C.fmt(h.temperature,1)+' °C':'—';
+ const date=h=>C.date(h.time,tz,{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+ const last=hours.length-1,span=Math.max(1,Math.ceil((max.temperature-min.temperature+1)/4));
+ const low=Math.round((max.temperature+min.temperature)/2)-2*span;
+ const x=i=>36+290*i/last,y=t=>176-((t-low)/(span*4))*154;
+ let grid='',path='',fill='',start=null,prev,isolated='';
+ for(let i=0;i<=4;i++){
+  const t=low+i*span;
+  grid+='<text x="30" y="'+(y(t)+5)+'" text-anchor="end">'+t+'°</text><path d="M36 '+y(t)+'H326" class="guide"/>';
  }
- const chart=$('temperature-chart');
- chart.innerHTML=svg+'<circle id="chart-point" r="4" fill="white" stroke="#438eb7" stroke-width="2"/></svg>'+
-    '<output id="chart-value"></output><input id="chart-hour" type="range" min="0" max="'+(hours.length-1)+'" value="0" aria-label="Heure de prévision">';
+ for(let i=0;i<=last;i++){
+  const h=hours[i],v=h.temperature;
+  if(C.finite(v)){
+   if(start===null)start=i;
+   const line=(start===i?'M':'L')+x(i).toFixed(1)+' '+y(v).toFixed(1);
+   path+=line;fill+=line;prev=i;
+  }
+  if(start!==null&&(i===last||!C.finite(v))){
+   fill+='V176H'+x(start).toFixed(1)+'Z';
+   if(prev===start)isolated+='<circle cx="'+x(start)+'" cy="'+y(hours[start].temperature)+'" r="3" fill="var(--blue)"/>';
+   start=null;
+  }
+ }
+ const ticks=days===1?4:days<=4?days:3;
+ for(let j=0;j<=ticks;j++){
+  const i=Math.round(j*last/ticks);
+  const label=C.date(hours[i].time,tz,days===1?{hour:'2-digit'}:{day:'2-digit',month:'2-digit'});
+  grid+='<text x="'+x(i)+'" y="201" text-anchor="'+(j===0?'start':j===ticks?'end':'middle')+'">'+label+'</text>';
+ }
+ chart.innerHTML='<div class="history-read"><output id="chart-value"></output><span id="chart-date"></span></div>'+
+  '<div class="history-plot"><svg viewBox="0 0 340 212" aria-hidden="true"><defs><linearGradient id="history-fill" x2="0" y2="1"><stop stop-color="var(--blue)" stop-opacity=".28"/><stop offset="1" stop-color="var(--blue)" stop-opacity=".02"/></linearGradient></defs>'+
+  grid+'<path d="'+fill+'" fill="url(#history-fill)"/><path d="'+path+'" stroke="var(--blue)" stroke-width="3" stroke-linejoin="round" fill="none"/>'+isolated+
+  '<path id="chart-guide" stroke="var(--blue)" stroke-dasharray="4 3"/><circle id="chart-point" r="5" stroke="var(--blue)" stroke-width="3" fill="var(--surface)"/></svg>'+
+  '<input id="chart-hour" type="range" min="0" max="'+last+'" aria-label="Heure de l’historique"></div>'+
+  '<div class="history-range"><button id="chart-min">Mini <b>'+temp(min)+'</b></button><button id="chart-max">Maxi <b>'+temp(max)+'</b></button></div>'+
+  '<small class="history-source">Estimations horaires · Open-Meteo</small>';
  const slider=$('chart-hour'),point=$('chart-point');
  function show(i){
-    const h=hours[i],valid=C.finite(h.temperature);
-    const title=C.date(h.time,tz,{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+' · '+(valid?C.fmt(h.temperature,1)+' °C':'Indisponible');
-    $('chart-value').textContent=title;slider.setAttribute('aria-valuetext',title);
-    point.setAttribute('visibility',valid?'visible':'hidden');
-    if(valid){point.setAttribute('cx',x(i));point.setAttribute('cy',y(h.temperature));}
+  const h=hours[i],valid=C.finite(h.temperature);
+  slider.value=String(i);
+  $('chart-value').textContent=temp(h);$('chart-date').textContent=date(h);
+  slider.setAttribute('aria-valuetext',date(h)+' · '+(valid?temp(h):'Indisponible'));
+  $('chart-guide').setAttribute('d','M'+x(i)+' 12V176');
+  point.setAttribute('visibility',valid?'visible':'hidden');
+  if(valid){point.setAttribute('cx',x(i));point.setAttribute('cy',y(h.temperature));}
  }
  slider.oninput=()=>show(Number(slider.value));
- const plot=chart.querySelector('svg');
- plot.onclick=e=>{
-    const rect=plot.getBoundingClientRect();
-    slider.value=String(Math.round(((e.clientX-rect.left)*width/rect.width-27)/300*(hours.length-1)));
-    show(Number(slider.value));
- };
- show(0);
+ const plot=chart.querySelector('.history-plot');
+ function scrub(e){
+  const rect=plot.getBoundingClientRect();
+  show(Math.max(0,Math.min(last,Math.round(((e.clientX-rect.left)*340/rect.width-36)*last/290))));
+ }
+ plot.onpointerdown=e=>{plot.setPointerCapture(e.pointerId);scrub(e);};
+ plot.onpointermove=e=>{if(plot.hasPointerCapture(e.pointerId))scrub(e);};
+ $('chart-min').onclick=()=>show(hours.indexOf(min));
+ $('chart-max').onclick=()=>show(hours.indexOf(max));
+ show(hours.indexOf(available.at(-1)));
 }
 function renderDaily(d,di){const a=d.daily,tz=d.timezone,sc=C.scale([...a.temperature_2m_min,...a.temperature_2m_max]);$('daily-list').innerHTML=a.time.map((t,i)=>{if(di<0||i<di)return '';const lo=a.temperature_2m_min[i],hi=a.temperature_2m_max[i];
  const clouds=C.dailyClouds(d,i),code=a.weather_code[i];
@@ -505,6 +563,7 @@ function goBack(){
     switchView('now');return true;
 }
 function switchView(view,stationId,options={}){
+    if(view!=='detail')stopHistory();
     if(!['now','detail','map','radar','forecast','snow','webcams'].includes(view))return;
     const before=state.view;
     if(options.restore||view==='now'||view==='detail'||view===returnPoint?.view)returnPoint=null;
@@ -654,7 +713,7 @@ function tick(){
 }
 function pause(){
     if(paused)return;
-    paused=true;clearInterval(timer);++refreshSequence;finishManualRefresh();
+    paused=true;stopHistory();clearInterval(timer);++refreshSequence;finishManualRefresh();
     cancelHeight();
     liveStations.suspend();forecasts.suspend();locationWatch.pause();radar.suspend();observations.suspend();
     winter.suspend();webcams.suspend();forecastMap.leave();

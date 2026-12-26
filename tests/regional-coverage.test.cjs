@@ -21,7 +21,7 @@ test('Les deux fonds partagent le même relief et le fondu suit le contour du 74
  assert.ok(full>38000&&fade>4000);
  assert.equal(T.fade(50,150),1);assert.equal(T.fade(55,150),.5);assert.equal(T.fade(60,150),0);
 });
-test('Sept couches régionales, sans repeindre le centre ni prolonger le champ au-delà du fondu',()=>{
+test('Sept couches sur une grille unique, du centre aux limites du fondu',()=>{
  let result;
  const ctx=vm.createContext({Math,Number,Array,Float32Array,Float64Array,Uint16Array,Uint8ClampedArray,Int16Array,
   onmessage:null,postMessage:r=>result=r,importScripts:(...scripts)=>scripts.forEach(load)});
@@ -36,7 +36,7 @@ test('Sept couches régionales, sans repeindre le centre ni prolonger le champ a
    const k=R.indexAt(lon,lat);
    assert.ok(Number.isFinite(result.values[k])&&result.pixels[k*4+3]>0,metric+' '+lon);
   }
-  assert.ok(Number.isNaN(result.values[R.indexAt(6.12,45.9)]));
+  assert.ok(Number.isFinite(result.values[R.indexAt(6.12,45.9)]));
   assert.equal(result.pixels[3],0);
  }
 });
@@ -76,11 +76,27 @@ test('Les jauges horaires de Savoie et de l’Ain conservent le zéro, la qualit
 });
 test('Sans grille extérieure, la neige reste consultable près des postes et inconnue loin de tout relevé',()=>{
  const time=Date.UTC(2026,11,26,8);
- const central={inside:(lon,lat)=>lon===6.12&&lat===45.9,model:true,at:()=>27};
+ const central=null;
  const site={id:'a',lon:6.14,lat:46.2,alt:410,time,values:{snow:12}};
  const f=R.localSnow(bytes,central,[site],time,null,T.fade);
- assert.equal(f.at(6.12,45.9,660),27);
+ assert.ok(Number.isNaN(f.at(6.12,45.9,660)));
  assert.equal(f.at(6.14,46.2,410),12);
  assert.ok(Number.isNaN(f.at(6.63,46.52,500)));
  assert.equal(f.fade(5,45.12),0);
+});
+
+test('La correction d’un thermomètre est indépendante de la frontière administrative',()=>{
+ const dem=R.terrain(bytes.slice(0,bytes.byteLength/2));
+ const distance=new Int16Array(bytes,bytes.byteLength/2);
+ for(let i=0;i<dem.length;i++)if(distance[i]<600)dem[i]=32768+500;
+ const time=Date.now();
+ const station={id:'mf-test',time,alt:500,lat:46.2,lon:6.14,values:{temp:3}};
+ const model={...R.grid,nx:2,ny:2,time,elevation:Array(4).fill(500),values:{temp:Array(4).fill(6)}};
+ const f=R.regionalSurface('temp',dem,[station],model,null,time);
+ const point=R.temperatureQuery(dem,[station],model,time,f.stations);
+ assert.equal(point(6.14,46.2,500),3);
+ for(const lon of [6.11,6.12,6.13,6.14,6.15])assert.equal(point(lon,46.2,500),f.at(lon,46.2,500));
+ const small={...model,...F.grid};
+ const outside={...station,lon:5.86,lat:46.39};
+ assert.ok(Number.isFinite(R.regionalSurface('temp',dem,[outside],small,null,time).values[R.indexAt(5.86,46.39)]));
 });

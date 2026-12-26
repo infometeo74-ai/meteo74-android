@@ -1,8 +1,8 @@
 # Météo74 pour Android
 
-Version 0.10.31 · 26 décembre 2026 · `fr.meteo74.android`
+Version 0.10.32 · 26 décembre 2026 · `fr.meteo74.android`
 
-La fiche météo affiche la courbe des températures prévues pour les prochaines 24 heures à 7 jours. La durée choisie est mémorisée. Toucher la courbe ou déplacer le curseur pour lire une heure précise. L’altitude dans « Ma position » correspond au terrain, avec l’altitude du modèle en secours.
+La fiche météo affiche les températures des dernières 24 heures à 7 jours, estimées par Open-Meteo aux coordonnées du lieu. La durée choisie est mémorisée. Toucher ou parcourir la courbe pour lire une heure précise. Mini et Maxi sélectionnent directement les extrêmes. Une heure manquante interrompt le tracé. Les prévisions restent dans « Les prochaines heures ». L’altitude dans « Ma position » correspond au terrain, avec l’altitude du modèle en secours.
 
 Les paramètres expliquent comment les valeurs sont estimées. Les crédits sont regroupés par thème sous « Sources ». Les paramètres donnent accès à la vigilance officielle et aux limites de responsabilité.
 
@@ -12,11 +12,11 @@ Les cartes utilisent les stations des départements voisins, de Suisse et de la 
 
 Les réseaux voisins incluent les données adaptées de l’[Institut WSL pour l’étude de la neige et des avalanches SLF](https://www.slf.ch/) (IMIS et postes manuels, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), de MétéoSuisse et du [Centre fonctionnel de la Vallée d’Aoste](https://presidi2.regione.vda.it/str_dataview). Les températures italiennes sont associées à la plage d’une heure publiée. Les cumuls sur une heure exigent six intervalles suisses de dix minutes ou dix intervalles français de six minutes.
 
-La grille régionale est calculée avec ICON-CH1 ou, en secours, ICON-D2. Si ces deux grilles sont absentes, les heures encore valables du cycle précédent peuvent être utilisées. En cas de panne, une grille plus large de 42 points ICON-EU peut prendre le relais. Les mesures manquantes restent inconnues sans bloquer les autres variables. En dernier recours, l’affichage s’appuie sur les relevés locaux et signale les lacunes.
+Les cartes d’observations utilisent une seule grille de 300 × 300 cellules, du centre de la Haute-Savoie jusqu’au fondu extérieur. Les points supplémentaires de relief et de neige affinent les estimations. Le contour du département reste un repère visuel. La grille régionale est calculée avec ICON-CH1 ou, en secours, ICON-D2. Si ces deux grilles sont absentes, les heures encore valables du cycle précédent peuvent être utilisées. En cas de panne, une grille plus large de 42 points ICON-EU peut prendre le relais. Les mesures manquantes restent inconnues sans bloquer les autres variables. En dernier recours, l’affichage s’appuie sur les relevés locaux et signale les lacunes.
 
 ## Installation et mises à jour
 
-[Télécharger Météo74 0.10.31 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.31.apk)
+[Télécharger Météo74 0.10.32 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.32.apk)
 
 Pour une première installation sur Android 7 ou plus récent, ouvre le lien depuis le téléphone, puis ouvre le fichier APK téléchargé et confirme l’installation. Si tu utilises Météo74 0.3.3 ou une version antérieure, installe cet APK par-dessus l’application pour conserver tes favoris.
 

@@ -157,7 +157,7 @@ function freeAir(levels,dem,base,lon,lat,h){
  const strength=.8*position*Math.min(1,(h-1400)/1100)*Math.min(1,total*2500);
  return base+strength*Math.max(-8,Math.min(8,sum/total-base));
 }
-function modelSurface(metric,frame,dem){
+function modelSurface(metric,frame,dem,queryOnly=false){
  if(!hasModel(metric,frame))return null;
  const data=frame.values[metric],elev=frame.elevation;
  const {nx,ny,west,east,south,north}=frame;
@@ -190,6 +190,7 @@ function modelSurface(metric,frame,dem){
   const surface=air?air(base,lon,lat,height):base;
   return metric==='temp'?freeAir(frame.levels,dem,surface,lon,lat,height):surface;
  }
+ if(queryOnly)return {at};
  const values=new Float32Array(dem.length).fill(NaN);
  for(let y=0;y<grid.height;y++)for(let x=0;x<grid.width;x++){
   const k=y*grid.width+x;if(dem[k]&32768)values[k]=at(cols[x],rows[y],dem[k]&32767);
@@ -371,11 +372,15 @@ function localWeight(s,d2,dz){
  if(d2>100||dz>160||tempUse(s.site)!=='reference')return 0;
  return (1-d2/100)*(1-dz/160)*s.reliability;
 }
-function temperatureField(dem,stations,model,now){
- const values=model?model.values.slice():new Float32Array(dem.length).fill(NaN);
- const confidence=model?null:new Uint8Array(dem.length);
- const sums=new Float64Array(dem.length),weights=new Float64Array(dem.length);
- const support=new Float32Array(dem.length),anchors=new Map();
+function temperatureQuery(dem,stations,frame,now,used){
+ return temperatureField(dem,stations,modelSurface('temp',frame,dem,true),now,new Set(used.map(s=>s.id))).at;
+}
+function temperatureField(dem,stations,model,now,querySites){
+ const size=querySites?0:dem.length;
+ const values=model&&!querySites?model.values.slice():new Float32Array(size).fill(NaN);
+ const confidence=model?null:new Uint8Array(size);
+ const sums=new Float64Array(size),weights=new Float64Array(size);
+ const support=new Float32Array(size),anchors=new Map();
  const used=[],regional=[],eligible=[];
  for(const site of stations){
   const s=temperatureSite(site,now);
@@ -388,7 +393,11 @@ function temperatureField(dem,stations,model,now){
   const trusted=tempUse(site)==='reference';
   if(!trusted&&(!model||Math.abs(residual)>4))continue;
   eligible.push({s,residual});
-  // The raster pixels are about 480 m wide. Only visit a site's surroundings.
+  if(querySites){
+   if(querySites.has(site.id)&&trusted&&model)regional.push({s,reference,residual});
+   continue;
+  }
+  // Only visit a site's surroundings.
   const pad=Math.ceil(s.radius/.45)+1;
   let contributes=false;
   for(let y=Math.max(0,s.y-pad);y<=Math.min(grid.height-1,s.y+pad);y++){
@@ -1418,6 +1427,16 @@ function analyze(metric,dem,stations,frame,accumulation,now=Date.now(),outline,s
  return {values:base,confidence:null,used:residuals.length,resorts:residuals.filter(s=>s.bulletinDay).length,
   model:!!model,radar:!!radar,at:null};
 }
+// Missing model cells can still have local observations. Only fill
+// holes, without using a department mask or extending a model off-grid.
+function regionalSurface(metric,dem,records,model,radar,now){
+ const field=analyze(metric,dem,records,model,radar,now);
+ if(metric==='snow'||!records.length||(!model&&!radar)||
+    !field.values.some((v,i)=>(dem[i]&32768)&&!Number.isFinite(v)))return field;
+ const local=analyze(metric,dem,records,null,null,now);
+ for(let i=0;i<dem.length;i++)if(!Number.isFinite(field.values[i]))field.values[i]=local.values[i];
+ return field;
+}
 function sampleRain(frame,read,dem){
  const values=new Float32Array(dem.length).fill(NaN);
  for(let y=0;y<grid.height;y++)for(let x=0;x<grid.width;x++){
@@ -1443,19 +1462,18 @@ function regionalSnow(bytes,model,records,now,sample,fade){
  const field=snowField(dem,records,{...outer,snowValleys},now,null,sample);
  return Object.assign(field,{dem,spatial:{grid,indexAt},fade:(lon,lat)=>alpha[indexAt(lon,lat)]||0});
 }
-// If the regional forecast is unavailable, keep the normal departmental
-// field and use only reports supported by nearby terrain elsewhere.
-function localSnow(bytes,central,records,now,sample,fade){
+// If the full model is down, use the same domain and relief. A smaller
+// set of model points is still useful within the snow profile support.
+function localSnow(bytes,model,records,now,sample,fade){
  const n=grid.width*grid.height;
- if(!region||!central||bytes?.byteLength!==4*n)return null;
+ if(!region||bytes?.byteLength!==4*n)return null;
  const dem=terrain(bytes.slice(0,n*2)),distance=new Int16Array(bytes,n*2);
- for(let i=0;i<n;i++)if(distance[i]<600)dem[i]|=32768;
- const outer=snowField(dem,records,null,now,null,sample);
- const at=(lon,lat,z)=>central.inside(lon,lat)?central.at(lon,lat,z):outer.at(lon,lat,z);
- return {...outer,at,model:central.model,dem,spatial:{grid,indexAt},fade:(lon,lat)=>{
+ for(let i=0;i<n;i++)if(fade(distance[i]/10,i)>0)dem[i]|=32768;
+ const field=snowField(dem,records,model,now,null,sample);
+ return {...field,dem,spatial:{grid,indexAt},fade:(lon,lat)=>{
   const k=indexAt(lon,lat);
   return k<0?0:fade(distance[k]/10,k);
  }};
 }
-return {valleyCells,nearbySnow,regionalSnow,localSnow,grid,metrics,cols,rows,indexAt,rgb,snowAlpha,terrain,interpolate,sampleRain,analyze,hasModel,bulletinAge,parisDay,tempUse,nearbyTemperature,temperatureSite,separated,regionalBias};
+return {regionalSurface,temperatureQuery,valleyCells,nearbySnow,regionalSnow,localSnow,grid,metrics,cols,rows,indexAt,rgb,snowAlpha,terrain,interpolate,sampleRain,analyze,hasModel,bulletinAge,parisDay,tempUse,nearbyTemperature,temperatureSite,separated,regionalBias};
 });

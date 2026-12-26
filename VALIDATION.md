@@ -1,3 +1,11 @@
+# Météo74 0.10.32
+
+26 décembre 2026 · Android 76
+
+487 tests réussis, dont la sélection des heures passées, les lacunes, le changement d’heure et la continuité des couches régionales. Sur Chromium mobile simulé à Gex, vérification des sept durées, des boutons Mini et Maxi, de la sélection tactile et des thèmes clair et sombre. Une interruption simulée du service historique laisse les prochaines heures disponibles. Vérification du changement rapide de couches et du rendu sur une seule grille.
+
+Java recompilé avec JDK 17 et D8. Ressources et bibliothèques natives de la version 74 réutilisées. APK aligné, signatures v2 et v3 vérifiées, contenu web comparé aux sources et téléchargement GitHub vérifié. Aucun test sur téléphone physique.
+
 # Météo74 0.10.31
 
 26 décembre 2026 · Android 75

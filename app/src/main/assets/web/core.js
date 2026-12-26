@@ -138,6 +138,20 @@ function forecastURL(p){
 }
 function date(epoch,zone,opts){if(!finite(epoch))return '—';try{return new Intl.DateTimeFormat('fr-FR',{timeZone:zone||'Europe/Paris',...opts}).format(new Date(epoch*1000));}catch{return '—';}}
 const clock=(t,z)=>date(t,z,{hour:'2-digit',minute:'2-digit'});
+// UTC slots keep both occurrences of a repeated local hour and leave gaps empty.
+function historyHours(data,now,days){
+ const end=Math.floor(now/3600)*3600;
+ const n=24*(Number.isInteger(days)&&days>=1&&days<=7?days:1);
+ const byTime=new Map();
+ data?.hourly?.time?.forEach((time,i)=>{
+  const t=data.hourly.temperature_2m?.[i];
+  if(finite(t)&&time<=end)byTime.set(time,t);
+ });
+ return Array.from({length:n},(_,i)=>{
+  const time=end-(n-1-i)*3600;
+  return {time,temperature:byTime.get(time)??null};
+ });
+}
 function hours(data,now=Date.now()/1000,days=1){days=Number.isInteger(days)&&days>=1&&days<=7?days:1;const h=data?.hourly;if(!Array.isArray(h?.time))return [];const floor=Math.floor(now/3600)*3600;return h.time.map((time,i)=>({time,i,temperature:h.temperature_2m?.[i],probability:h.precipitation_probability?.[i],code:h.weather_code?.[i],cloud:h.cloud_cover?.[i],precip:h.precipitation?.[i],details:{cloud_cover_low:h.cloud_cover_low?.[i],lowAllowed:h.lowAllowed?.[i],sunnyBreaks:percentage(h.cloud_cover?.[i])&&h.cloud_cover[i]<85&&hourSunshine(h,i)>=600,wind_speed_10m:h.wind_speed_10m?.[i],wind_gusts_10m:h.wind_gusts_10m?.[i],rain:h.rain?.[i],showers:h.showers?.[i],snowfall:h.snowfall?.[i]},isDay:h.is_day?.[i]!==0})).filter(x=>x.time>=floor&&x.time<floor+days*24*3600);}
 // Sunshine is a total for the preceding hour. Use the value ending the displayed hour.
 function hourSunshine(hourly,i){
@@ -206,6 +220,6 @@ function dailyCloud(data,i){
 function validForecast(d){return d&&finite(d.current?.time)&&Array.isArray(d.hourly?.time)&&Array.isArray(d.daily?.time)&&typeof d.timezone==='string';}
 function direction(v){return finite(v)?['N','NE','E','SE','S','SO','O','NO'][Math.round(v/45)%8]:'—';}
 function scale(values){const clean=values.filter(finite);if(!clean.length)return null;let low=Math.floor(Math.min(...clean))-1,high=Math.ceil(Math.max(...clean))+1;return {low,high,ratio:v=>(v-low)/(high-low)};}
-const api={finite,fmt,normalizeSearch,condition,weatherSymbol,wetHour,validPlace,placeKey,forecastURL,date,clock,hours,dailyCloud,dailyClouds,periodClouds,daytimeClouds,hasLowCloudLayer,validForecast,direction,scale};
+const api={historyHours,finite,fmt,normalizeSearch,condition,weatherSymbol,wetHour,validPlace,placeKey,forecastURL,date,clock,hours,dailyCloud,dailyClouds,periodClouds,daytimeClouds,hasLowCloudLayer,validForecast,direction,scale};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.MeteoCore=api;
 })(typeof window!=='undefined'?window:globalThis);

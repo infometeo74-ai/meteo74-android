@@ -146,8 +146,15 @@ html[data-theme=dark] .is-night .weather-scene{--sky-left:#172a46;--sky-right:#0
 
 #chart-days{font:inherit;font-size:14px;font-weight:650;color:inherit;background:transparent;border:1px solid var(--line);border-radius:12px;padding:8px 6px;min-height:42px}
 #chart-days option{color:#143552;background:white}
-#chart-value{display:block;text-align:center;font-size:14px;font-weight:650}
-#chart-hour{display:block;box-sizing:border-box;width:94%;margin:7px auto 0;height:36px;accent-color:#2487ba}
-#temperature-chart svg{cursor:crosshair}
-.temp-chart text{font-size:12px}
-#temperature-chart .temp-chart text.day-tick{font-size:13px;font-weight:600}
+.history-read,.history-range{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.history-read{font-size:14px;color:var(--muted);margin:12px 0 4px}
+#chart-value{color:var(--ink);font-weight:750;font-size:26px;font-variant-numeric:tabular-nums}
+.history-plot{position:relative;touch-action:pan-y;cursor:crosshair;user-select:none}
+.history-plot svg{width:100%;display:block}
+.history-plot text{fill:var(--muted);font:600 15px system-ui}
+.history-plot .guide{stroke:var(--line)}
+#chart-hour{position:absolute;inset:0;width:100%;height:100%;opacity:0;pointer-events:none}
+.history-plot:focus-within{outline:2px solid var(--blue);border-radius:8px}
+.history-range button{flex:1;background:var(--soft);border-radius:12px;min-height:46px;color:var(--muted);font-size:13px;padding:4px}
+.history-range b{display:inline-block;font-size:16px;color:var(--ink);margin-left:3px}
+.history-source{display:block;color:var(--muted);text-align:center;font-size:12px;margin:12px auto 6px}

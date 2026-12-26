@@ -146,3 +146,18 @@ test('Le graphique conserve les heures manquantes et limite le choix à sept jou
  }
  for(const days of [undefined,0,8,2.1])assert.equal(C.hours({hourly},now,days).length,24);
 });
+
+test('Historique à rebours, heure en cours incluse, lacune vide et aucune valeur future',()=>{
+ const end=Date.UTC(2026,9,25,4)/1000;
+ const hourly={time:[end-167*3600,end-3600,end,end+3600],temperature_2m:[-4,0,2,99]};
+ for(let days=1;days<=7;days++){
+  const h=C.historyHours({hourly},end+3599,days);
+  assert.equal(h.length,24*days);
+  assert.equal(h.at(-1).time,end);
+  assert.equal(h.at(-1).temperature,2);
+  assert.equal(h.at(-2).temperature,0);
+  assert.equal(h.at(-3).temperature,null);
+  assert.ok(h.every((p,i)=>p.time===end-(h.length-1-i)*3600&&p.temperature!==99));
+  if(days===7)assert.equal(h[0].temperature,-4);
+ }
+});

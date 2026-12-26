@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 75,
-  "versionName": "0.10.31",
-  "file": "Meteo74-0.10.31.apk",
+  "versionCode": 76,
+  "versionName": "0.10.32",
+  "file": "Meteo74-0.10.32.apk",
   "size": 12571556,
-  "sha256": "7ffd4e81a60a1d9cff56fac5995539592bf354bc80b046187afd86943cf926f0",
-  "notes": "Altitude affichée pour Ma position et les favoris. Courbe des températures de 24 h à 7 jours avec curseur. Grille de secours pour les cartes régionales.",
-  "sourceCommit": "b6e51d121fbb6357c4db9dec2c1d8743c0707861"
+  "sha256": "1f88fedb09c1368ec441ae745bef7d5324a41edd6a24a3fb0b60b612a2daf4ec",
+  "notes": "Températures passées sur 24 h à 7 jours. Touchez la courbe, Mini ou Maxi pour retrouver une heure. Grille continue pour la Haute-Savoie et ses alentours.",
+  "sourceCommit": "7fdad88e379fddf56f80e436094c02a0739c4b89"
 }
