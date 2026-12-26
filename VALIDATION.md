@@ -1,3 +1,11 @@
+# Météo74 0.10.13
+
+26 décembre 2026 · Android 57. Contrôle avec le modèle de 08 h UTC et les relevés de 08 h 46 UTC. Aucun essai sur téléphone physique.
+
+Sur 9 843 points du relief sous 1 000 m, 364 affichaient au moins 1 cm et 31 après correction. Cette grille mesure la surface d’affichage échantillonnée et ne donne pas le nombre de faux positifs. À 45,92° N et 6,41° E, le calcul à 944 m passe de 25 à 0 cm après arrondi.
+
+Contrôle par retrait sur les 124 postes hors domaines. Pour chaque poste, retrait de son identifiant et des points à moins de 1 km et 120 m de dénivelé. Erreur absolue moyenne de 17,8 puis 15,8 cm. Sur les 33 postes sous 1 000 m, tous à 0 cm, un faux positif avant et aucun après arrondi. Aucun de ces postes ne permet de vérifier la neige présente à basse altitude ce matin-là. Un test synthétique contrôle la conservation d’une mesure positive de 12 cm à 825 m.
+
 # Météo74 0.10.12
 
 26 décembre 2026 · Android 56. Signature identique à la version précédente. APK de 12 482 712 octets. Pas de test sur téléphone physique.

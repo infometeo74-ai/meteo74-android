@@ -1,10 +1,12 @@
 # Météo74 pour Android
 
-Version 0.10.12 · 26 décembre 2026 · `fr.meteo74.android`
+Version 0.10.13 · 26 décembre 2026 · `fr.meteo74.android`
+
+La carte de neige distingue les bulletins de piste des relevés hors domaine. Les bulletins restent consultables, mais leur effet diminue vers l’aval. Des mesures récentes à 0 cm réduisent les traces de neige simulée à altitude comparable. Aucune altitude fixe ne coupe l’enneigement.
 
 ## Installation et mises à jour
 
-[Télécharger Météo74 0.10.12 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.12.apk)
+[Télécharger Météo74 0.10.13 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.13.apk)
 
 Pour une première installation sur Android 7 ou plus récent, ouvre le lien depuis le téléphone, puis ouvre le fichier APK téléchargé et confirme l’installation. Si tu utilises Météo74 0.3.3 ou une version antérieure, installe cet APK par-dessus l’application pour conserver tes favoris.
 

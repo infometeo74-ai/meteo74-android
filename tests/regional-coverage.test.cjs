@@ -104,3 +104,19 @@ test('Les jauges horaires de Savoie et de l’Ain conservent le zéro, la qualit
  assert.equal(nearbySnow([o],area,'01').length,0);
  assert.equal(nearbySnow([{...o,NUM_POSTE:1071001,LAT:46.31,LON:6.08}],area,'01')[0].id,'mf-01071001');
 });
+
+test('Une piste enneigée ne recouvre pas le fond sec et une mesure positive sous 1000 m reste visible',()=>{
+ const time=Date.UTC(2026,11,26,8);
+ const grid={time,nx:12,ny:12,snowElevation:Array(144).fill(950),values:{snow:Array(144).fill(1)}};
+ const model={...grid,...F.grid,region:{...grid,...R.grid}};
+ const piste={id:'ski',lon:6.424,lat:45.905,alt:1040,bulletinDay:'2026-12-26',values:{snow:50}};
+ const dry={id:'mf-1',lon:6.4,lat:45.905,alt:1020,time,values:{snow:0}};
+ const field=R.regionalSnow(bytes,model,[piste,dry],time,null,T.fade);
+ assert.equal(Math.round(field.at(6.41,45.905,944)),0);
+ assert.equal(Math.round(field.at(dry.lon,dry.lat,dry.alt)),0);
+ assert.equal(field.stations.find(s=>s.id==='ski').values.snow,50);
+ const wet={...dry,id:'mf-2',lon:6.41,alt:825,values:{snow:12}};
+ const next=R.regionalSnow(bytes,model,[piste,wet],time,null,T.fade);
+ assert.equal(Math.round(next.at(wet.lon,wet.lat,825)),12);
+ assert.ok(next.at(wet.lon,wet.lat,950)>=12);
+});

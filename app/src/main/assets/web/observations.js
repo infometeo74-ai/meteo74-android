@@ -316,12 +316,12 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
     const dz=Math.abs(h-s.alt),d=Math.hypot((lat-s.lat)*111.2,(lng-s.lon)*77.25);
     if(dz>220||d>5||s.approxLevel)continue;
     const age=s.bulletinDay?24*Field.bulletinAge(s.bulletinDay,now):(now-s.time)/hour;
-    const score=(d/5)**2+(dz/220)**2+.1*(Math.max(0,age)/36)**2;
+    const score=(s.bulletinDay ? .15 : 0)+(d/5)**2+(dz/220)**2+.1*(Math.max(0,age)/36)**2;
     if(!nearby||score<nearby.score)nearby={s,d,score};
    }
    if(!nearby)return Number.isFinite(v)?label+'<small>Aucun relevé proche à cette altitude</small>':label;
    const {s,d}=nearby,source=s.bulletinDay?
-    (s.source==='Estimation du domaine skiable'?'Estimation du domaine · ':'Bulletin du ')+dayLabel(s.bulletinDay):escape(s.source||'Météo-France')+' · '+readingTime(s);
+    (s.source==='Estimation du domaine skiable'?'Estimation du domaine · ':'Domaine skiable · bulletin du ')+dayLabel(s.bulletinDay):escape(s.source||'Météo-France')+' · '+readingTime(s);
    return label+'<small>'+escape(s.name||s.id)+' · '+(d<.1?'à proximité':formatter.format(d)+' km')+
     '<br><strong>'+formatter.format(s.values.snow)+' cm à '+formatter.format(s.alt)+' m</strong><br>'+source+'</small>';
  }

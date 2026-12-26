@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 56,
-  "versionName": "0.10.12",
-  "file": "Meteo74-0.10.12.apk",
-  "size": 12482712,
-  "sha256": "714f87a22cc90f500c818b57222d7d198816b43cec80334fb7c41eae50110588",
-  "notes": "Davantage de relevés météo et de hauteurs de neige jusqu’à 50 km autour de la Haute-Savoie. Nouvelles stations suisses et italiennes, sources et horaires précisés sur la carte.",
-  "sourceCommit": "cb87994a8ac26215c54e959ac60ff4091a3d4124"
+  "versionCode": 57,
+  "versionName": "0.10.13",
+  "file": "Meteo74-0.10.13.apk",
+  "size": 12483348,
+  "sha256": "d7dd34734ebf793f72d372f8726d4eb566e0ec942fe00d98e918fb40dc01aaac",
+  "notes": "Neige au sol en vallée. Les relevés récents à 0 cm ont plus de poids. La neige des pistes influence moins les zones en aval, sans seuil fixe à 1 000 m.",
+  "sourceCommit": "fe3ec7b4b8c3ee10fa33cbb2252084216fb5cf42"
 }
