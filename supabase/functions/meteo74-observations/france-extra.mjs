@@ -4,7 +4,7 @@ import {borderDistance} from './border.mjs';
 // Météo-France via LiveStation. The registry uses numeric IDs, including
 // seven digits for Ain. Keep the eight-digit identifier used by observations.
 const siteId=value=>/^\d{7,8}$/.test(String(value))?String(value).padStart(8,'0'):'';
-const neighbor=id=>/^(01|39|73|38|25)\d{6}$/.test(id);
+const neighbor=id=>/^(01|39|73)\d{6}$/.test(id);
 function validSite(s){
     return s&&siteId(s.Id_station)&&typeof s.Nom_usuel==='string'&&s.Nom_usuel.trim()&&
         Number.isFinite(s.Longitude)&&Number.isFinite(s.Latitude)&&
@@ -54,5 +54,9 @@ export function frenchRegionalLive(site,report,area,now){
     if(!recent(time,now)||report.temperature?.unit!=='°C'||!Number.isFinite(t)||Math.abs(t)>55)return null;
     const km=distance(site,area);
     if(!(km<=50))return null;
-    return frenchLive({...site,Id_station:id},report,area,now,true);
+    const name=site.Nom_usuel.replaceAll('_',' ').trim().toLocaleLowerCase('fr')
+        .replace(/(^|[ -])\p{L}/gu,x=>x.toUpperCase()).replace(/\bSapc$/,'SAPC');
+    return {id:'mf-'+id,name,lon:site.Longitude,lat:site.Latitude,alt:site.Altitude,
+        time,source:'Météo-France · LiveStation',outside:true,borderKm:Math.round(km*10)/10,
+        values:{temp:Math.round(t*10)/10}};
 }

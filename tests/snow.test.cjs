@@ -127,7 +127,7 @@ test('Le bulletin régional exige le bon pays et ne localise que les niveaux ré
  assert.equal(r.trails.open,87);
  assert.equal(r.snow[1].altitude,undefined);
  const sites=resortDepths([{station_id:slug,day:r.date,snow:r.snow}],points,area);
- assert.equal(sites.length,0);
- const levels=resortDepths([{station_id:slug,day:r.date,snow:[{name:'Col des Saisies',altitude:1650,cm:78},{name:'Sommet de Brichou',altitude:1900,cm:100}]}],points,area);
- assert.deepEqual(levels.map(s=>[s.alt,s.values.snow]),[[1650,78],[1900,100]]);
+ assert.equal(sites.length,1);
+ assert.equal(sites[0].values.snow,100);
+ assert.equal(sites[0].source,'Estimation du domaine skiable');
 });

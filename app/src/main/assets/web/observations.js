@@ -135,7 +135,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
  let rain=null,rainChecked=0;
  let snapshot=liveStations?liveStations.peek():storage.get('obs-v1-live',null);
  if(!Array.isArray(snapshot?.stations))snapshot=null;
- if(!Array.isArray(snowSnapshot?.stations)||snowSnapshot.stations.some(s=>s?.source==='Météo-France · LiveStation'))snowSnapshot=null;
+ if(!Array.isArray(snowSnapshot?.stations))snowSnapshot=null;
  const inRain=()=>metric==='rain';
  const currentRain=()=>recent(rain?.time,45*minute)?rain:null;
  const currentModel=()=>frame?.time===fieldTime()&&Field.hasModel(metric,frame)?frame:null;
@@ -198,7 +198,6 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
   // Prefer a location with a report to compare against on tap. Sort by
   // stable ID rather than the order in which the reports were fetched.
   for(const s of [...field.stations].sort((a,b)=>String(a.id).localeCompare(String(b.id)))){
-   if(s.approxLevel)continue;
    const pos=L.latLng(s.lat,s.lon),p=map.project(pos);
    if(p.x>min.x+20&&p.x<max.x-20&&p.y>min.y+16&&p.y<max.y-16)candidate(pos,s.bulletinDay?1:0);
   }
@@ -290,8 +289,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
     if(!Number.isFinite(value))return;
     return metrics[metric].label+' · estimation régionale<br><b>≈ '+formatter.format(inSnow()?Math.round(value):value)+' '+metrics[metric].unit+'</b><br><small>ICON-CH1 · '+clock.format(frame.time)+(inRain()&&rain?.outer?' · radar si disponible':'')+'</small>';
    }
-   const elevation=altitude??(field.dem?field.dem[k]&32767:undefined);
-   const v=Number.isFinite(elevation)&&field.at?field.at(lng,lat,elevation):field.values?.[k],m=metrics[metric];
+   const v=Number.isFinite(altitude)&&field.at?field.at(lng,lat,altitude):field.values[k],m=metrics[metric];
    if(inRain()){
     if(!Number.isFinite(v)||v<0)return 'Cumul indisponible ici';
     const mm=v>0&&v<=Math.fround(.01)?'≤ 0,01':amountFormatter.format(rainHundredths(v)/100);
@@ -314,25 +312,22 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
    const now=Date.now();
    for(const s of field.stations){
     const dz=Math.abs(h-s.alt),d=Math.hypot((lat-s.lat)*111.2,(lng-s.lon)*77.25);
-    if(dz>220||d>5||s.approxLevel)continue;
+    if(dz>220||d>5)continue;
     const age=s.bulletinDay?24*Field.bulletinAge(s.bulletinDay,now):(now-s.time)/hour;
-    const score=(s.bulletinDay ? .15 : 0)+(d/5)**2+(dz/220)**2+.1*(Math.max(0,age)/36)**2;
+    const score=(d/5)**2+(dz/220)**2+.1*(Math.max(0,age)/36)**2;
     if(!nearby||score<nearby.score)nearby={s,d,score};
    }
    if(!nearby)return Number.isFinite(v)?label+'<small>Aucun relevé proche à cette altitude</small>':label;
    const {s,d}=nearby,source=s.bulletinDay?
-    (s.source==='Estimation du domaine skiable'?'Estimation du domaine · ':'Domaine skiable · bulletin du ')+dayLabel(s.bulletinDay):escape(s.source||'Météo-France')+' · '+readingTime(s);
+    (s.source==='Estimation du domaine skiable'?'Estimation du domaine · ':'Bulletin du ')+dayLabel(s.bulletinDay):'Météo-France · '+stamp(s.time);
    return label+'<small>'+escape(s.name||s.id)+' · '+(d<.1?'à proximité':formatter.format(d)+' km')+
     '<br><strong>'+formatter.format(s.values.snow)+' cm à '+formatter.format(s.alt)+' m</strong><br>'+source+'</small>';
- }
- function readingTime(s){
-  return s.windowEnd?'entre '+clock.format(s.time)+' et '+clock.format(s.windowEnd):stamp(s.time);
  }
  function stationLabel(site){
   const alt=Number.isFinite(site.alt)?' · '+formatter.format(site.alt)+' m':'';
   const use=Field.tempUse(site);
   const note=use==='local'?' · capteur local':use==='reference'?'':' · indicatif';
-  return '<strong>'+escape(site.name||site.id)+'</strong>'+alt+'<br><b>'+formatter.format(site.values.temp)+' °C</b> · '+readingTime(site)+'<br>'+escape(site.source||'Station météo')+note;
+  return '<strong>'+escape(site.name||site.id)+'</strong>'+alt+'<br><b>'+formatter.format(site.values.temp)+' °C</b> · '+stamp(site.time)+'<br>'+escape(site.source||'Station météo')+note;
  }
  function clearStation(){
   if(thermometer)map.removeLayer(thermometer);
@@ -478,8 +473,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
      (n?' · '+stationText:'')+'. Touchez une commune pour voir la source et l’heure du relevé disponible.';
    }
    if(inSnow()&&origin){
-    const points=field.stations.filter(s=>!s.approxLevel).length;
-    method=origin+(points?' · '+points+' relevé'+(points>1?'s':'')+' par secteur et altitude':'')+'. '+
+    method=origin+(n?' · '+n+' relevé'+(n>1?'s':'')+' par altitude':'')+'. '+
      (resortStations?'Touchez la carte pour lire la hauteur ou un flocon pour ouvrir la station.':'Touchez un point pour lire la hauteur et les relevés proches.');
     if(!model||!complete(model))method+=' Hachures = hauteur inconnue.';
    }

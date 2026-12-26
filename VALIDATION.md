@@ -1,3 +1,7 @@
+# Météo74 0.10.16
+
+Retour au code de la version 0.10.10, révision 7c53864. Le numéro Android 60 permet de mettre à jour les installations plus récentes. Les deux services de neige et d’observations ont été rétablis sans modification des données enregistrées. Les 456 tests de la version restaurée passent. Comparaison avec l’APK 0.10.10 d’origine, les ressources web sont identiques après prise en compte du numéro de version. Signature vérifiée, sans essai sur téléphone physique.
+
 # Météo74 0.10.15
 
 26 décembre 2026 · Android 59. Les contrôles archivés des versions 0.10.12 à 0.10.14 utilisaient des zéros LiveStation qui remplaçaient les hauteurs horaires. Leurs conclusions sur l’absence de neige sont invalidées. Les 25 hauteurs du flux rapide étaient nulles au sens de 0 cm, y compris au Grand-Bornand à 1 430 m où NEIGETOT donnait 78 cm à 05 h UTC. Le service utilise maintenant les hauteurs horaires françaises contrôlées, y compris les vrais zéros.

@@ -109,5 +109,3 @@ html[data-theme=dark] .depth-map .obs-scale{outline:1px solid #fff4}
 .temperature-map .obs-ticks{font-size:clamp(10px,3vw,12px);font-weight:700;color:var(--ink)}
 .temperature-map .obs-ticks span{flex:1;text-align:center;position:relative}
 .temperature-map .obs-ticks span::before{content:"";position:absolute;left:50%;top:-9px;height:5px;width:1px;background:#102a43;box-shadow:0 0 0 1px #ffffff90}
-
-.obs-networks a{color:inherit;text-decoration:underline;text-underline-offset:2px}

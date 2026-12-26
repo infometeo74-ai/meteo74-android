@@ -14,18 +14,8 @@ export async function collect(id,source,doc,parseHTML,previous,bulk){
     const signal=AbortSignal.timeout(11500);
     const safe=fn=>Promise.resolve().then(fn).catch(()=>null);
     if(source.kind==='region'){
-        // A resort's operating range is not the altitude of its snow stakes.
-        // Prefer named levels and never borrow another sector's lift counts.
-        const [levels,report]=await Promise.all([
-            source.sectors&&safe(async()=>{
-                const url='https://bulletinv3.lumiplan.pro/bulletin.php?station='+source.sectors+'&lang=fr&isSoir=false';
-                const r=readBulletin(await doc(url,signal),{kind:'lumi',snowFilter:source.snowFilter,trackFilter:'__none__'});
-                if(!r.snow.length)return null;
-                return {date:r.date,snow:r.snow,publisher:'Lumiplan',sourceUrl:url};
-            }),
-            safe(async()=>skiReport(await doc.text(source.url,signal),id,Date.now(),source))
-        ]);
-        return combine([levels,report],previous);
+        const report=skiReport(await doc.text(source.url,signal),id,Date.now(),source);
+        return combine([report],previous);
     }
     const read=async config=>{
         const item=readBulletin(await doc(config.url,signal),config);

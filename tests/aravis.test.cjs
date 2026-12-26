@@ -77,14 +77,6 @@ test('Le Grand-Bornand separates preparation from confirmed openings and preserv
     assert.deepEqual(r.snow,[{name:'Mont-Lachat',altitude:2100,cm:100}]);
     assert.equal(r.publishedAt,'2026-12-20T08:20:00.000Z');
     assert.equal(await aravis('fond-le-grand-bornand',read,null,null,now),null);
-    const withVillage=date=>async url=>url.endsWith('/meteo-neige/')?el('',{},{
-        '[data-snowflake-live="last-modified"]':[el(date)],
-        '.snowdepth-levels .value':[el('10cm',{},{},{'w-tooltip-down':'1000m'})]
-    }):read();
-    const current=await aravis('le-grand-bornand',withVillage('20 décembre 2026'),null,null,now);
-    assert.deepEqual(current.snow.at(-1),{name:'Village',altitude:1000,cm:10});
-    const old=await aravis('le-grand-bornand',withVillage('19 décembre 2026'),null,null,now);
-    assert.deepEqual(old.snow,r.snow);
 });
 
 test('Praz de Lys – Sommand joins live statuses by id and excludes unrelated activities',async()=>{

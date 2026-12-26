@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 59,
-  "versionName": "0.10.15",
-  "file": "Meteo74-0.10.15.apk",
-  "size": 12483820,
-  "sha256": "0a3592ba75f8e82c3b2933c2d69852b82a9908eb4dab57b65450446b8bc43351",
-  "notes": "Neige au sol. Rétablissement des hauteurs horaires Météo-France, correction des creux sous les sommets et ajout des secteurs Village et Les Plans au Grand-Bornand.",
-  "sourceCommit": "bf1bcb9ea7815f5d30cc1b04dcb787917ce9f9f5"
+  "versionCode": 60,
+  "versionName": "0.10.16",
+  "file": "Meteo74-0.10.16.apk",
+  "size": 12479528,
+  "sha256": "c1fd9762f73c6490f5b9ac04ed209c3bae83cc5cd7259f427a94e02c02cf9d4a",
+  "notes": "Retour au fonctionnement de Météo74 0.10.10, avant les modifications des calculs de neige et des réseaux de stations.",
+  "sourceCommit": "65573052ea8a570ddb41f6053c6a4cf474c43b11"
 }
