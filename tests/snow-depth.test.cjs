@@ -286,3 +286,23 @@ test('Vallée ascendante · transition progressive, zéro mesuré et barrière r
  assert.equal(at(build([a,dry]),4),0);
  assert.equal(at(build([a,dry],600),2.6),0);
 });
+
+test('Deux postes de vallée entourent un coude sous les pistes, sans enneiger le vallon voisin',()=>{
+ const a={...site,lat:46.05,lon:6.37,alt:1030,values:{snow:10}};
+ const b={...a,lon:a.lon+8/77.25,alt:1200,values:{snow:30},approxLevel:true};
+ const axis=x=>Math.min(x,8-x)*.55;
+ const bottom=x=>x<2?1030-x*60:910+(x-2)*290/6;
+ function sample(lat,lon){
+  const x=(lon-a.lon)*77.25,y=(lat-a.lat)*111.2;
+  return {z:bottom(x)+Math.max(0,Math.min(Math.abs(y-axis(x)),Math.abs(y+2))-.25)*600};
+ }
+ const build=posts=>F.analyze('snow',dem,posts,model(),null,time,outline,sample);
+ const field=build([a,b]);
+ const at=(f,x,y=axis(x))=>f.at(a.lon+x/77.25,a.lat+y/111.2,bottom(x));
+ assert.equal(at(field,0),10);assert.equal(at(field,8),30);
+ for(let i=10;i<=30;i++)assert.ok(at(field,i/5)>2,'Coupure à '+i/5+' km');
+ assert.equal(at(field,4,-2),0);
+ const zero={...a,lon:a.lon+4/77.25,lat:a.lat+axis(4)/111.2,alt:bottom(4),values:{snow:0}};
+ assert.equal(at(build([a,b,zero]),4),0);
+ assert.equal(at(build([a,{...b,bulletinDay:'2026-12-17'}]),4),at(build([a]),4));
+});

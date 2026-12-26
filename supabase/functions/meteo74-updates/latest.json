@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 62,
-  "versionName": "0.10.18",
-  "file": "Meteo74-0.10.18.apk",
-  "size": 12481876,
-  "sha256": "dab0df0812df82746d728dd75cde80a8bc06dddf81588ba9c6e024182220ed82",
-  "notes": "Neige au sol · Praz-sur-Arly et Flumet distincts, davantage de niveaux par domaine et transitions plus progressives entre les relevés d’une même vallée.",
-  "sourceCommit": "2d452301260c628c21b3b3ccf4574a7a1c099b62"
+  "versionCode": 63,
+  "versionName": "0.10.19",
+  "file": "Meteo74-0.10.19.apk",
+  "size": 12483344,
+  "sha256": "84c17ea69cac47d060eb6c0f4ea5c03069eca17086f5a577938c840be9c37224",
+  "notes": "Neige au sol · Meilleure continuité dans les vallées sinueuses, notamment entre Flumet et La Giettaz. Transitions plus progressives sur les versants.",
+  "sourceCommit": "fa73c0c4e5a6445b04f3a3822b2d014019947f86"
 }

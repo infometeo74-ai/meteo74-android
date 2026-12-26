@@ -572,6 +572,24 @@ function snowProfiles(frame){
    table[(y*sx+x)*nz+j]=fraction<=.30?0:sum[j]/wet[j]*Math.min(1,(fraction-.30)/.69);
   }
  }
+ // Smooth the model profile in elevation, without creating snow
+ // at a dry level or filling a missing value. The separate station
+ // correction below still pins the actual measurement.
+ const profile=new Float32Array(nz);
+ for(let i=0;i<table.length;i+=nz){
+  profile.set(table.subarray(i,i+nz));
+  for(let j=1;j<nz-1;j++){
+   const cm=profile[j];
+   if(!(cm>10))continue;
+   let sum=0,weight=0;
+   for(let k=Math.max(0,j-3);k<=Math.min(nz-1,j+3);k++){
+    if(!Number.isFinite(profile[k]))continue;
+    const w=4-Math.abs(j-k);
+    sum+=w*profile[k];weight+=w;
+   }
+   table[i+j]=cm+(sum/weight-cm)*Math.min(1,(cm-10)/25);
+  }
+ }
  return (lon,lat,h)=>{
   if(lon<west||lon>east||lat<south||lat>north)return NaN;
   const x=gx(lon),y=gy(lat),z=Math.min(nz-1,Math.max(0,h/step));
@@ -693,13 +711,56 @@ function nearbySnow(stations,lng,lat,h,place,now){
  }
  return nearby;
 }
+// Terrain distance between snowy valley stations. A path can descend
+// to a confluence and turn upstream. Extra climbs over a divide are
+// charged in both directions. Compute once, never during tile rendering.
+const valleyLimit=24;
+function valleyDistance(site,elevation){
+ const step=.2,n=52,width=n*2+1,centre=n*width+n,limit=valleyLimit;
+ const cost=new Float32Array(width*width).fill(limit),z=new Float32Array(cost.length).fill(NaN);
+ const queue=[centre],queued=new Uint8Array(cost.length);
+ function height(k){
+  if(Number.isNaN(z[k]))z[k]=elevation(site.lon+(k%width-n)*step/77.25,site.lat+(Math.floor(k/width)-n)*step/111.2);
+  return z[k];
+ }
+ cost[centre]=0;
+ // Cross the valley floor before climbing. Once the path starts
+ // its final climb it cannot descend into an adjacent basin.
+ for(let climb=0;climb<2;climb++){
+  if(climb){
+   queue.length=0;
+   for(let i=0;i<cost.length;i++)if(cost[i]<limit){queue.push(i);queued[i]=1;}
+  }
+  for(let head=0;head<queue.length;head++){
+   const i=queue[head],h=height(i);
+   queued[i]=0;
+   if(i%width===0||i%width===width-1||i<width||i>=cost.length-width)continue;
+   for(let y=-1;y<=1;y++)for(let x=-1;x<=1;x++){
+    const j=i+y*width+x,run=x&&y?step*Math.SQRT2:step;
+    if(cost[i]+run>=cost[j])continue;
+    if(climb?height(j)<=h:height(j)>site.alt+55)continue;
+    const next=Math.fround(cost[i]+run+Math.abs(h-height(j))/100);
+    if(next<cost[j]){
+     cost[j]=next;
+     if(!queued[j]){queue.push(j);queued[j]=1;}
+    }
+   }
+  }
+ }
+ return (lon,lat)=>{
+  const x=n+(lon-site.lon)*77.25/step,y=n+(lat-site.lat)*111.2/step;
+  if(x<0||y<0||x>=width-1||y>=width-1)return limit;
+  const i=Math.floor(x),j=Math.floor(y),k=j*width+i,u=x-i,v=y-j;
+  return (cost[k]*(1-u)+cost[k+1]*u)*(1-v)+(cost[k+width]*(1-u)+cost[k+width+1]*u)*v;
+ };
+}
 function snowField(dem,records,frame,now,outline,sample){
  const inside=snowBoundary(dem,outline),base=hasModel('snow',frame)?snowProfiles(frame):null;
  // Always use the same bundled terrain level, regardless of zoom or network.
  const elevation=(lon,lat)=>sample?.(lat,lon,9)?.z??snowTerrain(dem,lon,lat);
  const stations=[],bins=Array.from({length:sx*sy},()=>[]),time=base?frame.time:now;
  const values=new Float32Array(dem.length).fill(NaN),confidence=base?null:new Uint8Array(dem.length);
- const seen=new Set(),domains=new Map(),anchors=[],links=new Map();
+ const seen=new Set(),domains=new Map(),anchors=[],links=new Map(),valleys=[],routes=new Map();
  for(const s of records){
   const {lon,lat,alt,bulletinDay}=s,cm=s.values?.snow;
   if(![lon,lat,alt,cm].every(Number.isFinite)||cm<0||cm>1000||alt<0||alt>5000||!inside(lon,lat))continue;
@@ -713,6 +774,10 @@ function snowField(dem,records,frame,now,outline,sample){
   const paths=Number.isFinite(reference)?valleyPaths(elevation,lon,lat,alt,radius,!!sample,profile):null;
   const reach=paths?paths.reach:radius;
   const site={lon,lat,alt,cm,reference,radius,paths,reach,profile:paths&&profile,freshness:1-Math.max(0,age)/36};
+  if(sample&&paths&&age<=12&&cm>0&&alt<=1800&&reach>=4){
+   site.approx=!!s.approxLevel;
+   valleys.push(site);
+  }
   if(!s.approxLevel&&age<=12&&Number.isFinite(reference))anchors.push(site);
   if(s.resortId&&bulletinDay&&Number.isFinite(reference)){
    const group=s.resortId+'/'+bulletinDay;
@@ -770,6 +835,27 @@ function snowField(dem,records,frame,now,outline,sample){
    }
  }
  function ease(v){return v<=0?0:v>=1?1:v*v*(3-2*v);}
+ // A second positive report supports the intervening valley, including
+ // a bend below the altitude of either ski area. An approximate base
+ // can corroborate a named station but never another approximate level.
+ for(const a of valleys)for(const b of valleys){
+  const dz=b.alt-a.alt;
+  if(dz<50||dz>400||b.cm<a.cm||a.approx&&b.approx)continue;
+  const length=Math.hypot((a.lon-b.lon)*77.25,(a.lat-b.lat)*111.2);
+  if(length<3||length>10)continue;
+  b.distance??=valleyDistance(b,elevation);
+  const cost=b.distance(a.lon,a.lat);
+  if(cost>=20||cost>length*2+dz/100+4)continue;
+  a.distance??=valleyDistance(a,elevation);
+  const route={a,b,cost,rate:Math.min(.055,(b.cm-a.cm)/dz)};
+  const x1=gx(a.lon),x2=gx(b.lon),y1=gy(a.lat),y2=gy(b.lat);
+  for(let x=Math.max(0,Math.floor(Math.min(x1,x2))-4);x<=Math.min(sx-1,Math.floor(Math.max(x1,x2))+4);x++)
+   for(let y=Math.max(0,Math.floor(Math.min(y1,y2))-4);y<=Math.min(sy-1,Math.floor(Math.max(y1,y2))+4);y++){
+    const key=y*sx+x;
+    if(!routes.has(key))routes.set(key,[]);
+    routes.get(key).push(route);
+   }
+ }
  // Interpolate terrain along the path, fading an observation if a ridge
  // or valley lies between two points at comparable elevations.
  function barrier(lon,lat,h,s){
@@ -785,9 +871,10 @@ function snowField(dem,records,frame,now,outline,sample){
   if(!Number.isFinite(h)||!inside(lon,lat))return NaN;
   const modeled=base?base(lon,lat,h):NaN,available=Number.isFinite(modeled);
   const cell=Math.floor(gy(lat))*sx+Math.floor(gx(lon)),near=bins[cell];
-  let total=0,sum=0,best=0;
+  let total=0,sum=0,best=0,local=0;
   for(let i=0;i<near.length;i++){
    const s=near[i],dz=Math.abs(h-s.alt),dy=(lat-s.lat)*111.2,dx=(lon-s.lon)*77.25,d2=dx*dx+dy*dy;
+   local=Math.max(local,ease(1-d2/2.25)*ease(1-dz/180));
    const paths=available&&s.paths,limit=paths?s.reach:s.radius;
    if(d2>=limit*limit)continue;
    // Avoid an abrupt decrease just above a deep report, or a belt of
@@ -805,7 +892,10 @@ function snowField(dem,records,frame,now,outline,sample){
     support=along*Math.max(0,Math.min(pair.length,projection));
    }
    const rise=upper&&(along?upper.dz+(pair.dz-upper.dz)*along:upper.dz);
-   const dv=upper?Math.max(0,dz-rise)/100:Math.max(0,dz-30)/span;
+   // Spread large residuals across more elevation bands. A deep
+   // summit report should not disappear within one steep pixel.
+   const widen=available&&Number.isFinite(s.reference)?Math.min(200,Math.max(0,Math.abs(s.cm-s.reference)-15)*3):0;
+   const dv=upper?Math.max(0,dz-rise)/(100+widen):Math.max(0,dz-30)/(span+widen*(h>=s.alt?1:ease(modeled/10)));
    if(dv>=1)continue;
    const distance=paths?paths.distance(dx,dy,d2):Math.sqrt(d2);
    if(distance>=limit-1e-6)continue; // Float32 sentinel for an unreachable cell
@@ -852,7 +942,27 @@ function snowField(dem,records,frame,now,outline,sample){
    sum+=Math.max(0,estimate)*w;total+=w;best=Math.max(best,influence);
   }
   if(!available)return best>=.12?sum/total:NaN;
-  const raw=total?modeled*(1-best)+sum/total*best:modeled;
+  let raw=total?modeled*(1-best)+sum/total*best:modeled;
+  const passages=routes.get(cell);
+  if(passages&&local<1){
+   let floor=0;
+   for(const {a,b,cost,rate} of passages){
+    if(h<=a.alt-260||h>=b.alt+240)continue;
+    const da=a.distance(lon,lat),db=b.distance(lon,lat);
+    const ascent=Math.min(2,Math.max(0,h-a.alt)/100);
+    // Taper off the route and before the cost grid ends. The final
+    // climb up the near slope is common to both paths.
+    const support=ease((cost+5-da-db+2*ascent)/4)*ease((b.alt+240-h)/160)*
+     ease((valleyLimit-Math.max(da,db))/4);
+    if(!support)continue;
+    const target=a.cm*ease((h-a.alt+260)/260)+rate*Math.max(0,Math.min(h,b.alt)-a.alt);
+    // Do not transplant the full anomaly of a deep groomed base
+    // into unmeasured terrain. Limit the additional depth smoothly.
+    const bounded=Math.min(target,12+Math.max(0,target-12)*.25);
+    floor=Math.max(floor,Math.max(0,bounded-raw)*support);
+   }
+   raw+=floor*(1-local);
+  }
   const segments=links.get(cell);
   if(!segments)return raw;
   let amount=0,weight=0,mix=0;
