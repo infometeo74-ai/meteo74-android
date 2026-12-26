@@ -1,3 +1,11 @@
+# Météo74 0.10.37
+
+26 décembre 2026 · Android 81
+
+495 tests réussis. Vérification du graphique dans Chromium mobile simulé à 320 et 390 px en modes clair et sombre. Contrôle du changement de jour, de la continuité des bandes entre température et pluie, du défilement dans les deux sens et de la stabilité de l’axe. Aucun essai sur téléphone physique.
+
+Java recompilé avec JDK 17 et D8. Ressources et bibliothèques natives de la version 74 réutilisées. APK aligné, signatures v2 et v3 vérifiées avec le certificat existant et comparaison des fichiers web aux sources.
+
 # Météo74 0.10.36
 
 26 décembre 2026 · Android 80

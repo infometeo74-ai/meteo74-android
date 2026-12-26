@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 80,
-  "versionName": "0.10.36",
-  "file": "Meteo74-0.10.36.apk",
-  "size": 12575652,
-  "sha256": "02947ecc14c5d74398e49fbf6f4d36f8035d77acc6a53414f6ef1b28bb1719e7",
-  "notes": "Courbe horaire lissée et défilement continu. Priorité à AROME à court terme et aux modèles ICON selon les heures disponibles.",
-  "sourceCommit": "f720c5646b638cb89babfa299ba6abc58238742d"
+  "versionCode": 81,
+  "versionName": "0.10.37",
+  "file": "Meteo74-0.10.37.apk",
+  "size": 12546980,
+  "sha256": "93cca2ff9898688e41daf3321ce14d313f8d4e48ea67c87f39f45915fee6e178",
+  "notes": "Jours et dates visibles au-dessus du graphique, teintes alternées pour la température et la pluie, courbe lissée sans points.",
+  "sourceCommit": "31a6f069024d33eea791dc761abbf73e244ecace"
 }
