@@ -1,9 +1,9 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 49,
-  "versionName": "0.10.5",
-  "file": "Meteo74-0.10.5.apk",
-  "size": 12513494,
-  "sha256": "1e7036a621f0977f74e986675297d6fdee4d23ce245922e017e9e69b2e080b9f",
-  "notes": "Neige au sol • Le village des Contamines, l’Étape, le Signal et l’Aiguille Croche sont rattachés à leurs altitudes. La carte intègre les bulletins de plusieurs autres stations et affiche les chiffres à côté des noms de lieux."
+  "versionCode": 50,
+  "versionName": "0.10.6",
+  "file": "Meteo74-0.10.6.apk",
+  "size": 12514362,
+  "sha256": "975ad2f4b09a8c5abccd88439dd859914d347eb72d754440248c2198243e5ee5",
+  "notes": "Carte météo • Les températures s’affichent sous les noms des communes. Couleurs plus contrastées autour de 0 °C et légende agrandie. Radar • Lecture plus stable au zoom."
 }

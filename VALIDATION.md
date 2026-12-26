@@ -1,3 +1,9 @@
+# Météo74 0.10.6
+
+26 décembre 2026. APK Android `fr.meteo74.android`, version 50, 12 514 362 octets. SHA-256 `975ad2f4b09a8c5abccd88439dd859914d347eb72d754440248c2198243e5ee5`.
+
+Les 446 tests automatisés passent. Le certificat correspond à celui de la version 49. Les 252 fichiers embarqués correspondent aux sources. La disposition des températures et le passage au vent ont été contrôlés avec des coordonnées simulées sur des largeurs de 320, 393 et 480 pixels. Le rendu sur téléphone reste à vérifier.
+
 # Météo74 0.10.5
 
 20 décembre 2026. APK Android `fr.meteo74.android`, version 49, 12 513 494 octets. SHA-256 `1e7036a621f0977f74e986675297d6fdee4d23ce245922e017e9e69b2e080b9f`.
