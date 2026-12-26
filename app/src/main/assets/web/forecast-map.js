@@ -1,7 +1,7 @@
 (function (root) {
     'use strict';
     const F = root.MeteoForecastModel;
-    const T = root.ForecastTemperature, area = T.bounds;
+    const T = root.ForecastTemperature, area = T.bounds, home = T.home||area;
     const freshFor = 2*3600000, keepFor = 24*3600000;
     const summaryVersion = 4;
     const keyOf = town => town.lat+','+town.lon;
@@ -219,9 +219,10 @@
             loadingAssets=Promise.all(['forecast/towns.json','forecast/icon-bounds.json','haute-savoie.geojson'].map(name=>fetchJSON('assets/'+name))).then(async ([towns,icons,shape])=>{
                 art=icons;const result={towns,shape,fieldSites:towns};
                 try {
-                    const [extra,bytes]=await Promise.all([fetchJSON('assets/forecast/thermal-points.json'),
-                        fetch('assets/forecast/altitudes.bin').then(r=>{if(!r.ok)throw Error('Relief indisponible');return r.arrayBuffer();})]);
-                    result.fieldSites=towns.concat(extra);result.plan=T.prepare(bytes,result.fieldSites);
+                    const [extra,bytes,outer]=await Promise.all([fetchJSON('assets/forecast/thermal-points.json'),
+                        fetch('assets/forecast/altitudes.bin').then(r=>{if(!r.ok)throw Error('Relief indisponible');return r.arrayBuffer();}),
+                        Promise.resolve(fetchJSON('assets/forecast/region.json')).catch(()=>[])]);
+                    result.fieldSites=towns.concat(extra,outer);result.plan=T.prepare(bytes,result.fieldSites);
                 }catch{result.terrainError=true;}
                 return assets=result;
             }).catch(error=>{loadingAssets=null;throw error;});
@@ -230,8 +231,8 @@
         function fit() {
             if(!map) return;
             map.invalidateSize({pan:false});
-            overviewZoom=map.getBoundsZoom(L.latLngBounds(area));
-            map.fitBounds(area,{animate:false});schedule();
+            overviewZoom=map.getBoundsZoom(L.latLngBounds(home));
+            map.fitBounds(home,{animate:false});schedule();
         }
         $('fm-center').onclick=fit;
         function init() {
@@ -250,7 +251,7 @@
             map.on('moveend zoomend',schedule);
             map.on('resize',()=>{
                 const atHome=Math.abs(map.getZoom()-overviewZoom)<.12;
-                if(atHome) fit(); else {overviewZoom=map.getBoundsZoom(L.latLngBounds(area));schedule();}
+                if(atHome) fit(); else {overviewZoom=map.getBoundsZoom(L.latLngBounds(home));schedule();}
             });
             map.on('popupclose',({popup})=>{
                 openKey=null;
@@ -270,12 +271,20 @@
         async function layout(token) {
             if(!active||!map||token!==revision)return;
             const bounds=map.getBounds(),size=map.getSize(),delta=map.getZoom()-overviewZoom;
-            const detailed=delta>=.48;
+            const center=map.getCenter?.();
+            const away=center&&(center.lat<home[0][0]||center.lat>home[1][0]||center.lng<home[0][1]||center.lng>home[1][1]);
+            const detailed=delta>=.48||away||!assets.towns.some(t=>bounds.contains([t.lat,t.lon]));
             const rows=detailed?await root.MeteoMapPlaces.placesIn(bounds,true):[];
             if(!active||token!==revision)return;
             const sites=[],keys=new Set(),unit=Math.min(size.x/860,size.y/803);
             const baseWidth=1.56*Math.max(19,Math.min(45,57*unit));
             function add(town,isDetail) {
+                if(assets.plan?.mask){
+                    const col=Math.floor((town.lon-area[0][1])*T.width/(area[1][1]-area[0][1]));
+                    const merc=v=>Math.asinh(Math.tan(v*Math.PI/180));
+                    const row=Math.floor(T.height*(merc(area[1][0])-merc(town.lat))/(merc(area[1][0])-merc(area[0][0])));
+                    if(!(assets.plan.mask[row*T.width+col]>.2))return;
+                }
                 const key=keyOf(town);if(keys.has(key)||!bounds.contains([town.lat,town.lon]))return;
                 const p=map.latLngToContainerPoint([town.lat,town.lon]);
                 const width=town.major?baseWidth:Math.max(27.3,baseWidth*52/57);

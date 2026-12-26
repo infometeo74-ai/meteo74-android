@@ -1,10 +1,10 @@
 # Météo74 pour Android
 
-Version 0.10.8 · 26 décembre 2026 · `fr.meteo74.android`
+Version 0.10.9 · 26 décembre 2026 · `fr.meteo74.android`
 
 ## Installation et mises à jour
 
-[Télécharger Météo74 0.10.8 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.8.apk)
+[Télécharger Météo74 0.10.9 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.9.apk)
 
 Pour une première installation sur Android 7 ou plus récent, ouvre le lien depuis le téléphone, puis ouvre le fichier APK téléchargé et confirme l’installation. Si tu utilises Météo74 0.3.3 ou une version antérieure, installe cet APK par-dessus l’application pour conserver tes favoris.
 
@@ -87,11 +87,15 @@ Sur les radars, les cartes d’observations et la carte des stations de ski, les
 
 Le fond vectoriel provient d’[OpenStreetMap](https://www.openstreetmap.org/copyright). Les communes françaises sont géolocalisées en priorité à leur mairie avec l’[API Découpage administratif](https://geo.api.gouv.fr/). Les autres localités proviennent de [GeoNames](https://www.geonames.org/) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), avec les noms français de [Natural Earth](https://www.naturalearthdata.com/) lorsqu’ils sont disponibles. Le script `artwork/prepare-map-places.py` reconstruit l’index des noms.
 
+Les fortes différences de température sont évaluées en comparant aussi la hauteur au-dessus du fond local. Les stations de référence comparables corrigent davantage le modèle quand leurs températures concordent. Les profils de température et de hauteur géopotentielle de DWD ICON-EU via Open-Meteo (25 colonnes, cinq niveaux de pression) interviennent sur les reliefs exposés au-dessus de 1 400 m, uniquement entre deux niveaux disponibles au-dessus du sol. Les profils ne remplacent pas une mesure au point de la station.
+
+Pour régénérer le relief régional et ses distances à partir des tuiles Mapterhorn embarquées, lancer `python3 release/prepare-region.py` avec NumPy, Pillow et SciPy.
+
 Dans **Carte**, les températures à deux mètres d’ICON-CH1 ou, à défaut, ICON-D2 complètent la grille française selon la distance et l’altitude des mailles. Les fonds de vallée sont repérés par deux versants opposés. Leur correction régionale demande au moins trois références concordantes dans des fonds de vallée comparables.
 
 Dans **Carte**, deux stations de référence proches peuvent préciser la température entre leurs altitudes, même si le versant est plus chaud que le fond de vallée. Les relevés doivent être espacés de 20 minutes au maximum et les stations de 12 km au maximum. Le calcul vérifie le relief entre elles et le point estimé. Il conserve les mesures locales récentes et ne prolonge pas cette pente au-delà des deux altitudes.
 
-Dans **Carte**, choisir la température, la pluie sur une heure, le vent moyen, les rafales, l’humidité, la pression ou la hauteur de neige au sol. Les couleurs couvrent la Haute-Savoie. Toucher un endroit affiche la valeur locale estimée. Le modèle Météo-France fourni par Open-Meteo est échantillonné en 132 points, puis interpolé sur le relief embarqué. Des gradients locaux corrigent l’effet de l’altitude sur la température. Les écarts entre les mesures et le modèle ajustent automatiquement la surface à proximité des stations, avec une influence qui diminue selon la distance, l’écart d’altitude et le décalage horaire.
+Dans **Carte**, choisir la température, la pluie sur une heure, le vent moyen, les rafales, l’humidité, la pression ou la hauteur de neige au sol. Le centre conserve sa grille détaillée. Les sept couches et le fond des prévisions se prolongent sur environ 50 km au-delà du contour, puis disparaissent progressivement sur 10 km. Le fondu se termine un peu plus tôt à l’extrême est, à la limite du relief embarqué. La grille périphérique comprend 306 points ICON-CH1. Les prévisions utilisent 33 points supplémentaires. Les radars de plus grande étendue conservent leur couverture. Toucher un endroit affiche la valeur locale estimée. Le modèle Météo-France fourni par Open-Meteo est échantillonné en 132 points, puis interpolé sur le relief embarqué. Des gradients locaux corrigent l’effet de l’altitude sur la température. Les écarts entre les mesures et le modèle ajustent automatiquement la surface à proximité des stations, avec une influence qui diminue selon la distance, l’écart d’altitude et le décalage horaire.
 
 La carte utilise les mesures récentes des réseaux décrits ci-dessus. Chaque variable dispose de son propre filtrage. La grille des températures part du modèle horaire Météo-France alors que les villes utilisent la prévision ponctuelle Open-Meteo au quart d’heure. Les estimations peuvent donc différer. Un marqueur de station affiche la mesure publiée. Le radar et les pluviomètres de MétéoSuisse donnent le cumul sur une heure, complété par la grille si nécessaire. Les pluviomètres de Haute-Savoie ajustent ce cumul lorsque dix mesures consécutives de six minutes sont disponibles. La carte indique son heure de validité, ses sources et le nombre de stations utilisées. Les services récupèrent une seule grille partagée pour les variables du département et la conservent sur trois heures. [Modèle Météo-France via Open-Meteo](https://open-meteo.com/en/docs/meteofrance-api) · [Phénoclim](https://spot.creamontblanc.org/programmes/phenoclim)
 

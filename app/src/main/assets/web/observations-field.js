@@ -1,7 +1,7 @@
-(function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.ObservationField=api;})(globalThis,function(){
+(function(root,factory){const api=factory();api.regional=()=>factory({width:300,height:300,west:5,south:45.1,east:7.73,north:47});if(typeof module==='object'&&module.exports)module.exports=api;else root.ObservationField=api;})(globalThis,function(region){
 'use strict';
 // The terrain and mask share this Web Mercator pixel grid with the Leaflet image overlay.
-const grid={width:210,height:182,west:5.77,south:45.65,east:7.08,north:46.44};
+const grid=region||{width:210,height:182,west:5.77,south:45.65,east:7.08,north:46.44};
 const localDay=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'});
 const parisDay=time=>localDay.format(time);
 // Compare Paris calendar dates, even on a 23- or 25-hour day.
@@ -136,6 +136,27 @@ function mountainAir(points,dem){
   return total?base+.55*best*(sum/total-base):base;
  };
 }
+function freeAir(levels,dem,base,lon,lat,h){
+ if(!levels?.length||!(h>1400)||!Number.isFinite(base))return base;
+ const k=indexAt(lon,lat);
+ if(k<0)return base;
+ const position=exposure(dem,k%grid.width,Math.floor(k/grid.width),h);
+ if(!position)return base;
+ let sum=0,total=0;
+ for(const p of levels){
+  const d2=((lat-p[0])*111.2)**2+((lon-p[1])*77.25)**2;
+  if(d2>=65**2)continue;
+  for(let j=3;j<p.length;j++){
+   const [low,a]=p[j-1],[high,b]=p[j];
+   if(low>h||high<h||high<=low||![low,high,a,b].every(Number.isFinite))continue;
+   const w=(1-d2/65**2)**2/(100+d2);
+   sum+=w*(a+(b-a)*(h-low)/(high-low));total+=w;break;
+  }
+ }
+ if(!total)return base;
+ const strength=.8*position*Math.min(1,(h-1400)/1100)*Math.min(1,total*2500);
+ return base+strength*Math.max(-8,Math.min(8,sum/total-base));
+}
 function modelSurface(metric,frame,dem){
  if(!hasModel(metric,frame))return null;
  const data=frame.values[metric],elev=frame.elevation;
@@ -166,7 +187,8 @@ function modelSurface(metric,frame,dem){
    sum+=w*(data[k]+adjust);total+=w;
   }
   const base=total?sum/total:NaN;
-  return air?air(base,lon,lat,height):base;
+  const surface=air?air(base,lon,lat,height):base;
+  return metric==='temp'?freeAir(frame.levels,dem,surface,lon,lat,height):surface;
  }
  const values=new Float32Array(dem.length).fill(NaN);
  for(let y=0;y<grid.height;y++)for(let x=0;x<grid.width;x++){
@@ -313,6 +335,40 @@ function valleyAdjustment(dem,sites,x,y,h,base){
  const strength=floor*Math.min(1,total/1.8);
  return base+strength*(sum/total-base);
 }
+// Height above the local drainage floor helps separate exposed slopes from
+// sheltered hollows even where both have the same absolute elevation.
+function exposure(dem,x,y,h){
+ let bottom=h;
+ const r=Math.ceil(3*grid.width/((grid.east-grid.west)*77.25));
+ for(let j=Math.max(0,y-r);j<=Math.min(grid.height-1,y+r);j+=2)
+  for(let i=Math.max(0,x-r);i<=Math.min(grid.width-1,x+r);i+=2)
+   bottom=Math.min(bottom,dem[j*grid.width+i]&32767);
+ return Math.min(1,(h-bottom)/350);
+}
+function comparableAir(dem,refs,x,y,lat,lon,h,base,prior){
+ const position=exposure(dem,x,y,h);
+ let sum=0,square=0,total=0,n=0;
+ for(const {s,position:p} of refs){
+  const d2=((lat-s.site.lat)*111.2)**2+((lon-s.site.lon)*77.25)**2;
+  const dz=h-s.z;
+  const norm=d2/2500+(dz/600)**2+((position-p)/.7)**2;
+  if(norm>=1)continue;
+  const w=s.reliability*(1-norm)**2/(1+d2/400);
+  if(w<.025)continue;
+  sum+=w*s.temp;square+=w*s.temp*s.temp;total+=w;n++;
+ }
+ if(n<3)return prior;
+ const mean=sum/total,variance=Math.max(0,square/total-mean*mean);
+ const influence=.85*Math.min(1,total/1.3)/(1+variance/9);
+ const delta=Math.max(-6,Math.min(6,mean-base));
+ return prior+influence*(delta-prior);
+}
+// Blend the observed temperature itself where a model gradient between
+// two nearby, similar elevations would otherwise overpower a measurement.
+function localWeight(s,d2,dz){
+ if(d2>100||dz>160||tempUse(s.site)!=='reference')return 0;
+ return (1-d2/100)*(1-dz/160)*s.reliability;
+}
 function temperatureField(dem,stations,model,now){
  const values=model?model.values.slice():new Float32Array(dem.length).fill(NaN);
  const confidence=model?null:new Uint8Array(dem.length);
@@ -349,9 +405,10 @@ function temperatureField(dem,stations,model,now){
     const influence=s.reliability*(1-norm)**2;
     if(influence<.01)continue;
     const weight=influence**2/(.5+d2+(dz/60)**2);
-    sums[k]+=residual*weight*(model?influence:1);
+    const direct=model?localWeight(s,d2,dz):0;
+    sums[k]+=weight*(model?residual*influence*(1-direct)+direct*(s.temp-values[k]):residual);
     weights[k]+=weight;
-    support[k]=Math.max(support[k],influence);
+    support[k]=Math.max(support[k],influence+(1-influence)*direct);
     // At a fresh reference site's own pixel and height retain its measurement.
     // A summit that is above the smoothed terrain keeps its own marker instead.
     if(trusted&&s.reliability===1&&s.x===x&&s.y===y&&dz<=40){
@@ -367,11 +424,13 @@ function temperatureField(dem,stations,model,now){
   }
  }
  const profile=temperatureProfiles(dem,eligible);
+ for(const ref of regional)ref.position=exposure(dem,ref.s.x,ref.s.y,ref.s.z);
  const valleys=regional.filter(({s})=>indexAt(s.site.lon,s.site.lat)>=0)
   .map(r=>({...r,depth:enclosure(dem,r.s.x,r.s.y,r.s.z)})).filter(r=>r.depth>.15);
  function bias(x,y,lat,lon,h,base){
   const regionalValue=regionalBias(regional,lat,lon,h,base);
-  return valleys.length>=3?valleyAdjustment(dem,valleys,x,y,h,regionalValue):regionalValue;
+  const prior=valleys.length>=3?valleyAdjustment(dem,valleys,x,y,h,regionalValue):regionalValue;
+  return regional.length>=6?comparableAir(dem,regional,x,y,lat,lon,h,base,prior):prior;
  }
  for(let k=0;k<values.length;k++){
   if(!(dem[k]&32768))continue;
@@ -405,8 +464,9 @@ function temperatureField(dem,stations,model,now){
    const influence=s.reliability*(1-norm)**2;
    if(influence<.01)continue;
    const weight=influence**2/(.5+d2+(dz/60)**2);
-   sum+=residual*weight*(model?influence:1);total+=weight;
-   best=Math.max(best,influence);
+   const direct=model?localWeight(s,d2,dz):0;
+   sum+=weight*(model?residual*influence*(1-direct)+direct*(s.temp-base):residual);total+=weight;
+   best=Math.max(best,influence+(1-influence)*direct);
   }
   if(exact)return exact.values.temp;
   if(!model&&!total)return profile(NaN,lon,lat,h,x,y,0);

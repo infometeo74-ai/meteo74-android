@@ -40,7 +40,69 @@ export function completeModel(m,cycle){
         m.sites.every(s=>Number.isFinite(s.snow?.[i])&&s.v.every(v=>Number.isFinite(v[i])))&&
         m.valleys.every(p=>Number.isFinite(p.cm?.[i])));
 }
-export async function loadModel(cycle,json,previous) {
+// One shared extended mesh per cycle. Fetch only the six hours that can be
+// displayed live, not 54 hours of archive for every peripheral cell.
+const region={nx:18,ny:17,west:5,east:7.73,south:45.1,north:47};
+// Free-air levels help where the smoothed model terrain misses high peaks.
+// Retain each native grid height to reject pressure levels below ground.
+export async function pressureLevels(cycle,json){
+ const levels=[850,800,700,600,500],points=[];
+ for(let y=0;y<5;y++)for(let x=0;x<5;x++)points.push([45.22+.41*y,5.15+.61*x]);
+ const names=levels.flatMap(p=>['temperature_'+p+'hPa','geopotential_height_'+p+'hPa']);
+ const query=new URLSearchParams({latitude:points.map(p=>p[0].toFixed(3)).join(','),longitude:points.map(p=>p[1].toFixed(3)).join(','),
+    elevation:points.map(()=>'nan').join(','),models:'icon_eu',hourly:names.join(','),timezone:'GMT',
+    start_hour:format(cycle),end_hour:format(cycle+5*hour)});
+ const list=await json('https://api.open-meteo.com/v1/forecast?'+query);
+ if(list.length!==points.length)throw Error('Profil régional incomplet');
+ return list.map((p,j)=>{
+  const h=p.hourly;
+  if(!Number.isFinite(p.elevation)||Math.abs(p.latitude-points[j][0])>.15||Math.abs(p.longitude-points[j][1])>.15||
+     p.utc_offset_seconds!==0||h.time.length!==6||h.time.some((v,i)=>v!==format(cycle+i*hour)))throw Error('Profil mal positionné');
+  return h.time.map((_,i)=>[p.latitude,p.longitude,...levels.map(level=>{
+   const t='temperature_'+level+'hPa',z='geopotential_height_'+level+'hPa';
+   if(p.hourly_units[t]!=='°C'||p.hourly_units[z]!=='m'||!Number.isFinite(h[t]?.[i])||!Number.isFinite(h[z]?.[i])||h[z][i]<=p.elevation)return null;
+   return [h[z][i],h[t][i]];
+  }).filter(Boolean)]);
+ });
+}
+async function regionalMesh(cycle,json){
+    const {nx,ny,west,east,south,north}=region;
+    const points=Array.from({length:nx*ny},(_,i)=>[
+        south+Math.floor(i/nx)*(north-south)/(ny-1),west+(i%nx)*(east-west)/(nx-1)]);
+    const names=[...Object.values(vars),'snow_depth'];
+    const tasks=[];
+    for(let n=0;n<points.length;n+=44){
+        const part=points.slice(n,n+44);
+        const q=new URLSearchParams({latitude:part.map(p=>p[0].toFixed(4)).join(','),
+            longitude:part.map(p=>p[1].toFixed(4)).join(','),elevation:part.map(()=>'nan').join(','),
+            models:'meteoswiss_icon_ch1',cell_selection:'nearest',hourly:names.join(','),
+            start_hour:format(cycle),end_hour:format(cycle+5*hour),timezone:'GMT',wind_speed_unit:'kmh'});
+        tasks.push(json('https://api.open-meteo.com/v1/forecast?'+q).then(data=>{
+            if(data.length!==part.length)throw Error('Grille régionale incomplète');
+            return data.map((p,i)=>{
+                const h=p.hourly;
+                if(!Number.isFinite(p.elevation)||Math.abs(p.latitude-part[i][0])>.08||
+                    Math.abs(p.longitude-part[i][1])>.11||p.utc_offset_seconds!==0||
+                    p.hourly_units.snow_depth!=='m'||p.hourly_units.temperature_2m!=='°C'||
+                    h.time.length!==6||h.time.some((v,j)=>v!==format(cycle+j*hour))||
+                    names.some(key=>h[key]?.length!==6))throw Error('Maille régionale invalide');
+                return {z:p.elevation,v:names.map(key=>h[key])};
+            });
+        }));
+    }
+    return (await Promise.all(tasks)).flat();
+}
+function regionalFrame(model,time){
+    const i=(time-model.cycle)/hour,sites=model.mesh;
+    if(!sites||i<0||i>5||!Number.isInteger(i))return null;
+    const values={},elevation=sites.map(p=>p.z);
+    Object.keys(vars).forEach((key,j)=>values[key]=sites.map(p=>p.v[j][i]));
+    values.snow=sites.map(p=>{const m=p.v[6][i];return Number.isFinite(m)&&m>=0?Math.round(m*100):null;});
+    return {...region,time,values,elevation,snowElevation:elevation,source:'MétéoSuisse ICON-CH1'};
+}
+export async function loadModel(cycle,json,previous,extend=false) {
+    const pressure=extend?(previous?.cycle===cycle&&previous.pressure||pressureLevels(cycle,json).catch(()=>null)):null;
+    const mesh=extend?(previous?.cycle===cycle&&previous.mesh||regionalMesh(cycle,json).catch(()=>null)):null;
     const start=cycle-48*hour,end=cycle+5*hour,count=layout.nx*layout.ny;
     const times=Array.from({length:(end-start)/hour+1},(_,j)=>format(start+j*hour));
     const coords=Array.from({length:count},(_,i)=>[
@@ -96,7 +158,7 @@ export async function loadModel(cycle,json,previous) {
         valleys=snow.slice(count).map(p=>({lat:p.latitude,lon:p.longitude,z:p.elevation,cm:depths(p)}));
         snowSource=label;
     }else if(reuse){air=previous.air||[];snowSource=previous.snowSource||'';valleys=previous.valleys||[];}
-    return {schema:3,airSchema:1,air,cycle,start,end,sites,snowSource,valleys};
+    return {schema:3,mesh:await mesh,pressure:await pressure,airSchema:1,air,cycle,start,end,sites,snowSource,valleys};
 
 }
 export function modelFrame(model,time) {
@@ -107,5 +169,7 @@ export function modelFrame(model,time) {
     values.snow=model.sites.map(s=>s.snow?.[index]??null);
     const airPoints=(model.air||[]).filter(p=>Number.isFinite(p.t[index])&&Math.abs(p.t[index])<=55)
         .map(p=>[p.lat,p.lon,p.z,p.t[index]]);
-    return {mode:'field',airPoints,airSource:airPoints.length?model.snowSource:'',time,cycle:model.cycle,...layout,snowElevation:model.sites.map(s=>s.sz??null),elevation:model.sites.map(s=>s.z),values,source:'Météo-France via Open-Meteo',snowSource:model.snowSource||'',snowValleys:(model.valleys||[]).map(p=>[p.lat,p.lon,p.z,p.cm[index]])};
+    const levels=(model.pressure||[]).map(p=>p[(time-model.cycle)/hour]).filter(p=>p?.length>=4);
+    const region=regionalFrame(model,time);
+    return {mode:'field',levels,region,airPoints,airSource:airPoints.length?model.snowSource:'',time,cycle:model.cycle,...layout,snowElevation:model.sites.map(s=>s.sz??null),elevation:model.sites.map(s=>s.z),values,source:'Météo-France via Open-Meteo',snowSource:model.snowSource||'',snowValleys:(model.valleys||[]).map(p=>[p.lat,p.lon,p.z,p.cm[index]])};
 }

@@ -1,0 +1,51 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('fs'),path=require('path'),vm=require('vm');
+const web=path.resolve(__dirname,'../app/src/main/assets/web');
+const F=require(path.join(web,'observations-field.js')),T=require(path.join(web,'forecast-temperature.js')),R=F.regional();
+const bytes=new Uint8Array(fs.readFileSync(path.join(web,'assets/forecast/altitudes.bin'))).buffer;
+const heights=F.terrain(new Uint8Array(fs.readFileSync(path.join(web,'assets/observations-terrain.bin'))).buffer);
+test('Les deux fonds partagent le même relief et le fondu suit le contour du 74',()=>{
+ const sites=['towns','thermal-points','region'].flatMap(n=>require(path.join(web,'assets/forecast',n+'.json')));
+ const plan=T.prepare(bytes,sites),result=T.surface(plan,sites.map(()=>2),false);
+ assert.equal(plan.dem.length,R.grid.width*R.grid.height);
+ assert.equal(bytes.byteLength,plan.dem.length*4);
+ const distance=new Int16Array(bytes,plan.dem.length*2);
+ let full=0,fade=0;
+ for(let i=0;i<distance.length;i++){
+  if(distance[i]>=600)assert.equal(result.alpha[i],0);
+  if(distance[i]>0&&distance[i]<450&&result.alpha[i]>150)full++;
+  if(distance[i]>500&&distance[i]<600&&result.alpha[i]>0&&result.alpha[i]<220)fade++;
+  if(i<T.width||i>=distance.length-T.width||i%T.width===0||i%T.width===T.width-1)assert.equal(result.alpha[i],0);
+ }
+ assert.ok(full>38000&&fade>4000);
+ assert.equal(T.fade(50,150),1);assert.equal(T.fade(55,150),.5);assert.equal(T.fade(60,150),0);
+});
+test('Sept couches régionales, sans repeindre le centre ni prolonger le champ au-delà du fondu',()=>{
+ let result;
+ const ctx=vm.createContext({Math,Number,Array,Float32Array,Float64Array,Uint16Array,Uint8ClampedArray,Int16Array,
+  onmessage:null,postMessage:r=>result=r,importScripts:(...scripts)=>scripts.forEach(load)});
+ function load(name){vm.runInContext(fs.readFileSync(path.join(web,name),'utf8'),ctx);}
+ load('observations-region-worker.js');
+ const model={...R.grid,nx:2,ny:2,elevation:Array(4).fill(550),snowElevation:Array(4).fill(550),values:{}};
+ const central=new Float32Array(heights.length).fill(2);
+ for(const metric of ['temp','snow','pressure','rain','wind','gust','humidity']){
+  model.values[metric]=[2,2,2,2];
+  ctx.onmessage({data:{metric,bytes,model,records:[],now:Date.now(),central,heights}});
+  for(const [lon,lat] of [[6.14,46.2],[6.63,46.52],[5.92,45.57],[7.3,45.74]]){
+   const k=R.indexAt(lon,lat);
+   assert.ok(Number.isFinite(result.values[k])&&result.pixels[k*4+3]>0,metric+' '+lon);
+  }
+  assert.ok(Number.isNaN(result.values[R.indexAt(6.12,45.9)]));
+  assert.equal(result.pixels[3],0);
+ }
+});
+test('Les niveaux de pression aident sur un sommet exposé, sans extrapolation hors profil',()=>{
+ const dem=new Uint16Array(heights.length).fill(32768+500),k=90*F.grid.width+100;
+ dem[k]=32768+3000;
+ const model={...F.grid,nx:2,ny:2,elevation:Array(4).fill(3000),values:{temp:[-6,-6,-6,-6]}};
+ const run=levels=>F.analyze('temp',dem,[],{...model,levels},null,Date.now()).values[k];
+ assert.equal(run([]),-6);
+ assert.equal(run([[46,6.4,[3100,3],[4100,-3]]]),-6);
+ assert.ok(run([[F.rows[90],F.cols[100],[2500,3],[3500,1]]])>-2);
+});

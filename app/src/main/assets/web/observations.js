@@ -67,7 +67,7 @@ function rainWorker(bytes,dem,signal){
   const done=(error,result)=>{clearTimeout(timeout);signal.removeEventListener('abort',cancel);worker.terminate();error?reject(error):resolve(result);};
   const cancel=()=>done(Error('Annulé')),timeout=setTimeout(()=>done(Error('Délai dépassé')),20000);
   signal.addEventListener('abort',cancel,{once:true});
-  worker.onmessage=e=>e.data.values?done(null,new Float32Array(e.data.values)):done(Error('Cumul illisible'));
+  worker.onmessage=e=>e.data.values?done(null,{values:new Float32Array(e.data.values),outer:e.data.outer?new Float32Array(e.data.outer):null}):done(Error('Cumul illisible'));
   worker.onerror=()=>done(Error('Cumul illisible'));
   worker.postMessage({bytes,terrain:dem.buffer},[bytes]);
  });
@@ -92,6 +92,46 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
   (refreshNames?.repaint??refreshNames)?.();
  };
  let frame=storage.get('obs-v3-model',null);
+ const R=Field.regional?.();
+ let regionalBytes,outer,outerValues,outerWorker,outerKey='',outerMetric;
+ function outerValue(lng,lat){
+  if(!outerValues||outerMetric!==metric)return NaN;
+  return outerValues[R.indexAt(lng,lat)];
+ }
+ function regionalLayer(model,records,acc,now,signature){
+  if(!R||!regionalBytes||typeof Worker==='undefined')return;
+  const region=model?.region;
+  const key=region&&field?signature:'';
+  if(key===outerKey)return;
+  outerWorker?.terminate();outerWorker=null;
+  outerKey=key;
+  if(!key||outerMetric!==metric||!R.hasModel(metric,region)){
+   if(outer)map.removeLayer(outer);
+   outer=null;outerValues=null;
+  }
+  if(!key||!R.hasModel(metric,region))return;
+  let worker;
+  try{worker=outerWorker=new Worker('observations-region-worker.js');}
+  catch{outerKey='';return;}
+  worker.onerror=()=>{worker.terminate();if(worker===outerWorker){outerKey='';outerWorker=null;}};
+  worker.onmessage=({data})=>{
+   worker.terminate();
+   if(worker!==outerWorker||key!==outerKey)return;
+   outerWorker=null;
+   const g=R.grid,canvas=document.createElement('canvas');
+   canvas.width=g.width;canvas.height=g.height;
+   const ctx=canvas.getContext('2d'),image=ctx.createImageData(g.width,g.height);
+   image.data.set(data.pixels);ctx.putImageData(image,0,0);
+   if(outer)map.removeLayer(outer);
+   outerValues=data.values;outerMetric=metric;
+   outer=L.imageOverlay(canvas.toDataURL('image/png'),[[g.south,g.west],[g.north,g.east]],
+    {pane:'obsRegion',interactive:false,alt:metrics[metric].label+' · alentours'}).addTo(map);
+   refreshNames?.();
+   if(reading&&popup?.isOpen())popup.setContent(pointContent());
+  };
+  worker.postMessage({metric,bytes:regionalBytes,model:{...region,levels:model.levels},records,now,central:field.values,heights:terrain,
+   radar:acc?.outer?{time:acc.time,values:acc.outer}:null});
+ }
  let rain=null,rainChecked=0;
  let snapshot=liveStations?liveStations.peek():storage.get('obs-v1-live',null);
  if(!Array.isArray(snapshot?.stations))snapshot=null;
@@ -113,7 +153,11 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
  function townTemperature([lat,lng]){
   if(metric!=='temp'||!field||!terrain)return;
   const k=Field.indexAt(lng,lat);
-  if(k<0||!(terrain[k]&32768)||!Number.isFinite(field.values[k]))return;
+  if(k<0||!(terrain[k]&32768)){
+   const value=outerValue(lng,lat);
+   return Number.isFinite(value)?formatter.format(Math.abs(value)<1?value:Math.round(value)||0)+'°':undefined;
+  }
+  if(!Number.isFinite(field.values[k]))return;
   const z=root.MeteoTerrain?.sample(lat,lng)?.z??(terrain[k]&32767);
   const reading=townReading(lng,lat,z);
   if(reading)return formatter.format(reading.values.temp)+'°';
@@ -130,6 +174,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
   markers=L.layerGroup().addTo(map);map.on('zoomend',drawFlakes);
   refreshNames=root.MeteoMapPlaces.attach(map,'tilePane',depthLabels,townTemperature);
   map.createPane('obsTerrain').style.zIndex=310;map.createPane('obsField').style.zIndex=325;
+  map.createPane('obsRegion').style.zIndex=320;
   map.createPane('obsLine').style.zIndex=335;
   map.createPane('obsHD').style.zIndex=330;
   fit();
@@ -239,7 +284,11 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
     if(atSite)return stationLabel(atSite);
    }
    const k=Field.indexAt(lng,lat);
-   if(!field||k<0||!(inSnow()?field.inside(lng,lat):terrain?.[k]&32768))return;
+   if(!field||k<0||!(inSnow()?field.inside(lng,lat):terrain?.[k]&32768)){
+    const value=outerValue(lng,lat);
+    if(!Number.isFinite(value))return;
+    return metrics[metric].label+' · estimation régionale<br><b>≈ '+formatter.format(inSnow()?Math.round(value):value)+' '+metrics[metric].unit+'</b><br><small>ICON-CH1 · '+clock.format(frame.time)+(inRain()&&rain?.outer?' · radar si disponible':'')+'</small>';
+   }
    const v=Number.isFinite(altitude)&&field.at?field.at(lng,lat,altitude):field.values[k],m=metrics[metric];
    if(inRain()){
     if(!Number.isFinite(v)||v<0)return 'Cumul indisponible ici';
@@ -314,10 +363,12 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
   if(terrain&&shape)return;
   if(demPromise)return demPromise;
   demPromise=(async()=>{
-   const [heights,line]=await Promise.all([
+   const [heights,line,regional]=await Promise.all([
     terrain?null:fetch('assets/observations-terrain.bin').then(r=>{if(!r.ok)throw Error('Relief indisponible');return r.arrayBuffer();}),
-    shape?null:fetchJSON('assets/haute-savoie.geojson')
+    shape?null:fetchJSON('assets/haute-savoie.geojson'),
+    R&&!regionalBytes?fetch('assets/forecast/altitudes.bin').then(r=>r.arrayBuffer()).catch(()=>null):null
    ]);
+   if(regional?.byteLength===R?.grid.width*R?.grid.height*4)regionalBytes=regional;
    if(heights){terrain=Field.terrain(heights);if(!reliefLayer)L.imageOverlay(relief(terrain),bounds,{pane:'obsTerrain',opacity:.5,interactive:false,alt:''}).addTo(map);}
    if(line){outline=line;shape=L.geoJSON(line,{pane:'obsLine',interactive:false,style:{color:'#345b66',weight:1.7,opacity:.85,fill:false}}).addTo(map);}
    geometryError=false;
@@ -397,6 +448,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
    if(inRain()&&layer)layer.getElement().style.imageRendering='pixelated';
    if(reading&&popup?.isOpen())popup.setContent(pointContent());
   }
+  regionalLayer(model,records,acc,now,signature);
   key();
   const n=field?.used||0,stationText=n+' station'+(n>1?'s':'');
   let caption,method;
@@ -425,8 +477,11 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
    if(!origin)method=busy?'Les données sont en cours de chargement.':'Aucune donnée pour ce filtre à cette heure.';
    else if(inRain())method+=' Ici, le cumul sur 1 h est en mm. Le radar indique l’intensité en mm/h.';
   }
+  if(model?.region)method+=' Alentours · ICON-CH1.';
+  if(metric==='temp'&&model?.levels?.length)method+=' Altitude · ICON-EU.';
   $('obs-caption').textContent=caption;$('obs-method').textContent=method;
   const warnings=[];
+  if(model?.region===null)warnings.push('Données des alentours indisponibles.');
   if(geometryError)warnings.push('Fond départemental indisponible.');
   if(!navigator.onLine)warnings.push('Hors connexion.');
   if(inRain()&&failed.rain)warnings.push(acc?'Dernier cumul radar enregistré.':model?'Radar indisponible. Cumul estimé par le modèle.':'Cumul radar indisponible.');
@@ -463,7 +518,8 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
    // but request the extra high-elevation samples even in the same hour.
    const oldSnowGrid=inSnow()&&frame?.snowValleys?.length===54;
    const oldAirGrid=metric==='temp'&&frame&&!Array.isArray(frame.airPoints)&&modelHour!==t;
-   if(!oldSnowGrid&&!oldAirGrid&&complete(currentModel())&&!previousCycle(frame))return;
+   const oldRegion=frame&&!frame.region&&modelHour!==t;
+   if(!oldRegion&&!oldSnowGrid&&!oldAirGrid&&complete(currentModel())&&!previousCycle(frame))return;
    if(modelHour===t&&recent(lastModelAttempt,3*minute))return pending.field?.done;
   }
   return load('field',async signal=>{
@@ -512,11 +568,11 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
     const frames=await SwissRadar.loadFrames(fetchJSON,signal,'CPC');
     const frame=frames.at(-1),t=frame.time*1000;
     if(signal.aborted||!recent(t,45*minute)||t<currentRain()?.time)throw Error('Cumul ancien');
-    if(t!==rain?.time){
+    if(t!==rain?.time||!rain?.outer){
      const res=await fetch(frame.url,{signal,credentials:'omit'});if(!res.ok)throw Error('Cumul indisponible');
-     const values=await rainWorker(await res.arrayBuffer(),terrain,signal);
+     const {values,outer}=await rainWorker(await res.arrayBuffer(),terrain,signal);
      if(signal.aborted||!values.some(Number.isFinite))throw Error('Couverture indisponible');
-     rain={time:t,values};storage.set('obs-rain-v1',{time:t,encoded:compactRain(values)});
+     rain={time:t,values,outer};storage.set('obs-rain-v1',{time:t,encoded:compactRain(values)});
     }
     rainChecked=Date.now();
    }finally{clearTimeout(timeout);}
@@ -545,6 +601,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
   if(active&&modelHour!==null&&started!==fieldTime())await refresh();
  }
  function stop(){
+  if(outerWorker){outerWorker.terminate();outerWorker=null;outerKey='';}
   reliefLayer?.suspend();layer?.suspend?.();
   for(const key of Object.keys(pending))cancel(key);
   modelHour=null;clearInterval(interval);

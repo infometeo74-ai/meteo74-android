@@ -186,7 +186,7 @@ async function regionalModel(now:number){
     return sharedCache("model",modelAttempt(now),previous=>loadModel(cycle,async (url:string)=>{
         const res=await fetch(url,{headers:author,signal:AbortSignal.timeout(20000)});
         if(!res.ok){await res.body?.cancel();throw Error("Open-Meteo HTTP "+res.status);}return res.json();
-    },previous),m=>m?.schema===3&&m.end>=cycle&&m.sites?.length>0,m=>completeModel(m,cycle));
+    },previous,true),m=>m?.schema===3&&m.end>=cycle&&m.sites?.length>0,m=>completeModel(m,cycle)&&!!m.mesh);
 }
 const parisDay=(t:number)=>new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Paris",year:"numeric",month:"2-digit",day:"2-digit"}).format(t);
 async function storedDepths(from:string,to:string){

@@ -1,3 +1,20 @@
+# Météo74 0.10.9
+
+26 décembre 2026. APK Android `fr.meteo74.android`, version 53, 12 475 396 octets. SHA-256 `8a3f4bfe1ceafe12de532836c241e05bac2624c9a58892cca484d5334cbe0eec`.
+
+Les 454 tests passent. Certificat de la version 52 conservé. Les 253 fichiers embarqués correspondent aux sources. La réponse active contient 306 valeurs par variable pour les sept couches régionales, plus 25 colonnes de température en altitude. Les tests de grille vérifient le fondu, les bords, le maintien du centre et la couverture de points en Suisse, en Savoie et en Italie. Aucun essai sur téléphone physique.
+
+Contrôle par retrait successif de chaque station de référence admissible dans la 0.10.8. Même heure, mêmes données d’entrée et même altitude du capteur dans les deux versions. Les mesures retirées sont comparées aux estimations ponctuelles. Erreurs absolues moyennes en heure de Paris.
+
+| Lot | Références | 0.10.8 | 0.10.9 |
+|---|---:|---:|---:|
+| 07 h 50 | 27 | 2,17 °C | 1,73 °C |
+| 08 h 02 | 42 | 1,77 °C | 1,42 °C |
+| 08 h 10 | 42 | 1,77 °C | 1,41 °C |
+| 08 h 17 | 42 | 1,71 °C | 1,34 °C |
+
+Ces lots d’un même matin partagent de nombreux relevés. À 08 h 17, sans la mesure de la station évaluée, l’écart à Vallorcine reste proche de 3,9 °C et l’estimation à Flaine se dégrade. Les écarts ne représentent pas une garantie de précision pour les autres situations météo ni hors du département.
+
 # Météo74 0.10.8
 
 26 décembre 2026. APK Android `fr.meteo74.android`, version 52, 12 516 634 octets. SHA-256 `3468f22bfd3e7dc71cb2c82d4f5282d00aafa2bd2b742582b315ca88f6d98e70`.

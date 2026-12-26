@@ -1,17 +1,25 @@
 /* Estimate the regional field from forecast points on a fixed Mercator grid. */
 (function(root) {
     'use strict';
-    const bounds=[[45.48,5.48],[46.62,7.24]], width=192, height=179, count=6;
+    const home=[[45.48,5.48],[46.62,7.24]], bounds=[[45.1,5],[47,7.73]], width=300, height=300, count=6;
     const [[south,west],[north,east]]=bounds;
     const merc=lat=>Math.asinh(Math.tan(lat*Math.PI/180));
     const top=merc(north),bottom=merc(south);
     const latAt=y=>Math.atan(Math.sinh(top+(y+.5)*(bottom-top)/height))*180/Math.PI;
     const lonAt=x=>west+(x+.5)*(east-west)/width;
     const validHeight=z=>Number.isFinite(z)&&z>0&&z<5000;
+    // Signed distance to the department (0.1 km). The easternmost few
+    // columns also taper to zero before the edge of the offline terrain.
+    function fade(distance,i){
+        const edge=(width-1-i%width)*.70;
+        const t=Math.max(0,Math.min(1,(60-distance)/10,edge/6));
+        return t*t*(3-2*t);
+    }
     function prepare(bytes,sites) {
-        if(bytes.byteLength!==width*height*2)throw Error('Relief thermique incomplet');
+        if(bytes.byteLength!==width*height*2&&bytes.byteLength!==width*height*4)throw Error('Relief thermique incomplet');
         const view=new DataView(bytes);
         const dem=Uint16Array.from({length:width*height},(_,i)=>view.getUint16(i*2,true));
+        const mask=bytes.byteLength===dem.length*4?Float32Array.from(dem,(_,i)=>fade(view.getInt16(2*(dem.length+i),true)/10,i)):null;
         const points=sites.map(({lat,lon})=>{
             const x=Math.min(width-1,Math.max(0,Math.floor((lon-west)*width/(east-west))));
             const y=Math.min(height-1,Math.max(0,Math.floor((merc(lat)-top)*height/(bottom-top))));
@@ -33,7 +41,7 @@
                 for(let k=start;k<end;k++)weights[k]=1/((1+distance[k])*(1+Math.sqrt(distance[k])/8));
             }
         }
-        return {points,dem,indices,distance,weights};
+        return {points,dem,indices,distance,weights,mask};
     }
     // Sample the bundled grid once. Panning or zooming into detailed tiles
     // must not change the colours of an already displayed forecast.
@@ -82,7 +90,7 @@
                 const adjust=Math.max(-10,Math.min(10,(dem[i]-heights[p])*slopes[p]));
                 sum+=weights[k]*(values[p]+adjust);total+=weights[k];nearest=Math.min(nearest,distance[k]);
             }
-            if(total){field[i]=sum/total;alpha[i]=220*Math.min(1,(50-Math.sqrt(nearest))/15);}
+            if(total){field[i]=sum/total;alpha[i]=220*(plan.mask?.[i]??1)*Math.min(1,(50-Math.sqrt(nearest))/15);}
         }
         return {field,alpha};
     }
@@ -98,6 +106,6 @@
         }
         ctx.putImageData(pixels,0,0);return canvas.toDataURL('image/png');
     }
-    const api={bounds,width,height,prepare,withTerrain,surface,image};
+    const api={home,fade,bounds,width,height,prepare,withTerrain,surface,image};
     if(typeof module==='object'&&module.exports)module.exports=api;else root.ForecastTemperature=api;
 })(globalThis);
