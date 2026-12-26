@@ -1,4 +1,4 @@
-/* Météo74 · Android 0.10.28 · Interface embarquée, données publiques en ligne. */
+/* Météo74 · Android 0.10.29 · Interface embarquée, données publiques en ligne. */
 (()=>{'use strict';
 const C=window.MeteoCore,$=id=>document.getElementById(id);
 for(const id of ['station-credits','map-credits','model-credits','radar-credits']){
@@ -98,7 +98,7 @@ function cardHeight(p){
     // this never sends a GPS fix or a list of favourites to a terrain service.
     const cell=terrain?.sample?.(p.latitude,p.longitude);
     if(!cell||known?.level>=cell.level)return known;
-    return {...cell,source:cell.level<=12?'Mapterhorn · aperçu':'Mapterhorn · estimation'};
+    return {...cell,source:cell.level<=12?'Mapterhorn · aperçu':'Mapterhorn'};
 }
 function repaintHeight(entry){
     if(state.view==='now')paintHomeEntry(entry);
@@ -146,7 +146,7 @@ async function updateHeight(force=false,requested=false){
     repaintHeight(current);
 }
 const liveStations=MeteoLiveStations.create({storage,fetchJSON,service:MeteoService});
-const sourceNames={reading:'Relevé',local:'Estimation locale',region:'Estimation régionale',model:'Estimation'};
+const sourceNames={reading:'Relevé',local:'Stations locales',region:'Stations régionales',model:'Open-Meteo'};
 function explainTemperature(result,entry,height,modelAltitude){
     const panel=$('temp-explain'),rows=$('temp-support');
     panel.hidden=!result||!C.finite(result.temperature);
@@ -156,15 +156,15 @@ function explainTemperature(result,entry,height,modelAltitude){
     const first=sites[0]?.site;
     const count=sites.length;
     $('temp-title').textContent=kind==='reading'?'Relevé de '+first.name+' · '+time(first):
-        kind==='local'?'Estimation avec '+count+(count>1?' stations proches':' station proche'):
-        kind==='region'?'Estimation avec '+regional.length+' stations de la région':'Température estimée';
+        kind==='local'?count+(count>1?' stations proches':' station proche'):
+        kind==='region'?regional.length+' stations régionales':'Source de la température';
     const modelLevel=C.finite(modelAltitude)?' à '+C.fmt(modelAltitude)+' m':'';
-    let html='<p>Estimation Open-Meteo · '+C.fmt(raw,1)+' °C'+modelLevel+'</p>';
+    let html='<p>Open-Meteo · '+C.fmt(raw,1)+' °C'+modelLevel+'</p>';
     if(height){
         const mesh=C.finite(height.step)?' · maille de '+C.fmt(height.step,1)+' m':'';
         const slope=C.finite(height.slope)?' · pente '+C.fmt(height.slope)+'°'+
             (C.finite(height.aspect)?' · exposition '+C.direction(height.aspect):''):'';
-        html+='<p>Altitude estimée · '+C.fmt(height.z)+' m · '+escape(height.source)+mesh+slope+'</p>';
+        html+='<p>Altitude · '+C.fmt(height.z)+' m · '+escape(height.source)+mesh+slope+'</p>';
     }
     for(const {site,km} of sites){
         html+='<div class="temp-line"><span><b>'+escape(site.name)+'</b><small>'+escape(site.source)+' · '+C.fmt(site.alt)+' m · '+C.fmt(km,1)+' km</small></span>'+
@@ -241,7 +241,7 @@ function paintCard(node,entry,record) {
     const temp=c?liveStations.temperature({...p,elevation},c):null;
     const observed=temp?.kind==='reading'?temp.sites[0].site.time/1000:c?.time;
     field('date').textContent=c?(stale?'Données du ':'')+C.date(observed,d.timezone,{day:'numeric',month:'short'})+' · '+
-        C.clock(observed,d.timezone)+' · '+sourceNames[temp.kind]:'';
+        C.clock(observed,d.timezone)+(temp.kind==='reading'?' · Relevé':''):'';
     const label=temp?C.fmt(temp.temperature,1):'—';
     field('temperature').innerHTML=label+'<sup>°</sup>';
     node.classList.toggle('long-temp',label.length>=4);
@@ -252,7 +252,7 @@ function paintCard(node,entry,record) {
         $('temp-near').hidden=!regional;
     }else if(temp)hit.setAttribute('aria-label',hit.getAttribute('aria-label')+', '+label+' °C, '+sourceNames[temp.kind]);
     field('condition').textContent=c?C.condition(c.weather_code,c.is_day!==0,c.cloud_cover,c.precipitation,c).label:!p?'Recherche de la position…':errors.get(C.placeKey(p))||'Chargement…';
-    const level=C.finite(elevation)?(height&&!height.level?'':'≈ ')+C.fmt(elevation)+' m':'';
+    const level=C.finite(elevation)?C.fmt(elevation)+' m':'';
     field('feels').textContent=following&&state.geoMessage?state.geoMessage:
         [c?'Ressenti '+C.fmt(c.apparent_temperature)+'°':'',level].filter(Boolean).join(' · ');
     field('symbol').innerHTML=c?weather(c.weather_code,c.is_day!==0,c.cloud_cover,c.precipitation,c):'';
@@ -429,7 +429,7 @@ function renderWeather(){const d=state.data;if(!d)return;const c=d.current,tz=d.
  drawChart(hours,tz);
  const uv=di<0?null:a.uv_index_max[di],uvLabel=!C.finite(uv)?'Non disponible':uv<3?'Faible':uv<6?'Modéré':uv<8?'Élevé':uv<11?'Très élevé':'Extrême';
  const detail=(symbol,title,value,unit,sub)=>'<article class="detail-card"><div class="detail-label">'+icon(symbol)+title+'</div><div class="detail-value">'+value+'<small>'+unit+'</small></div><p>'+sub+'</p></article>';
- $('details').innerHTML=detail('wind','Vent',C.fmt(c.wind_speed_10m),'km/h',C.direction(c.wind_direction_10m)+' · rafales '+C.fmt(c.wind_gusts_10m)+' km/h')+detail('drop','Précipitations du jour',C.fmt(di<0?null:a.precipitation_sum[di],1),'mm','Probabilité max. '+C.fmt(di<0?null:a.precipitation_probability_max[di])+' %')+detail('sun','Indice UV',C.fmt(uv,1),'',uvLabel)+detail('sunrise','Lever du soleil',C.clock(di<0?null:a.sunrise[di],tz),'','Coucher à '+C.clock(di<0?null:a.sunset[di],tz))+detail('drop','Humidité',C.fmt(c.relative_humidity_2m),'%','Humidité relative estimée')+detail('pressure','Pression',C.fmt(c.pressure_msl),'hPa','Ramenée au niveau de la mer');
+ $('details').innerHTML=detail('wind','Vent',C.fmt(c.wind_speed_10m),'km/h',C.direction(c.wind_direction_10m)+' · rafales '+C.fmt(c.wind_gusts_10m)+' km/h')+detail('drop','Précipitations du jour',C.fmt(di<0?null:a.precipitation_sum[di],1),'mm','Probabilité max. '+C.fmt(di<0?null:a.precipitation_probability_max[di])+' %')+detail('sun','Indice UV',C.fmt(uv,1),'',uvLabel)+detail('sunrise','Lever du soleil',C.clock(di<0?null:a.sunrise[di],tz),'','Coucher à '+C.clock(di<0?null:a.sunset[di],tz))+detail('drop','Humidité',C.fmt(c.relative_humidity_2m),'%','Humidité relative')+detail('pressure','Pression',C.fmt(c.pressure_msl),'hPa','Ramenée au niveau de la mer');
  renderDaily(d,di);
 }
 function drawChart(hours,tz){const s=C.scale(hours.map(h=>h.temperature));if(!s){$('temperature-chart').innerHTML='<p class="chart-empty">Courbe indisponible.</p>';return;}const width=340,height=116,x=i=>27+i*(300/Math.max(1,hours.length-1)),y=v=>85-s.ratio(v)*63;

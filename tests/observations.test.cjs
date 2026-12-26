@@ -545,19 +545,19 @@ test('Trois écarts concordants renforcent le froid en fond encaissé sans refro
  assert.ok(run(dem,sites)<run(open,sites)-1);
 });
 
-test('Le symbole ≈ distingue les températures estimées des relevés directs',async()=>{
+test('Les températures restent sans symbole et les relevés directs gardent leur provenance',async()=>{
  const {lon,lat}=place,alt=terrain[F.indexAt(lon,lat)]&32767;
  for(const direct of [false,true]){
   const stations=direct?[{lon,lat,alt,time:now,id:'mf-direct',name:'Station',tempUse:'reference',values:{temp:3}}]:[];
   const {controller,map,$,inspect,popup}=mapSession('temp',({mode,time,now})=>
    mode==='field'?observationGrid(time):{mode,retrievedAt:now,stations});
   controller.enter();await controller.refresh();
-  assert.match($('obs-key-name').textContent,/≈ estimation/);
+  assert.equal($('obs-key-name').textContent,'Température');
   const badge=map.temperature([lat,lon]);
   if(direct)assert.equal(badge,'3°');
-  else assert.match(badge,/^≈.+°$/);
+  else assert.match(badge,/^-?[0-9]+(?:,[0-9]+)?°$/);
   inspect();
-  assert.match(popup.label,direct?/Relevé de proximité/:/Température estimée/);
+  assert.match(popup.label,direct?/Relevé de proximité/:/^Température<br>/);
   controller.leave();
  }
 });

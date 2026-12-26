@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 72,
-  "versionName": "0.10.28",
-  "file": "Meteo74-0.10.28.apk",
+  "versionCode": 73,
+  "versionName": "0.10.29",
+  "file": "Meteo74-0.10.29.apk",
   "size": 12555172,
-  "sha256": "fa3dfc9073a4cc5e6cfc99e530e0e5c42773a9525f98251a48370aa63ba11a50",
-  "notes": "Températures estimées signalées par ≈. Textes raccourcis et sources classées par thème. Vigilance et responsabilité dans les paramètres.",
-  "sourceCommit": "a772a127fad1f377e682c2b23aa1057a8235eeb4"
+  "sha256": "e1ec918fb53eace645777022c007bf603a1d0a9d2bdae3c362bef3612c94e9b9",
+  "notes": "Affichage sans symbole devant les valeurs. Les estimations sont expliquées dans les paramètres, sous « Estimations et responsabilité ».",
+  "sourceCommit": "1bd7300edcd1ae492a00b7ddd34e999b94899ead"
 }

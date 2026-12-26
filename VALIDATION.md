@@ -1,3 +1,9 @@
+# Météo74 0.10.29
+
+26 décembre 2026 · Android 73
+
+Les estimations sont expliquées dans les paramètres. Contrôle du rendu des cartes et des paramètres dans Chromium tactile simulé, avec contrôle du débordement à 320 et 390 px dans les paramètres. Tests des températures calculées et mesurées sans préfixe et des fiches de neige. APK signé avec le certificat existant, vérifié en v2 et v3. Les bibliothèques et ressources natives de la version 70 sont réutilisées avec le Java recompilé et les fichiers web vérifiés. Aucun essai sur appareil physique.
+
 # Météo74 0.10.28
 
 26 décembre 2026 · Android 72 · 479 tests réussis.

@@ -110,10 +110,8 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
         if(current?.reduced)notes.push('Résolution réduite.');
         if(current?.nationalOnly)notes.push('Grille nationale OPERA sans indice de qualité.');
         if(snow&&current?.phaseReady===false)notes.push('Type de précipitations incertain.');
-        notes.push(snow?'Intensité et type de précipitations estimés.':'Intensité estimée.');
         if(provider==='europe'&&common&&current?.mosaicTime&&current.mosaicTime!==time&&!current.interpolated)
             notes.push('Mosaïque de '+clock(current.mosaicTime)+'.');
-        if(blend&&wants&&estimateMotion)notes.push('Mouvement estimé.');
         if(!wants&&comparisonTime&&comparisonTime!==time)notes.push('Relevé de '+clock(comparisonTime)+' indisponible. Heure affichée · '+clock(time)+'.');
         ui('radar-message',notes.join(' '));
     }
@@ -353,20 +351,20 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
         let value='Mesure indisponible',dot='';
         if(m.rate===0)value=source==='swiss'?'Aucune précipitation détectée':'Aucun écho visible';
         else if(m.rate>0){
-            value='≈ '+C.fmt(m.rate,2)+' mm/h';
+            value=C.fmt(m.rate,2)+' mm/h';
             dot='<i style="background:'+RadarColors.tint(100*m.rate,tintPhase(d),blend)+'"></i>';
         }
         const rows=[],more=[];
         if(samplePlace)rows.push('<strong class="radar-place">'+escape(samplePlace)+'</strong>');
-        rows.push('<b>'+dot+value+'</b>', '<span class="radar-origin">'+(m.interpolated?'Estimation RainViewer':product)+' · '+clock(m.time)+'</span>');
+        rows.push('<b>'+dot+value+'</b>', '<span class="radar-origin">'+product+' · '+clock(m.time)+'</span>');
         if(m.quality===0)rows.push('<span class="radar-contrast">Qualité OPERA faible</span>');
         if(m.compare)rows.push('<span class="radar-pair">MétéoSuisse <em id="radar-other-rate">…</em></span>');
         if(m.phase)rows.push('<strong class="radar-diagnosis">'+escape(m.phase)+'</strong>');
         const meters=z=>C.fmt(Math.round(z/50)*50)+' m';
         const adjusted=Number.isFinite(d?.raw)&&meters(d.raw)!==meters(d.line);
-        if(Number.isFinite(d?.line))rows.push('<span>'+(adjusted?'Limite locale':'Limite '+escape(d.name))+' ≈ '+meters(d.line)+'</span>');
+        if(Number.isFinite(d?.line))rows.push('<span>'+(adjusted?'Limite locale':'Limite '+escape(d.name))+' · '+meters(d.line)+'</span>');
         const altitude=m.elevation?.z??d?.alt;
-        if(Number.isFinite(altitude))rows.push('<span>Terrain ≈ '+C.fmt(Math.round(altitude))+' m</span>');
+        if(Number.isFinite(altitude))rows.push('<span>Terrain · '+C.fmt(Math.round(altitude))+' m</span>');
         if(m.elevation?.source)rows.push('<span class="radar-origin">'+escape(m.elevation.source)+'</span>');
         if(d?.ice)rows.push('<small>Précipitations verglaçantes possibles selon le modèle</small>');
         else if(d?.uncertain)more.push('Les indices disponibles se contredisent.');
@@ -383,10 +381,10 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
             for(const n of d.nearby)more.push(escape(n.name)+' · '+C.fmt(n.alt)+' m<br>'+escape(n.source)+' · '+clock(n.time/1000)+
                 (n.humidity!=null?' · '+C.fmt(n.humidity)+' %':''));
         }
-        if(Number.isFinite(d?.wet))more.push('T° humide '+(s?.humidity!=null?'station':'modèle')+' ≈ '+C.fmt(d.wet,1)+' °C');
+        if(Number.isFinite(d?.wet))more.push('T° humide '+(s?.humidity!=null?'station':'modèle')+' · '+C.fmt(d.wet,1)+' °C');
         if(adjusted||Number.isFinite(d?.peerLine)){
-            more.push(escape(d.name)+' ≈ '+meters(d.raw)+
-                (Number.isFinite(d.peerLine)?'<br>'+escape(d.peerName)+' ≈ '+meters(d.peerLine):''));
+            more.push(escape(d.name)+' · '+meters(d.raw)+
+                (Number.isFinite(d.peerLine)?'<br>'+escape(d.peerName)+' · '+meters(d.peerLine):''));
         }
         if(d?.mask)more.push('RainViewer · '+(d.mask===1?'indice de neige':'sans signal neige'));
         if(more.length)rows.push('<details><summary>Sources</summary><small>'+more.join('</small><small>')+'</small></details>');
@@ -533,13 +531,13 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
         const range=$('radar-range');if(+range.value!==cursor)range.value=cursor;
         const minute=continuous?Math.round(cursor/60)*60:time;
         const waiting=wants&&buffering&&count>1;
-        const state=waiting?'Préparation · '+ready.size+'/'+count:running?(continuous?'Relecture ≈ ':'Relecture · '):view.cadence===600?'Mosaïque · ':'Mesure · ';
+        const state=waiting?'Préparation · '+ready.size+'/'+count:running?'Relecture · ':view.cadence===600?'Mosaïque · ':'Mesure · ';
         const key=state+minute;
         if(lastLabel!==key){
             lastLabel=key;
             const label=clock(minute);
             ui('radar-time',label);ui('radar-badge',waiting?state:state+label);
-            range.setAttribute('aria-valuetext',(continuous?'Heure estimée ':'')+label);
+            range.setAttribute('aria-valuetext',label);
         }
         if(messageTime!==time)messages(time);
         if(running)schedule();

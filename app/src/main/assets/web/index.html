@@ -96,7 +96,7 @@
     </div>
     <label class="radar-reference"><input type="checkbox" id="radar-cloud-contrast" checked><span>Fond sombre sous les nuages</span></label>
     <label class="radar-reference"><input type="checkbox" id="radar-blend" checked><span>Fondu du radar</span></label>
-    <label class="radar-reference"><input type="checkbox" id="radar-motion"><span>Déplacement estimé (expérimental)</span></label>
+    <label class="radar-reference"><input type="checkbox" id="radar-motion"><span>Mouvement du radar</span></label>
     <label class="radar-reference"><input type="checkbox" id="radar-common" checked><span>OPERA sur les trois cartes</span></label>
     <label class="radar-reference"><input type="checkbox" id="radar-compare"><span>Comparer avec MétéoSuisse</span></label>
    </dialog>
@@ -110,7 +110,7 @@
    </div>
    <div class="radar-controls"><button id="radar-play" class="play-button" aria-label="Animer les deux dernières heures" data-icon="play" disabled></button><div class="timeline"><div class="timeline-labels"><span id="radar-first">—</span><strong id="radar-time">—</strong><button type="button" id="radar-last" aria-label="Dernière mesure radar">—</button></div><input type="range" id="radar-range" min="0" max="0" value="0" aria-label="Heure de l’image radar" disabled></div></div>
    <div id="radar-legend" class="radar-legend"></div>
-   <p id="radar-cloud-message" class="small-note" hidden><span id="radar-cloud-window" hidden></span><span class="cloud-key" aria-hidden="true"></span><span id="radar-cloud-detail">Épaisseur estimée des nuages.</span> <a id="radar-cloud-link" href="https://view.eumetsat.int/productviewer/productDetails/mtg_fd%3Argb_cloudtype">EUMETSAT</a> · <span id="radar-cloud-source">Meteosat</span> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></p>
+   <p id="radar-cloud-message" class="small-note" hidden><span id="radar-cloud-window" hidden></span><span class="cloud-key" aria-hidden="true"></span><span id="radar-cloud-detail">Épaisseur des nuages</span> <a id="radar-cloud-link" href="https://view.eumetsat.int/productviewer/productDetails/mtg_fd%3Argb_cloudtype">EUMETSAT</a> · <span id="radar-cloud-source">Meteosat</span> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></p>
    <p id="radar-message" class="small-note">Préparation de l’animation…</p>
    <p id="radar-source" class="small-note"></p>
    <footer class="weather-credits"><details><summary>Sources</summary><div data-radar-credits></div><div data-model-credits></div><div data-map-credits></div></details></footer>
@@ -141,7 +141,7 @@
    <div class="fm-view-tabs" role="group" aria-label="Affichage de la carte"><button id="fm-temperature" aria-pressed="true">Températures</button><button id="fm-weather" aria-pressed="false">Temps sensible</button></div>
    <div id="forecast-map" role="region" aria-label="Prévisions par localité en Haute-Savoie et dans les régions voisines"></div>
    <div id="fm-thermal-key" class="fm-thermal-key">
-    <div class="fm-fill"><span>Fond estimé</span><div role="group" aria-label="Température représentée par le fond"><button id="fm-low" aria-pressed="false">Minimales</button><button id="fm-high" aria-pressed="true">Maximales</button></div></div>
+    <div class="fm-fill"><span>Fond de carte</span><div role="group" aria-label="Température représentée par le fond"><button id="fm-low" aria-pressed="false">Minimales</button><button id="fm-high" aria-pressed="true">Maximales</button></div></div>
     <div class="fm-scale" role="img" aria-label="Échelle des températures de moins 20 à 38 degrés Celsius"><div id="fm-ramp"></div><div class="fm-ticks"><span>−20°</span><span>−10°</span><span>0°</span><span>10°</span><span>20°</span><span>30°</span><span>38°</span></div></div>
    </div>
    <div class="fm-bands" role="group" aria-label="Échéance de la carte"><button id="fm-short" aria-pressed="true">Prévisions à 10 jours</button><button id="fm-trend" aria-pressed="false">Tendances · J11 à J20</button></div>
@@ -166,7 +166,7 @@
      <button id="cam-fit-map" class="obs-center" aria-label="Recentrer sur toutes les webcams filtrées" data-icon="locate"></button>
     </div>
     <div id="cam-panel" hidden></div>
-    <p>Positions approximatives.</p>
+
    </div>
    <div class="search-field cam-search"><span data-icon="search"></span><input id="cam-search" type="search" placeholder="Ville, station ou point de vue" aria-label="Rechercher une webcam" autocomplete="off"></div>
    <div class="cam-tools"><label id="cam-area-label">Secteur <select id="cam-area"></select></label><small id="cam-count" role="status"></small></div>
@@ -227,7 +227,7 @@
     <details><summary>Sources</summary>
     <div data-model-credits></div>
     <div data-station-credits></div><div data-map-credits></div>
-    <div class="credit-row"><b>Domaines</b><div><span id="summit-credit"></span> <a href="https://www.data.gouv.fr/datasets/ensemble-des-donnees-sur-les-domaines-skiables-alpins-de-haute-savoie">DDT de Haute-Savoie</a>, Licence Ouverte. <a href="https://www.haute-savoie-nordic.com/ou-pratiquer/">Haute-Savoie Nordic</a>, offices de tourisme et <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>. Altitudes estimées · <a href="https://open-meteo.com/en/docs/elevation-api">Copernicus DEM / Open-Meteo</a>.</div></div>
+    <div class="credit-row"><b>Domaines</b><div><span id="summit-credit"></span> <a href="https://www.data.gouv.fr/datasets/ensemble-des-donnees-sur-les-domaines-skiables-alpins-de-haute-savoie">DDT de Haute-Savoie</a>, Licence Ouverte. <a href="https://www.haute-savoie-nordic.com/ou-pratiquer/">Haute-Savoie Nordic</a>, offices de tourisme et <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>. Altitudes · <a href="https://open-meteo.com/en/docs/elevation-api">Copernicus DEM / Open-Meteo</a>.</div></div>
     <div class="credit-row"><b>Secteurs voisins</b><div>© contributeurs OpenStreetMap via <a href="https://openskimap.org/">OpenSkiMap</a> (ODbL).</div></div>
     <div class="credit-row"><b>Ouvertures et neige</b><div>Exploitants, offices de tourisme, Explore Nordic France, Alpes du Léman, Intermaps, Lumiplan, Skionlive, Skiinfo et Bergfex. Données de <a href="https://liftradar.eu/fr/api">LiftRadar (liftradar.eu)</a> adaptées pour Météo74, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</div></div></details></footer>
   </section>
@@ -301,8 +301,9 @@
      <label><input type="radio" name="app-theme" value="dark"><span>Sombre</span></label>
     </div>
    </fieldset>
-   <img src="assets/logo.jpg" alt="Météo74" class="about-logo"><p><strong>Votre météo en Haute-Savoie.</strong><br>Version Android 0.10.28</p><a id="app-update" class="update-button" href="meteo74://updates"><span data-icon="refresh"></span><span>Rechercher une mise à jour<small>Téléchargement dans l’application</small></span><span data-icon="chevron"></span></a><details id="artwork-collection" class="artwork-collection"><summary>Collection de pictogrammes</summary><div id="artwork-gallery" class="artwork-gallery"></div></details><section class="notice74"><h3>Information et responsabilité</h3>
-    <p>Les données sont indicatives. Elles peuvent être inexactes, incomplètes ou retardées. Pour votre sécurité, consultez les alertes officielles et les consignes locales.</p>
+   <img src="assets/logo.jpg" alt="Météo74" class="about-logo"><p><strong>Votre météo en Haute-Savoie.</strong><br>Version Android 0.10.29</p><a id="app-update" class="update-button" href="meteo74://updates"><span data-icon="refresh"></span><span>Rechercher une mise à jour<small>Téléchargement dans l’application</small></span><span data-icon="chevron"></span></a><details id="artwork-collection" class="artwork-collection"><summary>Collection de pictogrammes</summary><div id="artwork-gallery" class="artwork-gallery"></div></details><section class="notice74"><h3>Estimations et responsabilité</h3>
+    <p>Les stations fournissent des relevés ponctuels. Entre ces points, Météo74 estime les conditions météo et l’enneigement à partir des mesures, des modèles et du relief. Les altitudes et les données radar peuvent aussi être approximatives.</p>
+    <p>Les données peuvent être incomplètes ou retardées. Pour votre sécurité, consultez les alertes officielles et les consignes locales.</p>
     <a href="https://vigilance.meteofrance.fr/fr/haute-savoie">Vigilance Météo-France ↗</a>
     <p>Dans les limites prévues par la loi, Météo74 décline toute responsabilité pour les décisions prises à partir de ces données et leurs conséquences.</p>
    </section>

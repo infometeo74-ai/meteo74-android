@@ -175,7 +175,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
    const site=townReading(lng,lat,z);
    if(site)return formatter.format(site.values.temp)+'°';
    const value=outerValue(lng,lat);
-   return Number.isFinite(value)?'≈'+formatter.format(Math.abs(value)<1?value:Math.round(value)||0)+'°':undefined;
+   return Number.isFinite(value)?formatter.format(Math.abs(value)<1?value:Math.round(value)||0)+'°':undefined;
   }
   if(!Number.isFinite(field.values[k]))return;
   const z=root.MeteoTerrain?.sample(lat,lng)?.z??(terrain[k]&32767);
@@ -185,7 +185,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
   if(!Number.isFinite(value))return;
   // Keep the sign of a light frost even when rounding to whole degrees.
   const rounded=Math.abs(value)<1 ? Math.sign(value)*Math.max(.1,Math.round(Math.abs(value)*10)/10) : Math.round(value);
-  return '≈'+formatter.format(rounded||0)+'°';
+  return formatter.format(rounded||0)+'°';
  }
  function initMap(){
   if(map)return;
@@ -236,7 +236,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
    if(occupied.some(b=>touches(box,b)))return;
    const badge=document.createElement('b');
    badge.textContent=String(cm);
-   const title='Neige au sol estimée · '+cm+' cm';
+   const title='Neige au sol · '+cm+' cm';
    const icon=L.divIcon({className:'depth-value',iconSize:[w,22],html:badge});
    L.marker(pos,{pane:'townNames',icon,title,alt:title,bubblingMouseEvents:false})
     .addTo(labels).on('click',()=>inspect({latlng:pos,mapHeight:z}));
@@ -253,11 +253,11 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
   const name=place?'<strong>'+escape(place)+'</strong>':'';
   let title=pending?'Lecture de l’altitude…':'Altitude indisponible',detail='';
   if(Number.isFinite(height?.z)){
-   title='Altitude ≈ '+formatter.format(Math.round(height.z))+' m';
+   title='Altitude '+formatter.format(Math.round(height.z))+' m';
    detail=escape(height.source)+(height.step?' · maille '+formatter.format(height.step)+' m':'');
    if(Number.isFinite(height.slope)){
     const aspect=Number.isFinite(height.aspect)?['N','NE','E','SE','S','SO','O','NO'][Math.round(height.aspect/45)%8]:'';
-    detail+='<br>Pente ≈ '+Math.round(height.slope)+'° '+aspect;
+    detail+='<br>Pente '+Math.round(height.slope)+'° '+aspect;
    }
   }
   if(inSnow()&&weather){
@@ -278,7 +278,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
   map.closePopup();
   const level=inSnow()?Number(layer?.getElement?.()?.dataset?.level)||9:undefined;
   const ctl=new AbortController(),first=Number.isFinite(mapHeight)?{z:mapHeight}:t?.sample(lat,lng,level);
-  const state=reading={pos,place,mapHeight,ctl,pending:local,height:first&&{z:first.z,source:'Mapterhorn · estimation'}};
+  const state=reading={pos,place,mapHeight,ctl,pending:local,height:first&&{z:first.z,source:'Mapterhorn'}};
   const pin=L.circleMarker(pos,{radius:4.5,weight:2,color:'#fff',fillColor:'#14547e',fillOpacity:1,interactive:false}).addTo(map);
   popup=L.popup({maxWidth:Math.min(215,map.getSize().x-65),maxHeight:Math.max(135,map.getSize().y-116),
    autoPanPaddingTopLeft:[5,52],autoPanPaddingBottomRight:[5,5]}).setLatLng(pos).setContent(pointContent()).openOn(map);
@@ -311,7 +311,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
     const value=outerValue(lng,lat),m=metrics[metric],point=regionalReading(lng,lat,altitude);
     const model=currentModel();
     const origin=R?.hasModel(metric,model?.region)?escape(model.region.source||'Modèle régional')+' · '+clock.format(model.time):'Stations proches';
-    const estimate=Number.isFinite(value)?m.label+' · estimation régionale<br><b>≈ '+formatter.format(value)+' '+m.unit+'</b><br><small>'+origin+(inRain()&&rain?.outer?' · radar si disponible':'')+'</small>':'';
+    const estimate=Number.isFinite(value)?m.label+'<br><b>'+formatter.format(value)+' '+m.unit+'</b><br><small>'+origin+(inRain()&&rain?.outer?' · radar si disponible':'')+'</small>':'';
     if(!point)return estimate;
     const {site,distance}=point;
     const label=metric==='temp'?stationLabel(site):'<strong>'+escape(site.name||site.id)+'</strong><br><b>'+
@@ -323,25 +323,25 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
    if(inRain()){
     if(!Number.isFinite(v)||v<0)return 'Cumul indisponible ici';
     const mm=v>0&&v<=Math.fround(.01)?'≤ 0,01':amountFormatter.format(rainHundredths(v)/100);
-    return m.label+' · estimation<br><b>'+mm+' '+m.unit+'</b>';
+    return m.label+'<br><b>'+mm+' '+m.unit+'</b>';
    }
    if(metric==='temp'){
     const point=Field.nearbyTemperature(lng,lat,terrain,field.stations,Date.now(),altitude);
-    const estimated=Number.isFinite(v)?'Température estimée<br><b>≈ '+formatter.format(v)+' °C</b>':'Estimation indisponible ici';
+    const estimated=Number.isFinite(v)?'Température<br><b>'+formatter.format(v)+' °C</b>':'Donnée indisponible ici';
     if(!point)return estimated;
     const {site,distance}=point;
     return estimated+'<br><small>Relevé à '+formatter.format(distance)+' km<br>'+stationLabel(site)+'</small>';
    }
-   if(!inSnow())return Number.isFinite(v)?m.label+' · estimation<br><b>'+formatter.format(v)+' '+m.unit+'</b>':'Donnée indisponible ici';
+   if(!inSnow())return Number.isFinite(v)?m.label+'<br><b>'+formatter.format(v)+' '+m.unit+'</b>':'Donnée indisponible ici';
    const label=Number.isFinite(v)?'<b>'+formatter.format(Math.round(v))+' cm</b> '+(Number.isFinite(reading?.mapHeight)?
-    'estimés à '+formatter.format(Math.round(altitude))+' m':'au sol · estimation'):'Hauteur inconnue ici';
+    'à '+formatter.format(Math.round(altitude))+' m':'au sol'):'Hauteur inconnue ici';
    const h=altitude??((field.dem||terrain)[k]&32767);
    // Compare like elevations. Stations almost sharing coordinates can
    // also have different observation days, notably at a resort base.
    const nearby=Field.nearbySnow(field.stations,lng,lat,h,place,Date.now());
    if(!nearby)return Number.isFinite(v)?label+'<small>Aucun relevé proche à cette altitude</small>':label;
    const {s,d}=nearby,source=s.bulletinDay?
-    (s.source==='Estimation du domaine skiable'?'Estimation du domaine · ':'Domaine skiable · bulletin du ')+dayLabel(s.bulletinDay):escape(s.source||'Météo-France')+' · '+readingTime(s);
+    (s.source==='Estimation du domaine skiable'?'Domaine skiable · ':'Domaine skiable · bulletin du ')+dayLabel(s.bulletinDay):escape(s.source||'Météo-France')+' · '+readingTime(s);
    return label+'<small>'+escape(s.name||s.id)+' · '+(d<.1?'à proximité':formatter.format(d)+' km')+
     '<br><strong>'+formatter.format(s.values.snow)+' cm à '+formatter.format(s.alt)+' m</strong><br>'+source+'</small>';
  }
@@ -410,13 +410,13 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
  }
  function key(){
   const m=metrics[metric],ticks=m.ticks;
-  $('obs-key-name').textContent=m.label+' · ≈ estimation';$('obs-key-unit').textContent=m.unit;
+  $('obs-key-name').textContent=m.label;$('obs-key-unit').textContent=m.unit;
   $('obs-panel').classList?.toggle('depth-map',inSnow());
   $('obs-panel').classList?.toggle('temperature-map',metric==='temp');
   depthToggle.hidden=!inSnow();
   if(inSnow())depthToggle.setAttribute?.('aria-pressed',String(showDepth));
   if(inSnow()){
-   $('obs-key-name').textContent='Hauteur estimée (cm)';
+   $('obs-key-name').textContent='Hauteur (cm)';
    $('obs-key-unit').textContent='';
    // Keep the 300+ cap wide enough to see the black endpoint on a phone.
    // Labels use the same positions as the interpolated colours.
@@ -500,7 +500,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
   if(model?.region===null)warnings.push('Modèle des alentours indisponible.');
   if(geometryError)warnings.push('Fond départemental indisponible.');
   if(!navigator.onLine)warnings.push('Hors connexion.');
-  if(inRain()&&failed.rain)warnings.push(acc?'Dernier cumul radar enregistré.':model?'Radar indisponible. Cumul estimé par le modèle.':'Cumul radar indisponible.');
+  if(inRain()&&failed.rain)warnings.push(acc?'Dernier cumul radar enregistré.':model?'Radar indisponible. Cumul du modèle.':'Cumul radar indisponible.');
   if(previousCycle(model))warnings.push('Modèle du cycle précédent.');
   else if(model&&!complete(model))warnings.push('Grille Open-Meteo partielle.');
   else if(!acc&&!pending.field&&(failed.field||!model))warnings.push(model?'Dernière grille enregistrée.':'Grille Open-Meteo indisponible.');

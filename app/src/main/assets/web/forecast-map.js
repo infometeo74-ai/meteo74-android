@@ -157,7 +157,7 @@
             if(!active||ctl.signal.aborted||reading?.popup!==popup)return;
             if(Number.isFinite(result?.z)){
                 const heading=document.createElement('b'),source=document.createElement('small');
-                heading.textContent='Altitude ≈ '+Math.round(result.z).toLocaleString('fr-FR')+' m';
+                heading.textContent='Altitude '+Math.round(result.z).toLocaleString('fr-FR')+' m';
                 source.textContent=result.source+(result.step?' · maille '+result.step.toLocaleString('fr-FR')+' m':'');
                 box.replaceChildren(heading,source);
             }else box.textContent='Altitude indisponible ici';
@@ -208,7 +208,7 @@
             const chosen=$periods.querySelector('[aria-pressed="true"]');
             if(chosen) $periods.scrollLeft=Math.max(0,chosen.offsetLeft-($periods.clientWidth-chosen.offsetWidth)/2);
             $('fm-uncertainty').hidden=!period.trend;
-            $('fm-uncertainty').textContent=period.extended?'J'+period.dayNumber+' · Tendance régionale ECMWF, maille d’environ 36 km. Forte incertitude.':'J'+period.dayNumber+' · Tendance estimée';
+            $('fm-uncertainty').textContent=period.extended?'J'+period.dayNumber+' · Tendance ECMWF · forte incertitude':'J'+period.dayNumber+' · Tendance';
         }
         function refresh(){controls();paint();pump();}
         function setBand(toTrend) {if(trend!==toTrend){trend=toTrend;refresh();}}

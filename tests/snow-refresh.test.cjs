@@ -202,13 +202,13 @@ test('Le modèle local prend le relais quand la hauteur manque, même si les ouv
     const {view,state:s,$}=setup();
     s.extra={snow:[],quality:'Fraîche',freshCm:3,lastSnowDate:'2026-12-19',lastSnowCm:8};
     view.enter();await flush();await view.refresh();
-    assert.match($('.snow-preview-extra').innerHTML,/22 cm estimés/);
+    assert.match($('.snow-preview-extra').innerHTML,/22 cm à/);
     view.enter('ski');await flush();
     assert.match($('snow-current').innerHTML,/Vent.*7 km\/h.*Rafales.*23 km\/h/);
     assert.match($('snow-days').innerHTML,/80 %.*65 km\/h.*1 h 15/);
-    assert.match($('snow-report').innerHTML,/4 \/ 7.*Fraîche.*3 cm.*8 cm · 19 déc.*Estimation à 1.000 m.*22 cm.*Open-Meteo/);
+    assert.match($('snow-report').innerHTML,/4 \/ 7.*Fraîche.*3 cm.*8 cm · 19 déc.*Neige à 1.000 m.*22 cm.*Open-Meteo/);
     $('snow-levels').onclick({target:{closest:()=>({dataset:{level:'1'}})}});
-    assert.match($('snow-report').innerHTML,/Estimation à 2.000 m/);
+    assert.match($('snow-report').innerHTML,/Neige à 2.000 m/);
     s.now+=65*60000;s.time=s.now-65*60000;
     await view.refresh(true);
     assert.doesNotMatch($('snow-report').innerHTML,/Estimation/);
@@ -264,5 +264,5 @@ test('Les pistes sont décomptées par couleur et le cumul annoncé est séparé
     const html=$('snow-report').innerHTML;
     assert.match(html,/Vertes.*1 \/ 2/);
     assert.match(html,/Saison annoncée du 12 déc. 2026 au 10 avr. 2027/);
-    assert.match(html,/Cumul annoncé · Pré Richard.*30 cm.*Estimation à.*22 cm/);
+    assert.match(html,/Cumul annoncé · Pré Richard.*30 cm.*Neige à.*22 cm/);
 });

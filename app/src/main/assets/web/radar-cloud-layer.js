@@ -103,7 +103,7 @@ function create({$,storage,map,node,position,clock,current,visible,schedule}){
         const stamp=clock(Math.round(time/60)*60);
         const label=clock(from);
         forecastInfo('Projection +'+age+' min · Dernière image à '+label);
-        announce('Projection · '+stamp,names[batch.frames.at(-1).product]+' · Estimation depuis '+label+'.');
+        announce('Projection · '+stamp,names[batch.frames.at(-1).product]+' · Depuis '+label+'.');
         return true;
     }
     function failed(){
@@ -260,8 +260,8 @@ function create({$,storage,map,node,position,clock,current,visible,schedule}){
         const stamp=b&&f>0?Math.round(time/60)*60:a.time;
         const band=names[a.product||product];
         const description=b&&f>0?band+' · Transition de '+clock(a.time)+' à '+clock(b.time)+'.':
-            product==='clouds'?'Épaisseur estimée à '+clock(a.time)+'.':band+' · Image du satellite à '+clock(a.time)+'.';
-        announce((product==='clm'||product==='clouds'?'Nuages':'Satellite')+(b&&f>0?' ≈ ':' · ')+clock(stamp),description);
+            product==='clouds'?'Nuages · '+clock(a.time)+'.':band+' · Image du satellite à '+clock(a.time)+'.';
+        announce((product==='clm'||product==='clouds'?'Nuages':'Satellite')+' · '+clock(stamp),description);
     }
     select.onchange=()=>{
         if(!RadarClouds.products.includes(select.value)||select.value===product)return;

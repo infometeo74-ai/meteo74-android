@@ -134,7 +134,7 @@ async function read(lat,lon,signal){
     await pack;
     if(signal?.aborted)return null;
     const cell=sample(lat,lon);
-    return cell?{z:cell.z,source:cell.level<=12?'Mapterhorn · aperçu':'Mapterhorn · estimation',step:null,level:cell.level,slope:null,aspect:null}:null;
+    return cell?{z:cell.z,source:cell.level<=12?'Mapterhorn · aperçu':'Mapterhorn',step:null,level:cell.level,slope:null,aspect:null}:null;
 }
 // Radar samples the DEM once per viewport. The same array and phase mask
 // stay fixed to the ground during the whole loop. No per-frame HTTP calls.

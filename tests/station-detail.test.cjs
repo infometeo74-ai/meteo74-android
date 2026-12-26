@@ -63,7 +63,7 @@ test('Le retour des webcams restaure le secteur, le sommet, les prévisions et l
     page.leave();page.restore(saved);
     assert.equal($('snow-forecast').hidden,false);
     assert.equal($('snow-report').hidden,true);
-    assert.match($('snow-forecast-place').textContent,/Col.*≈/);
+    assert.match($('snow-forecast-place').textContent,/Col.*[0-9] m/);
     assert.match($('snow-current').innerHTML,/-7°/);
     assert.equal(window.scrollY,127);
     assert.equal(page.back(),true);
