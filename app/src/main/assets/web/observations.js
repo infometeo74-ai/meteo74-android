@@ -483,39 +483,19 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
   }
   regionalLayer(model,records,acc,now,signature);
   key();
-  const n=field?.used||0,stationText=n+' station'+(n>1?'s':'');
-  let caption,method;
+  let caption;
   {
    const busy=pending.field||(inSnow()?pending.snow:pending.live)||(inRain()&&pending.rain);
    const valid=acc?.time??model?.time??Math.max(0,...(field?.stations||records).map(s=>s.time||0));
    const days=[...new Set(records.map(s=>s.bulletinDay).filter(Boolean))].sort();
    const date=valid?stamp(valid):days.length?dayLabel(days.at(-1)):'';
    caption=date?(inRain()?'Cumul sur 1 h':metrics[metric].label)+' · '+date:busy?'Chargement de la carte…':'Données indisponibles';
-   const origin=field?.radar?'Radar et pluviomètres MétéoSuisse':field?.model?(metric==='snow'?(model.snowSource||'Modèle de neige')+' via Open-Meteo':'Modèle Météo-France via Open-Meteo'):n?'Estimation entre les stations':'';
-   method=origin+(n&&origin?(field.model||field.radar?' · corrigé localement avec ':' · ')+stationText:'')+'.';
    if(metric==='temp'&&field?.stations?.length){
-    const last=Math.max(...field.stations.map(s=>s.time));
-    caption='Température · dernier relevé à '+clock.format(last);
-    method=field.model?'Estimation à partir du modèle Météo-France de '+clock.format(model.time)+' via Open-Meteo et de '+stationText+'.':'Estimation à partir de '+stationText+'.';
+    caption='Température · '+stamp(Math.max(...field.stations.map(s=>s.time)));
    }
-   if(metric==='temp'&&model?.airPoints?.length&&model.airSource){
-    method='Météo-France + '+model.airSource+' à '+clock.format(model.time)+' via Open-Meteo'+
-     (n?' · '+stationText:'')+'. Touchez une commune pour voir la source et l’heure du relevé disponible.';
-   }
-   if(inSnow()&&origin){
-    const points=field.stations.filter(s=>!s.approxLevel).length;
-    method=origin+(points?' · '+points+' relevé'+(points>1?'s':'')+' par secteur et altitude':'')+'. '+
-     (resortStations?'Touchez la carte pour lire la hauteur ou un flocon pour ouvrir la station.':'Touchez un point pour lire la hauteur et les relevés proches.');
-    if(!model?.region||!complete(model))method+=' Hachures = hauteur inconnue.';
-   }
-   if(!origin)method=busy?'Les données sont en cours de chargement.':'Aucune donnée pour ce filtre à cette heure.';
-   else if(inRain())method+=' Ici, le cumul sur 1 h est en mm. Le radar indique l’intensité en mm/h.';
   }
-  if(model?.region)method+=' Alentours · '+(model.region.source||'Modèle régional')+'.';
-  const outside=records.filter(s=>s.outside).length;
-  if(!inSnow()&&outside)method+=' '+outside+' relevé'+(outside>1?'s':'')+' disponible'+(outside>1?'s':'')+' hors Haute-Savoie.';
-  if(metric==='temp'&&model?.levels?.length)method+=' Altitude · ICON-EU.';
-  $('obs-caption').textContent=caption;$('obs-method').textContent=method;
+  $('obs-caption').textContent=caption;
+  $('obs-method').textContent=inSnow()&&(!model?.region||!complete(model))?' · Hachures = hauteur inconnue':'';
   const warnings=[];
   if(model?.region===null)warnings.push('Modèle des alentours indisponible.');
   if(geometryError)warnings.push('Fond départemental indisponible.');
@@ -526,7 +506,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
   else if(!acc&&!pending.field&&(failed.field||!model))warnings.push(model?'Dernière grille enregistrée.':'Grille Open-Meteo indisponible.');
   if(inSnow()&&(failed.snow||snowSnapshot?.missing?.length))warnings.push('Certains relevés de neige sont indisponibles.');
   if(!inSnow()&&failed.live)warnings.push(records.length?'Derniers relevés enregistrés.':'Les relevés des stations sont momentanément indisponibles.');
-  if(!inSnow()&&snapshot?.missing?.length)warnings.push('Réception partielle · '+snapshot.missing.join(', ')+'.');
+  if(!inSnow()&&snapshot?.missing?.length)warnings.push('Relevés partiels.');
   $('obs-alert').textContent=warnings.join(' ');$('obs-alert').hidden=!warnings.length;
  }
  // The map and ski directory share these requests. A cancelled request must

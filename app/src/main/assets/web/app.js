@@ -1,6 +1,9 @@
-/* Météo74 · Android 0.10.26 · Interface embarquée, données publiques en ligne. */
+/* Météo74 · Android 0.10.27 · Interface embarquée, données publiques en ligne. */
 (()=>{'use strict';
 const C=window.MeteoCore,$=id=>document.getElementById(id);
+for(const id of ['station-credits','map-credits']){
+    document.querySelectorAll('[data-'+id+']').forEach(slot=>slot.replaceWith($(id).content.cloneNode(true)));
+}
 const PRESETS=[{name:'Reignier-Ésery',latitude:46.13333,longitude:6.26667,admin2:'Haute-Savoie'},{name:'Annecy',latitude:45.8992,longitude:6.1294,admin2:'Haute-Savoie'},{name:'Annemasse',latitude:46.1944,longitude:6.2377,admin2:'Haute-Savoie'},{name:'Thonon-les-Bains',latitude:46.3705,longitude:6.4798,admin2:'Haute-Savoie'},{name:'Chamonix',latitude:45.9237,longitude:6.8694,admin2:'Haute-Savoie'},{name:'Sallanches',latitude:45.936,longitude:6.632,admin2:'Haute-Savoie'}];
 const storage={get(k,f){try{return JSON.parse(localStorage.getItem('meteo74.'+k))??f;}catch{return f;}},set(k,v){try{localStorage.setItem('meteo74.'+k,JSON.stringify(v));}catch{}},remove(k){try{localStorage.removeItem('meteo74.'+k);}catch{}}};
 const saved=storage.get('place',null);

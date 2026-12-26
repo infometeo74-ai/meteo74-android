@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 70,
-  "versionName": "0.10.26",
-  "file": "Meteo74-0.10.26.apk",
-  "size": 12524591,
-  "sha256": "674dcf1b9652686e92c121085e5cdfb0219f80c5c319d17395fcdbe69ac43f29",
-  "notes": "Webcams en bas des fiches de ski alpin et de fond. Touchez une image pour passer en plein écran ou ouvrez la carte de la station.",
-  "sourceCommit": "570cd203f8641d28b86eb3d54c0f3d7da7da504d"
+  "versionCode": 71,
+  "versionName": "0.10.27",
+  "file": "Meteo74-0.10.27.apk",
+  "size": 12559268,
+  "sha256": "336c50eb476e7555997829be06e5c97956de878c8eadee9f284537dc4c302804",
+  "notes": "Cartes météo, neige et prévisions allégées. Les crédits sont regroupés sous « Sources ». Les heures et alertes restent visibles.",
+  "sourceCommit": "7091cac94041853e0d31f169da9cb86893c9b1cd"
 }

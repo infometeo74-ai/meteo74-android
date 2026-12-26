@@ -242,7 +242,7 @@ test('One-hour map, legend and popups distinguish dry, wet and unavailable cells
   controller.enter();await controller.refresh();
   assert.match($('obs-key-name').textContent,/Cumul .*sur 1 h/);
   assert.equal($('obs-key-unit').textContent,'mm');
-  assert.match($('obs-method').textContent,/intensité en mm\/h/);
+  assert.equal($('obs-method').textContent,'');
   assert.deepEqual($('obs-scale').style.background.match(/#[0-9a-f]{6}/g),intensityBands.map(b=>b.rain));
   const ticks=Array.from($('obs-ticks').innerHTML.matchAll(/<span[^>]*>(.*?)<\/span>/g),m=>m[1]);
   assert.deepEqual(ticks,['&lt;0,1','0,1','0,3','1','2','5','10','20','50+']);
@@ -266,7 +266,7 @@ test('Missing snow does not inherit the temperature timestamp or block another g
  const {controller,clock,calls,$,popup}=session;
  controller.enter();await controller.refresh();
  assert.match($('obs-caption').textContent,/24 novembre 2026/);
- assert.match($('obs-method').textContent,/1 relevé /);
+ assert.match($('obs-method').textContent,/Hachures = hauteur inconnue/);
  assert.match($('obs-alert').textContent,/Grille Open-Meteo indisponible/);
  session.inspect();assert.match(popup.label,/<b>0 cm/);
  depth=30;clock.time+=minute;await clock.tick();

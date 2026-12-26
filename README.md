@@ -1,6 +1,8 @@
 # Météo74 pour Android
 
-Version 0.10.26 · 26 décembre 2026 · `fr.meteo74.android`
+Version 0.10.27 · 26 décembre 2026 · `fr.meteo74.android`
+
+Les cartes regroupent les crédits sous « Sources ». Les heures de mesure et les alertes restent visibles.
 
 Les webcams s’ouvrent en plein écran. Pincez pour zoomer, glissez pour déplacer la vue et touchez une fois pour masquer ou retrouver les commandes. « Vue entière » affiche le panorama complet.
 
@@ -12,7 +14,7 @@ La grille régionale est calculée avec ICON-CH1 ou, en secours, ICON-D2. Si ces
 
 ## Installation et mises à jour
 
-[Télécharger Météo74 0.10.26 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.26.apk)
+[Télécharger Météo74 0.10.27 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.27.apk)
 
 Pour une première installation sur Android 7 ou plus récent, ouvre le lien depuis le téléphone, puis ouvre le fichier APK téléchargé et confirme l’installation. Si tu utilises Météo74 0.3.3 ou une version antérieure, installe cet APK par-dessus l’application pour conserver tes favoris.
 

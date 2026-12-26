@@ -1,3 +1,11 @@
+# Météo74 0.10.27
+
+26 décembre 2026 · Android 71 · 478 tests réussis.
+
+## Sources
+
+Contrôle dans Chromium sur écran tactile simulé de 390 × 820. Les crédits météo, neige et prévisions sont repliés par défaut, sans débordement à l’ouverture. APK assemblé avec les outils Android 35, les ressources natives et les bibliothèques de la version 70, les classes Java recompilées et les nouveaux fichiers web. Signature v2 et v3 vérifiée avec le certificat de la version 70. Pas de test sur téléphone physique.
+
 # Météo74 0.10.26
 
 26 décembre 2026 · Android 70 · 478 tests réussis après le correctif serveur.
