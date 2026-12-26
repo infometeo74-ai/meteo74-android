@@ -14,12 +14,12 @@ const height={z:484.2,source:'IGN LiDAR HD',step:.5,slope:18,aspect:45};
 
 // Run the card handlers, the actual temperature estimator and a deliberately
 // uncooperative elevation provider which can finish after cancellation.
-function setup({favorites=[first,second],position,overview=false}={}){
+function setup({favorites=[first,second],position,overview=false,hourly}={}){
     const prefs={favorites,'last-position':position,'follow-position':!!position};
     const now=Date.now(),requests=[],dem=new Uint16Array(Field.grid.width*Field.grid.height).fill(32768+484);
     const station=Object.freeze({id:'mf-1',lat:first.latitude,lon:first.longitude,alt:483,name:'Station',
         source:'Météo-France',values:{temp:2.4},time:now-60000});
-    const data=Object.freeze({elevation:920,current:Object.freeze({temperature_2m:6,apparent_temperature:5,
+    const data=Object.freeze({hourly,elevation:920,current:Object.freeze({temperature_2m:6,apparent_temperature:5,
         weather_code:1,time:now/1000}),daily:{time:[],temperature_2m_min:[],temperature_2m_max:[]}});
     const store={errors:new Map(),cached:()=>({data}),ensureWeather:async()=>({data}),suspend(){}};
     function node(){
@@ -190,4 +190,18 @@ test('Les températures extrêmes et constantes restent dans les graduations, m�
   assert.ok(data.filter(Number.isFinite).every(v=>v>axis.low&&v<axis.high));
   assert.equal(Math.abs(axis.low%axis.step),0);
  }
+});
+
+test('Le résumé à six heures distingue temps sec, pluie et données incomplètes',async()=>{
+    for(const mm of [0,1,null]){
+        const start=Math.floor(Date.now()/3600000)*3600;
+        const hourly={time:Array.from({length:7},(_,i)=>start+i*3600),
+            temperature_2m:[2,3,4,5,4,4,3],precipitation:[0,0,mm,0,0,0,0],visibility:[12500]};
+        const s=setup({hourly});
+        await flush();s.open(C.placeKey(first));await flush();
+        const text=s.$('outlook').innerHTML;
+        if(mm===null)assert.equal(text,'');
+        else assert.match(text,mm?/Précipitations vers/:/Temps sec prévu/);
+        assert.match(s.$('details').innerHTML,/12,5/);
+    }
 });

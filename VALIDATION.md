@@ -1,3 +1,11 @@
+# Météo74 0.10.38
+
+26 décembre 2026 · Android 82
+
+496 tests réussis, avec contrôle du résumé sur six heures par temps sec, avec précipitations et avec valeurs manquantes. Fiche de Gex vérifiée dans Chromium mobile simulé à 320 et 390 px en modes clair et sombre. Contrôles de navigation sur les neuf durées, des extrêmes, de l’axe fixe et du défilement dans les deux sens. Aucun essai sur téléphone physique.
+
+Java recompilé avec JDK 17 et D8. Ressources et bibliothèques natives de la version 74 réutilisées. APK aligné, signatures v2 et v3 vérifiées avec le certificat existant et comparaison des fichiers web aux sources.
+
 # Météo74 0.10.37
 
 26 décembre 2026 · Android 81

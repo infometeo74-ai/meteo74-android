@@ -1,4 +1,4 @@
-/* Météo74 · Android 0.10.37 · Interface embarquée, données publiques en ligne. */
+/* Météo74 · Android 0.10.38 · Interface embarquée, données publiques en ligne. */
 (()=>{'use strict';
 const C=window.MeteoCore,$=id=>document.getElementById(id);
 for(const id of ['station-credits','map-credits','model-credits','radar-credits']){
@@ -401,7 +401,7 @@ function renderFocus(p,record){
     else{
         const label=errors.get(C.placeKey(p))||'Chargement des prévisions…';
         for(const id of ['hourly','daily-list'])$(id).innerHTML='<p class="empty-text">'+escape(label)+'</p>';
-        $('details').replaceChildren();
+        for(const id of ['details','sun-track','outlook'])$(id).replaceChildren();
     }
     updateCredits();
 }
@@ -435,7 +435,33 @@ function renderWeather(){const d=state.data;if(!d)return;const c=d.current,tz=d.
 
  const uv=di<0?null:a.uv_index_max[di],uvLabel=!C.finite(uv)?'Non disponible':uv<3?'Faible':uv<6?'Modéré':uv<8?'Élevé':uv<11?'Très élevé':'Extrême';
  const detail=(symbol,title,value,unit,sub)=>'<article class="detail-card"><div class="detail-label">'+icon(symbol)+title+'</div><div class="detail-value">'+value+'<small>'+unit+'</small></div><p>'+sub+'</p></article>';
- $('details').innerHTML=detail('wind','Vent',C.fmt(c.wind_speed_10m),'km/h',C.direction(c.wind_direction_10m)+' · rafales '+C.fmt(c.wind_gusts_10m)+' km/h')+detail('drop','Précipitations du jour',C.fmt(di<0?null:a.precipitation_sum[di],1),'mm','Probabilité max. '+C.fmt(di<0?null:a.precipitation_probability_max[di])+' %')+detail('sun','Indice UV',C.fmt(uv,1),'',uvLabel)+detail('sunrise','Lever du soleil',C.clock(di<0?null:a.sunrise[di],tz),'','Coucher à '+C.clock(di<0?null:a.sunset[di],tz))+detail('drop','Humidité',C.fmt(c.relative_humidity_2m),'%','Humidité relative')+detail('pressure','Pression',C.fmt(c.pressure_msl),'hPa','Ramenée au niveau de la mer');
+ const next=hours.slice(0,6),wet=next.find(h=>h.precip>0);
+ const start=Math.floor(Date.now()/3600000)*3600;
+ const complete=next.length===6&&next.every((h,i)=>h.time===start+(i+1)*3600&&C.finite(h.precip)&&h.precip>=0);
+ const temps=next.map(h=>h.temperature).filter(C.finite);
+ const trend=complete&&temps.length===6?C.fmt(Math.min(...temps))+'° à '+C.fmt(Math.max(...temps))+'°':'';
+ $('outlook').innerHTML=complete?'<div>'+icon(wet?'drop':'thermometer')+'<span><small>Prochaines 6 h</small><strong>'+
+  (wet?'Précipitations vers '+C.date(wet.time,tz,{hour:'2-digit'}):'Temps sec prévu')+'</strong></span><b>'+trend+'</b></div>':'';
+ const rise=a.sunrise?.[di],set=a.sunset?.[di],minutes=Math.round((set-rise)/60);
+ const progress=Math.max(0,Math.min(1,(Date.now()/1000-rise)/(set-rise)));
+ $('sun-track').innerHTML=C.finite(rise)&&C.finite(set)&&set>rise?
+  '<article class="daylight"><div><span>Lever</span><strong>'+C.clock(rise,tz)+'</strong></div>'+
+  '<div class="sun-route"><span>'+Math.floor(minutes/60)+' h '+String(minutes%60).padStart(2,'0')+' de jour</span>'+
+  '<svg viewBox="0 0 160 35" aria-hidden="true"><path d="M5 30Q80 -18 155 30" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="4 4"/>'+
+  (progress>0&&progress<1?'<circle cx="'+(5+150*progress)+'" cy="'+(30-96*progress*(1-progress))+'" r="6" fill="currentColor"/>':'')+
+  '</svg></div><div><span>Coucher</span><strong>'+C.clock(set,tz)+'</strong></div></article>':'';
+ const hi=d.hourly?.time?.indexOf(start),vis=d.hourly?.visibility?.[hi],low=c.cloud_cover_low;
+ const humidity=c.relative_humidity_2m,temperature=c.temperature_2m;
+ const dew=C.finite(temperature)&&C.finite(humidity)&&humidity>0&&humidity<=100?Math.log(humidity/100)+17.62*temperature/(243.12+temperature):null;
+ $('details').innerHTML=
+  detail('wind','Vent',C.fmt(c.wind_speed_10m),'km/h',C.direction(c.wind_direction_10m)+' · rafales '+C.fmt(c.wind_gusts_10m)+' km/h')+
+  detail('drop','Précipitations',C.fmt(di<0?null:a.precipitation_sum[di],1),'mm','Risque max. '+C.fmt(di<0?null:a.precipitation_probability_max[di])+' %')+
+  detail('sun','Indice UV max.',C.fmt(uv,1),'',uvLabel)+
+  detail('drop','Humidité',C.fmt(humidity),'%',dew===null?'Humidité relative':'Point de rosée '+C.fmt(243.12*dew/(17.62-dew),1)+'°')+
+  (C.finite(c.cloud_cover)?detail('sunrise','Nébulosité',C.fmt(c.cloud_cover),'%',C.finite(low)?'Nuages bas '+C.fmt(low)+' %':'Couverture totale'):'')+
+  (C.finite(vis)&&vis>=0?detail('mountain','Visibilité',vis<1000?C.fmt(vis):C.fmt(vis/1000,1),vis<1000?'m':'km','À '+C.date(start,tz,{hour:'2-digit'})):'')+
+  detail('pressure','Pression',C.fmt(c.pressure_msl),'hPa','Au niveau de la mer')+
+  (C.finite(a.wind_gusts_10m_max?.[di])?detail('wind','Rafale maximale',C.fmt(a.wind_gusts_10m_max[di]),'km/h','Prévue sur la journée'):'');
  renderDaily(d,di);
 }
 const duration=$('chart-days'),chart=$('temperature-chart');
@@ -507,17 +533,18 @@ function drawHistory(data,hour){
   axis+='<g class="'+(v===0?'freezing':'tick')+'"><text x="32" y="'+(y(v)+5)+'" text-anchor="end">'+v+'°</text>'+
    '<path d="M39 '+y(v)+'H329"/></g>';
  }
- chart.innerHTML='<div class="history-nav"><button id="chart-prev" aria-label="'+(closeUp?'Heure précédente':'Période précédente')+'" >'+icon('chevron')+'</button>'+
-  '<button id="chart-now">Maintenant</button><button id="chart-next" aria-label="'+(closeUp?'Heure suivante':'Période suivante')+'" >'+icon('chevron')+'</button></div>'+
-  '<div class="history-info"><span id="chart-date"></span><span id="chart-kind"></span></div>'+
-  '<div class="history-read"><div>'+icon('thermometer')+'<span>Température</span><output id="chart-value"></output></div>'+
-  '<div>'+icon('drop')+'<span>Précipitations</span><output id="chart-rain"></output></div></div>'+
+ chart.innerHTML='<div class="history-info"><span id="chart-date"></span><span id="chart-kind"></span></div>'+
+  '<div class="history-read"><div>'+icon('thermometer')+'<output id="chart-value" aria-label="Température"></output></div>'+
+  '<div>'+icon('drop')+'<output id="chart-rain" aria-label="Précipitations"></output></div></div>'+
   '<div class="history-plot"><svg viewBox="0 -42 340 392" aria-hidden="true"><defs>'+
   '<linearGradient id="warm-fill" x1="0" x2="0" y1="0" y2="1"><stop stop-color="var(--heat)" stop-opacity=".26"/><stop offset="1" stop-color="var(--heat)" stop-opacity=".015"/></linearGradient>'+
   '<linearGradient id="wet-fill" x1="0" x2="0" y1="0" y2="1"><stop stop-color="var(--blue)"/><stop offset="1" stop-color="var(--blue)" stop-opacity=".6"/></linearGradient></defs>'+
   '<g id="chart-axis">'+axis+'</g><g id="chart-data"></g>'+
   '<path id="chart-guide" stroke="var(--ink)" stroke-width="1.3"/></svg>'+
-  '</div><div class="history-timeline"><input id="chart-hour" type="range" min="0" max="'+(hours.length-1)+'" step="1" aria-label="Heure sur le graphique">'+
+  '</div><div id="rain-note"></div>'+
+  '<div class="history-nav"><button id="chart-prev" aria-label="'+(closeUp?'Heure précédente':'Période précédente')+'" >'+icon('chevron')+'</button>'+
+  '<button id="chart-now">Maintenant</button><button id="chart-next" aria-label="'+(closeUp?'Heure suivante':'Période suivante')+'" >'+icon('chevron')+'</button></div>'+
+  '<div class="history-timeline"><input id="chart-hour" type="range" min="0" max="'+(hours.length-1)+'" step="1" aria-label="Heure sur le graphique">'+
   '<div aria-hidden="true"><span>J − 7</span><span>Aujourd’hui</span><span>J + 7</span></div></div>'+
   '<div id="chart-period"></div><div class="history-range"><button id="chart-min"></button><button id="chart-max"></button>'+
   '<div id="chart-mean"></div><div id="chart-sum"></div></div>'+
@@ -526,9 +553,9 @@ function drawHistory(data,hour){
  // Construct one strip per zoom. Panning moves the strip, never the axes.
  const pitch=290/last,barWidth=Math.min(18,pitch*.77);
  const shapes=C.temperaturePaths(hours.map(h=>h.temperature),x,y);
- const stride=closeUp?1:days===1?6:12;
+ const stride=count===6?1:closeUp?2:days===1?4:12;
  let dots='',bars='',labels='',lines='',missing='';
- const labelAt=new Map();
+ const labelAt=new Map(),valueAt=new Map();
  // Group by civil date in Paris. A day can span 23, 24 or 25 samples.
  const calendar=new Intl.DateTimeFormat('fr-FR',{timeZone:tz,weekday:'short',day:'2-digit',month:'short'});
  const spans=[];
@@ -551,13 +578,17 @@ function drawHistory(data,hour){
   if(h.rain>0)bars+='<rect x="'+short(x(i)-barWidth/2)+'" y="'+(-h.rain)+'" width="'+short(barWidth)+'" height="'+h.rain+'"/>';
   else if(h.rain===null)missing+='<path stroke="var(--muted)" d="M'+px+' 309v-4"/>';
   if(days>=4?hourLabels[i]==='12':Number(hourLabels[i])%stride===0){
-   const label=hourLabels[i]+(closeUp?'':' h');
+   const label=hourLabels[i]+(days>=4?' h':'h');
    lines+='<path d="M'+px+' 20V207M'+px+' 247V309" class="guide" stroke-dasharray="3 5"/>';
+   if(closeUp&&C.finite(h.temperature)){
+    const ty=y(h.temperature);
+    lines+='<text class="curve-value" data-slot="'+i+'" x="'+px+'" y="'+(ty<40?ty+26:ty-12)+'" text-anchor="middle">'+C.fmt(h.temperature)+'°</text>';
+   }
    labels+='<text class="time-tick" data-slot="'+i+'" x="'+px+'" y="336" text-anchor="middle">'+label+'</text>';
   }
  });
  const rainAxis=[247,278,309].map((v,i)=>'<text id="rain-tick-'+i+'" x="32" y="'+(v+5)+'" text-anchor="end"></text><path d="M39 '+v+'H329" class="guide"/>').join('');
- $('chart-data').innerHTML='<defs><clipPath id="history-clip"><rect x="34" y="6" width="301" height="307"/></clipPath>'+
+ $('chart-data').innerHTML='<defs><clipPath id="history-clip"><rect x="32" y="6" width="308" height="307"/></clipPath>'+
   '<clipPath id="time-clip"><rect x="22" y="316" width="340" height="34"/></clipPath></defs>'+
   '<g clip-path="url(#history-clip)"><g id="history-strip">'+
   bands+
@@ -566,10 +597,11 @@ function drawHistory(data,hour){
   '<g id="rain-bars" fill="var(--blue)" opacity=".85">'+bars+'</g>'+missing+
   '<path d="M'+x(now)+' 9V207M'+x(now)+' 247V309" stroke="var(--blue)" stroke-dasharray="4 4"/>'+
   '</g></g>'+
-  headers+'<g clip-path="url(#time-clip)"><g id="history-times">'+labels+'</g></g>'+rainAxis+
-  '<text class="rain-title" x="39" y="232">Précipitations · mm/h</text>'+
+  headers+'<g id="clock-row" clip-path="url(#time-clip)"><g id="history-times">'+labels+'</g></g><g id="rain-scale">'+rainAxis+
+  '<text class="rain-title" x="39" y="232">Précipitations · mm/h</text></g>'+
   '<text id="chart-empty" x="184" y="105" text-anchor="middle">Température indisponible</text>';
  plot.querySelectorAll('.time-tick').forEach(el=>labelAt.set(Number(el.dataset.slot),el));
+ plot.querySelectorAll('.curve-value').forEach(el=>valueAt.set(Number(el.dataset.slot),el));
  let chosen,position=start;
  const strip=$('history-strip'),times=$('history-times');
  const dayNodes=plot.querySelectorAll('.calendar-day'),edges=new Set();
@@ -596,10 +628,12 @@ function drawHistory(data,hour){
   });
   const transform='translate('+short(-value*pitch)+' 0)';
   strip.setAttribute('transform',transform);times.setAttribute('transform',transform);
-  if(!closeUp){
+  {
    for(const i of edges){
     const node=labelAt.get(i);
-    node.removeAttribute('dx');node.removeAttribute('visibility');
+    for(const tick of [node,valueAt.get(i)])if(tick){
+     tick.removeAttribute('dx');tick.removeAttribute('visibility');
+    }
    }
    edges.clear();
    for(const boundary of [value,value+last]){
@@ -608,8 +642,10 @@ function drawHistory(data,hour){
      if(!node)continue;
      edges.add(i);
      const px=x(i)-value*pitch;
-     node.setAttribute('visibility',px<38||px>330?'hidden':'visible');
-     node.setAttribute('dx',Math.min(0,321-px));
+     for(const tick of [node,valueAt.get(i)])if(tick){
+      tick.setAttribute('visibility',px<38||px>330?'hidden':'visible');
+      tick.setAttribute('dx',Math.max(48-px,Math.min(0,322-px)));
+     }
     }
    }
   }
@@ -630,7 +666,7 @@ function drawHistory(data,hour){
   $('chart-value').textContent=temp(h);
   $('chart-rain').textContent=mm(h.rain);
   slider.setAttribute('aria-valuetext',date+' · '+temp(h)+' · '+mm(h.rain));
-  $('chart-guide').setAttribute('d','M'+px+' 9V207M'+px+' 247V309');
+  $('chart-guide').setAttribute('d','M'+px+' 9V207'+($('rain-note').textContent?'':'M'+px+' 247V309'));
 
  }
  function paint(pos,focus){
@@ -639,16 +675,25 @@ function drawHistory(data,hour){
   min=valid.reduce((a,b)=>a&&a.temperature<b.temperature?a:b,null);
   max=valid.reduce((a,b)=>a&&a.temperature>b.temperature?a:b,null);
   const rain=rows.map(h=>h.rain).filter(C.finite),top=Math.max(1,Math.ceil(Math.max(0,...rain)));
+  const dry=rain.length===count&&rain.every(v=>v===0);
+  const svg=plot.querySelector('svg');
+  if(!plot.classList.contains('moving')){
+   svg.setAttribute('viewBox',dry?'0 -42 340 290':'0 -42 340 392');
+   $('rain-scale').setAttribute('visibility',dry?'hidden':'visible');
+   $('history-clip').firstElementChild.setAttribute('height',dry?204:307);
+   $('clock-row').setAttribute('transform','translate(0 '+(dry?-104:0)+')');
+   $('rain-note').textContent=dry?'Aucune précipitation sur la période':'';
+  }
   translate(start);
   $('chart-empty').setAttribute('visibility',valid.length?'hidden':'visible');
   $('rain-bars').setAttribute('transform','translate(0 309) scale(1 '+(62/top)+')');
   [top,top/2,0].forEach((v,i)=>$('rain-tick-'+i).textContent=C.fmt(v,1));
   $('chart-period').textContent=stamp.format(rows[0].time*1000)+' – '+stamp.format(rows[last].time*1000);
   const stat=(label,value,extra)=>'<span>'+label+'</span><b>'+value+'</b><small>'+extra+'</small>';
-  $('chart-min').innerHTML=stat('Minimum',temp(min),min?compact.format(min.time*1000):'');
-  $('chart-max').innerHTML=stat('Maximum',temp(max),max?compact.format(max.time*1000):'');
+  $('chart-min').innerHTML=stat('Min.',temp(min),min?compact.format(min.time*1000):'');
+  $('chart-max').innerHTML=stat('Max.',temp(max),max?compact.format(max.time*1000):'');
   const mean=valid.length===count?valid.reduce((a,h)=>a+h.temperature,0)/count:null;
-  $('chart-mean').innerHTML=stat('Moyenne',temp({temperature:mean}),'');
+  $('chart-mean').innerHTML=stat('Moy.',temp({temperature:mean}),'');
   $('chart-sum').innerHTML=stat('Cumul',rain.length===count?mm(rain.reduce((a,b)=>a+b,0)):'—','');
   $('chart-prev').disabled=closeUp?selected===0:start===0;
   $('chart-next').disabled=closeUp?selected===hours.length-1:start===limit;

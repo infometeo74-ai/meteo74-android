@@ -195,3 +195,38 @@ html[data-theme=dark] #temperature-chart{--heat:#ffb063}
 .history-plot.moving #chart-guide{opacity:0}
 .history-plot.moving .time-tick.chosen{fill:var(--muted)}
 .history-plot .calendar-day text{fill:var(--ink);font-weight:750;font-size:15px}
+/* Local weather overview */
+#outlook>div,.daylight{display:flex;align-items:center;justify-content:space-between;gap:10px;border:1px solid var(--line);border-radius:18px;padding:14px;background:linear-gradient(110deg,var(--soft),var(--surface));margin-bottom:12px}
+#outlook .icon{color:var(--blue);width:24px;height:24px}
+#outlook span{flex:1}
+#outlook small,.daylight span{display:block;color:var(--muted);font-size:12px;font-weight:550;margin-bottom:3px}
+#outlook strong,#outlook b{font-size:14px}
+#outlook b{color:var(--blue)}
+.daylight{text-align:center;background:var(--surface)}
+.daylight strong{font-size:21px}
+.sun-route{flex:1;max-width:215px}
+.sun-route svg{display:block;color:#db8a20;width:100%}
+html[data-theme=dark] .sun-route svg{color:#ffbf62}
+#details .detail-card{min-height:0;padding:14px;background:linear-gradient(145deg,var(--surface) 52%,var(--soft))}
+#details .detail-label{margin-bottom:8px;font-size:13px;font-weight:600;gap:5px}
+#details .detail-label .icon{color:var(--blue)}
+#details .detail-card p{font-size:12px}
+#details .detail-value{font-size:24px;font-weight:720}
+.chart-card{padding:0 12px 6px}
+.chart-card .section-title{margin:10px 0}
+.chart-card h2{font-size:17px}
+#temperature-chart .history-read{display:flex;align-items:center;margin:3px 0 10px;gap:14px}
+#temperature-chart .history-read>div{display:flex;gap:5px}
+#temperature-chart .history-read output{font-size:24px}
+.history-plot .curve-value{font-weight:750;font-size:16px;fill:var(--heat);stroke:var(--surface);stroke-width:4;paint-order:stroke}
+.history-plot .guide{opacity:.55}
+.history-plot #chart-guide{stroke-opacity:.55;stroke-dasharray:3 4}
+#rain-note{text-align:center;font-size:12px;font-weight:600;color:var(--blue)}
+.history-nav{margin:8px 0 0}
+.history-timeline{margin-bottom:8px}
+#chart-period{display:none}
+.history-range{grid-template-columns:repeat(4,minmax(0,1fr));gap:0;border-top:1px solid var(--line);padding-top:10px;margin-top:12px}
+.history-range>*{padding:3px 1px;display:flex;flex-direction:column;gap:3px;align-items:center;text-align:center;background:transparent;font-size:12px}
+.history-range b{font-size:clamp(14px,4vw,18px)}
+.history-range small{font-size:11px;text-align:center}
+@media(max-width:355px){#outlook>div{flex-wrap:wrap}#outlook .icon{display:none}.chart-card h2{font-size:15px}.daylight{gap:4px;padding:12px 8px}.daylight strong{font-size:18px}#details .detail-card{padding:11px}}

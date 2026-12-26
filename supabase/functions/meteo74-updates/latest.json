@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 81,
-  "versionName": "0.10.37",
-  "file": "Meteo74-0.10.37.apk",
+  "versionCode": 82,
+  "versionName": "0.10.38",
+  "file": "Meteo74-0.10.38.apk",
   "size": 12546980,
-  "sha256": "93cca2ff9898688e41daf3321ce14d313f8d4e48ea67c87f39f45915fee6e178",
-  "notes": "Jours et dates visibles au-dessus du graphique, teintes alternées pour la température et la pluie, courbe lissée sans points.",
-  "sourceCommit": "31a6f069024d33eea791dc761abbf73e244ecace"
+  "sha256": "845b10f76013e083537a47f68bff6e302b2580c8f00fbe4d8199a83a22a62f03",
+  "notes": "Températures sur la courbe, pluie visible selon la période, résumé des six prochaines heures et nouveaux détails sur la journée.",
+  "sourceCommit": "c63bec5611928e1b4dca299abc2da09c34a55aac"
 }
