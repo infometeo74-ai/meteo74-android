@@ -108,7 +108,7 @@ test('Dated totals and mountain reports preserve units, quality flags, dates and
 test('Live Météo-France values use validity time and six-minute rain is never treated as an hour',async()=>{
  const {frenchLive,uniqueAirfield}=await import(path.join(server,'normalize.mjs'));
  const site={Id_station:74182001,Nom_usuel:'MEYTHET',Longitude:6.09,Latitude:45.93,Altitude:455};
- const report={location:{inseeId:'74182001'},timestamps:{validityTime:new Date(now).toISOString()},temperature:{air:0,unit:'°C'},rain:{amount6Min:4,unit:'mm'},wind:{averageSpeed:2,directionDegrees:0,gustInstant10Min:7,unit:'km/h'}};
+ const report={location:{inseeId:'74182001'},timestamps:{validityTime:new Date(now).toISOString()},snow:{snowDepth:0,unit:'m'},temperature:{air:0,unit:'°C'},rain:{amount6Min:4,unit:'mm'},wind:{averageSpeed:2,directionDegrees:0,gustInstant10Min:7,unit:'km/h'}};
  const mf=frenchLive(site,report,area,now);assert.deepEqual(mf.values,{temp:0,wind:2,gust:7,dir:0});
  assert.equal(frenchLive(site,report,area,now+100*60000),null);
  const records=uniqueAirfield([mf,{...mf,id:'metar-LFLP',values:{temp:1,qnh:1002}}]);

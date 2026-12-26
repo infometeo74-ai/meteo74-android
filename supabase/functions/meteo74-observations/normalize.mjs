@@ -252,7 +252,7 @@ export function frenchLive(site,report,area,now,regional=false){
     if(report.pressure?.unit==='hPa'){
         measure(v,'pressure',report.pressure.seaLevel);measure(v,'stationPressure',report.pressure.station);
     }
-    if(report.snow?.unit==='m')measure(v,'snow',report.snow.snowDepth,100);
+    // Six-minute snowDepth can be a placeholder. Only hourly NEIGETOT feeds the snow layer.
     // The six-minute rain amount cannot be used as an hourly total.
     return station('mf-'+id,stationName(site.Nom_usuel),site.Longitude,site.Latitude,site.Altitude,time,'Météo-France · LiveStation',v,area,true,regional);
 }

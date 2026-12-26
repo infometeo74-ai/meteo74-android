@@ -138,3 +138,14 @@ test('Lélex · le bulletin de vallée reste local et cède devant un zéro proc
  assert.ok(run(gauge,true).at(lon,lat+.01,900)<.5);
  assert.equal(run({...gauge,lat:lat+.002}).at(lon,lat,900),0);
 });
+
+test('Aravis · un écart de relief ne crée pas de trou sous un sommet enneigé',()=>{
+ const time=Date.UTC(2026,11,26,8);
+ const grid={time,nx:12,ny:12,snowElevation:Array(144).fill(2000),values:{snow:Array(144).fill(90)}};
+ const model={...grid,...F.grid,region:{...grid,...R.grid}};
+ const site={id:'ski-sommet',lon:6.47635,lat:45.95967,alt:2100,bulletinDay:'2026-12-26',values:{snow:120}};
+ const f=R.regionalSnow(bytes,model,[site],time,null,T.fade);
+ assert.equal(f.at(site.lon,site.lat,2100),120);
+ for(let z=1900;z<2100;z+=5)assert.ok(f.at(site.lon,site.lat,z)>=85);
+ assert.ok(f.at(site.lon,site.lat,2006)>95);
+});

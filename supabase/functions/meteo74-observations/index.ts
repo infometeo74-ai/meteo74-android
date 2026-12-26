@@ -206,7 +206,9 @@ async function snowSurface(){
         memo("mf-snow-hour",1800000,()=>hourlySnow().catch(hourly)),
         ...["73","01"].map(dept=>memo("snow-hour-"+dept,1800000,()=>hourlySnow(dept))),
         memo("regional-live",150000,regionalStations).then(result=>({
-            stations:[...(result.alps?.snow||[]),...result.stations.filter((s:any)=>s.id.startsWith("mf-")&&Number.isFinite(s.values.snow))],
+            // LiveStation six-minute snowDepth can be zero even at snowy sites.
+            // Use verified hourly NEIGETOT for French snow, including real zeros.
+            stations:result.alps?.snow||[],
             missing:result.alps?.missing||[]
         }))]);
     const stations=new Map(),missing:string[]=[];
@@ -236,7 +238,7 @@ Deno.serve(async req=>{
     const mode=params.get("mode")||"live";
     if(mode!=="live"&&mode!=="hourly"&&mode!=="daily"&&mode!=="field"&&mode!=="snow")return reply({error:"Mode inconnu"},400);
     try {
-        if(mode==="snow")return reply(await memo("snow-surface-"+parisDay(Date.now()),600000,snowSurface),200,0);
+        if(mode==="snow")return reply(await memo("snow-hourly-v2-"+parisDay(Date.now()),600000,snowSurface),200,0);
         if(mode==="field"){
             const hour=3600000,now=Date.now(),current=Math.floor(now/hour)*hour;
             const raw=params.get("time"),time=raw===null?current:Number(raw);

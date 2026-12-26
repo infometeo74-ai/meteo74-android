@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 58,
-  "versionName": "0.10.14",
-  "file": "Meteo74-0.10.14.apk",
-  "size": 12483696,
-  "sha256": "1da885730b022e38f2c4d5f84305ab2e4010c2d5b7e15732c550f22561489d1d",
-  "notes": "Neige en vallée. Les hauteurs localisées des domaines à 1 000 m ou moins influencent les alentours jusqu’à 2 km selon le relief et les relevés proches.",
-  "sourceCommit": "d2fd50941491a04134de2d3e7e2accaef146ad1c"
+  "versionCode": 59,
+  "versionName": "0.10.15",
+  "file": "Meteo74-0.10.15.apk",
+  "size": 12483820,
+  "sha256": "0a3592ba75f8e82c3b2933c2d69852b82a9908eb4dab57b65450446b8bc43351",
+  "notes": "Neige au sol. Rétablissement des hauteurs horaires Météo-France, correction des creux sous les sommets et ajout des secteurs Village et Les Plans au Grand-Bornand.",
+  "sourceCommit": "bf1bcb9ea7815f5d30cc1b04dcb787917ce9f9f5"
 }

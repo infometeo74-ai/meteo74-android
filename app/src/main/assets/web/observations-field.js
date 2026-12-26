@@ -934,7 +934,7 @@ function sectorSnow(dem,records,frame,now,sample){
  const inside=snowBoundary(dem),base=snowProfiles(frame),{width:w,height:h}=grid;
  const bins=new Array(w*h),cache=new Array(w*h),stations=[],seen=new Set();
  const height=(x,y)=>sample?.(y,x,9)?.z??snowTerrain(dem,x,y);
- const validTime=Math.max(frame.time,now),resortSites=[];
+ const validTime=Math.max(frame.time,now),resorts=[];
  for(const s of records){
   const {lon,lat,alt,bulletinDay}=s,cm=s.values?.snow;
   if(![lon,lat,alt,cm].every(Number.isFinite)||!inside(lon,lat)||alt<0||alt>5000||cm<0||cm>1000)continue;
@@ -947,26 +947,19 @@ function sectorSnow(dem,records,frame,now,sample){
   const pad=Math.ceil(reach/.67)+1;
   const fresh=1-Math.max(0,age)/36;
   const site={lon,lat,alt,cm,reach,resort:!!bulletinDay,weight:fresh*(s.approxLevel ? .12 : bulletinDay?1:1.6),pin:s.approxLevel?0:age<=6?1:fresh};
-  if(bulletinDay&&cm>0){
-   site.valley=alt<=1000&&!s.approxLevel;
-   resortSites.push(site);
-  }
+  if(bulletinDay&&cm>0)resorts.push(site);
   for(let j=Math.max(0,y-pad);j<=Math.min(h-1,y+pad);j++)
    for(let i=Math.max(0,x-pad);i<=Math.min(w-1,x+pad);i++)(bins[j*w+i]??=[]).push(site);
  }
- const dryEvidence=bareGround(stations,validTime);
- // Evaluate once per site. Keep the report in the station list even if a
- // nearby bare gauge and a dry model contradict its use outside the piste.
- for(const s of resortSites){
-  if(s.valley){
-   // Only the terrain-screened 2 km anchor below, never the 12 km field.
-   s.weight=0;
-   s.pin*=valleyTrust(s,stations,validTime);
-   continue;
-  }
-  const prior=base(s.lon,s.lat,s.alt);
-  const trust=1-dryEvidence(s.lon,s.lat,s.alt)*(Number.isFinite(prior)?1-clamp(prior/12):1);
-  s.pin*=trust;s.weight*=trust;
+ const dry=bareGround(stations,validTime);
+ for(const s of resorts){
+  const trust=valleyTrust(s,stations,validTime);
+  s.pin*=trust;
+  const modeled=base(s.lon,s.lat,s.alt);
+  s.transition=90+150*(Number.isFinite(modeled)?clamp((modeled-2)/25):0);
+  // Retain the local anchor but keep low piste reports out of the
+  // broad interpolation until the terrain rises above valley levels.
+  s.weight*=trust*clamp((s.alt-1000)/200);
  }
  const n=101,weights=new Float64Array(n),sum=new Float64Array(n);
  // A broad, height-matched background fills gaps between measured sectors.
@@ -979,23 +972,22 @@ function sectorSnow(dem,records,frame,now,sample){
   const lon=grid.west+i*(grid.east-grid.west)/(sx-1),lat=grid.south+j*(grid.north-grid.south)/(sy-1);
   const local=[];
   for(const s of stations){
-   if(s.approxLevel||s.bulletinDay)continue;
+   if(s.approxLevel||s.bulletinDay&&s.alt<=1000)continue;
    const d2=((lon-s.lon)*77.25)**2+((lat-s.lat)*111.2)**2;
    if(d2>=1600)continue;
    const weight=(1-d2/1600)**2/(1+d2/225);
-   local.push({alt:s.alt,cm:s.values.snow,weight});
+   local.push({alt:s.alt,cm:s.values.snow,weight,resort:!!s.bulletinDay});
   }
   const a=new Float32Array(n);
   for(let l=0;l<n;l++){
    const z=l*step,raw=base(lon,lat,z);
-   // Remove weak traces from smoothed model profiles near bare gauges.
-   const prior=raw>0&&raw<12?raw*(1-dryEvidence(lon,lat,z)*(1-clamp((raw-3)/9))):raw;
+   const prior=raw>0&&raw<12?raw*(1-dry(lon,lat,z)*(1-clamp((raw-3)/9))):raw;
    if(!Number.isFinite(prior)||z<600){a[l]=prior;continue;}
    let sum=0,mass=0,squares=0;
    for(const p of local){
     const dz=z-p.alt;
     if(Math.abs(dz)>850)continue;
-    const wt=p.weight/(1+(dz/320)**4);
+    const wt=p.weight/(1+(dz/320)**4)*(p.resort?clamp((prior-3)/25)*.5:1);
     sum+=wt*Math.max(0,p.cm+(p.cm>0||dz<0 ? .09 : 0)*dz);
     mass+=wt;squares+=wt*wt;
    }
@@ -1027,11 +1019,16 @@ function sectorSnow(dem,records,frame,now,sample){
    const lo=Math.max(0,Math.ceil((s.alt-750)/step)),hi=Math.min(n-1,Math.floor((s.alt+900)/step));
    for(let j=lo;j<=hi;j++){
     const dz=j*step-s.alt,delta=dz/(dz<0?750:900);
-    const wt=influence*(1-delta*delta)**2/(1+(dz/155)**2);
+    let wt=influence*(1-delta*delta)**2/(1+(dz/155)**2);
+    // Downhill transfer needs independent support at the target level.
+    // Reduce the weight, never replace the local snowpack with zero.
+    if(s.resort&&dz<0){
+     const depth=base(lon,lat,j*step);
+     if(Number.isFinite(depth))wt*=clamp((depth-2)/18);
+    }
     // Project only a modest rise between levels. A bare station alone
     // cannot create snow higher up. Downhill the estimate can reach zero.
-    let expected=Math.max(0,s.cm+(dz<0 ? .105 : s.cm>0 ? .065 : 0)*dz);
-    if(s.resort&&dz<0)expected*=clamp(1+dz/100)**2;
+    const expected=Math.max(0,s.cm+(dz<0 ? .105 : s.cm>0 ? .065 : 0)*dz);
     weights[j]+=wt;sum[j]+=expected*wt;
    }
   }
@@ -1081,11 +1078,14 @@ function sectorSnow(dem,records,frame,now,sample){
     }
     strength/=1+(Math.max(0,excess-80)/125)**4;
    }
-   const rise=s.cm>0&&!s.valley ? .06 : 0;
-   const bound=Math.max(0,s.cm+(dz<0 ? .12*dz : rise*Math.min(250,dz)))*
-    (s.resort&&dz<0?clamp(1+dz/100)**2:1);
+   const rise=s.cm>0 ? .06 : 0;
+   const bound=Math.max(0,s.cm+(dz<0 ? .12*dz : rise*Math.min(250,dz)));
    const blend=Math.min(1,Math.abs(dz)/180);
-   const target=dz>=0?Math.max(bound,bound+(cm-bound)*blend):
+   // Treat the observation as a local anchor, not an upper bound
+   // on a lower slope. Smoothly rejoin the column below the stake.
+   const t=clamp(-dz/(s.transition||90));
+   const target=s.resort&&s.cm>0&&dz<0?bound+(cm-bound)*t*t*(3-2*t):
+    dz>=0?Math.max(bound,bound+(cm-bound)*blend):
     Math.min(bound,bound+(cm-bound)*blend);
    const weight=strength/Math.max(1e-8,d2);
    best=Math.max(best,strength);sum+=target*weight;total+=weight;

@@ -135,7 +135,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
  let rain=null,rainChecked=0;
  let snapshot=liveStations?liveStations.peek():storage.get('obs-v1-live',null);
  if(!Array.isArray(snapshot?.stations))snapshot=null;
- if(!Array.isArray(snowSnapshot?.stations))snowSnapshot=null;
+ if(!Array.isArray(snowSnapshot?.stations)||snowSnapshot.stations.some(s=>s?.source==='Météo-France · LiveStation'))snowSnapshot=null;
  const inRain=()=>metric==='rain';
  const currentRain=()=>recent(rain?.time,45*minute)?rain:null;
  const currentModel=()=>frame?.time===fieldTime()&&Field.hasModel(metric,frame)?frame:null;

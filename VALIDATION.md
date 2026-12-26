@@ -1,3 +1,18 @@
+# Météo74 0.10.15
+
+26 décembre 2026 · Android 59. Les contrôles archivés des versions 0.10.12 à 0.10.14 utilisaient des zéros LiveStation qui remplaçaient les hauteurs horaires. Leurs conclusions sur l’absence de neige sont invalidées. Les 25 hauteurs du flux rapide étaient nulles au sens de 0 cm, y compris au Grand-Bornand à 1 430 m où NEIGETOT donnait 78 cm à 05 h UTC. Le service utilise maintenant les hauteurs horaires françaises contrôlées, y compris les vrais zéros.
+
+Comparaison sur le même lot corrigé de 09 h 02 UTC et le modèle ICON-CH1 de 08 h UTC. Retrait de chaque poste et des voisins à moins de 1 km et 120 m de dénivelé. Erreurs absolues moyennes en cm.
+
+| Échantillon | 0.10.12 | 0.10.14 | 0.10.15 |
+|---|---:|---:|---:|
+| 122 postes hors domaines | 14,45 | 14,24 | 14,26 |
+| 39 postes de 1 000 à moins de 1 800 m | 11,46 | 13,73 | 12,18 |
+
+Sous 1 000 m, 136 des 9 843 points de grille sont colorés contre 398 en 0.10.12, sur données identiques. La grille ne constitue pas un relevé de terrain. Le centimètre du Bouchet à 925 m est conservé au poste mais reste sous-estimé si on le masque. Au Mont Lachat, la hauteur calculée au relief échantillonné à 2 006 m passe de 0 à environ 109 cm, pour 120 cm annoncés à 2 100 m. Les coordonnées des secteurs sont approximatives. Le contrôle porte sur une seule matinée.
+
+466 tests réussis, signature et ressources de l’APK contrôlées. Aucun essai sur appareil physique.
+
 # Météo74 0.10.14
 
 26 décembre 2026 · Android 58. Même grille et mêmes relevés que pour la version 0.10.13. La carte affiche de la neige à 34 des 9 843 points sous 1 000 m. L’estimation du domaine à Lélex (15 cm à 900 m) est conservée au point publié. À altitude constante vers le nord, le calcul donne environ 8 cm à 1 km et 0 cm à 2,5 km. Ces valeurs intermédiaires sont des estimations. Les tests simulent aussi une crête et un poste sec voisin.

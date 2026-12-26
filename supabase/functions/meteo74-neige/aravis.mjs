@@ -276,6 +276,24 @@ export async function aravis(id,documentFor,signal,parseHTML,now=Date.now()){
     if(id==='praz-de-lyssommand'||id==='fond-praz-de-lyssommand')return praz(id.startsWith('fond-'),documentFor,signal,now);
     if(Object.hasOwn(gmSites,id))return grandMassif(gmSites[id],documentFor,signal,now);
     if(Object.hasOwn(clusazSites,id))return clusaz(await documentFor.json(clusazUrl,signal),clusazSites[id],parseHTML,now);
-    if(id==='le-grand-bornand'||id==='fond-le-grand-bornand')return bornand(await documentFor(bornandUrl,signal),id.startsWith('fond-'),now);
+    if(id==='le-grand-bornand'||id==='fond-le-grand-bornand'){
+        const nordic=id.startsWith('fond-');
+        const [main,weather]=await Promise.all([
+            documentFor(bornandUrl,signal),
+            nordic?null:documentFor('https://www.legrandbornand.com/meteo-neige/',signal).catch(()=>null)
+        ]);
+        const report=bornand(main,nordic,now);
+        // The opening report omits the village. Never import fresh snowfall
+        // or assign yesterday's depth to a more recent opening bulletin.
+        if(report&&weather&&!report.snow.some(s=>s.altitude===1000)){
+            const dates=all(weather,'[data-snowflake-live="last-modified"]').map(el=>frenchDate(text(el),now));
+            const village=all(weather,'.snowdepth-levels .value').find(el=>
+                (el.getAttribute('w-tooltip-down')||el.getAttribute('w-tooltip-up'))==='1000m');
+            const cm=depth(text(village));
+            if(cm!==null&&dates.length&&dates.every(d=>d===report.date))
+                report.snow.push({name:'Village',altitude:1000,cm});
+        }
+        return report;
+    }
     return null;
 }
