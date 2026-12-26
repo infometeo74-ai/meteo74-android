@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 82,
-  "versionName": "0.10.38",
-  "file": "Meteo74-0.10.38.apk",
-  "size": 12546980,
-  "sha256": "845b10f76013e083537a47f68bff6e302b2580c8f00fbe4d8199a83a22a62f03",
-  "notes": "Températures sur la courbe, pluie visible selon la période, résumé des six prochaines heures et nouveaux détails sur la journée.",
-  "sourceCommit": "c63bec5611928e1b4dca299abc2da09c34a55aac"
+  "versionCode": 83,
+  "versionName": "0.10.39",
+  "file": "Meteo74-0.10.39.apk",
+  "size": 12551143,
+  "sha256": "37720d2a2746e188db51136c0438c3f6a14cbaebd4a73fec2f95bc2f67e5c010",
+  "notes": "Prévisions locales ajustées selon les relevés récents, risque de pluie et cumuls corrigés. Diagramme et tableau climatiques 1991–2020 en bas de fiche.",
+  "sourceCommit": "f625f9a1ad31fb01f2e9bca945ed08da2173833d"
 }

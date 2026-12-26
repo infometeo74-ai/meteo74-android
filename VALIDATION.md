@@ -1,3 +1,11 @@
+# Météo74 0.10.39
+
+26 décembre 2026 · Android 83
+
+500 tests réussis, notamment sur le risque de pluie sans cumul, le cumul à minuit, la provenance de l’ensoleillement, la correction temporaire par mesure directe et les moyennes climatiques. Contrôle du chargement des 10 958 journées à Gex et des douze lignes du tableau sur écran mobile simulé à 320 px. Pas de comparaison rétrospective des erreurs de prévision, ni d’essai sur téléphone physique.
+
+Java recompilé avec JDK 17 et D8. Ressources et bibliothèques natives de la version 74 réutilisées. APK aligné, signatures v2 et v3 vérifiées et comparaison des fichiers web aux sources.
+
 # Météo74 0.10.38
 
 26 décembre 2026 · Android 82

@@ -196,12 +196,21 @@ test('Le résumé à six heures distingue temps sec, pluie et données incomplè
     for(const mm of [0,1,null]){
         const start=Math.floor(Date.now()/3600000)*3600;
         const hourly={time:Array.from({length:7},(_,i)=>start+i*3600),
-            temperature_2m:[2,3,4,5,4,4,3],precipitation:[0,0,mm,0,0,0,0],visibility:[12500]};
+            temperature_2m:[2,3,4,5,4,4,3],precipitation:[0,0,mm,0,0,0,0],precipitation_probability:Array(7).fill(0),visibility:[12500]};
         const s=setup({hourly});
         await flush();s.open(C.placeKey(first));await flush();
         const text=s.$('outlook').innerHTML;
         if(mm===null)assert.equal(text,'');
         else assert.match(text,mm?/Précipitations vers/:/Temps sec prévu/);
-        assert.match(s.$('details').innerHTML,/12,5/);
+        assert.doesNotMatch(s.$('details').innerHTML,/Visibilité|Nébulosité/);
     }
+});
+
+test('Un cumul nul avec 63 % de risque ne donne pas une promesse de temps sec',async()=>{
+ const start=Math.floor(Date.now()/3600000)*3600;
+ const hourly={time:Array.from({length:7},(_,i)=>start+i*3600),temperature_2m:Array(7).fill(5),
+  precipitation:Array(7).fill(0),precipitation_probability:[0,0,0,63,0,0,0]};
+ const s=setup({hourly});await flush();s.open(C.placeKey(first));await flush();
+ assert.match(s.$('outlook').innerHTML,/63 %/);
+ assert.doesNotMatch(s.$('outlook').innerHTML,/Temps sec/);
 });

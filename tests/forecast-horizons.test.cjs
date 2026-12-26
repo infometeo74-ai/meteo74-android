@@ -51,7 +51,7 @@ test('chart shares future hours only, aligned by timestamp',()=>{
  M.check(data,comparison);
  const rows=[-1,0,2,121].map(i=>({time:start+i*3600,temperature:0,rain:0}));
  C.alignForecast(rows,data.hourly,start);
- assert.deepEqual(rows.map(h=>h.temperature),[0,0,data.hourly.temperature_2m[2],0]);
+ assert.deepEqual(rows.map(h=>h.temperature),[0,0,data.hourly.temperature_2m[2],5]);
  assert.deepEqual(rows.map(h=>h.rain),[0,0,1,0]);
 });
 test('smooth cubic controls remain within hourly endpoints and the gap stays open',()=>{
@@ -66,4 +66,44 @@ test('smooth cubic controls remain within hourly endpoints and the gap stays ope
   assert.equal(y,v[i]);
   for(const z of [a,b])assert.ok(z>=Math.min(y,v[i-1])&&z<=Math.max(y,v[i-1]));
  }
+});
+
+test('Une mesure directe récente ajuste les premières heures puis son influence disparaît',()=>{
+ function temperatures(kind,time){
+  const {data,comparison}=fixture();
+  M.check(data,comparison,{kind,sites:[{site:{time:time*1000,values:{temp:4}}}]});
+  return data.hourly.temperature_2m;
+ }
+ const base=temperatures('model',start),local=temperatures('reading',start);
+ assert.ok(local[1]<base[1]);
+ assert.equal(local[0],base[0]);
+ assert.deepEqual(local.slice(6),base.slice(6));
+ assert.deepEqual(temperatures('reading',start-3600),base);
+ assert.deepEqual(temperatures('local',start),base);
+});
+test('Le cumul inclut la dernière heure du jour et le soleil vient du modèle du ciel',()=>{
+ const {data,comparison}=fixture();
+ data.hourly.sunshine_duration=data.hourly.time.map(()=>3600);
+ comparison.hourly.precipitation_meteofrance_arome_france[24]=7;
+ comparison.hourly_units.sunshine_duration_meteofrance_arome_france='s';
+ comparison.hourly.sunshine_duration_meteofrance_arome_france=[null,0];
+ M.check(data,comparison);
+ assert.equal(data.daily.precipitation_sum[0],30);
+ assert.equal(data.hourly.sunshine_duration[1],0);
+ assert.equal(data.hourly.sunshine_duration[2],null);
+});
+test('Le climat inclut les années bissextiles et refuse une série incomplète',()=>{
+ const climate=require('../app/src/main/assets/web/climate.js');
+ const time=Array.from({length:10958},(_,i)=>new Date(Date.UTC(1991,0,i+1)).toISOString().slice(0,10));
+ const d={daily:{time},daily_units:{}};
+ for(const k of ['temperature_2m_min','temperature_2m_mean','temperature_2m_max','precipitation_sum']){
+  d.daily[k]=time.map(()=>1);
+  d.daily_units[k]=k==='precipitation_sum'?'mm':'°C';
+ }
+ const rows=climate.normals(d);
+ assert.equal(rows.length,12);
+ assert.deepEqual(rows[1],[1,1,1,28.3]);
+ assert.equal(rows[0][3],31);
+ d.daily.precipitation_sum[1]=null;
+ assert.throws(()=>climate.normals(d));
 });

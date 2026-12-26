@@ -1,4 +1,4 @@
-/* Météo74 · Android 0.10.38 · Interface embarquée, données publiques en ligne. */
+/* Météo74 · Android 0.10.39 · Interface embarquée, données publiques en ligne. */
 (()=>{'use strict';
 const C=window.MeteoCore,$=id=>document.getElementById(id);
 for(const id of ['station-credits','map-credits','model-credits','radar-credits']){
@@ -204,7 +204,9 @@ function updateTemperatures(force=false){
     if(liveStations.peek())liveStations.prepare()?.then(repaint);
     return liveStations.get(force).catch(()=>null).then(repaint);
 }
-const forecasts=MeteoWeatherStore.create({C,clouds:ForecastClouds,storage,fetchJSON});
+const forecasts=MeteoWeatherStore.create({C,clouds:ForecastClouds,storage,fetchJSON,
+    reading:(p,data)=>liveStations.temperature({...p,elevation:cardHeight(p)?.z??data.elevation},data.current)
+});
 const {cached,ensureWeather,errors}=forecasts;
 let refreshSequence=0;
 function makeCard(key,clickable) {
@@ -415,13 +417,13 @@ async function loadFocus(force=false) {
     }
     selectEntry(current);
     const p=current.place,seq=++refreshSequence;
-    if(state.view==='detail')loadHistory(p,force);
+    if(state.view==='detail'){loadHistory(p,force);window.MeteoClimate?.show(p,fetchJSON,storage);}
     renderFocus(p,cached(p));
     const temperatures=state.view==='detail'?updateTemperatures(force):null;
     const data=await ensureWeather(p,force);
     if(seq!==refreshSequence||!equal(p,state.place))return;
     renderFocus(state.place,data);
-    if(state.view==='detail'&&data?.data?.regionalForecast){
+    if(state.view==='detail'&&data?.data?.hourly){
         const series=historyCache.get(C.placeKey(p));
         if(series&&series.hour===Math.floor(Date.now()/3600000)*3600&&series.forecast!==data.data)drawHistory(series,series.hour);
     }
@@ -439,9 +441,13 @@ function renderWeather(){const d=state.data;if(!d)return;const c=d.current,tz=d.
  const start=Math.floor(Date.now()/3600000)*3600;
  const complete=next.length===6&&next.every((h,i)=>h.time===start+(i+1)*3600&&C.finite(h.precip)&&h.precip>=0);
  const temps=next.map(h=>h.temperature).filter(C.finite);
+ const risk=Math.max(...next.map(h=>C.finite(h.probability)?h.probability:0));
+ const uncertain=next.some(h=>!C.finite(h.probability));
+ const outlook=wet?'Précipitations vers '+C.date(wet.time,tz,{hour:'2-digit'}):
+  risk>=30?'Risque de précipitations · '+C.fmt(risk)+' %':uncertain?'Cumul prévu · 0 mm':'Temps sec prévu';
  const trend=complete&&temps.length===6?C.fmt(Math.min(...temps))+'° à '+C.fmt(Math.max(...temps))+'°':'';
- $('outlook').innerHTML=complete?'<div>'+icon(wet?'drop':'thermometer')+'<span><small>Prochaines 6 h</small><strong>'+
-  (wet?'Précipitations vers '+C.date(wet.time,tz,{hour:'2-digit'}):'Temps sec prévu')+'</strong></span><b>'+trend+'</b></div>':'';
+ $('outlook').innerHTML=complete?'<div>'+icon(wet||risk>=30?'drop':'thermometer')+'<span><small>Prochaines 6 h</small><strong>'+
+  outlook+'</strong></span><b>'+trend+'</b></div>':'';
  const rise=a.sunrise?.[di],set=a.sunset?.[di],minutes=Math.round((set-rise)/60);
  const progress=Math.max(0,Math.min(1,(Date.now()/1000-rise)/(set-rise)));
  $('sun-track').innerHTML=C.finite(rise)&&C.finite(set)&&set>rise?
@@ -450,7 +456,6 @@ function renderWeather(){const d=state.data;if(!d)return;const c=d.current,tz=d.
   '<svg viewBox="0 0 160 35" aria-hidden="true"><path d="M5 30Q80 -18 155 30" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="4 4"/>'+
   (progress>0&&progress<1?'<circle cx="'+(5+150*progress)+'" cy="'+(30-96*progress*(1-progress))+'" r="6" fill="currentColor"/>':'')+
   '</svg></div><div><span>Coucher</span><strong>'+C.clock(set,tz)+'</strong></div></article>':'';
- const hi=d.hourly?.time?.indexOf(start),vis=d.hourly?.visibility?.[hi],low=c.cloud_cover_low;
  const humidity=c.relative_humidity_2m,temperature=c.temperature_2m;
  const dew=C.finite(temperature)&&C.finite(humidity)&&humidity>0&&humidity<=100?Math.log(humidity/100)+17.62*temperature/(243.12+temperature):null;
  $('details').innerHTML=
@@ -458,8 +463,6 @@ function renderWeather(){const d=state.data;if(!d)return;const c=d.current,tz=d.
   detail('drop','Précipitations',C.fmt(di<0?null:a.precipitation_sum[di],1),'mm','Risque max. '+C.fmt(di<0?null:a.precipitation_probability_max[di])+' %')+
   detail('sun','Indice UV max.',C.fmt(uv,1),'',uvLabel)+
   detail('drop','Humidité',C.fmt(humidity),'%',dew===null?'Humidité relative':'Point de rosée '+C.fmt(243.12*dew/(17.62-dew),1)+'°')+
-  (C.finite(c.cloud_cover)?detail('sunrise','Nébulosité',C.fmt(c.cloud_cover),'%',C.finite(low)?'Nuages bas '+C.fmt(low)+' %':'Couverture totale'):'')+
-  (C.finite(vis)&&vis>=0?detail('mountain','Visibilité',vis<1000?C.fmt(vis):C.fmt(vis/1000,1),vis<1000?'m':'km','À '+C.date(start,tz,{hour:'2-digit'})):'')+
   detail('pressure','Pression',C.fmt(c.pressure_msl),'hPa','Au niveau de la mer')+
   (C.finite(a.wind_gusts_10m_max?.[di])?detail('wind','Rafale maximale',C.fmt(a.wind_gusts_10m_max[di]),'km/h','Prévue sur la journée'):'');
  renderDaily(d,di);
@@ -505,7 +508,7 @@ function drawHistory(data,hour){
  const days=Number(duration.value),tz=data.timezone;
  const hours=C.chartHours(data,hour),count=days*24,last=count-1;
  const forecast=historyPlace&&cached(historyPlace)?.data;
- if(forecast?.regionalForecast&&Math.floor(forecast.current.time/3600)*3600===hour){
+ if(forecast?.hourly&&Math.floor(forecast.current.time/3600)*3600===hour){
   C.alignForecast(hours,forecast.hourly,hour);
   data.forecast=forecast;
  }
@@ -682,7 +685,7 @@ function drawHistory(data,hour){
    $('rain-scale').setAttribute('visibility',dry?'hidden':'visible');
    $('history-clip').firstElementChild.setAttribute('height',dry?204:307);
    $('clock-row').setAttribute('transform','translate(0 '+(dry?-104:0)+')');
-   $('rain-note').textContent=dry?'Aucune précipitation sur la période':'';
+   $('rain-note').textContent=dry?'Cumul sur la période · 0 mm':'';
   }
   translate(start);
   $('chart-empty').setAttribute('visibility',valid.length?'hidden':'visible');
@@ -803,7 +806,7 @@ function goBack(){
     switchView('now');return true;
 }
 function switchView(view,stationId,options={}){
-    if(view!=='detail')stopHistory();
+    if(view!=='detail'){stopHistory();window.MeteoClimate?.stop();}
     if(!['now','detail','map','radar','forecast','snow','webcams'].includes(view))return;
     const before=state.view;
     if(options.restore||view==='now'||view==='detail'||view===returnPoint?.view)returnPoint=null;

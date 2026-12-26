@@ -191,7 +191,7 @@ function chartHours(data,now){
 function alignForecast(rows,hourly,now){
  const stamps=new Map(hourly.time.map((t,i)=>[t,i]));
  for(const h of rows){
-  if(h.time<=now||h.time>now+120*3600)continue;
+  if(h.time<=now||h.time>now+chartRadius*3600)continue;
   const i=stamps.get(h.time);
   if(i===undefined)continue;
   const t=hourly.temperature_2m?.[i],mm=hourly.precipitation?.[i];

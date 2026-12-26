@@ -1,7 +1,7 @@
 /* One in-flight forecast per location. Keep the last usable response on failure. */
 (function(root){
 'use strict';
-const minute=60000, ttl=15*minute, review=3;
+const minute=60000, ttl=15*minute, review=4;
 function readable(C,data){
     if(!C.validForecast(data)||!data.hourly.time.length||!data.daily.time.length)return false;
     const daily=data.daily;
@@ -13,7 +13,7 @@ function timely(data,now){
     const time=data.current.time*1000;
     return time<=now+minute&&now-time<45*minute;
 }
-function create({C,clouds,storage,fetchJSON,online=()=>navigator.onLine,now=()=>Date.now()}){
+function create({C,clouds,storage,fetchJSON,reading,online=()=>navigator.onLine,now=()=>Date.now()}){
     const active=new Map(),memory=new Map(),errors=new Map();
     function cached(place){
         const key=C.placeKey(place);
@@ -58,7 +58,12 @@ function create({C,clouds,storage,fetchJSON,online=()=>navigator.onLine,now=()=>
             if(!readable(C,data)||!timely(data,now())||!C.finite(data.current.temperature_2m)||
                 !C.finite(data.current.weather_code)||old&&timely(old.data,now())&&data.current.time<old.data.current.time)
                 throw Error('Prévisions incomplètes ou dépassées');
-            clouds.check(data,checks.get(point.lat+','+point.lon));
+            const comparison=checks.get(point.lat+','+point.lon);
+            let observation;
+            if(comparison&&reading){
+                try{observation=reading(place,data);}catch{/* Optional station network. */}
+            }
+            clouds.check(data,comparison,observation);
             data.cloudReview=review;
             const row={data,fetchedAt:now()};
             save(key,row);errors.delete(key);

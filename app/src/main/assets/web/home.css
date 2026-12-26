@@ -230,3 +230,18 @@ html[data-theme=dark] .sun-route svg{color:#ffbf62}
 .history-range b{font-size:clamp(14px,4vw,18px)}
 .history-range small{font-size:11px;text-align:center}
 @media(max-width:355px){#outlook>div{flex-wrap:wrap}#outlook .icon{display:none}.chart-card h2{font-size:15px}.daylight{gap:4px;padding:12px 8px}.daylight strong{font-size:18px}#details .detail-card{padding:11px}}
+#climate{--cl-temp:#b34510;margin-top:22px;border:1px solid var(--line);border-radius:20px;padding:16px 12px;background:var(--surface);font-variant-numeric:tabular-nums}
+html[data-theme=dark] #climate{--cl-temp:#ffb063}
+#climate h2{font-size:18px;margin:0}
+#climate p,#climate small{display:block;color:var(--muted);font-size:12px;margin:5px 0}
+#climate small{margin-top:14px}
+#climate-data{margin-top:16px;font-size:13px}
+.cl-legend{display:flex;justify-content:space-between;font-size:12px}
+.cl-legend b:first-child,#climate td:nth-child(3){color:var(--cl-temp)}
+.cl-legend b:last-child,#climate td:last-child{color:var(--blue)}
+#climate svg{display:block;width:100%;font-size:13px;font-weight:650;margin-bottom:12px}
+#climate table{width:100%;border-collapse:collapse;text-align:right;font-size:clamp(12px,3.55vw,15px)}
+#climate th,#climate td{padding:9px 3px}
+#climate th:first-child{text-align:left}
+#climate thead,#climate tbody tr:nth-child(even){background:var(--soft)}
+#climate thead{font-size:12px}

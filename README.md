@@ -1,8 +1,12 @@
 # Météo74 pour Android
 
-Version 0.10.38 · 26 décembre 2026 · `fr.meteo74.android`
+Version 0.10.39 · 26 décembre 2026 · `fr.meteo74.android`
 
-La fiche météo résume les six prochaines heures si les précipitations sont renseignées. Elle affiche la durée du jour, les horaires du soleil, la visibilité horaire, les nuages bas, le point de rosée calculé et les rafales lorsque les données le permettent.
+La fiche météo résume les six prochaines heures si les précipitations sont renseignées. Elle affiche la durée du jour, les horaires du soleil, le point de rosée calculé et les rafales lorsque les données le permettent.
+
+Un risque de précipitations à partir de 30 % apparaît dans le résumé même si le cumul prévu est nul. Lors de la comparaison des modèles, un relevé direct disponible dans l’heure de référence, à moins de 20 minutes de l’heure de la météo courante, peut ajuster les températures. La correction est plafonnée à 2,5 °C et décroît sur six heures. Un écart supérieur à 6 °C est écarté pour le modèle concerné.
+
+En bas de fiche, le diagramme et le tableau présentent des estimations climatiques pour 1991–2020. Les données ERA5-Seamless sont demandées à Open-Meteo aux coordonnées du lieu à l’approche du graphique. Les douze derniers lieux consultés conservent leurs moyennes mensuelles en cache. Les températures sont les moyennes des minima, moyennes et maxima journaliers. Les précipitations sont les moyennes des cumuls mensuels. Une série incomplète est signalée comme indisponible.
 
 Le graphique associe la température horaire (courbe orange) aux précipitations (barres bleues, en mm d’eau par heure). Le graphique couvre 7 jours avant et 7 jours après l’heure actuelle. La vue initiale de 12 h et le zoom de 6 h conservent le détail horaire et permettent d’avancer ou de reculer d’une heure avec les flèches. Le curseur parcourt les 337 heures de la série Open-Meteo. Les durées de 24 h à 7 jours restent disponibles. Faire glisser vers la droite pour remonter le temps et vers la gauche pour avancer. Le bouton « Maintenant » recentre le graphique. L’axe thermique est fixé à partir de toutes les heures disponibles pour le lieu, quelle que soit la durée affichée. Les graduations restent en place lors du défilement. Le trait bleu horizontal indique 0 °C. Minimum, maximum, moyenne et cumul concernent la fenêtre affichée. Toucher un extrême sélectionne son heure. Une heure manquante interrompt le tracé et le cumul reste vide si des précipitations sont inconnues. L’altitude dans « Ma position » correspond au terrain, avec l’altitude du modèle en secours.
 
@@ -22,7 +26,7 @@ Les cartes d’observations utilisent une seule grille de 300 × 300 cellules, d
 
 ## Installation et mises à jour
 
-[Télécharger Météo74 0.10.38 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.38.apk)
+[Télécharger Météo74 0.10.39 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.39.apk)
 
 Pour une première installation sur Android 7 ou plus récent, ouvre le lien depuis le téléphone, puis ouvre le fichier APK téléchargé et confirme l’installation. Si tu utilises Météo74 0.3.3 ou une version antérieure, installe cet APK par-dessus l’application pour conserver tes favoris.
 

@@ -5,12 +5,12 @@
     const fields=['cloud_cover','cloud_cover_low','cloud_cover_mid','cloud_cover_high','relative_humidity_2m'];
     const percent=v=>C.finite(v)&&v>=0&&v<=100;
     const arome=models[0],icon=models[1],ch1='meteoswiss_icon_ch1',ch2='meteoswiss_icon_ch2';
-    const extra=['temperature_2m','precipitation','weather_code','snowfall','rain','showers','wind_speed_10m','wind_gusts_10m'];
+    const extra=['sunshine_duration','temperature_2m','precipitation','weather_code','snowfall','rain','showers','wind_speed_10m','wind_gusts_10m'];
     // Keep precipitation, phase and sky from a single run to avoid mixing two
     // different timings of the same shower. The cloud vote remains independent.
     const sky=['precipitation','weather_code','snowfall','rain','showers',...fields.slice(0,4)];
     const ramp=(lead,from,to)=>Math.max(0,Math.min(1,(to-lead)/(to-from)));
-    function refine(data,comparison){
+    function refine(data,comparison,observation){
         const h=data.hourly,m=comparison?.hourly,u=comparison?.hourly_units;
         if(!h?.time?.length||!Array.isArray(m?.time)||!m.time.length||!u)return;
         // The extra request starts at the current hour, not local midnight.
@@ -20,6 +20,20 @@
         if(numeric&&data.current&&Math.floor(data.current.time/3600)*3600!==first)return;
         if(!numeric&&!h.time.every(t=>typeof t==='string'))return;
         const changed=new Set();
+        // Compare an actual nearby reading with each run at the observation
+        // time. Fade the residual out over six hours. Never recycle estimates.
+        const reading=observation?.sites?.[0]?.site;
+        const age=data.current?.time-reading?.time/1000;
+        const anchor=numeric&&observation?.kind==='reading'&&C.finite(reading?.values?.temp)&&
+            Math.abs(age)<=1200&&reading.time/1000>=first&&reading.time/1000<=first+3600;
+        function adjusted(id,j){
+            const series=m['temperature_2m_'+id],v=series[j];
+            if(!anchor||j>=7||!C.finite(series[0])||!C.finite(series[1]))return v;
+            const elapsed=(reading.time/1000-first)/3600;
+            const error=reading.values.temp-(series[0]+elapsed*(series[1]-series[0]));
+            if(Math.abs(error)>6)return v;
+            return v+Math.max(-2.5,Math.min(2.5,error))*Math.max(0,1-(j-elapsed)/6);
+        }
         for(let j=1;j<m.time.length&&j<=120;j++){
             const i=j+offset;
             if(h.time[i]!==m.time[j]||(numeric&&m.time[j]!==first+j*3600))continue;
@@ -42,11 +56,11 @@
                     [ch2]:(.12+.55*(1-alpine))*swiss*endWeight(ch2,12),
                     [icon]:.08+.22*(1-alpine)+.55*(1-swiss)
                 };
-                const votes=available.map(id=>read('temperature_2m',id)).sort((a,b)=>a-b);
-                const median=votes[Math.floor(votes.length/2)];
+                const votes=available.map(id=>adjusted(id,j)).sort((a,b)=>a-b);
+                const median=(votes[Math.floor((votes.length-1)/2)]+votes[Math.floor(votes.length/2)])/2;
                 let sum=0,total=0;
                 for(const id of available){
-                    const value=read('temperature_2m',id);
+                    const value=adjusted(id,j);
                     const w=weight[id]*(votes.length>=3&&Math.abs(value-median)>5 ? .15 : 1);
                     total+=w;sum+=value*w;
                 }
@@ -60,6 +74,10 @@
                 valid('rain',id,'mm')&&valid('showers',id,'mm')&&sky.every(k=>C.finite(read(k,id))&&read(k,id)>=0)&&
                 fields.slice(0,4).every(k=>percent(read(k,id)))&&Number.isInteger(read('weather_code',id))&&read('weather_code',id)<=99);
             if(source){
+                if(Array.isArray(h.sunshine_duration)){
+                    const seconds=read('sunshine_duration',source);
+                    h.sunshine_duration[i]=valid('sunshine_duration',source,'s')&&seconds>=0&&seconds<=3600?seconds:null;
+                }
                 for(const key of sky)if(Array.isArray(h[key]))h[key][i]=read(key,source);
                 if(h.relative_humidity_2m&&percent(read('relative_humidity_2m',source)))h.relative_humidity_2m[i]=read('relative_humidity_2m',source);
                 changed.add(i);
@@ -90,7 +108,10 @@
             summarize('temperature_2m','temperature_2m_max',Math.max);
             summarize('wind_speed_10m','wind_speed_10m_max',Math.max);
             summarize('wind_gusts_10m','wind_gusts_10m_max',Math.max);
-            summarize('precipitation','precipitation_sum',(...v)=>Math.round(v.reduce((a,b)=>a+b,0)*100)/100);
+            // Totals end at the timestamp, so midnight belongs to the previous day.
+            const amounts=indices.map(i=>h.precipitation?.[i+1]);
+            if(d.precipitation_sum&&amounts.every(v=>C.finite(v)&&v>=0))
+                d.precipitation_sum[k]=Math.round(amounts.reduce((a,b)=>a+b,0)*100)/100;
             summarize('weather_code','weather_code',Math.max);
             summarize('cloud_cover','cloud_cover_mean',(...v)=>Math.round(v.reduce((a,b)=>a+b,0)/v.length));
         });
@@ -108,10 +129,10 @@
         if(percent(mid)&&mid>=85&&mid>=low-8)return false;
         return low>=78||Math.max(percent(mid)?mid:0,percent(high)?high:0)<=low+8;
     }
-    function check(data,comparison){
+    function check(data,comparison,observation){
         const h=data?.hourly,m=comparison?.hourly;
         if(!Array.isArray(h?.time))return data;
-        refine(data,comparison);
+        refine(data,comparison,observation);
         const modelTimes=new Map((Array.isArray(m?.time)?m.time:[]).map((t,i)=>[t,i]));
         h.lowAllowed=[];h.lowModelMask=[];h.stratusSignal=[];h.lowByModel=models.map(()=>[]);
         h.time.forEach((time,i)=>{
