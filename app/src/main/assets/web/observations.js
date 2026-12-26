@@ -175,7 +175,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
    const site=townReading(lng,lat,z);
    if(site)return formatter.format(site.values.temp)+'°';
    const value=outerValue(lng,lat);
-   return Number.isFinite(value)?formatter.format(Math.abs(value)<1?value:Math.round(value)||0)+'°':undefined;
+   return Number.isFinite(value)?'≈'+formatter.format(Math.abs(value)<1?value:Math.round(value)||0)+'°':undefined;
   }
   if(!Number.isFinite(field.values[k]))return;
   const z=root.MeteoTerrain?.sample(lat,lng)?.z??(terrain[k]&32767);
@@ -185,7 +185,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
   if(!Number.isFinite(value))return;
   // Keep the sign of a light frost even when rounding to whole degrees.
   const rounded=Math.abs(value)<1 ? Math.sign(value)*Math.max(.1,Math.round(Math.abs(value)*10)/10) : Math.round(value);
-  return formatter.format(rounded||0)+'°';
+  return '≈'+formatter.format(rounded||0)+'°';
  }
  function initMap(){
   if(map)return;
@@ -323,7 +323,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
    if(inRain()){
     if(!Number.isFinite(v)||v<0)return 'Cumul indisponible ici';
     const mm=v>0&&v<=Math.fround(.01)?'≤ 0,01':amountFormatter.format(rainHundredths(v)/100);
-    return m.label+'<br><b>'+mm+' '+m.unit+'</b>';
+    return m.label+' · estimation<br><b>'+mm+' '+m.unit+'</b>';
    }
    if(metric==='temp'){
     const point=Field.nearbyTemperature(lng,lat,terrain,field.stations,Date.now(),altitude);
@@ -332,9 +332,9 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
     const {site,distance}=point;
     return estimated+'<br><small>Relevé à '+formatter.format(distance)+' km<br>'+stationLabel(site)+'</small>';
    }
-   if(!inSnow())return Number.isFinite(v)?m.label+'<br><b>'+formatter.format(v)+' '+m.unit+'</b>':'Donnée indisponible ici';
+   if(!inSnow())return Number.isFinite(v)?m.label+' · estimation<br><b>'+formatter.format(v)+' '+m.unit+'</b>':'Donnée indisponible ici';
    const label=Number.isFinite(v)?'<b>'+formatter.format(Math.round(v))+' cm</b> '+(Number.isFinite(reading?.mapHeight)?
-    'sur la carte à '+formatter.format(Math.round(altitude))+' m':'au sol · estimation'):'Hauteur inconnue ici';
+    'estimés à '+formatter.format(Math.round(altitude))+' m':'au sol · estimation'):'Hauteur inconnue ici';
    const h=altitude??((field.dem||terrain)[k]&32767);
    // Compare like elevations. Stations almost sharing coordinates can
    // also have different observation days, notably at a resort base.
@@ -410,7 +410,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
  }
  function key(){
   const m=metrics[metric],ticks=m.ticks;
-  $('obs-key-name').textContent=m.label;$('obs-key-unit').textContent=m.unit;
+  $('obs-key-name').textContent=m.label+' · ≈ estimation';$('obs-key-unit').textContent=m.unit;
   $('obs-panel').classList?.toggle('depth-map',inSnow());
   $('obs-panel').classList?.toggle('temperature-map',metric==='temp');
   depthToggle.hidden=!inSnow();
@@ -501,11 +501,11 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
   if(geometryError)warnings.push('Fond départemental indisponible.');
   if(!navigator.onLine)warnings.push('Hors connexion.');
   if(inRain()&&failed.rain)warnings.push(acc?'Dernier cumul radar enregistré.':model?'Radar indisponible. Cumul estimé par le modèle.':'Cumul radar indisponible.');
-  if(previousCycle(model))warnings.push('Modèle du cycle précédent. Mise à jour en attente.');
+  if(previousCycle(model))warnings.push('Modèle du cycle précédent.');
   else if(model&&!complete(model))warnings.push('Grille Open-Meteo partielle.');
   else if(!acc&&!pending.field&&(failed.field||!model))warnings.push(model?'Dernière grille enregistrée.':'Grille Open-Meteo indisponible.');
-  if(inSnow()&&(failed.snow||snowSnapshot?.missing?.length))warnings.push('Certains relevés de neige sont indisponibles.');
-  if(!inSnow()&&failed.live)warnings.push(records.length?'Derniers relevés enregistrés.':'Les relevés des stations sont momentanément indisponibles.');
+  if(inSnow()&&(failed.snow||snowSnapshot?.missing?.length))warnings.push('Relevés de neige partiels.');
+  if(!inSnow()&&failed.live)warnings.push(records.length?'Derniers relevés enregistrés.':'Relevés indisponibles.');
   if(!inSnow()&&snapshot?.missing?.length)warnings.push('Relevés partiels.');
   $('obs-alert').textContent=warnings.join(' ');$('obs-alert').hidden=!warnings.length;
  }

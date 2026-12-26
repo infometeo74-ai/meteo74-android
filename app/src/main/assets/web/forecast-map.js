@@ -53,10 +53,10 @@
             const ready=records.filter(r=>available(r?.values[period.key])).length;
             if(request && ready<records.length) message('Chargement des prévisions…');
             else if(ready<records.length) message(ready?'Prévisions indisponibles pour certains lieux.':'Prévisions indisponibles. Touchez Actualiser pour réessayer.');
-            else if(records.some(r=>r.version!==store.version)) message('Certaines prévisions datent d’avant la mise à jour. Touchez Actualiser pour les renouveler.');
+            else if(records.some(r=>r.version!==store.version)) message('Prévisions à actualiser.');
             else if(!navigator.onLine||records.some((r,i)=>r.date!==periods[0].date||Date.now()-r.time>=store.fresh||store.invalidated.has(keys[i])))
                 message(request?'Actualisation des prévisions…':'Dernières prévisions enregistrées.');
-            else if(temperature&&assets?.terrainError)message('Fond thermique indisponible. Les valeurs sont indiquées sur les localités.');
+            else if(temperature&&assets?.terrainError)message('Fond thermique indisponible.');
             else message('');
         }
         function tip(town) {
@@ -208,7 +208,7 @@
             const chosen=$periods.querySelector('[aria-pressed="true"]');
             if(chosen) $periods.scrollLeft=Math.max(0,chosen.offsetLeft-($periods.clientWidth-chosen.offsetWidth)/2);
             $('fm-uncertainty').hidden=!period.trend;
-            $('fm-uncertainty').textContent=period.extended?'J'+period.dayNumber+' · Tendance régionale ECMWF, maille d’environ 36 km. Forte incertitude.':'J'+period.dayNumber+' · Tendance quotidienne. La fiabilité diminue avec l’échéance.';
+            $('fm-uncertainty').textContent=period.extended?'J'+period.dayNumber+' · Tendance régionale ECMWF, maille d’environ 36 km. Forte incertitude.':'J'+period.dayNumber+' · Tendance estimée';
         }
         function refresh(){controls();paint();pump();}
         function setBand(toTrend) {if(trend!==toTrend){trend=toTrend;refresh();}}

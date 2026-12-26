@@ -1,7 +1,7 @@
-/* Météo74 · Android 0.10.27 · Interface embarquée, données publiques en ligne. */
+/* Météo74 · Android 0.10.28 · Interface embarquée, données publiques en ligne. */
 (()=>{'use strict';
 const C=window.MeteoCore,$=id=>document.getElementById(id);
-for(const id of ['station-credits','map-credits']){
+for(const id of ['station-credits','map-credits','model-credits','radar-credits']){
     document.querySelectorAll('[data-'+id+']').forEach(slot=>slot.replaceWith($(id).content.cloneNode(true)));
 }
 const PRESETS=[{name:'Reignier-Ésery',latitude:46.13333,longitude:6.26667,admin2:'Haute-Savoie'},{name:'Annecy',latitude:45.8992,longitude:6.1294,admin2:'Haute-Savoie'},{name:'Annemasse',latitude:46.1944,longitude:6.2377,admin2:'Haute-Savoie'},{name:'Thonon-les-Bains',latitude:46.3705,longitude:6.4798,admin2:'Haute-Savoie'},{name:'Chamonix',latitude:45.9237,longitude:6.8694,admin2:'Haute-Savoie'},{name:'Sallanches',latitude:45.936,longitude:6.632,admin2:'Haute-Savoie'}];
@@ -146,7 +146,7 @@ async function updateHeight(force=false,requested=false){
     repaintHeight(current);
 }
 const liveStations=MeteoLiveStations.create({storage,fetchJSON,service:MeteoService});
-const sourceNames={reading:'Relevé',local:'Estimation locale',region:'Estimation régionale',model:'Modèle'};
+const sourceNames={reading:'Relevé',local:'Estimation locale',region:'Estimation régionale',model:'Estimation'};
 function explainTemperature(result,entry,height,modelAltitude){
     const panel=$('temp-explain'),rows=$('temp-support');
     panel.hidden=!result||!C.finite(result.temperature);
@@ -157,24 +157,19 @@ function explainTemperature(result,entry,height,modelAltitude){
     const count=sites.length;
     $('temp-title').textContent=kind==='reading'?'Relevé de '+first.name+' · '+time(first):
         kind==='local'?'Estimation avec '+count+(count>1?' stations proches':' station proche'):
-        kind==='region'?'Estimation avec '+regional.length+' stations de la région':'Température du modèle';
-    const note=kind==='reading'?'La température affichée est celle du thermomètre voisin.':
-        kind==='local'?'Les relevés proches sont pondérés selon leur ancienneté, leur distance et le relief.':
-        kind==='region'?'Plusieurs stations ont mesuré un écart dans le même sens par rapport à leur prévision.':
-        'Aucune correction locale retenue.';
+        kind==='region'?'Estimation avec '+regional.length+' stations de la région':'Température estimée';
     const modelLevel=C.finite(modelAltitude)?' à '+C.fmt(modelAltitude)+' m':'';
-    let html='<p>'+note+' Modèle Open-Meteo · '+C.fmt(raw,1)+' °C'+modelLevel+'. Le ressenti et les prévisions restent ceux du modèle.</p>';
+    let html='<p>Estimation Open-Meteo · '+C.fmt(raw,1)+' °C'+modelLevel+'</p>';
     if(height){
         const mesh=C.finite(height.step)?' · maille de '+C.fmt(height.step,1)+' m':'';
-        const slope=C.finite(height.slope)?' Pente locale de '+C.fmt(height.slope)+'°'+
-            (C.finite(height.aspect)?' · exposition '+C.direction(height.aspect):'')+'.':'';
-        html+='<p>'+(height.level?'Altitude estimée':'Altitude du terrain')+' · '+C.fmt(height.z)+' m · '+escape(height.source)+mesh+'.'+slope+'</p>';
+        const slope=C.finite(height.slope)?' · pente '+C.fmt(height.slope)+'°'+
+            (C.finite(height.aspect)?' · exposition '+C.direction(height.aspect):''):'';
+        html+='<p>Altitude estimée · '+C.fmt(height.z)+' m · '+escape(height.source)+mesh+slope+'</p>';
     }
     for(const {site,km} of sites){
         html+='<div class="temp-line"><span><b>'+escape(site.name)+'</b><small>'+escape(site.source)+' · '+C.fmt(site.alt)+' m · '+C.fmt(km,1)+' km</small></span>'+
             '<span><b>'+C.fmt(site.values.temp,1)+' °C</b><small>'+time(site)+'</small></span></div>';
     }
-    if(regional.length)html+='<p>Écart régional évalué sur '+regional.length+' stations · '+regional.map(s=>escape(s.name)).join(', ')+'.</p>';
     rows.innerHTML=html;
     if((!height||height.level)&&privatePosition(entry)&&localHeight(entry.place)){
         const key=groundKey(entry.place),button=document.createElement('button'),info=document.createElement('p');

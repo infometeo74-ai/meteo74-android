@@ -214,7 +214,7 @@ function mapSession(metric,respond,liveStations,rainValues){
  const marker={...pane(),bindPopup(label){this.label=label;return this;},openPopup(){return this;},
   getPopup(){return {getContent:()=>this.label};},setPopupContent(label){this.label=label;}};
  const canvas={getContext:()=>({createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),putImageData(img){map.pixels=img.data;}}),toDataURL:()=>''};
- const context={Date:class extends Date{static now(){return clock.time;}},ObservationField:F,MeteoMapPlaces:{attach(){}},
+ const context={Date:class extends Date{static now(){return clock.time;}},ObservationField:F,MeteoMapPlaces:{attach(_map,_pane,_depth,temperature){map.temperature=temperature;}},
   btoa,atob,setTimeout,clearTimeout,SwissRadar:{loadFrames:async()=>rainValues?[{time:clock.time/1000,url:'cpc.h5'}]:[]},
   Worker:class{postMessage(){this.onmessage({data:{values:rainValues.buffer}});}terminate(){}},
   AbortController,setInterval(fn){clock.tick=fn;},clearInterval(){delete clock.tick;},navigator:{onLine:true},
@@ -543,4 +543,21 @@ test('Trois écarts concordants renforcent le froid en fond encaissé sans refro
  const open=dem.slice();
  open.fill(32768+500,(y-5)*F.grid.width,(y-4)*F.grid.width);
  assert.ok(run(dem,sites)<run(open,sites)-1);
+});
+
+test('Le symbole ≈ distingue les températures estimées des relevés directs',async()=>{
+ const {lon,lat}=place,alt=terrain[F.indexAt(lon,lat)]&32767;
+ for(const direct of [false,true]){
+  const stations=direct?[{lon,lat,alt,time:now,id:'mf-direct',name:'Station',tempUse:'reference',values:{temp:3}}]:[];
+  const {controller,map,$,inspect,popup}=mapSession('temp',({mode,time,now})=>
+   mode==='field'?observationGrid(time):{mode,retrievedAt:now,stations});
+  controller.enter();await controller.refresh();
+  assert.match($('obs-key-name').textContent,/≈ estimation/);
+  const badge=map.temperature([lat,lon]);
+  if(direct)assert.equal(badge,'3°');
+  else assert.match(badge,/^≈.+°$/);
+  inspect();
+  assert.match(popup.label,direct?/Relevé de proximité/:/Température estimée/);
+  controller.leave();
+ }
 });

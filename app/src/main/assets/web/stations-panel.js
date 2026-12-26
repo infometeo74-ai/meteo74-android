@@ -93,7 +93,7 @@ function create({$,C,escape:esc,icon,liveStations,openDialog,locate}){
         const count=visible.length;
         $('stations-count').textContent=count+(external?(count>1?' liens':' lien'):(count>1?' stations':' station'));
         const hint=point?
-            'Par distance depuis '+(point.name||'le lieu choisi')+' · Touchez une station pour la situer.':'Haute-Savoie et environs · Touchez une station pour la situer.';
+            'Par distance depuis '+(point.name||'le lieu choisi')+'':'Haute-Savoie et environs';
         if(external)$('stations-context').innerHTML='Ouvrir les relevés sur les sites de '+
             sources.map(([label,site])=>'<a href="'+site+'" rel="noreferrer">'+label+'</a>').join(' et d’')+'.';
         else {
@@ -101,7 +101,7 @@ function create({$,C,escape:esc,icon,liveStations,openDialog,locate}){
             $('stations-context').textContent=(outside?outside+' hors Haute-Savoie · ':'')+hint;
         }
         const missing=Array.isArray(snapshot?.missing)?snapshot.missing:[];
-        const warning=external?'':busy?'Actualisation…':failed?(all.length?'Hors connexion ou service indisponible. Derniers relevés enregistrés.':'Relevés indisponibles. Réessayez ou consultez les autres réseaux.'):
+        const warning=external?'':busy?'Actualisation…':failed?(all.length?'Hors connexion ou service indisponible. Derniers relevés enregistrés.':'Relevés indisponibles.'):
             !all.length?'Aucune température récente.':missing.length?'Données partielles · '+missing.join(', '):'';
         $('stations-alert').textContent=warning;$('stations-alert').hidden=!warning;
         const empty=!!all.length&&!count;

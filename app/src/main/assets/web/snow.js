@@ -121,7 +121,7 @@ function create({liveStations,$,C,storage,icon,weather,escape:esc,fetchJSON,cata
         return liveStations.temperature({latitude:point[0],longitude:point[1],elevation:point[2]},cur);
     }
     const temperatureSource=reading=>reading.kind==='reading'?'Relevé':reading.kind==='local'?'Estimation locale':
-        reading.kind==='region'?'Estimation régionale':'Modèle';
+        reading.kind==='region'?'Estimation régionale':'Estimation';
     function temperatureInfo(reading){
         if(reading.kind==='reading'){
             const {site}=reading.sites[0];
@@ -129,7 +129,7 @@ function create({liveStations,$,C,storage,icon,weather,escape:esc,fetchJSON,cata
         }
         if(reading.kind==='local')return 'Estimation locale avec '+reading.sites.map(s=>s.site.name).join(', ')+'.';
         if(reading.kind==='region')return 'Estimation régionale avec '+reading.regional.length+' stations.';
-        return 'Température du modèle Open-Meteo.';
+        return 'Température estimée · Open-Meteo';
     }
     const getReport=s=>getCache(reportCache,'report2',s.id);
     function resetRequests(){
@@ -335,7 +335,7 @@ function create({liveStations,$,C,storage,icon,weather,escape:esc,fetchJSON,cata
         $('snow-empty').hidden=!!count;
         if(!count)$('snow-empty-message').textContent=filters.open&&summaryRequest?'Recherche des ouvertures…':
             filters.open?'Aucune piste ouverte confirmée avec ces filtres.':
-            filters.favorites?'Aucun favori pour cette sélection. Utilisez l’étoile pour en ajouter.':'Aucune station ne correspond à cette recherche.';
+            filters.favorites?'Aucun favori pour cette sélection.':'Aucune station ne correspond à cette recherche.';
         const result=shown.map(s=>s.id).join(',');
         if(!force&&result===lastResult){
             if(!mapMode)$('snow-groups').querySelectorAll('details[open] [data-station]').forEach(paintPreview);
@@ -452,7 +452,7 @@ function create({liveStations,$,C,storage,icon,weather,escape:esc,fetchJSON,cata
         if(source){const link=document.createElement('a');link.href=source;link.textContent='Référence du secteur';credit.append(link,document.createTextNode('. '));}
         const reading=airTemperature(p,cur);
         const value=Number.isFinite(reading.temperature)?number(reading.temperature)+'°':'—';
-        const note=cur&&liveStations?'<p class="snow-temperature-note">'+esc(temperatureInfo(reading))+' Ressenti du modèle.</p>':'';
+        const note=cur&&liveStations?'<p class="snow-temperature-note">'+esc(temperatureInfo(reading))+'</p>':'';
         const status=cur?(stale?'Dernières données · ':'')+C.date(cur.time,zone,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):
             loadingWeather?'Chargement de la météo…':'Météo indisponible';
         const pointName=level?a.summit:a.landmark;

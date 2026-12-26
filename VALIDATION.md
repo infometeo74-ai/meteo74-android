@@ -1,3 +1,9 @@
+# Météo74 0.10.28
+
+26 décembre 2026 · Android 72 · 479 tests réussis.
+
+Contrôle des crédits repliables sur les cartes météo, radar, neige et prévisions dans Chromium tactile simulé. Paramètres testés à 320 et 390 px, sans défilement horizontal. Relecture de données météo enregistrées sur la carte. Test du symbole ≈ et du libellé de la fiche pour un relevé direct et une estimation. APK assemblé avec les outils Android 35, les ressources natives et bibliothèques de la version 70, les classes Java recompilées et les nouveaux fichiers web. Certificat v2/v3 identique. Pas de test sur téléphone physique.
+
 # Météo74 0.10.27
 
 26 décembre 2026 · Android 71 · 478 tests réussis.

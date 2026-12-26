@@ -127,3 +127,19 @@ html[data-theme=dark] .is-night .weather-scene{--sky-left:#172a46;--sky-right:#0
  .weather-scene .hero-symbol{right:7%;top:-38px}
  .weather-scene .hero-range{bottom:18px;right:25px}
 }
+
+/* Crédits communs aux cartes et aux paramètres */
+.weather-credits details,.about-body .credits74{border-top:1px solid var(--line);margin-top:8px;color:var(--muted);font-size:13px;line-height:1.55;text-align:left}
+.weather-credits details>summary,.about-body .credits74>summary{cursor:pointer;display:flex;align-items:center;gap:8px;min-height:44px;font-weight:650;color:var(--ink);list-style:none}
+:is(.weather-credits,.credits74) summary::-webkit-details-marker{display:none}
+:is(.weather-credits details,.credits74)>summary:after{content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg)}
+:is(.weather-credits details,.credits74)[open]>summary:after{transform:translateY(2px) rotate(225deg)}
+.credit-row{padding:9px 0;overflow-wrap:anywhere}
+.credit-row+.credit-row{border-top:1px solid var(--line)}
+.credit-row b{display:block;color:var(--ink);margin-bottom:3px}
+.credit-row a,.notice74 a{color:var(--blue);text-decoration:underline;text-underline-offset:2px}
+.about-body .notice74{padding:14px 16px;margin:16px 0;border-radius:16px;background:var(--paper);text-align:left;font-size:13px;line-height:1.5}
+.about-body .notice74 h3{margin:0;color:var(--ink);font-size:15px}
+.about-body .notice74 p{margin:7px 0}
+.about-body .notice74 p:last-child{margin-bottom:0}
+.about-body .notice74 a{display:inline-block;padding:5px 0;font-weight:650}

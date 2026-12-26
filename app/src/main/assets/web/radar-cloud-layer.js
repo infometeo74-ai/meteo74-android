@@ -103,7 +103,7 @@ function create({$,storage,map,node,position,clock,current,visible,schedule}){
         const stamp=clock(Math.round(time/60)*60);
         const label=clock(from);
         forecastInfo('Projection +'+age+' min · Dernière image à '+label);
-        announce('Projection · '+stamp,names[batch.frames.at(-1).product]+' · Déplacement estimé depuis '+label+'. Incertitude croissante avec le délai.');
+        announce('Projection · '+stamp,names[batch.frames.at(-1).product]+' · Estimation depuis '+label+'.');
         return true;
     }
     function failed(){

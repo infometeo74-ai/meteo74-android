@@ -87,18 +87,18 @@
     </label>
     <div id="radar-cloud-scale">
      <div class="veil-scale"><span>Voile</span><span>Nuage</span><span>Épais</span></div>
-     <small>Plus le nuage est épais, plus il devient gris. La carte reste visible à travers.</small>
+     <small>Gris foncé · nuages épais</small>
     </div>
     <div class="radar-options">
      <label for="radar-cloud-opacity">Intensité des nuages</label>
      <output id="radar-cloud-opacity-value" for="radar-cloud-opacity">78 %</output>
      <input id="radar-cloud-opacity" type="range" min="20" max="100" value="78">
     </div>
-    <label class="radar-reference"><input type="checkbox" id="radar-cloud-contrast" checked><span>Assombrir le fond de carte<small>Uniquement quand les nuages sont visibles.</small></span></label>
-    <label class="radar-reference"><input type="checkbox" id="radar-blend" checked><span>Fondu du radar<small>Dégradés et transitions progressives entre les relevés.</small></span></label>
-    <label class="radar-reference"><input type="checkbox" id="radar-motion"><span>Déplacement estimé (expérimental)<small>Désactivé par défaut pour éviter que les échos glissent artificiellement.</small></span></label>
-    <label class="radar-reference"><input type="checkbox" id="radar-common" checked><span>OPERA sur les trois cartes<small>La France utilise toujours OPERA seul. Décochez pour retrouver MétéoSuisse sur Suisse &amp; Alpes et RainViewer sur Europe.</small></span></label>
-    <label class="radar-reference"><input type="checkbox" id="radar-compare"><span>Comparer au toucher<small>Sur la grille OPERA, afficher aussi le relevé MétéoSuisse du même point à la même heure, sans modifier la carte.</small></span></label>
+    <label class="radar-reference"><input type="checkbox" id="radar-cloud-contrast" checked><span>Fond sombre sous les nuages</span></label>
+    <label class="radar-reference"><input type="checkbox" id="radar-blend" checked><span>Fondu du radar</span></label>
+    <label class="radar-reference"><input type="checkbox" id="radar-motion"><span>Déplacement estimé (expérimental)</span></label>
+    <label class="radar-reference"><input type="checkbox" id="radar-common" checked><span>OPERA sur les trois cartes</span></label>
+    <label class="radar-reference"><input type="checkbox" id="radar-compare"><span>Comparer avec MétéoSuisse</span></label>
    </dialog>
    <div class="radar-providers" role="group" aria-label="Zone du radar"><button id="radar-swiss" class="active" aria-pressed="true">Suisse &amp; Alpes</button><button id="radar-france" aria-pressed="false">France</button><button id="radar-europe" aria-pressed="false">Europe</button></div>
    <div class="map-card">
@@ -113,6 +113,7 @@
    <p id="radar-cloud-message" class="small-note" hidden><span id="radar-cloud-window" hidden></span><span class="cloud-key" aria-hidden="true"></span><span id="radar-cloud-detail">Épaisseur estimée des nuages.</span> <a id="radar-cloud-link" href="https://view.eumetsat.int/productviewer/productDetails/mtg_fd%3Argb_cloudtype">EUMETSAT</a> · <span id="radar-cloud-source">Meteosat</span> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></p>
    <p id="radar-message" class="small-note">Préparation de l’animation…</p>
    <p id="radar-source" class="small-note"></p>
+   <footer class="weather-credits"><details><summary>Sources</summary><div data-radar-credits></div><div data-model-credits></div><div data-map-credits></div></details></footer>
   </section>
   <section id="view-map" class="view" aria-label="Cartes météo en couleurs de la Haute-Savoie" hidden>
    <header class="obs-heading"><div><p>Haute-Savoie</p><h1>Cartes météo</h1></div><button class="stations-open" id="map-stations" aria-haspopup="dialog"><span data-icon="thermometer"></span>Stations</button></header>
@@ -128,7 +129,9 @@
     <p class="obs-networks"><a href="https://open-meteo.com/">Open-Meteo</a><span id="obs-method"></span></p>
     <p id="obs-alert" hidden></p></div></div></div>
    <footer class="weather-credits"><details><summary>Sources</summary>
-    <p>Données adaptées par Météo74 · Météo-France, MétéoSuisse et DWD via <a href="https://open-meteo.com/en/license">Open-Meteo</a> · Bulletins des domaines skiables.</p>
+    <div class="credit-row"><b>Neige</b><div>Bulletins des domaines skiables.</div></div>
+
+    <div data-model-credits></div>
     <div data-station-credits></div>
     <div data-map-credits></div>
    </details></footer>
@@ -138,7 +141,7 @@
    <div class="fm-view-tabs" role="group" aria-label="Affichage de la carte"><button id="fm-temperature" aria-pressed="true">Températures</button><button id="fm-weather" aria-pressed="false">Temps sensible</button></div>
    <div id="forecast-map" role="region" aria-label="Prévisions par localité en Haute-Savoie et dans les régions voisines"></div>
    <div id="fm-thermal-key" class="fm-thermal-key">
-    <div class="fm-fill"><span>Couleur du fond</span><div role="group" aria-label="Température représentée par le fond"><button id="fm-low" aria-pressed="false">Minimales</button><button id="fm-high" aria-pressed="true">Maximales</button></div></div>
+    <div class="fm-fill"><span>Fond estimé</span><div role="group" aria-label="Température représentée par le fond"><button id="fm-low" aria-pressed="false">Minimales</button><button id="fm-high" aria-pressed="true">Maximales</button></div></div>
     <div class="fm-scale" role="img" aria-label="Échelle des températures de moins 20 à 38 degrés Celsius"><div id="fm-ramp"></div><div class="fm-ticks"><span>−20°</span><span>−10°</span><span>0°</span><span>10°</span><span>20°</span><span>30°</span><span>38°</span></div></div>
    </div>
    <div class="fm-bands" role="group" aria-label="Échéance de la carte"><button id="fm-short" aria-pressed="true">Prévisions à 10 jours</button><button id="fm-trend" aria-pressed="false">Tendances · J11 à J20</button></div>
@@ -147,23 +150,23 @@
    <p id="fm-status" role="status" hidden></p>
    <footer class="weather-credits fm-source"><a href="https://open-meteo.com/">Open-Meteo</a>
     <details><summary>Sources</summary>
-    <p>Prévisions adaptées par Météo74 · Météo-France, DWD, NOAA et <a href="https://open-meteo.com/en/docs/seasonal-forecast-api">ECMWF EC46</a> via Open-Meteo · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+    <div data-model-credits></div>
     <div data-map-credits></div>
    </details></footer>
    <div class="section-title" id="forecast-local"><div><h2>Les 10 prochains jours</h2><button id="forecast-place" class="text-button" aria-label="Choisir la ville des prévisions"></button></div></div>
-   <div id="daily-list" class="daily-list"><p class="empty-text">Chargement des prévisions…</p></div><p class="small-note">Touchez un jour pour voir son détail. La fiabilité diminue avec l’échéance.</p>
+   <div id="daily-list" class="daily-list"><p class="empty-text">Chargement des prévisions…</p></div>
   </section>
   <section id="view-webcams" class="view" hidden>
    <button id="cam-back" class="back-places text-button" hidden><span data-icon="chevron"></span><span id="cam-back-label"></span></button>
    <header class="obs-heading"><div><p id="cam-scope">Haute-Savoie et alentours</p><h1>Webcams</h1></div><button id="cam-switch" hidden></button></header>
-   <p id="cam-nearby" hidden>Ces vues montrent les environs. Les pistes de la station ne sont pas forcément visibles.</p>
+   <p id="cam-nearby" hidden>Webcams des environs · pistes parfois hors champ.</p>
    <div id="cam-map-card" hidden>
     <div class="obs-map-card">
      <div id="cam-map" role="region" aria-label="Carte interactive des webcams"></div>
      <button id="cam-fit-map" class="obs-center" aria-label="Recentrer sur toutes les webcams filtrées" data-icon="locate"></button>
     </div>
     <div id="cam-panel" hidden></div>
-    <p>Les chiffres regroupent les webcams proches. Positions indicatives.</p>
+    <p>Positions approximatives.</p>
    </div>
    <div class="search-field cam-search"><span data-icon="search"></span><input id="cam-search" type="search" placeholder="Ville, station ou point de vue" aria-label="Rechercher une webcam" autocomplete="off"></div>
    <div class="cam-tools"><label id="cam-area-label">Secteur <select id="cam-area"></select></label><small id="cam-count" role="status"></small></div>
@@ -216,28 +219,36 @@
     </section>
     <section id="snow-cameras" aria-labelledby="snow-camera-title" hidden>
      <header><h2 id="snow-camera-title">Webcams</h2><button class="text-button" id="snow-camera-map"><span data-icon="map"></span>Voir la carte</button></header>
-     <p id="snow-camera-nearby" class="snow-note" hidden>Ces webcams montrent les environs de la station.</p>
+     <p id="snow-camera-nearby" class="snow-note" hidden>Webcams des environs.</p>
      <div class="cam-grid" id="snow-camera-grid"></div>
     </section>
    </div>
    <footer class="weather-credits snow-credits"><a href="https://open-meteo.com/">Open-Meteo</a>
     <details><summary>Sources</summary>
-    <p>Données adaptées par Météo74 · Météo-France, MétéoSuisse et DWD via Open-Meteo.</p>
+    <div data-model-credits></div>
     <div data-station-credits></div><div data-map-credits></div>
-    <p><span id="summit-credit"></span> <a href="https://www.data.gouv.fr/datasets/ensemble-des-donnees-sur-les-domaines-skiables-alpins-de-haute-savoie">DDT de Haute-Savoie</a>, Licence Ouverte. Repères nordiques · <a href="https://www.haute-savoie-nordic.com/ou-pratiquer/">Haute-Savoie Nordic</a>, offices de tourisme et <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>. Altitudes nordiques arrondies d’après le relief <a href="https://open-meteo.com/en/docs/elevation-api">Copernicus DEM / Open-Meteo</a>.</p><p>Secteurs voisins · © contributeurs OpenStreetMap via <a href="https://openskimap.org/">OpenSkiMap</a> (ODbL).</p><p>Ouvertures et neige · exploitants, offices de tourisme, Explore Nordic France, Alpes du Léman, Intermaps, Lumiplan, Skionlive, Skiinfo et Bergfex. Données de <a href="https://liftradar.eu/fr/api">LiftRadar (liftradar.eu)</a> adaptées pour Météo74, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Sur place, suivez les indications de l’exploitant.</p></details></footer>
+    <div class="credit-row"><b>Domaines</b><div><span id="summit-credit"></span> <a href="https://www.data.gouv.fr/datasets/ensemble-des-donnees-sur-les-domaines-skiables-alpins-de-haute-savoie">DDT de Haute-Savoie</a>, Licence Ouverte. <a href="https://www.haute-savoie-nordic.com/ou-pratiquer/">Haute-Savoie Nordic</a>, offices de tourisme et <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>. Altitudes estimées · <a href="https://open-meteo.com/en/docs/elevation-api">Copernicus DEM / Open-Meteo</a>.</div></div>
+    <div class="credit-row"><b>Secteurs voisins</b><div>© contributeurs OpenStreetMap via <a href="https://openskimap.org/">OpenSkiMap</a> (ODbL).</div></div>
+    <div class="credit-row"><b>Ouvertures et neige</b><div>Exploitants, offices de tourisme, Explore Nordic France, Alpes du Léman, Intermaps, Lumiplan, Skionlive, Skiinfo et Bergfex. Données de <a href="https://liftradar.eu/fr/api">LiftRadar (liftradar.eu)</a> adaptées pour Météo74, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</div></div></details></footer>
   </section>
   <footer id="weather-credits" class="weather-credits" hidden> <div id="weather-source" class="weather-source" hidden><a href="https://open-meteo.com/">Open-Meteo</a></div><details><summary>Sources</summary>
-   <p>Données Open-Meteo adaptées par Météo74.</p><div data-station-credits></div>
+   <div data-model-credits></div><div data-station-credits></div>
   </details></footer>
  </main>
+ <template id="model-credits">
+   <div class="credit-row"><b>Météo</b><div>Données adaptées par Météo74 · <a href="https://open-meteo.com/en/license">Open-Meteo</a> · Météo-France, MétéoSuisse, DWD, NOAA, <a href="https://open-meteo.com/en/docs/seasonal-forecast-api">ECMWF EC46</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></div></div>
+</template>
  <template id="station-credits">
-  <p><a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · Open-Meteo · <a href="https://blog.creamontblanc.org/?p=3389">CREA Mont-Blanc – Phénoclim</a> · <a href="https://www.slf.ch/">Institut WSL pour l’étude de la neige et des avalanches SLF</a> (IMIS et postes manuels) · Source: MétéoSuisse (<a href="https://opendatadocs.meteoswiss.ch/a-data-groundbased/a1-automatic-weather-stations">SwissMetNet</a>, <a href="https://opendatadocs.meteoswiss.ch/d-radar-data/d1-precipitation-radar-products">CombiPrecip</a>).</p>
-  <p><a href="https://www.data.gouv.fr/pages/legal/licences/etalab-2-0">Licence Ouverte</a> · <a href="https://meteo.kstl.fr/fr/legal">Météo-France via LiveStation</a> · <a href="https://www.balisemeteo.com/">FFVL</a>.</p>
-  <p><a href="https://sensor.community/fr/">Sensor.Community</a> (<a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL</a>) · <a href="https://aviationweather.gov/">NOAA – METAR</a> · <a href="https://presidi2.regione.vda.it/str_dataview">Centre fonctionnel de la Vallée d’Aoste</a>.</p>
- </template>
+   <div class="credit-row"><b>Observations</b><div><a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · <a href="https://blog.creamontblanc.org/?p=3389">CREA Mont-Blanc – Phénoclim</a> · <a href="https://www.slf.ch/">Institut WSL pour l’étude de la neige et des avalanches SLF</a> (IMIS et postes manuels) · Source: MétéoSuisse (<a href="https://opendatadocs.meteoswiss.ch/a-data-groundbased/a1-automatic-weather-stations">SwissMetNet</a>, <a href="https://opendatadocs.meteoswiss.ch/d-radar-data/d1-precipitation-radar-products">CombiPrecip</a>).</div></div>
+<div class="credit-row"><b>Stations</b><div><a href="https://www.data.gouv.fr/pages/legal/licences/etalab-2-0">Licence Ouverte</a> · <a href="https://meteo.kstl.fr/fr/legal">Météo-France via LiveStation</a> · <a href="https://www.balisemeteo.com/">FFVL</a>. <a href="https://sensor.community/fr/">Sensor.Community</a> (<a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL</a>) · <a href="https://aviationweather.gov/">NOAA – METAR</a> · <a href="https://presidi2.regione.vda.it/str_dataview">Centre fonctionnel de la Vallée d’Aoste</a>.</div></div>
+</template>
  <template id="map-credits">
-  <p>© <a href="https://www.openstreetmap.org/copyright">contributeurs OpenStreetMap</a> · <a href="https://mapterhorn.com/attribution/">Mapterhorn</a> · © IGN · © swisstopo · <a href="https://geo.api.gouv.fr/">Étalab</a> (Licence Ouverte) · <a href="https://www.geonames.org/">GeoNames</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>) · <a href="https://www.naturalearthdata.com/">Natural Earth</a>.</p>
- </template>
+   <div class="credit-row"><b>Carte</b><div>© <a href="https://www.openstreetmap.org/copyright">contributeurs OpenStreetMap</a> · <a href="https://mapterhorn.com/attribution/">Mapterhorn</a> · © IGN · © swisstopo · <a href="https://geo.api.gouv.fr/">Étalab</a> (Licence Ouverte) · <a href="https://www.geonames.org/">GeoNames</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>) · <a href="https://www.naturalearthdata.com/">Natural Earth</a>. <a href="https://www.data.gouv.fr/datasets/contours-administratifs">Contours administratifs, IGN / Etalab</a> · 2025.</div></div>
+</template>
+ <template id="radar-credits">
+   <div class="credit-row"><b>Radar</b><div><a href="https://opendatadocs.meteoswiss.ch/d-radar-data/d1-precipitation-radar-products">Source : MétéoSuisse</a> (RZC) · <a href="https://www.eumetnet.eu/observations/weather-radar-network/">Météo-France et membres EUMETNET, composite OPERA</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · <a href="https://www.rainviewer.com/">RainViewer</a></div></div>
+<div class="credit-row"><b>Satellite</b><div>EUMETSAT · Meteosat · <a href="https://view.eumetsat.int/productviewer/productDetails/msg_fes%3Aclm">masque MSG</a> · <a href="https://view.eumetsat.int/productviewer/productDetails/mtg_fd%3Argb_cloudtype">Cloud Type</a> · <a href="https://view.eumetsat.int/productviewer/productDetails/mtg_fd%3Argb_fog">Night Microphysics</a> · <a href="https://user.eumetsat.int/catalogue/EO%3AEUM%3ADAT%3A0913">GeoColour</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></div></div>
+</template>
  <template id="weather-card">
   <article class="weather-hero">
    <div class="weather-scene"><div class="hero-top"><div class="card-heading"><small data-field="following" hidden>⌖ Ma position</small><h2 data-field="town"></h2></div><span data-field="date"></span></div>
@@ -259,7 +270,7 @@
   </div>
  </dialog>
  <dialog id="places-dialog" aria-labelledby="places-heading"><div class="dialog-heading"><h2 id="places-heading">Lieux sur l’accueil</h2><button class="icon-button close-dialog" aria-label="Fermer" data-icon="close"></button></div><label class="layout-switch"><input id="home-full" type="checkbox">Grandes cartes pour tous les favoris</label>
- <p class="order-note">Le premier lieu apparaît en grand. Utilisez les flèches pour changer l’ordre.</p>
+ <p class="order-note">Premier lieu en grand.</p>
  <div id="favorites-list"></div><button id="manage-add" class="place-action"><span data-icon="plus"></span>Ajouter un lieu</button></dialog>
  <dialog id="search-dialog"><div class="dialog-heading"><h2>Choisir une commune</h2><button class="icon-button close-dialog" aria-label="Fermer" data-icon="close"></button></div><div class="search-field"><span data-icon="search"></span><input id="search-input" type="search" placeholder="Commune ou code postal" autocomplete="off" aria-label="Rechercher une commune"></div><button class="search-result search-position" id="search-follow" data-follow><span data-icon="locate"></span><b>Ma position</b></button><div id="search-results" class="search-results" aria-live="polite"></div></dialog>
  <dialog id="cam-dialog" class="cam-dialog" aria-labelledby="cam-title"><div class="dialog-heading"><div><h2 id="cam-title"></h2><small id="cam-location"></small></div><button class="icon-button close-dialog" aria-label="Fermer" data-icon="close"></button></div>
@@ -290,6 +301,22 @@
      <label><input type="radio" name="app-theme" value="dark"><span>Sombre</span></label>
     </div>
    </fieldset>
-   <img src="assets/logo.jpg" alt="Météo74" class="about-logo"><p><strong>Votre météo en Haute-Savoie.</strong><br>Version Android 0.10.27</p><a id="app-update" class="update-button" href="meteo74://updates"><span data-icon="refresh"></span><span>Rechercher une mise à jour<small>Téléchargement dans l’application</small></span><span data-icon="chevron"></span></a><details id="artwork-collection" class="artwork-collection"><summary>Collection de pictogrammes</summary><div id="artwork-gallery" class="artwork-gallery"></div></details><p>Collection illustrée Météo74 · 113 situations météo.</p><h3>Le terrain et les altitudes</h3><p>Relief alpin · <a href="https://mapterhorn.com/attribution/">Mapterhorn</a>, © IGN, © swisstopo, © Regione Autonoma Valle d’Aosta, INGV. Ombrage et courbes dérivés du modèle de terrain. Le niveau de détail varie avec le zoom et la couverture.</p><p>France · © <a href="https://geoservices.ign.fr/">IGN</a> – BD TOPO®, MNT LiDAR HD et RGE ALTI®, extraction du 20 décembre 2026, <a href="https://www.etalab.gouv.fr/licence-ouverte-open-licence/">Licence Ouverte 2.0</a>. Suisse · © <a href="https://www.swisstopo.admin.ch/">swisstopo</a> – swissNAMES³D 2026, swissALTI3D et modèle régional. Italie · © Regione Autonoma Valle d’Aosta, dati estratti dal Modello Digitale del Terreno, INGV TINITALY 1.1.</p><p>Un appui sur la carte indique l’altitude du sol au point choisi. Selon la couverture, les coordonnées sont interrogées auprès de l’IGN ou de swisstopo. La maille indique l’espacement horizontal des données. L’altitude reste estimée, notamment sur les crêtes, les glaciers et sous la neige. Les modèles météo et le radar ont leurs propres résolutions.</p><h3>Les données</h3><p>Données adaptées de l’<a href="https://www.slf.ch/">Institut WSL pour l’étude de la neige et des avalanches SLF</a> (IMIS et postes manuels, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), de MétéoSuisse et du Centre fonctionnel de la <a href="https://presidi2.regione.vda.it/str_dataview">Vallée d’Aoste</a>. Les heures italiennes indiquent la plage de mesure publiée. Les postes manuels indiquent la hauteur totale au sol.</p><p>Températures des stations · Météo-France via <a href="https://meteo.kstl.fr/fr/legal">LiveStation</a>, METAR, <a href="https://blog.creamontblanc.org/?p=3389">CREA Mont-Blanc · Phénoclim</a> (CC BY 4.0), FFVL et Sensor.Community. Source: MétéoSuisse · <a href="https://opendatadocs.meteoswiss.ch/a-data-groundbased/a1-automatic-weather-stations">SwissMetNet</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>). Les mesures frontalières sont identifiées dans la liste. Une mesure indicative ne corrige jamais la température affichée. Les liens Infoclimat et ROMMA ouvrent leurs sites respectifs.</p><p>Prévisions et températures modélisées · <a href="https://open-meteo.com/">Open-Meteo</a>, modèles météorologiques. La température actuelle utilise aussi les relevés récents des stations quand ils sont disponibles. Données sous <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p><p>Radar suisse : <a href="https://opendatadocs.meteoswiss.ch/d-radar-data/d1-precipitation-radar-products">Source : MétéoSuisse</a>, produit RZC (intensité en mm/h), données ouvertes sous CC BY. Grille de 1 km, nouvelles données toutes les 5 minutes. Projection et couleurs adaptées par Météo74. En lecture fluide, le symbole ≈ désigne un instant interpolé entre deux images. La pause et le toucher affichent le relevé le plus proche. En France, Météo74 utilise uniquement le composite OPERA. Par défaut, les trois cartes affichent cette même référence sur son emprise. Le réglage « Comparer au toucher » affiche séparément la mesure suisse quand le lieu et l’heure correspondent. En mode Neige, la couleur suit le relief pendant le déplacement des précipitations. Dans les Alpes, Météo74 estime la limite pluie-neige à partir des modèles ICON-CH1 et ICON-EU via Open-Meteo, des températures et de l’humidité des stations des 30 minutes précédant chaque image. L’indice neige de RainViewer apporte un complément. Le calcul tient compte des vallées abritées, du vent et des précipitations prévues sur deux heures. La couleur évolue progressivement de la pluie au violet de la neige en fonction de l’altitude locale. Les teintes intermédiaires indiquent que pluie et neige peuvent se mêler. Ce fondu ne modifie pas les mm/h. Touchez un écho ou le nom d’un col pour consulter les sources. La neige probable ne garantit pas la tenue au sol.</p><p>Nuages · La carte utilise le <a href="https://view.eumetsat.int/productviewer/productDetails/msg_fes%3Aclm">masque MSG</a> et les données MTG <a href="https://view.eumetsat.int/productviewer/productDetails/mtg_fd%3Argb_cloudtype">Cloud Type</a> de jour et <a href="https://view.eumetsat.int/productviewer/productDetails/mtg_fd%3Argb_fog">Night Microphysics</a> de nuit, avec l’infrarouge en secours. L’épaisseur est une estimation visuelle. Elle est plus incertaine la nuit et sur la neige. Le passage du blanc au gris ne mesure pas l’intensité de la pluie.</p><p>Images satellite en option · <a href="https://user.eumetsat.int/catalogue/EO%3AEUM%3ADAT%3A0913">GeoColour</a> d’EUMETSAT et de la NASA combine les couleurs du jour et l’infrarouge de nuit avec un fond nocturne fixe. Les zones claires en montagne peuvent aussi correspondre à de la neige au sol. Météo74 propose également le visible HD et l’infrarouge HD de Meteosat MTG toutes les 10 minutes. Le visible passe en infrarouge quand l’image est noire. Le masque nuageux optionnel associe le masque MSG et l’infrarouge 10,8 µm toutes les 15 minutes. Produits EUMETSAT adaptés sous <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Le symbole ≈ signale la transition entre deux observations. En pause, chaque couche affiche son heure. Le radar défile jusqu’à sa mesure la plus récente. Quand le satellite est en retard, la mention « Projection » indique un déplacement estimé des nuages à partir des dernières images, au maximum pendant une heure. La projection ne prévoit pas la formation ni la dissipation des nuages. Si les observations ne suffisent pas, le radar continue seul.</p><p>Radar France · <a href="https://www.eumetnet.eu/observations/weather-radar-network/">Météo-France et membres EUMETNET, composite OPERA</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Réflectivité maximale sur une grille de 1 km toutes les cinq minutes. L’intensité en mm/h est une estimation. Une qualité faible est signalée au toucher. Une donnée absente reste distincte d’une mesure nulle. Hors du secteur alpin, modèle ICON-EU (DWD via Open-Meteo) et relief. Limite départementale : <a href="https://www.data.gouv.fr/datasets/contours-administratifs">Contours administratifs, IGN / Etalab</a>, édition 2025, <a href="https://www.etalab.gouv.fr/licence-ouverte-open-licence/">Licence Ouverte</a>.</p><p>Radar Europe : <a href="https://www.rainviewer.com/">RainViewer</a>. Heure de la mosaïque, dont les radars peuvent avoir des horaires différents. Sur la vue Europe, RainViewer complète la couverture en dehors de la grille OPERA. Entre deux mosaïques espacées de dix minutes, la valeur intermédiaire y est estimée. En France et en Europe, Météo74 estime l’intensité en mm/h à partir de la réflectivité et applique l’échelle du radar suisse. Hors de la zone alpine, le relief provient des <a href="https://registry.opendata.aws/terrain-tiles/">Terrain Tiles de Mapzen</a> (<a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">sources altimétriques</a>).</p><p>Communes : <a href="https://www.geonames.org/">GeoNames</a> via Open-Meteo. Cartographie © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>. Carte interactive <a href="https://leafletjs.com/">Leaflet</a>, projection <a href="https://github.com/proj4js/proj4js">Proj4js</a>, lecture HDF5 <a href="https://github.com/usnistgov/jsfive">jsfive</a>.</p><h3>Sans réseau</h3><p>L’application garde les dernières prévisions consultées et leur date. Une connexion est nécessaire pour obtenir de nouvelles prévisions et afficher le radar.</p><h3>Votre localisation</h3><p>Le favori « Ma position » actualise la météo quand vous utilisez l’application. Retirez-le depuis « Gérer » sur l’accueil pour arrêter sa localisation. Le nom de la commune est recherché via l’API Découpage administratif en France ou Photon (OpenStreetMap) ailleurs. Les coordonnées de la commune ou de votre position sont transmises aux services météo pour afficher les données. Aucun compte, aucune publicité et aucun suivi publicitaire.</p><h3>Vigilance officielle</h3><p><a href="https://vigilance.meteofrance.fr/fr/haute-savoie">Consulter la vigilance Météo-France pour la Haute-Savoie</a></p><p><a href="https://www.facebook.com/Meteo74/">Retrouver la page Facebook Météo74</a></p></div></dialog>
+   <img src="assets/logo.jpg" alt="Météo74" class="about-logo"><p><strong>Votre météo en Haute-Savoie.</strong><br>Version Android 0.10.28</p><a id="app-update" class="update-button" href="meteo74://updates"><span data-icon="refresh"></span><span>Rechercher une mise à jour<small>Téléchargement dans l’application</small></span><span data-icon="chevron"></span></a><details id="artwork-collection" class="artwork-collection"><summary>Collection de pictogrammes</summary><div id="artwork-gallery" class="artwork-gallery"></div></details><section class="notice74"><h3>Information et responsabilité</h3>
+    <p>Les données sont indicatives. Elles peuvent être inexactes, incomplètes ou retardées. Pour votre sécurité, consultez les alertes officielles et les consignes locales.</p>
+    <a href="https://vigilance.meteofrance.fr/fr/haute-savoie">Vigilance Météo-France ↗</a>
+    <p>Dans les limites prévues par la loi, Météo74 décline toute responsabilité pour les décisions prises à partir de ces données et leurs conséquences.</p>
+   </section>
+   <details class="credits74"><summary>Sources et licences</summary>
+   <div data-model-credits></div><div data-station-credits></div><div data-radar-credits></div><div data-map-credits></div>
+   <div class="credit-row"><b>Relief</b><div>© <a href="https://geoservices.ign.fr/">IGN</a> – BD TOPO®, MNT LiDAR HD et RGE ALTI®, extraction du 20 décembre 2026, <a href="https://www.etalab.gouv.fr/licence-ouverte-open-licence/">Licence Ouverte 2.0</a>. Suisse · © <a href="https://www.swisstopo.admin.ch/">swisstopo</a> – swissNAMES³D 2026, swissALTI3D et modèle régional. Italie · © Regione Autonoma Valle d’Aosta, dati estratti dal Modello Digitale del Terreno, INGV TINITALY 1.1.</div></div>
+<div class="credit-row"><b>Altimétrie</b><div><a href="https://registry.opendata.aws/terrain-tiles/">Terrain Tiles de Mapzen</a> · <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">sources altimétriques</a></div></div>
+<div class="credit-row"><b>Outils</b><div><a href="https://leafletjs.com/">Leaflet</a> · <a href="https://github.com/proj4js/proj4js">Proj4js</a> · <a href="https://github.com/usnistgov/jsfive">jsfive</a></div></div>
+
+   </details>
+   <details class="credits74"><summary>Localisation</summary>
+    <p>Les coordonnées sont transmises aux services météo et, pour le relief demandé, à l’IGN ou à swisstopo. Commune recherchée via Découpage administratif ou Photon (OpenStreetMap).</p>
+    <p>Pour arrêter la localisation, retirez « Ma position » des favoris. Aucun suivi publicitaire.</p>
+   </details>
+   <p><a href="https://www.facebook.com/Meteo74/">Facebook Météo74</a></p></div></dialog>
  <div id="toast" role="status" class="toast" hidden></div>
 </body></html>

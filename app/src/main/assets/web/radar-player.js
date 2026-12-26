@@ -94,7 +94,7 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
         };
         $('radar-source').innerHTML=(usesOpera()?sources.france:sources[provider])+
             ((common&&provider==='europe')||snow&&provider!=='europe'?' · '+sources.europe:'')+
-            (compare&&usesOpera()?' · MétéoSuisse (lecture séparée)':'')+
+            (compare&&usesOpera()?' · MétéoSuisse':'')+
             (!common&&provider==='europe'&&snow?' · <a href="https://open-meteo.com/">Open-Meteo</a>':'');
     }
     function messages(time=frames[index]?.time){
@@ -104,23 +104,16 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
         if(metadataFailed)notes.push('Actualisation du radar impossible.');
         if(latestAge()>1800)notes.push('Données anciennes · dernière observation du '+dated.format(frames.at(-1).time*1000)+'.');
         if(failed.size)notes.push('Certaines images sont indisponibles.');
-        if(delayed.size&&passLate())notes.push('La lecture continue pendant le chargement des images en retard.');
+        if(delayed.size&&passLate())notes.push('Images en attente.');
         if(terrainFailed)notes.push('Relief partiellement indisponible.');
         if(current?.partial)notes.push('Couverture partielle à cette heure.');
-        if(current?.reduced)notes.push('Détail réduit sur une partie de la mosaïque européenne.');
+        if(current?.reduced)notes.push('Résolution réduite.');
         if(current?.nationalOnly)notes.push('Grille nationale OPERA sans indice de qualité.');
-        if(snow&&current?.phaseReady===false)notes.push('Type de précipitations indisponible sur une partie de la carte.');
-        notes.push(cadence()===600?'Mosaïque toutes les 10 min. Les heures de mesure peuvent varier.':'Relevés toutes les 5 min. Les hachures indiquent une absence de données.');
-        if(provider==='europe'&&common&&current){
-            if(current.interpolated)notes.push('Hors couverture, estimation entre deux mosaïques.');
-            else if(current.mosaicTime!==time&&current.mosaicTime)notes.push('Hors couverture, mosaïque de '+clock(current.mosaicTime)+'.');
-        }
-        if(usesOpera())notes.push('Intensité estimée avec OPERA seul sur sa grille.');
-        else notes.push('Source d’origine de cette vue. Les valeurs peuvent différer.');
-        notes.push(snow?'La couleur passe progressivement de la pluie au violet de la neige. Les teintes intermédiaires indiquent que pluie et neige peuvent se mêler. Touchez un écho pour voir les sources.':'Touchez la carte pour lire l’intensité.');
-        if(blend&&wants)notes.push(estimateMotion
-            ?'≈ Entre deux relevés, le déplacement peut être estimé. La pause affiche le relevé le plus proche.'
-            :'≈ Fondu entre deux relevés, sans déplacer les échos. La pause affiche le relevé le plus proche.');
+        if(snow&&current?.phaseReady===false)notes.push('Type de précipitations incertain.');
+        notes.push(snow?'Intensité et type de précipitations estimés.':'Intensité estimée.');
+        if(provider==='europe'&&common&&current?.mosaicTime&&current.mosaicTime!==time&&!current.interpolated)
+            notes.push('Mosaïque de '+clock(current.mosaicTime)+'.');
+        if(blend&&wants&&estimateMotion)notes.push('Mouvement estimé.');
         if(!wants&&comparisonTime&&comparisonTime!==time)notes.push('Relevé de '+clock(comparisonTime)+' indisponible. Heure affichée · '+clock(time)+'.');
         ui('radar-message',notes.join(' '));
     }
@@ -378,7 +371,7 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
         if(d?.ice)rows.push('<small>Précipitations verglaçantes possibles selon le modèle</small>');
         else if(d?.uncertain)more.push('Les indices disponibles se contredisent.');
         if(d?.cooling>=5){
-            more.push('Vallée abritée · refroidissement possible par isothermie');
+            more.push('Refroidissement possible');
             if(Number.isFinite(d.wind)&&Number.isFinite(d.sustained))
                 more.push('Vent prévu '+C.fmt(d.wind,1)+' km/h · précipitations soutenues selon le modèle');
         }
@@ -396,7 +389,7 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
                 (Number.isFinite(d.peerLine)?'<br>'+escape(d.peerName)+' ≈ '+meters(d.peerLine):''));
         }
         if(d?.mask)more.push('RainViewer · '+(d.mask===1?'indice de neige':'sans signal neige'));
-        if(more.length)rows.push('<details><summary>Sources et calcul</summary><small>'+more.join('</small><small>')+'</small></details>');
+        if(more.length)rows.push('<details><summary>Sources</summary><small>'+more.join('</small><small>')+'</small></details>');
         return '<div class="radar-reading">'+rows.join('')+'</div>';
     }
     function receive(m){

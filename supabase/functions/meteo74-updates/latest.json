@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 71,
-  "versionName": "0.10.27",
-  "file": "Meteo74-0.10.27.apk",
-  "size": 12559268,
-  "sha256": "336c50eb476e7555997829be06e5c97956de878c8eadee9f284537dc4c302804",
-  "notes": "Cartes météo, neige et prévisions allégées. Les crédits sont regroupés sous « Sources ». Les heures et alertes restent visibles.",
-  "sourceCommit": "7091cac94041853e0d31f169da9cb86893c9b1cd"
+  "versionCode": 72,
+  "versionName": "0.10.28",
+  "file": "Meteo74-0.10.28.apk",
+  "size": 12555172,
+  "sha256": "fa3dfc9073a4cc5e6cfc99e530e0e5c42773a9525f98251a48370aa63ba11a50",
+  "notes": "Températures estimées signalées par ≈. Textes raccourcis et sources classées par thème. Vigilance et responsabilité dans les paramètres.",
+  "sourceCommit": "a772a127fad1f377e682c2b23aa1057a8235eeb4"
 }
