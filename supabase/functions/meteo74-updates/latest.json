@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 66,
-  "versionName": "0.10.22",
-  "file": "Meteo74-0.10.22.apk",
-  "size": 12514475,
-  "sha256": "17cdb3ca6e1ed5a9b745a96214f5fc5048c26dec8602763cee3008d676449405",
-  "notes": "Neige au sol · Progression sur les versants et continuité le long des crêtes, notamment dans le Jura.",
-  "sourceCommit": "960760e70777f348c637bec8a273130a1726160a"
+  "versionCode": 67,
+  "versionName": "0.10.23",
+  "file": "Meteo74-0.10.23.apk",
+  "size": 12516559,
+  "sha256": "f8b04e069775d86988d7913866650e66c34f852b4f71a74c3babbcb84aa8bff7",
+  "notes": "Webcams en plein écran · Pincez pour zoomer, glissez pour explorer et touchez pour masquer les commandes.",
+  "sourceCommit": "89563b24e9e813caacedfe1f12fc2ebe1efb8a88"
 }

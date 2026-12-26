@@ -3,9 +3,98 @@
 const minute=60000;
 const formatter=new Intl.DateTimeFormat('fr-FR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Paris'});
 
+// Coordinates are relative to the centre of the viewport, in CSS pixels.
+function viewer($,dialog){
+    const stage=$('cam-stage'),img=$('cam-large'),fit=$('cam-fit');
+    if(!stage?.style)return ()=>{};
+    const pointers=new Map(),clamp=(v,r)=>Math.max(-r,Math.min(r,v));
+    let w=0,h=0,x=0,y=0,z=1,start=1,max=8,tap,timer,mode='start';
+    function paint(){
+        if(!w)return;
+        z=Math.min(max,Math.max(1,z));
+        x=clamp(x,Math.max(0,(w*z-stage.clientWidth)/2));
+        y=clamp(y,Math.max(0,(h*z-stage.clientHeight)/2));
+        img.style.transform='translate('+(stage.clientWidth/2+x-w*z/2)+'px,'+(stage.clientHeight/2+y-h*z/2)+'px) scale('+z+')';
+        fit.textContent=z<=1.001?'Agrandir':'Vue entière';
+        $('cam-minus').disabled=z<=1.001;
+        $('cam-plus').disabled=z>=max-.001;
+    }
+    function layout(){
+        if(!dialog.open||!img.naturalWidth||!stage.clientWidth||!stage.clientHeight)return;
+        const scale=Math.min(stage.clientWidth/img.naturalWidth,stage.clientHeight/img.naturalHeight);
+        const old=w;
+        w=img.naturalWidth*scale;h=img.naturalHeight*scale;
+        img.style.width=w+'px';img.style.height=h+'px';
+        start=Math.min(9,Math.max(1,stage.clientHeight*.72/h,stage.clientWidth*.72/w));
+        max=Math.min(32,Math.max(8,start*2,2/scale));
+        if(mode==='start')z=start;
+        if(old){x*=w/old;y*=w/old;}
+        paint();
+    }
+    function zoom(factor,a=0,b=0,dx=0,dy=0){
+        if(!w)return;
+        mode='manual';
+        const scale=Math.min(max,Math.max(1,z*factor))/z;
+        x=a+(x-a)*scale+dx;y=b+(y-b)*scale+dy;z*=scale;
+        paint();
+    }
+    function toggle(a=0,b=0){zoom(z>1.001?1/z:Math.max(2,start),a,b);}
+    fit.onclick=()=>toggle();
+    $('cam-minus').onclick=()=>zoom(1/1.5);
+    $('cam-plus').onclick=()=>zoom(1.5);
+    img.addEventListener('load',layout);
+    new ResizeObserver(layout).observe(stage);
+    function point(e){
+        const r=stage.getBoundingClientRect();
+        return [e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2];
+    }
+    function gesture(){
+        const [a,b]=pointers.values();
+        return b?[(a[0]+b[0])/2,(a[1]+b[1])/2,Math.max(1,Math.hypot(a[0]-b[0],a[1]-b[1]))]:[...a,1];
+    }
+    stage.onpointerdown=e=>{
+        if(e.button!==0||pointers.size>=2)return;
+        stage.setPointerCapture(e.pointerId);
+        const p=point(e);pointers.set(e.pointerId,p);
+        tap=pointers.size===1?p:null;
+        if(!tap){clearTimeout(timer);timer=null;}
+    };
+    stage.onpointermove=e=>{
+        if(!pointers.has(e.pointerId))return;
+        const [a,b,d]=gesture(),p=point(e);
+        if(tap&&Math.hypot(p[0]-tap[0],p[1]-tap[1])<5)return;
+        tap=null;pointers.set(e.pointerId,p);
+        const [u,v,r]=gesture();
+        zoom(r/d,a,b,u-a,v-b);
+    };
+    stage.onpointerup=stage.onpointercancel=stage.onlostpointercapture=e=>{
+        if(!pointers.delete(e.pointerId))return;
+        if(tap&&e.type==='pointerup'&&!img.hidden){
+            if(timer){clearTimeout(timer);timer=null;toggle(...tap);}
+            else timer=setTimeout(()=>{dialog.classList.toggle('cam-clean');timer=null;},270);
+        }
+        tap=null;
+    };
+    stage.onwheel=e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.002),...point(e));};
+    stage.onkeydown=e=>{
+        const moves={ArrowLeft:[50,0],ArrowRight:[-50,0],ArrowUp:[0,50],ArrowDown:[0,-50]};
+        if(moves[e.key])zoom(1,0,0,...moves[e.key]);
+        else if(e.key==='+'||e.key==='=')zoom(1.5);
+        else if(e.key==='-')zoom(1/1.5);
+        else if(e.key==='0')zoom(1/z);
+        else return;
+        e.preventDefault();
+    };
+    return ()=>{
+        clearTimeout(timer);timer=tap=null;pointers.clear();
+        dialog.classList.remove('cam-clean');mode='start';w=h=x=y=0;z=1;
+    };
+}
+
 function create({$,icon,escape,openDialog,catalog,normalize,backToStation}){
     const {cameras,photo}=catalog;
     const grid=$('cam-grid'),area=$('cam-area'),search=$('cam-search'),dialog=$('cam-dialog');
+    const resetViewer=viewer($,dialog);
     const cmp=new Intl.Collator('fr',{sensitivity:'base',numeric:true});
     const groups=[...new Set(cameras.map(c=>c.area))].sort(cmp.compare);
     const searchText=text=>normalize(text).replace(/\bst\b/g,'saint').replace(/\bste\b/g,'sainte');
@@ -163,6 +252,7 @@ function create({$,icon,escape,openDialog,catalog,normalize,backToStation}){
         const c=cameras[id],gen=++revision,img=$('cam-large'),status=$('cam-time');
         const live=()=>awake()&&revision===gen&&dialog.open;
         const preview=(active===id&&imageData.get(img)?.data)||cache.get(photo(c,true))||cache.get(photo(c));
+        if(active!==id||!dialog.open)resetViewer();
         active=id;
         $('cam-title').textContent=c.town;$('cam-location').textContent=c.title+' · '+c.area;
         $('cam-credit').href=c.source;
@@ -213,7 +303,7 @@ function create({$,icon,escape,openDialog,catalog,normalize,backToStation}){
     grid.onclick=e=>{const button=e.target.closest('[data-camera]');if(button)detail(Number(button.dataset.camera));};
     $('cam-reset').onclick=()=>{area.value='';search.value='';showGallery(false);};
     $('cam-retry').onclick=()=>{if(active!==null)detail(active,true);};
-    dialog.addEventListener('close',()=>{if(!dialog.open){revision++;active=null;detach($('cam-large'));}});
+    dialog.addEventListener('close',()=>{if(!dialog.open){revision++;active=null;resetViewer();detach($('cam-large'));}});
     function suspend(){
         suspended=true;revision++;queue.clear();
         for(const button of nearby)cardRequests.delete(button);

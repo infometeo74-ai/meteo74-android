@@ -90,3 +90,26 @@ test('older webcam images and network failures leave the previous image explicit
     assert.equal(img.src,'small-'+s.now);
     assert.doesNotMatch($('cam-time').textContent,/impossible/);
 });
+
+test('Le panorama se déplace, garde son zoom au rechargement et se recentre à la réouverture',()=>{
+    const nodes={},$=id=>nodes[id]??={style:{},addEventListener(type,fn){this[type]=fn;}};
+    const img=$('cam-large'),stage=$('cam-stage'),dialog={open:true,classList:{remove(){}}};
+    Object.assign(stage,{clientWidth:390,clientHeight:820,setPointerCapture(){},
+        getBoundingClientRect(){return {width:this.clientWidth,height:this.clientHeight,left:0,top:0};}});
+    Object.assign(img,{naturalWidth:3480,naturalHeight:600});
+    const ctx={ResizeObserver:class{observe(){}},clearTimeout};
+    vm.runInNewContext(galleryScript.replace('root.MeteoWebcams={create}', 'root.viewer=viewer'),ctx);
+    const reset=ctx.viewer($,dialog);
+    img.load();
+    const start=img.style.transform;
+    $('cam-fit').onclick();assert.match(img.style.transform,/scale\(1\)$/);
+    $('cam-fit').onclick();assert.equal(img.style.transform,start);
+    const event=(pointerId,clientX)=>({button:0,pointerId,clientX,clientY:410});
+    stage.onpointerdown(event(1,100));stage.onpointerdown(event(2,290));
+    stage.onpointermove(event(2,340));
+    const zoom=img.style.transform;assert.notEqual(zoom,start);
+    stage.onpointerup(event(2,340));stage.onpointermove(event(1,140));
+    const pan=img.style.transform;assert.notEqual(pan,zoom);
+    img.load();assert.equal(img.style.transform,pan);
+    reset();img.load();assert.equal(img.style.transform,start);
+});

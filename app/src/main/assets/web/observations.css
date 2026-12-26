@@ -111,3 +111,33 @@ html[data-theme=dark] .depth-map .obs-scale{outline:1px solid #fff4}
 .temperature-map .obs-ticks span::before{content:"";position:absolute;left:50%;top:-9px;height:5px;width:1px;background:#102a43;box-shadow:0 0 0 1px #ffffff90}
 
 .obs-networks a{color:inherit;text-decoration:underline;text-underline-offset:2px}
+
+/* Edge-to-edge webcam viewer. Keep controls independent of image zoom. */
+#cam-dialog{inset:0;margin:0;padding:0;width:100%;height:100%;max-width:none;max-height:none;overflow:hidden;border-radius:0;background:#070e15;color:white;overscroll-behavior:none}
+#cam-stage{position:absolute;inset:0;margin:0;min-height:0;border-radius:0;background:transparent;touch-action:none;user-select:none;cursor:grab;outline-offset:-4px}
+#cam-stage:active{cursor:grabbing}
+#cam-large{position:absolute;top:0;left:0;max-width:none;max-height:none;transform-origin:0 0;pointer-events:none}
+#cam-dialog .dialog-heading,#cam-dialog .cam-footer{position:absolute;z-index:1;left:0;right:0;margin:0;padding:16px 18px;pointer-events:none;text-shadow:0 1px 5px #000}
+#cam-dialog .dialog-heading{top:0;background:linear-gradient(#030c17ed,transparent);padding-bottom:36px}
+#cam-dialog .cam-footer{bottom:0;background:linear-gradient(transparent,#030c17ee 66%);padding-top:28px;padding-bottom:8px}
+#cam-dialog :is(a,button){pointer-events:auto;color:white;min-height:44px}
+#cam-dialog :is(small,p){color:#e1edf6;font-size:13px;margin:0}
+#cam-dialog .cam-zoom{display:flex;align-items:center;margin:0 auto 12px;width:fit-content;border-radius:28px;background:#0d2032e8;border:1px solid #ffffff47;box-shadow:0 2px 14px #0003}
+#cam-dialog .cam-zoom button{font-size:25px;min-width:50px;height:46px}
+#cam-dialog #cam-fit{font-size:14px;font-weight:650;min-width:110px}
+#cam-dialog .close-dialog{background:#112435cc;width:44px;border:1px solid #ffffff40}
+#cam-dialog .cam-actions{flex-wrap:wrap;gap:0 8px}
+#cam-dialog .cam-actions a{display:flex;align-items:center}
+#cam-dialog .cam-actions button{font-size:13px}
+#cam-dialog.cam-clean :is(.dialog-heading,.cam-footer){visibility:hidden}
+@media (orientation:landscape) and (max-height:520px){
+ #cam-dialog .dialog-heading{padding:7px 14px 20px}
+ #cam-dialog .cam-footer{padding:20px 14px 4px}
+ #cam-dialog .cam-zoom{margin-bottom:0}
+ #cam-dialog #cam-time{position:absolute;bottom:48px;max-width:calc(50% - 130px);font-size:11px}
+}
+#cam-dialog .cam-hint{font-size:12px;text-align:center;margin:0 auto 10px;color:#e1edf6}
+@media (max-height:640px){#cam-dialog .cam-hint{display:none}}
+@media (orientation:landscape) and (max-width:660px){
+ #cam-dialog #cam-time{position:static;max-width:none;text-align:center;margin-top:3px}
+}

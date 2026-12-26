@@ -1,3 +1,11 @@
+# Météo74 0.10.23
+
+26 décembre 2026 · Android 67 · 473 tests réussis.
+
+## Webcams
+
+Essai dans Chromium en simulation tactile avec le panorama Trinum de la télécabine de l’Essert à Abondance (3 480 × 600). En portrait de 390 × 820, le cadrage initial mesure 590 pixels CSS de haut, contre 67 en vue entière. Contrôles effectués sur le pincement, le déplacement à un doigt, le maintien du cadrage après actualisation, le masquage des commandes, le passage en paysage 820 × 390 et le retour à la galerie. Aucun essai sur téléphone physique. La résolution dépend de la caméra.
+
 # Météo74 0.10.22
 
 26 décembre 2026 · Android 66 · 472 tests réussis. Pas d’essai sur téléphone physique.
