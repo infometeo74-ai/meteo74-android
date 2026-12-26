@@ -5,5 +5,6 @@
   "file": "Meteo74-0.10.7.apk",
   "size": 12515114,
   "sha256": "058415af3c2382aa7072149104956e15d81c2728a268d4eff509894f72b0770e",
-  "notes": "Températures • La carte tient compte des inversions entre vallée et versant grâce aux relevés de stations proches à différentes altitudes. Le relief limite le transfert des mesures entre vallées."
+  "notes": "Températures • La carte tient compte des inversions entre vallée et versant grâce aux relevés de stations proches à différentes altitudes. Le relief limite le transfert des mesures entre vallées.",
+  "sourceCommit": "33758c6a12a34ec9edf1172da5cf017ed9dc60bb"
 }

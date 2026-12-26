@@ -273,14 +273,10 @@ L’APK produit est `app/build/outputs/apk/release/app-release.apk`. La WebView 
 
 Conserver `applicationId` et la clé existante. Augmenter `versionCode`, actualiser `versionName` dans `app/build.gradle` et reporter ces valeurs dans `UpdateConfig.java`. Actualiser la version affichée dans l’interface.
 
-Le projet Supabase de Météo74 est `bepcgggpdtxwaifiyrah` (Paris). Son espace privé `meteo74-releases` contient les APK signés. La fonction `meteo74-updates` diffuse le manifeste et le fichier qu’il désigne. L’application utilise la clé anonyme de ce projet. Les identifiants administrateur restent sur le serveur.
+La fonction Supabase `meteo74-updates` du projet `bepcgggpdtxwaifiyrah` sert le manifeste et vérifie l’empreinte de l’APK hébergé sur GitHub. Elle ne transmet aucun en-tête du téléphone à GitHub.
 
-1. Exécuter `python3 release/prepare.py --notes "Description de la version"`. Le manifeste généré dans `supabase/functions/meteo74-updates/latest.json` donne le nom du fichier, sa taille et son empreinte SHA-256.
-2. Charger l’APK signé sous ce nom dans [le stockage privé de Météo74](https://supabase.com/dashboard/project/bepcgggpdtxwaifiyrah/storage/buckets/meteo74-releases), avec le type `application/vnd.android.package-archive`. Chaque numéro de version correspond à un fichier distinct.
-3. Vérifier que l’APK chargé correspond à l’empreinte du manifeste, puis déployer la fonction depuis la racine du dépôt avec la cible explicite ci-dessous.
-
-```sh
-supabase functions deploy meteo74-updates --project-ref bepcgggpdtxwaifiyrah
-```
+1. Déposer l’APK signé sur la branche `telechargements` sous le nom `Meteo74-VERSION.apk`, avec le numéro de version à la place de VERSION.
+2. Exécuter `python3 release/prepare.py --source-commit SHA --notes "Description de la version"` avec le SHA complet du commit qui contient cet APK. Vérifier la présence de `sourceCommit` dans le manifeste avant le déploiement.
+3. Déployer avec `supabase functions deploy meteo74-updates --project-ref bepcgggpdtxwaifiyrah`.
 
 Le téléphone peut reprendre un téléchargement interrompu grâce aux requêtes HTTP Range. Pour contrôler la publication, comparer le manifeste servi et le SHA-256 de l’APK téléchargé avec les valeurs locales.
