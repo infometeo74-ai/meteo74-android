@@ -32,13 +32,15 @@ test('Aux deux extrémités, un déplacement impossible laisse les favoris en pl
     for(const [key,direction] of [[keys[0],'up'],[keys.at(-1),'down'],['missing','down'],[keys[1],'invalid']])
         assert.deepEqual(move(rows,key,direction),keys);
 });
-test('La frise affiche au plus six heures et ne reste pas visible pour une station',()=>{
+test('Le récapitulatif résume les six prochaines heures et ne reste pas visible pour une station',()=>{
     const nodes={'home-outlook':{},'home-hourly':{dataset:{}},'home-forecast':{dataset:{}}};
     const C={hours:d=>d.hours,date:String,fmt:String};
     const home=create({$:k=>nodes[k],C,icon:()=>'',weather:()=>'',escape:String});
-    home.renderHourly(rows[1],{hours:Array.from({length:10},(_,time)=>({time,temperature:time+5}))});
+    home.renderHourly(rows[1],{hours:Array.from({length:10},(_,time)=>({time,temperature:time+5,precip:1}))});
     assert.equal(nodes['home-outlook'].hidden,false);
-    assert.equal(nodes['home-hourly'].innerHTML.match(/class="home-hour"/g).length,6);
+    assert.match(nodes['home-hourly'].innerHTML,/5° à 10°/);
+    assert.match(nodes['home-hourly'].innerHTML,/6 mm/);
+    assert.doesNotMatch(nodes['home-hourly'].innerHTML,/class="home-hour"/);
     assert.equal(nodes['home-forecast'].dataset.place,keys[1]);
     home.renderHourly(rows[2]);
     assert.equal(nodes['home-outlook'].hidden,true);
@@ -95,4 +97,38 @@ test('Les 279 communes ont chacune une source distincte et sont disponibles loca
  assert.equal(search('Reignier',[town]).filter(x=>x===town).length,1);
  assert.equal(match({...town,name:'Reignier'}).code,'74220');
  assert.equal(match(search('Arbusigny')[0]).code,'74015');
+});
+const rain=require('../app/src/main/assets/web/near-rain.js');
+test('Radar local · seule une zone cohérente en approche annonce une arrivée',()=>{
+ const w=101,i=5100;
+ function scan(x,y=0){
+  const a=new Float32Array(w*w);
+  for(let j=-2;j<=2;j++)for(let k=-2;k<=2;k++)a[i+x+k+(j+y)*w]=2;
+  return a;
+ }
+ assert.equal(rain.track(scan(-3),scan(0),w,i),0);
+ assert.equal(rain.track(scan(-9),scan(-12),w,i),null);
+ assert.equal(rain.track(scan(-9),scan(-9),w,i),null);
+ assert.equal(rain.track(scan(-15,12),scan(-12,12),w,i),null);
+ assert.ok(rain.track(scan(-15),scan(-12),w,i)>0);
+ const isolated=new Float32Array(w*w);isolated[i]=4;
+ assert.equal(rain.track(null,isolated,w,i),null);
+});
+test('Les échos périmés et les données manquantes ne provoquent pas d’alerte',()=>{
+ const now=10000;
+ assert.equal(rain.outlook({time:now-900,lead:0},null,now),null);
+ assert.equal(rain.outlook({time:now,lead:null},null,now),null);
+ assert.equal(rain.outlook({time:now,lead:2100},null,now),null);
+ assert.equal(rain.outlook({time:now,lead:0},null,now).kind,'Précipitations');
+});
+test('Neige et pluie verglaçante · phase du modèle et délai radar indépendants',()=>{
+ const now=10000,r={time:now-120,lead:720};
+ const f=(code,precipitation=.5,time=now+800)=>({minutely_15:{time:[time],weather_code:[code],precipitation:[precipitation],temperature_2m:[-1]}});
+ assert.equal(rain.outlook(r,f(71),now).kind,'Neige');
+ assert.match(rain.outlook(r,f(61),now).detail,/10 min/);
+ assert.equal(rain.outlook(r,f(61),now).ice,false);
+ for(const code of [56,57,66,67])assert.equal(rain.outlook(null,f(code),now).ice,true);
+ assert.equal(rain.outlook(null,f(0,0),now),null);
+ assert.equal(rain.outlook(null,f(67,1,now+1900),now),null);
+ assert.equal(rain.outlook(null,f(71),now).radar,false);
 });

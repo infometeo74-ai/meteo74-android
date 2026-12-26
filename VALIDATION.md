@@ -1,3 +1,11 @@
+# Météo74 0.10.43
+
+26 décembre 2026 · Android 87
+
+- 506 tests Node réussis. Échos synthétiques en approche, en éloignement et immobiles, absence de données, expiration, neige et codes de précipitations verglaçantes.
+- Chromium mobile à 320 et 390 px, données météo de test. Vérification du résumé, du graphique réservé à la fiche et du passage de l’alerte au radar. Deux fichiers RZC réels décodés dans le worker, risque de pluie verglaçante simulé. Pas de validation sur téléphone physique ni de mesure du taux de réussite en conditions réelles.
+- APK signé, alignement, certificat et ressources web vérifiés.
+
 # Météo74 0.10.42
 
 26 décembre 2026 · Android 86

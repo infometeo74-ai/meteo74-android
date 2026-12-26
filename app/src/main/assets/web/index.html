@@ -10,7 +10,7 @@
  <link rel="stylesheet" href="radar-options.css"><link rel="stylesheet" href="webcam-stations.css">
  <link rel="stylesheet" href="snow-directory.css"><link rel="stylesheet" href="snow-detail.css">
  <link rel="stylesheet" href="stations-panel.css"><link rel="stylesheet" href="temperatures.css">
- <script src="theme.js" defer></script><script src="home.js" defer></script><script src="radar-options.js" defer></script>
+ <script src="theme.js" defer></script><script src="near-rain.js" defer></script><script src="home.js" defer></script><script src="radar-options.js" defer></script>
  <script src="vendor/leaflet.js" defer></script><script src="vendor/protomaps-leaflet.js" defer></script><script src="map-places.js" defer></script><script src="core.js" defer></script><script src="forecast-clouds.js" defer></script><script src="forecast-temperature.js" defer></script><script src="forecast-model.js" defer></script><script src="forecast-map.js" defer></script><script src="vendor/hdf5.js" defer></script><script src="vendor/proj4.js" defer></script><script src="terrain-height.js" defer></script><script src="terrain-grid.js" defer></script><script src="terrain-layer.js" defer></script><script src="swiss-radar.js" defer></script><script src="radar-colors.js" defer></script><script src="service.js" defer></script><script src="france-radar.js" defer></script><script src="europe-radar.js" defer></script><script src="valley-grid.js" defer></script><script src="observations-field.js" defer></script><script src="radar-phase.js" defer></script><script src="radar-render.js" defer></script><script src="radar-flow.js" defer></script><script src="radar-playback.js" defer></script><script src="radar-motion.js" defer></script><script src="radar-nowcast.js" defer></script><script src="radar-cloud-field.js" defer></script><script src="radar-clouds.js" defer></script><script src="radar-cloud-layer.js" defer></script><script src="radar-player.js" defer></script><script src="location.js" defer></script><script src="snow-stations.js" defer></script><script src="snow.js" defer></script><script src="snow-layer.js" defer></script><script src="observations.js" defer></script><script src="webcam-catalog.js" defer></script><script src="webcams.js" defer></script><script src="weather-store.js" defer></script>
  <script src="live-stations.js" defer></script><script src="romma-links.js" defer></script><script src="infoclimat-links.js" defer></script>
  <script src="stations-panel.js" defer></script><script src="climate.js" defer></script><script src="places-data.js" defer></script><script src="places-photo.js" defer></script><script src="app.js" defer></script>
@@ -29,11 +29,12 @@
    </div>
    <div id="home-cards" hidden>
     <div id="home-primary" class="place-cards"></div>
+    <div id="near-status" role="status" aria-live="polite" aria-atomic="true"><button id="near-alert" hidden type="button"></button></div>
     <section id="home-outlook" hidden aria-labelledby="outlook-title">
-     <div class="section-title"><h2 id="outlook-title">Prochaines heures</h2><button id="home-forecast" class="text-button">10 jours<span data-icon="chevron"></span></button></div>
-     <button id="home-hourly" type="button" aria-label="Voir la météo heure par heure"></button>
+     <div class="section-title"><h2 id="outlook-title">En bref</h2><button id="home-forecast" class="text-button">10 jours<span data-icon="chevron"></span></button></div>
+     <button id="home-hourly" type="button" ></button>
     </section>
-    <div id="home-chart-slot"></div><div id="home-tools" class="home-actions">
+    <div id="home-tools" class="home-actions">
      <h2>Mes favoris</h2><button id="manage-places" class="text-button">Gérer</button>
      <button id="home-add" aria-label="Ajouter un lieu"><span data-icon="plus"></span></button>
     </div>
@@ -43,7 +44,7 @@
   </section>
   <section id="view-detail" class="view" hidden>
    <button id="back-places" class="text-button back-places"><span data-icon="chevron"></span>Accueil</button>
-   <div id="detail-card"></div>
+   <div id="detail-card"></div><div id="detail-notice"></div>
    <div id="temp-method">
     <details id="temp-explain" hidden><summary id="temp-title"></summary><div id="temp-support"></div></details>
     <button id="temp-near" class="stations-open" aria-haspopup="dialog"><span data-icon="thermometer"></span>Stations à proximité</button>
@@ -51,7 +52,7 @@
    <div class="section-title"><h2>Les prochaines heures</h2><button class="text-button" data-view="forecast">10 jours</button></div>
    <div id="outlook"></div>
    <div id="hourly" class="hourly-scroll"><p class="empty-text">Chargement des prévisions…</p></div>
-   <div id="detail-chart-slot"></div><article id="shared-chart" class="chart-card"><div class="section-title"><h2>Température et pluie</h2>
+   <article id="shared-chart" class="chart-card"><div class="section-title"><h2>Température et pluie</h2>
     <select id="chart-days" aria-label="Durée affichée sur le graphique">
      <option value="0.25">6 h</option><option value="0.5">12 h</option><option value="1">24 h</option><option value="2">2 jours</option><option value="3">3 jours</option>
      <option value="4">4 jours</option><option value="5">5 jours</option><option value="6">6 jours</option><option value="7">7 jours</option>
@@ -253,6 +254,7 @@
    <div class="credit-row"><b>Carte</b><div>© <a href="https://www.openstreetmap.org/copyright">contributeurs OpenStreetMap</a> · <a href="https://mapterhorn.com/attribution/">Mapterhorn</a> · © IGN · © swisstopo · <a href="https://geo.api.gouv.fr/">Étalab</a> (Licence Ouverte) · <a href="https://www.geonames.org/">GeoNames</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>) · <a href="https://www.naturalearthdata.com/">Natural Earth</a>. <a href="https://www.data.gouv.fr/datasets/contours-administratifs">Contours administratifs, IGN / Etalab</a> · 2025.</div></div>
 </template>
  <template id="radar-credits">
+   <div class="credit-row"><b>Alertes locales</b><div>Estimation Météo74 · <a href="https://opendatadocs.meteoswiss.ch/d-radar-data/d1-precipitation-radar-products">MétéoSuisse</a> et <a href="https://open-meteo.com/">Open-Meteo</a> · CC BY 4.0. Consultez la vigilance officielle pour les alertes de sécurité.</div></div>
    <div class="credit-row"><b>Radar</b><div><a href="https://opendatadocs.meteoswiss.ch/d-radar-data/d1-precipitation-radar-products">Source : MétéoSuisse</a> (RZC) · <a href="https://www.eumetnet.eu/observations/weather-radar-network/">Météo-France et membres EUMETNET, composite OPERA</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · <a href="https://www.rainviewer.com/">RainViewer</a></div></div>
 <div class="credit-row"><b>Satellite</b><div>EUMETSAT · Meteosat · <a href="https://view.eumetsat.int/productviewer/productDetails/msg_fes%3Aclm">masque MSG</a> · <a href="https://view.eumetsat.int/productviewer/productDetails/mtg_fd%3Argb_cloudtype">Cloud Type</a> · <a href="https://view.eumetsat.int/productviewer/productDetails/mtg_fd%3Argb_fog">Night Microphysics</a> · <a href="https://user.eumetsat.int/catalogue/EO%3AEUM%3ADAT%3A0913">GeoColour</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></div></div>
 </template>
@@ -308,7 +310,7 @@
      <label><input type="radio" name="app-theme" value="dark"><span>Sombre</span></label>
     </div>
    </fieldset>
-   <img src="assets/brand.webp" alt="Météo74" class="about-logo"><details id="photo-sources"><summary>Photographies des communes</summary><p>Wikimedia Commons · Photos d’illustration, dont une vue ancienne de Loisin. Recadrage, contraste et couleurs ajustés à l’affichage. Chaque adaptation conserve la licence indiquée.</p><div id="photo-credits"></div></details><p><strong>Votre météo en Haute-Savoie.</strong><br>Version Android 0.10.42</p><a id="app-update" class="update-button" href="meteo74://updates"><span data-icon="refresh"></span><span>Rechercher une mise à jour<small>Téléchargement dans l’application</small></span><span data-icon="chevron"></span></a><details id="artwork-collection" class="artwork-collection"><summary>Collection de pictogrammes</summary><div id="artwork-gallery" class="artwork-gallery"></div></details><section class="notice74"><h3>Estimations et responsabilité</h3>
+   <img src="assets/brand.webp" alt="Météo74" class="about-logo"><details id="photo-sources"><summary>Photographies des communes</summary><p>Wikimedia Commons · Photos d’illustration, dont une vue ancienne de Loisin. Recadrage, contraste et couleurs ajustés à l’affichage. Chaque adaptation conserve la licence indiquée.</p><div id="photo-credits"></div></details><p><strong>Votre météo en Haute-Savoie.</strong><br>Version Android 0.10.43</p><a id="app-update" class="update-button" href="meteo74://updates"><span data-icon="refresh"></span><span>Rechercher une mise à jour<small>Téléchargement dans l’application</small></span><span data-icon="chevron"></span></a><details id="artwork-collection" class="artwork-collection"><summary>Collection de pictogrammes</summary><div id="artwork-gallery" class="artwork-gallery"></div></details><section class="notice74"><h3>Estimations et responsabilité</h3>
     <p>Les stations fournissent des relevés ponctuels. Entre ces points, Météo74 estime les conditions météo et l’enneigement à partir des mesures, des modèles et du relief. Les altitudes et les données radar peuvent aussi être approximatives.</p>
     <p>Les données peuvent être incomplètes ou retardées. Pour votre sécurité, consultez les alertes officielles et les consignes locales.</p>
     <a href="https://vigilance.meteofrance.fr/fr/haute-savoie">Vigilance Météo-France ↗</a>

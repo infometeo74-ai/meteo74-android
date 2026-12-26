@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 86,
-  "versionName": "0.10.42",
-  "file": "Meteo74-0.10.42.apk",
-  "size": 12559553,
-  "sha256": "b30fe3432f65452fc10338abe3bbefb61fcf1c3bf0f0b8612e6429551c8c512d",
-  "notes": "Photos réelles des 279 communes de Haute-Savoie, dont Reignier-Ésery. Recherche locale enrichie et crédits dans les paramètres. Loisin est illustrée par une photo d’archive.",
-  "sourceCommit": "4c2e58a041fcd57a5a6658bc839cc24ebed6386f"
+  "versionCode": 87,
+  "versionName": "0.10.43",
+  "file": "Meteo74-0.10.43.apk",
+  "size": 12563789,
+  "sha256": "23c928d3fa9d0c4a021b4938780e407d63fd917ae5d93b53829fcd5261431ecd",
+  "notes": "Accueil allégé avec résumé sur six heures. Alertes locales de pluie, neige ou risque de pluie verglaçante dans les 30 minutes sur l’accueil et la fiche météo. Touchez l’alerte pour ouvrir le radar.",
+  "sourceCommit": "a147a2aee05ff2e6d8754a13fc2a48a56689b138"
 }

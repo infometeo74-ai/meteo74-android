@@ -26,9 +26,16 @@ function create({$,C,escape:esc,icon,weather}){
         const hours=d?C.hours(d,Date.now()/1000+3600).slice(0,6):[];
         $('home-outlook').hidden=!hours.length;
         const el=$('home-hourly');
-        el.innerHTML=hours.map(h=>'<span class="home-hour"><span>'+
-            esc(C.date(h.time,d.timezone,{hour:'numeric'}))+'</span>'+
-            weather(h.code,h.isDay,h.cloud,h.precip,h.details)+'<b>'+C.fmt(h.temperature)+'°</b><small class="hour-risk">'+icon('drop')+C.fmt(h.probability)+' %</small></span>').join('');
+        el.innerHTML='';
+        if(hours.length){
+            const temps=hours.map(h=>h.temperature).filter(Number.isFinite);
+            const complete=hours.length===6&&hours.every(h=>Number.isFinite(h.precip)&&h.precip>=0);
+            const mm=complete?hours.reduce((sum,h)=>sum+h.precip,0):null;
+            const range=temps.length===hours.length?C.fmt(Math.min(...temps))+'° à '+C.fmt(Math.max(...temps))+'°':'—';
+            const rain=mm===null?'—':mm>0&&mm<.1?'&lt; 0,1 mm':C.fmt(mm,1)+' mm';
+            el.innerHTML='<span><small>Prochaines '+hours.length+' h</small><b>'+range+'</b></span>'+
+              '<span><small>Précipitations</small><b>'+rain+'</b></span><strong>Fiche '+icon('chevron')+'</strong>';
+        }
         el.dataset.key=entry.key;
         $('home-forecast').dataset.place=entry.key;
     }

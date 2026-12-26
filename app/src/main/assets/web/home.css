@@ -249,3 +249,23 @@ html[data-theme=dark] #climate{--cl-temp:#ffb063}
 #climate .cl-days{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px;text-align:center;color:var(--muted);font-size:12px}
 .cl-days span{background:var(--soft);border-radius:12px;padding:10px 2px}
 .cl-days strong{display:block;color:var(--ink);font-size:17px;margin-bottom:3px}
+/* Quick view and local precipitation outlook */
+body.brief-home #home-primary .weather-scene{padding-top:86px}
+body.brief-home #home-primary .hero-main{min-height:0;padding:4px 0 17px}
+body.brief-home #home-primary .hero-symbol{width:33%;top:-5px}
+body.brief-home #home-primary .hero-stats{padding-block:10px}
+body.brief-home #home-primary .temperature{font-size:clamp(46px,13vw,60px)}
+body.brief-home #home-primary .hero-range{bottom:12px}
+#near-alert:not([hidden]),#home-hourly{display:flex;width:100%;align-items:center;text-align:left;border-radius:17px;gap:8px;padding:14px;background:var(--surface);color:var(--ink)}
+#home-hourly>span{flex:1}
+#home-hourly>span+span{border-left:1px solid var(--line);padding-left:10px}
+#home-hourly small,#near-alert small{display:block;color:var(--muted);font-size:12px;line-height:1.35}
+#home-hourly b,#near-alert b{display:block;font-size:15px;line-height:1.4;margin:2px 0}
+#home-hourly strong,#near-alert strong{display:flex;align-items:center;color:var(--blue);font-size:14px}
+#home-hourly .icon,#near-alert .icon:last-child{width:16px;height:16px}
+#near-alert:not([hidden]){margin-top:12px;background:var(--soft);border:1px solid var(--blue);color:var(--ink)}
+#near-alert.ice:not([hidden]){background:#ffedcd;color:#642b06;border-color:#ea9624}
+#near-alert>span{flex:1}
+#near-alert>.icon{color:var(--blue);width:22px;height:22px}
+#near-alert.ice :is(small,strong,.icon){color:#803809}
+@media(max-width:355px){#home-hourly,#near-alert:not([hidden]){padding:10px;gap:4px}#home-hourly b,#near-alert b{font-size:14px}#home-hourly small{font-size:11px}}
