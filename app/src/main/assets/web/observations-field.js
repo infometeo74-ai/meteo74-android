@@ -192,6 +192,44 @@ function regionalBias(sites,lat,lon,height,modeled,contributors){
  }
  return (sum>0?warm:cold)>=3?sum/Math.max(3,total):0;
 }
+// A pair is evidence for a local vertical profile, not a regional lapse rate.
+// Use the measured slope in either direction, only between the instruments.
+function temperatureProfiles(dem,eligible){
+ const refs=eligible.map(e=>e.s).filter(s=>tempUse(s.site)==='reference'&&
+  indexAt(s.site.lon,s.site.lat)>=0).sort((a,b)=>a.z-b.z);
+ const pairs=[];
+ for(const a of refs)for(const b of refs){
+  const dz=b.z-a.z,dt=b.temp-a.temp;
+  if(dz<100||dz>1000||Math.abs(dt)>Math.min(12,2+.025*dz))continue;
+  if(Math.abs(a.site.time-b.site.time)>20*60000)continue;
+  const dx=(b.site.lon-a.site.lon)*77.25,dy=(b.site.lat-a.site.lat)*111.2;
+  const length=Math.hypot(dx,dy);
+  if(length>12||separated(dem,a,b.x,b.y,b.z))continue;
+  pairs.push({a,b,dz,dt,dx,dy,strength:Math.min(a.reliability,b.reliability)*(1-.45*(length/12)**2)});
+ }
+ function estimate(base,lon,lat,h,x,y,localSupport,confidence){
+  let sum=0,total=0,strongest=0;
+  for(const {a,b,dz,dt,dx,dy,strength} of pairs){
+   if(h<=a.z||h>=b.z)continue;
+   const f=(h-a.z)/dz;
+   // Distance to the part of the slope matching this elevation.
+   const d2=((lon-a.site.lon)*77.25-f*dx)**2+((lat-a.site.lat)*111.2-f*dy)**2;
+   if(d2>=36||separated(dem,a,x,y,h)||separated(dem,b,x,y,h))continue;
+   const fade=Math.min(1,(h-a.z)/80,(b.z-h)/80);
+   const w=strength*fade*(1-d2/36)**2;
+   const weight=w*w/dz;
+   sum+=weight*(a.temp+f*dt);total+=weight;
+   strongest=Math.max(strongest,w);
+  }
+  // Prefer a nearby instrument at the actual elevation. Multiple pairs
+  // sharing a station must not artificially increase confidence.
+  if(!total)return base;
+  if(confidence)confidence[y*grid.width+x]=Math.round(206*Math.max(localSupport,strongest));
+  if(!Number.isFinite(base))return strongest>=.1?sum/total:NaN;
+  return base+(sum/total-base)*strongest*(1-localSupport**3);
+ }
+ return estimate;
+}
 function temperatureField(dem,stations,model,now){
  const values=model?model.values.slice():new Float32Array(dem.length).fill(NaN);
  const confidence=model?null:new Uint8Array(dem.length);
@@ -245,6 +283,7 @@ function temperatureField(dem,stations,model,now){
    if(model&&trusted)regional.push({s,reference,residual});
   }
  }
+ const profile=temperatureProfiles(dem,eligible);
  for(let k=0;k<values.length;k++){
   if(!(dem[k]&32768))continue;
   if(confidence)confidence[k]=Math.round(206*support[k]);
@@ -255,6 +294,10 @@ function temperatureField(dem,stations,model,now){
    values[k]+=(1-support[k])*regionalBias(regional,rows[y],cols[x],dem[k]&32767,values[k]);
   }
   if(weights[k]>0)values[k]=(model?values[k]:0)+sums[k]/weights[k];
+  if(!model||Number.isFinite(values[k])){
+   const y=Math.floor(k/grid.width),x=k%grid.width;
+   values[k]=profile(values[k],cols[x],rows[y],dem[k]&32767,x,y,support[k],confidence);
+  }
  }
  // Query the actual position, using the same evidence as the raster. The
  // station marker itself keeps its observation, never a displaced altitude.
@@ -263,8 +306,10 @@ function temperatureField(dem,stations,model,now){
   if(!(dem[k]&32768)||!Number.isFinite(h))return NaN;
   const x=k%grid.width,y=Math.floor(k/grid.width);
   const base=model?model.at(lon,lat,h):0;
-  let sum=0,total=0,best=0;
+  let sum=0,total=0,best=0,exact=null;
   for(const {s,residual} of eligible){
+   if(s.reliability===1&&s.site.lat===lat&&s.site.lon===lon&&s.z===h&&
+      (!exact||s.site.time>exact.time))exact=s.site;
    const dz=Math.abs(h-s.z),d2=((lat-s.site.lat)*111.2)**2+((lon-s.site.lon)*77.25)**2;
    const norm=d2/(s.radius**2)+(dz/s.vertical)**2;
    if(norm>=1||separated(dem,s,x,y,h))continue;
@@ -274,8 +319,10 @@ function temperatureField(dem,stations,model,now){
    sum+=residual*weight*(model?influence:1);total+=weight;
    best=Math.max(best,influence);
   }
-  if(!model&&!total)return NaN;
-  return base+(total?sum/total:0)+(1-best)*regionalBias(regional,lat,lon,h,base);
+  if(exact)return exact.values.temp;
+  if(!model&&!total)return profile(NaN,lon,lat,h,x,y,0);
+  const corrected=base+(total?sum/total:0)+(1-best)*regionalBias(regional,lat,lon,h,base);
+  return profile(corrected,lon,lat,h,x,y,best);
  }
  return {values,confidence,used:used.length,stations:used,resorts:0,model:!!model,radar:false,at};
 }

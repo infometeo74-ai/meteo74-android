@@ -1,9 +1,9 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 50,
-  "versionName": "0.10.6",
-  "file": "Meteo74-0.10.6.apk",
-  "size": 12514362,
-  "sha256": "975ad2f4b09a8c5abccd88439dd859914d347eb72d754440248c2198243e5ee5",
-  "notes": "Carte météo • Les températures s’affichent sous les noms des communes. Couleurs plus contrastées autour de 0 °C et légende agrandie. Radar • Lecture plus stable au zoom."
+  "versionCode": 51,
+  "versionName": "0.10.7",
+  "file": "Meteo74-0.10.7.apk",
+  "size": 12515114,
+  "sha256": "058415af3c2382aa7072149104956e15d81c2728a268d4eff509894f72b0770e",
+  "notes": "Températures • La carte tient compte des inversions entre vallée et versant grâce aux relevés de stations proches à différentes altitudes. Le relief limite le transfert des mesures entre vallées."
 }

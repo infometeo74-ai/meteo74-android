@@ -1,10 +1,10 @@
 # Météo74 pour Android
 
-Version 0.10.6 · 26 décembre 2026 · `fr.meteo74.android`
+Version 0.10.7 · 26 décembre 2026 · `fr.meteo74.android`
 
 ## Installation et mises à jour
 
-[Télécharger Météo74 0.10.6 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.6.apk)
+[Télécharger Météo74 0.10.7 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.7.apk)
 
 Pour une première installation sur Android 7 ou plus récent, ouvre le lien depuis le téléphone, puis ouvre le fichier APK téléchargé et confirme l’installation. Si tu utilises Météo74 0.3.3 ou une version antérieure, installe cet APK par-dessus l’application pour conserver tes favoris.
 
@@ -86,6 +86,8 @@ Les pictogrammes des villes et des stations tiennent compte de la nébulosité. 
 Sur les radars, les cartes d’observations et la carte des stations de ski, les noms des villes se superposent aux données météo. Un point indique leur emplacement. Le fond dessine les routes, les lacs et les frontières sans texte. Les noms des communes sont espacés selon la taille de la carte. Les villes principales sont prioritaires et les villages apparaissent en zoomant. Les noms sont embarqués dans l’application.
 
 Le fond vectoriel provient d’[OpenStreetMap](https://www.openstreetmap.org/copyright). Les communes françaises sont géolocalisées en priorité à leur mairie avec l’[API Découpage administratif](https://geo.api.gouv.fr/). Les autres localités proviennent de [GeoNames](https://www.geonames.org/) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), avec les noms français de [Natural Earth](https://www.naturalearthdata.com/) lorsqu’ils sont disponibles. Le script `artwork/prepare-map-places.py` reconstruit l’index des noms.
+
+Dans **Carte**, deux stations de référence proches peuvent préciser la température entre leurs altitudes, même si le versant est plus chaud que le fond de vallée. Les relevés doivent être espacés de 20 minutes au maximum et les stations de 12 km au maximum. Le calcul vérifie le relief entre elles et le point estimé. Il conserve les mesures locales récentes et ne prolonge pas cette pente au-delà des deux altitudes.
 
 Dans **Carte**, choisir la température, la pluie sur une heure, le vent moyen, les rafales, l’humidité, la pression ou la hauteur de neige au sol. Les couleurs couvrent la Haute-Savoie. Toucher un endroit affiche la valeur locale estimée. Le modèle Météo-France fourni par Open-Meteo est échantillonné en 132 points, puis interpolé sur le relief embarqué. Des gradients locaux corrigent l’effet de l’altitude sur la température. Les écarts entre les mesures et le modèle ajustent automatiquement la surface à proximité des stations, avec une influence qui diminue selon la distance, l’écart d’altitude et le décalage horaire.
 

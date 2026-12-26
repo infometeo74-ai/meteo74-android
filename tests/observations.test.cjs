@@ -476,3 +476,34 @@ test('La fiche de neige privilégie le relevé récent de même altitude',async(
  assert.doesNotMatch(session.popup.label,/Versant|Hier/);
  session.controller.leave();
 });
+
+test('Le profil mesuré entre vallée et versant peut inverser la pente du modèle',()=>{
+ const x=100,y=90,k=y*F.grid.width+x,lon=F.cols[x],lat=F.rows[y];
+ const dem=new Uint16Array(terrain.length).fill(32768+800);
+ for(let i=-4;i<=4;i++)dem[k+i]=32768+800+75*i;
+ const low={id:'mf-bas',lon:F.cols[x-4],lat,alt:500,time:now,values:{temp:-4}};
+ const high={id:'smn-haut',lon:F.cols[x+4],lat,alt:1100,time:now,values:{temp:6}};
+ const run=(a=low,b=high,extra=[])=>F.analyze('temp',dem,[a,b,...extra],observationGrid(now),null,now);
+ const f=run();
+ assert.ok(Math.abs(f.values[k]-1)<.25);
+ assert.ok(Math.abs(f.at(lon,lat,800)-f.values[k])<.001);
+ assert.ok(f.values[k-1]<f.values[k]&&f.values[k]<f.values[k+1]);
+ assert.equal(f.at(low.lon,lat,500),-4);
+ assert.equal(f.at(high.lon,lat,1100),6);
+ const sparse=F.analyze('temp',dem,[low,high],null,null,now);
+ assert.equal(sparse.values[k],1);
+ assert.equal(sparse.at(lon,lat,800),1);
+ assert.ok(sparse.confidence[k]>0);
+ const normal=run({...low,values:{temp:4}},{...high,values:{temp:-2}});
+ assert.ok(normal.values[k-1]>normal.values[k]&&normal.values[k]>normal.values[k+1]);
+ const middle={...low,id:'crea-milieu',lon,alt:800,values:{temp:-1}};
+ assert.equal(run(low,high,[middle]).values[k],-1);
+ assert.equal(run(low,high,[middle]).at(lon,lat,800),-1);
+ const baseline=F.analyze('temp',dem,[],observationGrid(now),null,now).values[k];
+ for(const patch of [{time:now-25*minute},{time:now-61*minute},{tempUse:'local'},{tempUse:'indicative'},{values:{temp:21}}]){
+  assert.equal(run(low,{...high,...patch}).values[k],baseline);
+ }
+ dem[k+2]=32768+1550;
+ assert.equal(run().values[k],baseline);
+ assert.ok(Math.abs(run().at(lon,lat,800)-baseline)<1e-5);
+});

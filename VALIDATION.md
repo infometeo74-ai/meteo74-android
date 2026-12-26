@@ -1,3 +1,11 @@
+# Météo74 0.10.7
+
+26 décembre 2026. APK Android `fr.meteo74.android`, version 51, 12 515 114 octets. SHA-256 `058415af3c2382aa7072149104956e15d81c2728a268d4eff509894f72b0770e`.
+
+Les 447 tests passent. Certificat identique à la version 50 et 252 fichiers embarqués conformes. Les tests de carte couvrent le gel en vallée, le refroidissement avec l'altitude, le relief séparant les capteurs, l'absence de modèle, le décalage temporel et une troisième station intermédiaire.
+
+Sur le lot de relevés du 26 décembre vers 7 h 50 (Paris), la carte utilise 39 stations. En retirant successivement chaque référence située dans le masque du département, l'erreur absolue moyenne sur 27 points est de 2,916 °C avant et de 2,914 °C après. Ce contrôle ponctuel ne démontre pas une amélioration générale.
+
 # Météo74 0.10.6
 
 26 décembre 2026. APK Android `fr.meteo74.android`, version 50, 12 514 362 octets. SHA-256 `975ad2f4b09a8c5abccd88439dd859914d347eb72d754440248c2198243e5ee5`.
