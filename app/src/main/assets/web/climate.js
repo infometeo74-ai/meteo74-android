@@ -7,27 +7,36 @@ function url(place){
  return 'https://archive-api.open-meteo.com/v1/archive?'+q;
 }
 // Average monthly totals, giving leap and non-leap years equal weight.
-function normals(data){
+function summarize(data){
  const d=data?.daily;
  if(!Array.isArray(d?.time)||d.time.length!==10958||fields.some((k,i)=>data.daily_units?.[k]!== (i===3?'mm':'°C')))throw Error('Série incomplète');
  const rows=months.map(()=>[0,0,0,0]);
- let index=0;
+ const annual=[0,0,0,0];
+ let index=0,frost=0,wet=0;
  for(let year=1991;year<=2020;year++)for(let m=0;m<12;m++){
   const days=new Date(Date.UTC(year,m+1,0)).getUTCDate();
   const prefix=year+'-'+String(m+1).padStart(2,'0')+'-';
   for(let day=1;day<=days;day++,index++){
    if(d.time[index]!==prefix+String(day).padStart(2,'0'))throw Error('Date incorrecte');
+   if(d.temperature_2m_min[index]<0)frost++;
+   if(d.precipitation_sum[index]>=1)wet++;
    fields.forEach((key,i)=>{
     const value=d[key]?.[index];
     if(!Number.isFinite(value)||(i===3&&value<0))throw Error('Valeur absente');
+    annual[i]+=value;
     rows[m][i]+=value/(30*(i===3?1:days));
    });
   }
  }
- return rows.map(row=>row.map(v=>Math.round(v*10)/10));
+ // Average daily temperatures over every calendar day. Sum precipitation
+ // before rounding, then divide by the number of complete years.
+ const tenth=v=>Math.round(v*10)/10;
+ return {rows:rows.map(row=>row.map(tenth)),
+  annual:annual.map((v,i)=>tenth(v/(i===3?30:index))),
+  frost:Math.round(frost/30),wet:Math.round(wet/30)};
 }
 const fmt=v=>v.toLocaleString('fr-FR',{maximumFractionDigits:1});
-function markup(rows){
+function markup({rows,annual,frost,wet}){
  const temps=rows.map(r=>r[1]),rain=rows.map(r=>r[3]);
  const lo=Math.floor(Math.min(0,...temps)/5)*5,hi=Math.max(5,Math.ceil(Math.max(...temps)/5)*5);
  const cap=Math.max(20,Math.ceil(Math.max(...rain)/20)*20);
@@ -46,7 +55,9 @@ function markup(rows){
  return '<div class="cl-legend"><b>Temp. moyenne · °C</b><b>Précip. · mm</b></div>'+
   '<svg viewBox="0 0 345 204" role="img" aria-label="Températures moyennes et cumuls mensuels moyens de janvier à décembre. Valeurs dans le tableau.">'+grid+bars+
   '<path d="'+line+'" stroke="var(--surface)" stroke-width="6" fill="none"/><path d="'+line+'" stroke="var(--cl-temp)" stroke-width="3" stroke-linejoin="round" fill="none"/></svg>'+
-  '<table aria-label="Moyennes mensuelles 1991 à 2020, températures en degrés Celsius et précipitations en millimètres"><thead><tr><th>Mois</th><th>Min °</th><th>Moy °</th><th>Max °</th><th>mm</th></tr></thead><tbody>'+table+'</tbody></table>'+
+  '<table aria-label="Moyennes mensuelles et annuelles 1991 à 2020, températures en degrés Celsius et précipitations en millimètres"><thead><tr><th>Mois</th><th>Min °</th><th>Moy °</th><th>Max °</th><th>mm</th></tr></thead><tbody>'+table+'</tbody>'+
+  '<tfoot><tr><th scope="row">Année</th>'+annual.map(v=>'<td>'+fmt(v)+'</td>').join('')+'</tr></tfoot></table>'+
+  '<div class="cl-days"><span><strong>'+frost+' j/an</strong>Gel · min. &lt; 0 °C</span><span><strong>'+wet+' j/an</strong>Précip. ≥ 1 mm</span></div>'+
   '<small>Estimations · ERA5 / ERA5-Land, Copernicus · <a href="https://open-meteo.com/en/docs/historical-weather-api">Open-Meteo</a></small>';
 }
 let task;
@@ -57,10 +68,10 @@ function show(place,fetchJSON,storage){
  stop();
  const box=document.getElementById('climate-data');
  const job=task={key,controller:new AbortController()};
- const cache=storage.get('monthly-v1',[]);
+ const cache=storage.get('monthly-v2',[]);
  const hit=Array.isArray(cache)&&cache.find(c=>c?.key===key);
- if(hit?.rows?.length===12&&hit.rows.every(r=>Array.isArray(r)&&r.length===4&&r.every(Number.isFinite))){
-  box.innerHTML=markup(hit.rows);return;
+ if(hit?.annual?.length===4&&hit.annual.every(Number.isFinite)&&Number.isInteger(hit.wet)&&Number.isInteger(hit.frost)&&hit.rows?.length===12&&hit.rows.every(r=>Array.isArray(r)&&r.length===4&&r.every(Number.isFinite))){
+  box.innerHTML=markup(hit);return;
  }
  box.textContent='Chargement du climat…';
  async function load(){
@@ -69,9 +80,9 @@ function show(place,fetchJSON,storage){
   try{
    const data=await fetchJSON(url(place),job.controller.signal,35000);
    if(job!==task)return;
-   const rows=normals(data);
-   box.innerHTML=markup(rows);
-   storage.set('monthly-v1',[{key,rows},...(Array.isArray(cache)?cache:[])].slice(0,12));
+   const summary=summarize(data);
+   box.innerHTML=markup(summary);
+   storage.set('monthly-v2',[{key,...summary},...(Array.isArray(cache)?cache:[])].slice(0,12));
   }catch{
    if(job!==task)return;
    box.innerHTML='<button class="text-button">Climat indisponible · Réessayer</button>';
@@ -82,6 +93,6 @@ function show(place,fetchJSON,storage){
  job.observer=new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting))load();},{rootMargin:'500px'});
  job.observer.observe(box);
 }
-const api={normals,url,markup,show,stop};
+const api={summarize,url,markup,show,stop};
 if(typeof module==='object'&&module.exports)module.exports=api;else root.MeteoClimate=api;
 })(globalThis);

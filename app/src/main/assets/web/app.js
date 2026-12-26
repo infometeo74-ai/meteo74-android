@@ -1,4 +1,4 @@
-/* Météo74 · Android 0.10.39 · Interface embarquée, données publiques en ligne. */
+/* Météo74 · Android 0.10.40 · Interface embarquée, données publiques en ligne. */
 (()=>{'use strict';
 const C=window.MeteoCore,$=id=>document.getElementById(id);
 for(const id of ['station-credits','map-credits','model-credits','radar-credits']){
@@ -558,7 +558,7 @@ function drawHistory(data,hour){
  const shapes=C.temperaturePaths(hours.map(h=>h.temperature),x,y);
  const stride=count===6?1:closeUp?2:days===1?4:12;
  let dots='',bars='',labels='',lines='',missing='';
- const labelAt=new Map(),valueAt=new Map();
+ const labelAt=new Map();
  // Group by civil date in Paris. A day can span 23, 24 or 25 samples.
  const calendar=new Intl.DateTimeFormat('fr-FR',{timeZone:tz,weekday:'short',day:'2-digit',month:'short'});
  const spans=[];
@@ -583,10 +583,6 @@ function drawHistory(data,hour){
   if(days>=4?hourLabels[i]==='12':Number(hourLabels[i])%stride===0){
    const label=hourLabels[i]+(days>=4?' h':'h');
    lines+='<path d="M'+px+' 20V207M'+px+' 247V309" class="guide" stroke-dasharray="3 5"/>';
-   if(closeUp&&C.finite(h.temperature)){
-    const ty=y(h.temperature);
-    lines+='<text class="curve-value" data-slot="'+i+'" x="'+px+'" y="'+(ty<40?ty+26:ty-12)+'" text-anchor="middle">'+C.fmt(h.temperature)+'°</text>';
-   }
    labels+='<text class="time-tick" data-slot="'+i+'" x="'+px+'" y="336" text-anchor="middle">'+label+'</text>';
   }
  });
@@ -604,7 +600,6 @@ function drawHistory(data,hour){
   '<text class="rain-title" x="39" y="232">Précipitations · mm/h</text></g>'+
   '<text id="chart-empty" x="184" y="105" text-anchor="middle">Température indisponible</text>';
  plot.querySelectorAll('.time-tick').forEach(el=>labelAt.set(Number(el.dataset.slot),el));
- plot.querySelectorAll('.curve-value').forEach(el=>valueAt.set(Number(el.dataset.slot),el));
  let chosen,position=start;
  const strip=$('history-strip'),times=$('history-times');
  const dayNodes=plot.querySelectorAll('.calendar-day'),edges=new Set();
@@ -634,9 +629,7 @@ function drawHistory(data,hour){
   {
    for(const i of edges){
     const node=labelAt.get(i);
-    for(const tick of [node,valueAt.get(i)])if(tick){
-     tick.removeAttribute('dx');tick.removeAttribute('visibility');
-    }
+    node.removeAttribute('dx');node.removeAttribute('visibility');
    }
    edges.clear();
    for(const boundary of [value,value+last]){
@@ -645,10 +638,8 @@ function drawHistory(data,hour){
      if(!node)continue;
      edges.add(i);
      const px=x(i)-value*pitch;
-     for(const tick of [node,valueAt.get(i)])if(tick){
-      tick.setAttribute('visibility',px<38||px>330?'hidden':'visible');
-      tick.setAttribute('dx',Math.max(48-px,Math.min(0,322-px)));
-     }
+     node.setAttribute('visibility',px<38||px>330?'hidden':'visible');
+     node.setAttribute('dx',Math.max(48-px,Math.min(0,322-px)));
     }
    }
   }

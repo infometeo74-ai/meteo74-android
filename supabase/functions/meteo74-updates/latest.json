@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 83,
-  "versionName": "0.10.39",
-  "file": "Meteo74-0.10.39.apk",
+  "versionCode": 84,
+  "versionName": "0.10.40",
+  "file": "Meteo74-0.10.40.apk",
   "size": 12551143,
-  "sha256": "37720d2a2746e188db51136c0438c3f6a14cbaebd4a73fec2f95bc2f67e5c010",
-  "notes": "Prévisions locales ajustées selon les relevés récents, risque de pluie et cumuls corrigés. Diagramme et tableau climatiques 1991–2020 en bas de fiche.",
-  "sourceCommit": "f625f9a1ad31fb01f2e9bca945ed08da2173833d"
+  "sha256": "d341bc1d811719239d81723236a322bd71a537e00462667c68aabbc40ba8c452",
+  "notes": "Courbe sans chiffres superposés. Bilan annuel du climat avec températures, précipitations et jours de gel.",
+  "sourceCommit": "9d3f6b7b8a912edc28174b2a9a57fab211960d7a"
 }

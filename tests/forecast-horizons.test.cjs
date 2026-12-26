@@ -100,10 +100,29 @@ test('Le climat inclut les années bissextiles et refuse une série incomplète'
   d.daily[k]=time.map(()=>1);
   d.daily_units[k]=k==='precipitation_sum'?'mm':'°C';
  }
- const rows=climate.normals(d);
+ const {rows,annual,frost,wet}=climate.summarize(d);
+ assert.deepEqual(annual,[1,1,1,365.3]);
+ assert.equal(frost,0);assert.equal(wet,365);
  assert.equal(rows.length,12);
  assert.deepEqual(rows[1],[1,1,1,28.3]);
  assert.equal(rows[0][3],31);
  d.daily.precipitation_sum[1]=null;
- assert.throws(()=>climate.normals(d));
+ assert.throws(()=>climate.summarize(d));
+});
+
+test('Le bilan annuel utilise les jours réels et les seuils de gel et de précipitations',()=>{
+ const climate=require('../app/src/main/assets/web/climate.js');
+ const time=Array.from({length:10958},(_,i)=>new Date(Date.UTC(1991,0,i+1)).toISOString().slice(0,10));
+ const d={daily:{time},daily_units:{}};
+ for(const k of ['temperature_2m_min','temperature_2m_mean','temperature_2m_max','precipitation_sum']){
+  const rain=k==='precipitation_sum';
+  d.daily[k]=time.map(t=>t.slice(5,7)==='02'?(rain?1:-12):(rain?0.9:0));
+  d.daily_units[k]=rain?'mm':'°C';
+ }
+ const stats=climate.summarize(d);
+ assert.equal(stats.frost,28);
+ assert.equal(stats.wet,28);
+ assert.equal(stats.annual[1],-0.9);
+ assert.equal(stats.annual[3],331.6);
+ assert.match(climate.markup(stats),/<tfoot>.*Année/);
 });

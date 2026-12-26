@@ -218,7 +218,6 @@ html[data-theme=dark] .sun-route svg{color:#ffbf62}
 #temperature-chart .history-read{display:flex;align-items:center;margin:3px 0 10px;gap:14px}
 #temperature-chart .history-read>div{display:flex;gap:5px}
 #temperature-chart .history-read output{font-size:24px}
-.history-plot .curve-value{font-weight:750;font-size:16px;fill:var(--heat);stroke:var(--surface);stroke-width:4;paint-order:stroke}
 .history-plot .guide{opacity:.55}
 .history-plot #chart-guide{stroke-opacity:.55;stroke-dasharray:3 4}
 #rain-note{text-align:center;font-size:12px;font-weight:600;color:var(--blue)}
@@ -245,3 +244,8 @@ html[data-theme=dark] #climate{--cl-temp:#ffb063}
 #climate th:first-child{text-align:left}
 #climate thead,#climate tbody tr:nth-child(even){background:var(--soft)}
 #climate thead{font-size:12px}
+#climate tfoot{font-weight:800;border-top:2px solid var(--blue);background:var(--soft)}
+#climate tfoot td{white-space:nowrap}
+#climate .cl-days{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px;text-align:center;color:var(--muted);font-size:12px}
+.cl-days span{background:var(--soft);border-radius:12px;padding:10px 2px}
+.cl-days strong{display:block;color:var(--ink);font-size:17px;margin-bottom:3px}

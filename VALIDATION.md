@@ -1,3 +1,11 @@
+# Météo74 0.10.40
+
+26 décembre 2026 · Android 84
+
+501 tests réussis. Vérification du graphique sans chiffres sur la courbe et du tableau climatique sur mobile simulé. Contrôle indépendant du calcul sur les 10 958 journées de Gex de 1991 à 2020. Moyennes annuelles des minimales, moyennes et maximales de 5,9 °C, 9,8 °C et 13,7 °C. Précipitations moyennes de 1 530,5 mm par an, 76 jours de gel et 159 jours avec au moins 1 mm. Aucun essai sur téléphone physique.
+
+Java recompilé avec JDK 17 et D8. Ressources et bibliothèques natives de la version 74 réutilisées. APK aligné, signatures v2 et v3 vérifiées et comparaison des fichiers web aux sources.
+
 # Météo74 0.10.39
 
 26 décembre 2026 · Android 83
