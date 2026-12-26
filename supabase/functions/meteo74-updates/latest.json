@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 57,
-  "versionName": "0.10.13",
-  "file": "Meteo74-0.10.13.apk",
-  "size": 12483348,
-  "sha256": "d7dd34734ebf793f72d372f8726d4eb566e0ec942fe00d98e918fb40dc01aaac",
-  "notes": "Neige au sol en vallée. Les relevés récents à 0 cm ont plus de poids. La neige des pistes influence moins les zones en aval, sans seuil fixe à 1 000 m.",
-  "sourceCommit": "fe3ec7b4b8c3ee10fa33cbb2252084216fb5cf42"
+  "versionCode": 58,
+  "versionName": "0.10.14",
+  "file": "Meteo74-0.10.14.apk",
+  "size": 12483696,
+  "sha256": "1da885730b022e38f2c4d5f84305ab2e4010c2d5b7e15732c550f22561489d1d",
+  "notes": "Neige en vallée. Les hauteurs localisées des domaines à 1 000 m ou moins influencent les alentours jusqu’à 2 km selon le relief et les relevés proches.",
+  "sourceCommit": "d2fd50941491a04134de2d3e7e2accaef146ad1c"
 }

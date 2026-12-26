@@ -706,6 +706,19 @@ function bareGround(stations,validTime){
   return dry*(1-wet);
  };
 }
+// A geolocated valley report is useful locally even when a more distant
+// pass is dry. Prefer instruments at comparable heights in the same area.
+function valleyTrust(site,stations,now){
+ let trust=1;
+ for(const g of stations){
+  if(g.bulletinDay||g.approxLevel||g.values.snow!==0||now-g.time>=12*3600000)continue;
+  const km=Math.hypot((site.lon-g.lon)*77.25,(site.lat-g.lat)*111.2);
+  const conflict=clamp((2-km)/1.5)*clamp((150-Math.abs(site.alt-g.alt))/100)*
+   clamp((12-(now-g.time)/3600000)/6);
+  trust=Math.min(trust,1-conflict);
+ }
+ return trust;
+}
 function snowField(dem,records,frame,now,outline,sample){
  const inside=snowBoundary(dem,outline),base=hasModel('snow',frame)?snowProfiles(frame):null;
  // Always use the same bundled terrain level, regardless of zoom or network.
@@ -726,7 +739,10 @@ function snowField(dem,records,frame,now,outline,sample){
   const paths=Number.isFinite(reference)?valleyPaths(elevation,lon,lat,alt,radius,!!sample,profile):null;
   const reach=paths?paths.reach:radius;
   const site={lon,lat,alt,cm,reference,radius,paths,reach,profile:paths&&profile,freshness:1-Math.max(0,age)/36};
-  if(bulletinDay&&cm>0)resortSites.push(site);
+  if(bulletinDay&&cm>0){
+   site.valley=alt<=1000&&!s.approxLevel;
+   resortSites.push(site);
+  }
   if(s.resortId&&bulletinDay&&Number.isFinite(reference)){
    const group=s.resortId+'/'+bulletinDay;
    if(!domains.has(group))domains.set(group,[]);
@@ -740,7 +756,7 @@ function snowField(dem,records,frame,now,outline,sample){
  const dry=bareGround(stations,Math.max(time,now));
  for(const s of resortSites){
   s.resort=true;
-  s.freshness*=1-dry(s.lon,s.lat,s.alt)*(Number.isFinite(s.reference)?1-clamp(s.reference/12):1);
+  s.freshness*=s.valley?valleyTrust(s,stations,Math.max(time,now)):1-dry(s.lon,s.lat,s.alt)*(Number.isFinite(s.reference)?1-clamp(s.reference/12):1);
  }
  // Use a second level of the same day's bulletin only when the two
  // locations are connected through the valley and its adjoining slope.
@@ -777,7 +793,7 @@ function snowField(dem,records,frame,now,outline,sample){
   let total=0,sum=0,best=0;
   for(let i=0;i<near.length;i++){
    const s=near[i],dz=Math.abs(h-s.alt),dy=(lat-s.lat)*111.2,dx=(lon-s.lon)*77.25,d2=dx*dx+dy*dy;
-   const paths=available&&s.paths,limit=paths?s.reach:s.radius;
+   const paths=available&&s.paths,limit=s.valley?Math.min(2,s.reach):paths?s.reach:s.radius;
    if(d2>=limit*limit)continue;
    // Avoid an abrupt decrease just above a deep report, or a belt of
    // spurious snow below bare ground. Keep the opposite corrections local.
@@ -785,7 +801,7 @@ function snowField(dem,records,frame,now,outline,sample){
    const upper=available&&h>=s.alt&&s.profile;
    // Between two supported levels, interpolate by height rather than
    // fading back to a bare model simply because the valley bends away.
-   const pair=paths&&s.pair;
+   const pair=paths&&!s.valley&&s.pair;
    let along=0,support=0;
    if(pair&&h>s.alt-100){
     const projection=(dx*pair.dx+dy*pair.dy)/pair.length;
@@ -931,7 +947,10 @@ function sectorSnow(dem,records,frame,now,sample){
   const pad=Math.ceil(reach/.67)+1;
   const fresh=1-Math.max(0,age)/36;
   const site={lon,lat,alt,cm,reach,resort:!!bulletinDay,weight:fresh*(s.approxLevel ? .12 : bulletinDay?1:1.6),pin:s.approxLevel?0:age<=6?1:fresh};
-  if(bulletinDay&&cm>0)resortSites.push(site);
+  if(bulletinDay&&cm>0){
+   site.valley=alt<=1000&&!s.approxLevel;
+   resortSites.push(site);
+  }
   for(let j=Math.max(0,y-pad);j<=Math.min(h-1,y+pad);j++)
    for(let i=Math.max(0,x-pad);i<=Math.min(w-1,x+pad);i++)(bins[j*w+i]??=[]).push(site);
  }
@@ -939,6 +958,12 @@ function sectorSnow(dem,records,frame,now,sample){
  // Evaluate once per site. Keep the report in the station list even if a
  // nearby bare gauge and a dry model contradict its use outside the piste.
  for(const s of resortSites){
+  if(s.valley){
+   // Only the terrain-screened 2 km anchor below, never the 12 km field.
+   s.weight=0;
+   s.pin*=valleyTrust(s,stations,validTime);
+   continue;
+  }
   const prior=base(s.lon,s.lat,s.alt);
   const trust=1-dryEvidence(s.lon,s.lat,s.alt)*(Number.isFinite(prior)?1-clamp(prior/12):1);
   s.pin*=trust;s.weight*=trust;
@@ -1056,7 +1081,7 @@ function sectorSnow(dem,records,frame,now,sample){
     }
     strength/=1+(Math.max(0,excess-80)/125)**4;
    }
-   const rise=s.cm>0 ? .06 : 0;
+   const rise=s.cm>0&&!s.valley ? .06 : 0;
    const bound=Math.max(0,s.cm+(dz<0 ? .12*dz : rise*Math.min(250,dz)))*
     (s.resort&&dz<0?clamp(1+dz/100)**2:1);
    const blend=Math.min(1,Math.abs(dz)/180);

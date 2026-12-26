@@ -120,3 +120,21 @@ test('Une piste enneigée ne recouvre pas le fond sec et une mesure positive sou
  assert.equal(Math.round(next.at(wet.lon,wet.lat,825)),12);
  assert.ok(next.at(wet.lon,wet.lat,950)>=12);
 });
+
+test('Lélex · le bulletin de vallée reste local et cède devant un zéro proche',()=>{
+ const time=Date.UTC(2026,11,26,8);
+ const grid={time,nx:12,ny:12,snowElevation:Array(144).fill(900),values:{snow:Array(144).fill(0)}};
+ const model={...grid,...F.grid,region:{...grid,...R.grid}};
+ const lon=5.943789,lat=46.304307;
+ const village={id:'ski-lelex',lon,lat,alt:900,bulletinDay:'2026-12-26',values:{snow:15}};
+ const gauge={id:'mf-1',lon,lat:lat+.09,alt:930,time,values:{snow:0}};
+ const run=(g,ridge=false)=>R.regionalSnow(bytes,model,[village,g],time,
+  y=>({z:ridge&&y>lat+.003&&y<lat+.007?1600:900}),T.fade);
+ const f=run(gauge);
+ assert.equal(f.at(lon,lat,900),15);
+ assert.ok(f.at(lon,lat+.01,900)>5);
+ assert.equal(f.at(lon,lat+.02,900),0);
+ assert.equal(f.at(lon,lat,790),0);
+ assert.ok(run(gauge,true).at(lon,lat+.01,900)<.5);
+ assert.equal(run({...gauge,lat:lat+.002}).at(lon,lat,900),0);
+});

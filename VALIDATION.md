@@ -1,3 +1,9 @@
+# Météo74 0.10.14
+
+26 décembre 2026 · Android 58. Même grille et mêmes relevés que pour la version 0.10.13. La carte affiche de la neige à 34 des 9 843 points sous 1 000 m. L’estimation du domaine à Lélex (15 cm à 900 m) est conservée au point publié. À altitude constante vers le nord, le calcul donne environ 8 cm à 1 km et 0 cm à 2,5 km. Ces valeurs intermédiaires sont des estimations. Les tests simulent aussi une crête et un poste sec voisin.
+
+Après retrait, les 33 postes sous 1 000 m donnent toujours 0 cm à l’arrondi. Sur les 124 postes, erreur absolue moyenne de 15,74 cm. Les 465 tests passent. Pas de test sur téléphone physique.
+
 # Météo74 0.10.13
 
 26 décembre 2026 · Android 57. Contrôle avec le modèle de 08 h UTC et les relevés de 08 h 46 UTC. Aucun essai sur téléphone physique.
