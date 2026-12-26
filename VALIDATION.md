@@ -1,3 +1,13 @@
+# Météo74 0.10.25
+
+26 décembre 2026 · Android 69 · 475 tests réussis après adaptation du sélecteur simulé pour les marqueurs.
+
+## Carte des webcams
+
+Les 211 entrées ont les mêmes identifiants, images et sources que dans la 0.10.24. Test de couverture sans doublon à trois échelles et test de deux points confondus. Les coordonnées combinent les indications des diffuseurs et des positions indicatives de lieux ou de remontées.
+
+Essai Chromium tactile 390 × 820 avec des tuiles OpenStreetMap enregistrées localement. Vérification du zoom sur un groupe, du recentrage, du choix entre les deux vues de L’Étape, de la recherche vide de résultats, du filtre Val d’Arly, de l’ouverture de Flumet et du retour à la galerie après changement d’onglet. Pas d’essai sur appareil physique.
+
 # Météo74 0.10.24
 
 26 décembre 2026 · Android 68 · 474 tests réussis.

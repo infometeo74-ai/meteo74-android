@@ -146,7 +146,7 @@
             }
             // A ski-station marker stays tappable and its icon cannot cover a town name.
             const resortBoxes = [];
-            for (const marker of container.querySelectorAll('.resort-marker')) {
+            for (const marker of container.querySelectorAll('.resort-marker, .cam-pin')) {
                 const b = marker.getBoundingClientRect();
                 const count = marker.querySelector('b')?.getBoundingClientRect();
                 resortBoxes.push([b.left-origin.left-2,(count||b).top-origin.top-3,(count||b).right-origin.left+3,b.bottom-origin.top+2]);

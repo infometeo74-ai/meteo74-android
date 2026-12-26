@@ -100,7 +100,7 @@ test('Le chiffre du village garde sa position entre les flocons et les noms, ava
     let flakeY=228,enabled=false;
     const flake={getBoundingClientRect:()=>({left:144,right:168,top:flakeY-12,bottom:flakeY+12}),querySelector:()=>null};
     const container={id:'obs-map',clientWidth:320,getBoundingClientRect:()=>({left:0,top:0}),
-        querySelectorAll:sel=>sel==='.resort-marker'?[flake]:[]};
+        querySelectorAll:sel=>sel.split(',').some(s=>s.trim()==='.resort-marker')?[flake]:[]};
     container.parentElement=container;
     const markers=[],bounds={getSouth:()=>45.8,getNorth:()=>45.84,getWest:()=>6.71,getEast:()=>6.74,equals:b=>b===bounds};
     const map={createPane:()=>({style:{}}),attributionControl:{addAttribution(){}},on(){},whenReady:fn=>fn(),

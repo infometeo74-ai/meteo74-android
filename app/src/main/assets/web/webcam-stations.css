@@ -27,3 +27,19 @@
 }
 #cam-area-label select {min-width:0}
 #cam-back[hidden],#cam-switch[hidden],#cam-nearby[hidden],#cam-area-label[hidden] {display:none}
+
+#cam-map-card{margin:0 0 14px}
+#cam-map{height:clamp(300px,44dvh,500px);background:#e2eceb;isolation:isolate}
+#cam-map .leaflet-control-attribution{font-size:8px;line-height:1.35;max-width:80vw}
+#cam-map .leaflet-control-zoom{border:0;border-radius:11px;overflow:hidden;box-shadow:0 1px 6px #14384640}
+#cam-map .leaflet-control-zoom a{color:#1a4554;width:35px;height:35px;line-height:35px}
+#cam-fit-map{position:absolute;top:10px;right:10px;z-index:2;display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:white;color:#1a4554;box-shadow:0 1px 6px #14384640}
+#cam-map .cam-pin{display:grid;place-items:center;background:#126da5;color:#fff;border:2px solid #fff;border-radius:50%;box-shadow:0 2px 6px #10384d55;font:700 15px system-ui}
+#cam-map .cam-group{background:#155965;box-shadow:0 0 0 4px #1a687737,0 2px 6px #10384d44}
+#cam-map .cam-pin .icon{width:18px;height:18px}
+#cam-map .cam-pin:focus-visible{outline:3px solid #ee9136}
+#cam-map-card p{font-size:12px;color:var(--muted);margin:7px 3px 0}
+#cam-panel{max-height:160px;overflow:auto;background:var(--soft);border-radius:14px;margin-top:8px}
+#cam-panel button{display:block;width:100%;text-align:left;color:var(--blue);font-size:14px;font-weight:650;min-height:46px;padding:10px 14px}
+#cam-panel button+button{border-top:1px solid #829bad42}
+@media (orientation:landscape) and (max-height:540px){#cam-map{height:clamp(210px,65dvh,310px)}}

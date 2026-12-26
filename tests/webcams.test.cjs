@@ -98,7 +98,7 @@ test('Le panorama se déplace, garde son zoom au rechargement et se recentre à 
         getBoundingClientRect(){return {width:this.clientWidth,height:this.clientHeight,left:0,top:0};}});
     Object.assign(img,{naturalWidth:3480,naturalHeight:600});
     const ctx={ResizeObserver:class{observe(){}},clearTimeout};
-    vm.runInNewContext(galleryScript.replace('root.MeteoWebcams={create}', 'root.viewer=viewer'),ctx);
+    vm.runInNewContext(galleryScript.replace('root.MeteoWebcams={create,clusters}', 'root.viewer=viewer'),ctx);
     const reset=ctx.viewer($,dialog);
     img.load();
     const start=img.style.transform;
@@ -112,4 +112,24 @@ test('Le panorama se déplace, garde son zoom au rechargement et se recentre à 
     const pan=img.style.transform;assert.notEqual(pan,zoom);
     img.load();assert.equal(img.style.transform,pan);
     reset();img.load();assert.equal(img.style.transform,start);
+});
+
+test('La carte garde chaque webcam une seule fois quel que soit le zoom',()=>{
+    const ctx={};vm.runInNewContext(galleryScript,ctx);
+    const entries=cameras.map((camera,id)=>({camera,id}));
+    assert.equal(entries.length,211);
+    for(const {lat,lon,town} of cameras){
+        assert.ok(lat>45.4&&lat<46.8&&lon>5.5&&lon<7.1,town);
+    }
+    const ids=entries.map(e=>e.id);
+    for(const scale of [150,1200,100000]){
+        const groups=ctx.MeteoWebcams.clusters(entries,c=>({x:c.lon*scale,y:c.lat*scale*1.44}));
+        assert.deepEqual(Array.from(groups.flatMap(g=>g.items.map(e=>e.id))).sort((a,b)=>a-b),ids);
+        for(let i=0;i<groups.length;i++){
+            const g=groups[i];
+            assert.ok(groups.slice(0,i).every(h=>Math.hypot(g.x-h.x,g.y-h.y)>=42));
+        }
+    }
+    const colocated=ctx.MeteoWebcams.clusters(entries.slice(0,2),()=>({x:1,y:1}));
+    assert.equal(colocated.length,1);assert.equal(colocated[0].items.length,2);
 });

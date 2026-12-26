@@ -91,10 +91,106 @@ function viewer($,dialog){
     };
 }
 
+// Merge in projected pixels. Keep all members, including colocated cameras.
+function clusters(entries,project){
+    const groups=entries.map(entry=>({...project(entry.camera),items:[entry]}));
+    // Merge the closest pair first so alphabetical order cannot sweep
+    // adjacent valleys into one large group as the centroid shifts.
+    while(groups.length>1){
+        let first,second,nearest=42*42;
+        for(let i=1;i<groups.length;i++){
+            const a=groups[i];
+            for(let j=0;j<i;j++){
+                const b=groups[j],dx=b.x-a.x,dy=b.y-a.y,d=dx*dx+dy*dy;
+                if(d<nearest){nearest=d;first=i;second=j;}
+            }
+        }
+        if(first===undefined)break;
+        const a=groups[first],b=groups[second];
+        const weight=a.items.length/(a.items.length+b.items.length);
+        b.x+=(a.x-b.x)*weight;b.y+=(a.y-b.y)*weight;
+        b.items.push(...a.items);groups.splice(first,1);
+    }
+    return groups;
+}
+
+function cameraMap($,icon,open){
+    const el=$('cam-map'),panel=$('cam-panel'),wrap=$('cam-map-card');
+    let map,markers,entries=[],frame,refreshLabels;
+    const point=({camera:c})=>[c.lat,c.lon];
+    function dismiss(){panel.hidden=true;panel.replaceChildren();}
+    function fit(list=entries,limit=14){
+        if(!map||!list.length)return;
+        dismiss();
+        map.fitBounds(list.map(point),{paddingTopLeft:[50,25],paddingBottomRight:[48,35],maxZoom:limit,animate:false});
+    }
+    function select(group){
+        const list=group.items;
+        if(list.length===1){open(list[0].id);return;}
+        const spread=L.latLngBounds(list.map(point));
+        if(!spread.getNorthEast().equals(spread.getSouthWest())&&map.getZoom()<15&&map.getBoundsZoom(spread,false,[104,75])>map.getZoom()+.5){
+            fit(list,15);return;
+        }
+        dismiss();
+        for(const {camera,id} of list.slice().sort((a,b)=>a.text.localeCompare(b.text,'fr'))){
+            const button=document.createElement('button');
+            button.type='button';button.textContent=camera.town+' · '+camera.title;
+            button.onclick=()=>open(id);
+            panel.append(button);
+        }
+        panel.hidden=false;panel.scrollTop=0;
+        panel.scrollIntoView({block:'nearest'});
+    }
+    function paint(){
+        markers.clearLayers();
+        const zoom=map.getZoom();
+        for(const g of clusters(entries,c=>map.project([c.lat,c.lon],zoom))){
+            const n=g.items.length,c=g.items[0].camera;
+            const name=n===1?c.town+' · '+c.title:n+' webcams · '+[...new Set(g.items.map(e=>e.camera.town))].slice(0,3).join(', ');
+            const pin=L.divIcon({className:'cam-pin'+(n>1?' cam-group':''),iconSize:[36,36],
+                html:n===1?icon('camera'):'<span>'+n+'</span>'});
+            const marker=L.marker(map.unproject([g.x,g.y],zoom),{icon:pin,title:name,riseOnHover:true})
+                .on('click',()=>select(g)).addTo(markers);
+            marker.getElement()?.setAttribute('aria-label',name);
+        }
+        refreshLabels();
+    }
+    function init(){
+        map=L.map(el,{minZoom:6,maxZoom:17,zoomSnap:.1,zoomDelta:1,zoomAnimation:false,scrollWheelZoom:false,
+            maxBounds:[[44.5,4.4],[47.6,8.2]],maxBoundsViscosity:.85});
+        map.attributionControl.setPrefix(false);
+        const pane=map.createPane('base');pane.style.zIndex=200;pane.style.pointerEvents='none';
+        refreshLabels=root.MeteoMapPlaces.attach(map,'base');
+        markers=L.layerGroup().addTo(map);
+        map.on('movestart click',dismiss);
+        map.whenReady(()=>map.on('zoomend',paint));
+        $('cam-fit-map').onclick=()=>fit();
+    }
+    return {
+        update(list){
+            if(!root.L||!root.MeteoMapPlaces||!wrap)return;
+            cancelAnimationFrame(frame);dismiss();
+            entries=list;wrap.hidden=!entries.length;
+            if(wrap.hidden)return;
+            frame=requestAnimationFrame(()=>{
+                if(!el.clientWidth)return;
+                if(!map)init();
+                map.invalidateSize({pan:false});fit();paint();
+            });
+        },
+        leave(){
+            if(!map&&!frame)return;
+            cancelAnimationFrame(frame);
+            map?.remove();map=null;frame=0;entries=[];
+        }
+    };
+}
+
 function create({$,icon,escape,openDialog,catalog,normalize,backToStation}){
     const {cameras,photo}=catalog;
     const grid=$('cam-grid'),area=$('cam-area'),search=$('cam-search'),dialog=$('cam-dialog');
     const resetViewer=viewer($,dialog);
+    const locations=cameraMap($,icon,id=>detail(id));
     const cmp=new Intl.Collator('fr',{sensitivity:'base',numeric:true});
     const groups=[...new Set(cameras.map(c=>c.area))].sort(cmp.compare);
     const searchText=text=>normalize(text).replace(/\bst\b/g,'saint').replace(/\bste\b/g,'sainte');
@@ -221,6 +317,7 @@ function create({$,icon,escape,openDialog,catalog,normalize,backToStation}){
         const terms=searchText(search.value).split(' ').filter(Boolean);
         const pool=stationOnly?origin.entries:entries;
         const list=pool.filter(({camera,text})=>(!area.value||camera.department===area.value||camera.area===area.value)&&terms.every(t=>text.includes(t)));
+        locations.update(list);
         const places=new Set(list.map(item=>item.camera.town)).size;
         $('cam-count').textContent=list.length+' webcam'+(list.length>1?'s':'')+(places?' · '+places+' lieu'+(places>1?'x':''):'');
         grid.innerHTML=list.map(({camera:c,id})=>
@@ -335,12 +432,12 @@ function create({$,icon,escape,openDialog,catalog,normalize,backToStation}){
             pump();
         },
         leave(){
-            visible=false;suspend();forgetCards();grid.replaceChildren();
+            visible=false;suspend();locations.leave();forgetCards();grid.replaceChildren();
             clearOrigin();
             cache.clear();
             if(dialog.open)dialog.close();
         }
     };
 }
-root.MeteoWebcams={create};
+root.MeteoWebcams={create,clusters};
 })(globalThis);
