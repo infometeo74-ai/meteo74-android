@@ -12,7 +12,7 @@
     ["Plateau des Saix",1600,46.0545063,6.6968859],
     ["Tête des Saix",2120,46.03107,6.69744,"les-carroz-daraches"]
   ],
-  "morillon": [["Sairon",1714,46.0408715,6.6679794]],
+  "morillon": [["Les Esserts",1077,46.06556,6.67157,{"estimated":true,"display":"Morillon · Les Esserts"}],["Sairon",1714,46.0408715,6.6679794]],
   "thollon-les-memises": [
     ["Parchet 1900",1870,46.3718241,6.7423937],
     ["Télécabine 1600",1570,46.3798197,6.7234947]
@@ -28,7 +28,7 @@
   "fond-megeve-la-livraz": [["Station",1383,45.83604,6.64158,{"display":"La Livraz"}]],
   "fond-plateau-des-glieres": [["Station",1450,45.97656,6.34946]],
   "fond-bellevaux-les-mouilles": [["Station BELLEVAUX",1100,46.2478,6.51538]],
-  "praz-sur-arly": [["Praz sur Arly",1035,45.83330,6.57087]],
+  "praz-sur-arly": [["Praz sur Arly",1035,45.83330,6.57087,{"display":"Praz-sur-Arly","aliases":["Station"]}],["Sommet",1983,45.80273,6.58302,{"display":"Praz-sur-Arly · Ban Rouge","estimated":true}]],
   "les-contamines-montjoie": [
     ["Village",1160,45.8225,6.7267,{"display":"Les Contamines · Village","estimated":true}],
     ["Étape",1450,45.80284,6.71399,{"display":"Les Contamines · L’Étape"}],
@@ -46,7 +46,7 @@
     ["Haut Fleury",1970,46.14790,6.56350]
   ],
   "la-clusaz": [["Col Balme",2500,45.89664,6.50151],["La Clusaz",1040,45.9049,6.4238]],
-  "le-grand-bornand": [["Chinaillon",1300,45.97352,6.45447],["Mont-Lachat",2100,45.95967,6.47635]],
+  "le-grand-bornand": [["Village",1000,45.94497,6.43496,{"display":"Le Grand-Bornand · Village","aliases":["Le Grand-Bornand"]}],["Chinaillon",1300,45.97352,6.45447],["Mont-Lachat",2100,45.95967,6.47635]],
   "manigod": [["Tête de Cabeau",1650,45.86744,6.40959],["Col de Merdassier",1500,45.86121,6.41691]],
   "chamonix-mont-blanc": [
     ["Brévent",2525,45.93351,6.83772],
@@ -87,5 +87,12 @@
   "valgrisenche": [["Bas des pistes",1630,45.636782,7.067564,{"estimated":true,"regional":true,"display":"Valgrisenche · Bas des pistes"}],["Haut des pistes",1810,45.634516,7.073044,{"estimated":true,"regional":true,"display":"Valgrisenche · Haut des pistes"}]],
   "la-plagne": [["Station",2000,45.50488,6.67664,{"estimated":true,"regional":true,"display":"La Plagne · Station"}],["Village",1250,45.5585,6.7369,{"estimated":true,"regional":true,"display":"La Plagne · Village"}],["LIVE 3000",3000,45.4972,6.77269,{"estimated":true,"regional":true,"display":"La Plagne · LIVE 3000"}]],
   "courchevel": [["Courchevel Croisette",1850,45.4153,6.6345,{"estimated":true,"regional":true,"display":"Courchevel Croisette"}],["Saulire",2700,45.38343,6.6105,{"estimated":true,"regional":true,"display":"Saulire"}]],
-  "flumet-st-nicolas-la-chapelle": [["Flumet",1030,45.823664,6.543436,{"estimated":true,"regional":true,"display":"Flumet"}]]
+  "flumet-st-nicolas-la-chapelle": [["Flumet",1030,45.823664,6.543436,{"estimated":true,"regional":true,"display":"Flumet"}]],
+  "fond-le-grand-bornand": [["Vallée du Bouchet",1150,45.943402,6.500541,{"display":"Les Plans · Vallée du Bouchet"}]],
+  "bernex": [["Pré Richard",1300,46.3467,6.6965,{"estimated":true,"regional":true,"display":"Pré Richard"}]],
+  "sixt-fer-a-cheval": [["Salvagny",760,46.045,6.76665,{"estimated":true,"regional":true,"display":"Salvagny"}]],
+  "fond-plaine-joux-les-brasses": [["Station Plateau de Plaine-Joux",1250,46.19862,6.46408,{"estimated":true,"regional":true,"display":"Station Plateau de Plaine-Joux"}]],
+  "fond-plateau-de-solaison": [["Station",1500,46.03279,6.42678,{"estimated":true,"regional":true,"display":"Plateau de Solaison"}]],
+  "fond-les-moises": [["Station des Moises (Foyer nordique)",1075,46.28561,6.46768,{"estimated":true,"regional":true,"display":"Station des Moises (Foyer nordique)"}],["Sommet Mont Forchat",1539,46.27373,6.48811,{"estimated":true,"regional":true,"display":"Sommet Mont Forchat"}]],
+  "fond-plateau-de-beauregard": [["Station",1500,45.882,6.408,{"estimated":true,"regional":true,"display":"Plateau de Beauregard"}]]
 }

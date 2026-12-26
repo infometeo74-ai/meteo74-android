@@ -678,13 +678,28 @@ function valleyPaths(elevation,lon,lat,alt,radius,fine,profile){
   return d+(path-d)*t*t*(3-2*t);
  }};
 }
+function nearbySnow(stations,lng,lat,h,place,now){
+ const key=name=>String(name||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
+ const town=key(place);
+ let nearby;
+ for(const s of stations){
+  const dz=Math.abs(h-s.alt),d=Math.hypot((lat-s.lat)*111.2,(lng-s.lon)*77.25);
+  if(dz>220||d>5||s.approxLevel)continue;
+  const age=s.bulletinDay?24*bulletinAge(s.bulletinDay,now):(now-s.time)/3600000;
+  if(!Number.isFinite(age)||age>=36||age< -1)continue;
+  const local=town&&d<2&&dz<120&&(town===key(s.resortId)||town===key(s.name?.split(' · ')[0]));
+  const score=(d/3)**2+(dz/220)**2+.15*(Math.max(0,age)/36)**2-(local?1:0);
+  if(!nearby||score<nearby.score)nearby={s,d,score};
+ }
+ return nearby;
+}
 function snowField(dem,records,frame,now,outline,sample){
  const inside=snowBoundary(dem,outline),base=hasModel('snow',frame)?snowProfiles(frame):null;
  // Always use the same bundled terrain level, regardless of zoom or network.
  const elevation=(lon,lat)=>sample?.(lat,lon,9)?.z??snowTerrain(dem,lon,lat);
  const stations=[],bins=Array.from({length:sx*sy},()=>[]),time=base?frame.time:now;
  const values=new Float32Array(dem.length).fill(NaN),confidence=base?null:new Uint8Array(dem.length);
- const seen=new Set(),domains=new Map();
+ const seen=new Set(),domains=new Map(),anchors=[],links=new Map();
  for(const s of records){
   const {lon,lat,alt,bulletinDay}=s,cm=s.values?.snow;
   if(![lon,lat,alt,cm].every(Number.isFinite)||cm<0||cm>1000||alt<0||alt>5000||!inside(lon,lat))continue;
@@ -698,6 +713,7 @@ function snowField(dem,records,frame,now,outline,sample){
   const paths=Number.isFinite(reference)?valleyPaths(elevation,lon,lat,alt,radius,!!sample,profile):null;
   const reach=paths?paths.reach:radius;
   const site={lon,lat,alt,cm,reference,radius,paths,reach,profile:paths&&profile,freshness:1-Math.max(0,age)/36};
+  if(!s.approxLevel&&age<=12&&Number.isFinite(reference))anchors.push(site);
   if(s.resortId&&bulletinDay&&Number.isFinite(reference)){
    const group=s.resortId+'/'+bulletinDay;
    if(!domains.has(group))domains.set(group,[]);
@@ -725,6 +741,35 @@ function snowField(dem,records,frame,now,outline,sample){
    if(!prior||s.pair.dz<prior.dz||s.pair.dz===prior.dz&&s.pair.d2<prior.d2)top.lower=s;
   }
  }
+ // Link successive measurements only in a continuous valley. Require
+ // both a traversable terrain path and a clear direct elevation profile.
+ for(let i=0;i<anchors.length;i++)for(let j=0;j<i;j++){
+  const a=anchors[j],b=anchors[i],dx=(b.lon-a.lon)*77.25,dy=(b.lat-a.lat)*111.2;
+  const l2=dx*dx+dy*dy,dz=b.alt-a.alt;
+  if(l2<2.25||l2>42.25||Math.abs(dz)>220)continue;
+  if(!(a.paths&&l2<a.reach**2&&a.paths.distance(dx,dy,l2)<a.reach-.05||
+       b.paths&&l2<b.reach**2&&b.paths.distance(-dx,-dy,l2)<b.reach-.05))continue;
+  const len=Math.sqrt(l2),steps=Math.ceil(len/.16);
+  let clear=true;
+  for(let k=0;k<=steps;k++){
+   const t=k/steps,z=elevation(a.lon+t*(b.lon-a.lon),a.lat+t*(b.lat-a.lat));
+   if(!Number.isFinite(z)||Math.abs(z-a.alt-t*dz)>120){clear=false;break;}
+  }
+  if(!clear||anchors.some(p=>{
+   if(p===a||p===b)return false;
+   const x=(p.lon-a.lon)*77.25,y=(p.lat-a.lat)*111.2,t=(x*dx+y*dy)/l2;
+   return t>0&&t<1&&Math.abs(x*dy-y*dx)<len*.95&&Math.abs(p.alt-a.alt-t*dz)<160;
+  }))continue;
+  const link={a,b,dx,dy,l2,dz,len};
+  const x1=gx(a.lon),x2=gx(b.lon),y1=gy(a.lat),y2=gy(b.lat);
+  for(let x=Math.max(0,Math.floor(Math.min(x1,x2))-1);x<=Math.min(sx-1,Math.floor(Math.max(x1,x2))+1);x++)
+   for(let y=Math.max(0,Math.floor(Math.min(y1,y2))-1);y<=Math.min(sy-1,Math.floor(Math.max(y1,y2))+1);y++){
+    const key=y*sx+x;
+    if(!links.has(key))links.set(key,[]);
+    links.get(key).push(link);
+   }
+ }
+ function ease(v){return v<=0?0:v>=1?1:v*v*(3-2*v);}
  // Interpolate terrain along the path, fading an observation if a ridge
  // or valley lies between two points at comparable elevations.
  function barrier(lon,lat,h,s){
@@ -739,7 +784,7 @@ function snowField(dem,records,frame,now,outline,sample){
  function at(lon,lat,h){
   if(!Number.isFinite(h)||!inside(lon,lat))return NaN;
   const modeled=base?base(lon,lat,h):NaN,available=Number.isFinite(modeled);
-  const near=bins[Math.floor(gy(lat))*sx+Math.floor(gx(lon))];
+  const cell=Math.floor(gy(lat))*sx+Math.floor(gx(lon)),near=bins[cell];
   let total=0,sum=0,best=0;
   for(let i=0;i<near.length;i++){
    const s=near[i],dz=Math.abs(h-s.alt),dy=(lat-s.lat)*111.2,dx=(lon-s.lon)*77.25,d2=dx*dx+dy*dy;
@@ -797,10 +842,28 @@ function snowField(dem,records,frame,now,outline,sample){
      }
     }
    }
+   // Keep support on a gently rising valley floor. Fade before the
+   // path limit and let a closer dry gauge override the lower reading.
+   if(paths&&h>s.alt&&s.cm>modeled&&s.cm>s.reference&&!pair){
+    const lift=ease((4-distance)/1.8)*ease(dz/80)*ease((300-dz)/120)*ease((1-dr)/.65);
+    estimate+=Math.max(0,s.cm-estimate)*lift;
+    best=Math.max(best,influence+(s.freshness-influence)*lift*ease((1-norm)/.45));
+   }
    sum+=Math.max(0,estimate)*w;total+=w;best=Math.max(best,influence);
   }
-  if(!total)return modeled;
-  return available?modeled*(1-best)+sum/total*best:best>=.12?sum/total:NaN;
+  if(!available)return best>=.12?sum/total:NaN;
+  const raw=total?modeled*(1-best)+sum/total*best:modeled;
+  const segments=links.get(cell);
+  if(!segments)return raw;
+  let amount=0,weight=0,mix=0;
+  for(const {a,b,dx,dy,l2,dz,len} of segments){
+   const x=(lon-a.lon)*77.25,y=(lat-a.lat)*111.2,t=(x*dx+y*dy)/l2;
+   if(t<=0||t>=1)continue;
+   const across=Math.abs(x*dy-y*dx)/len,vertical=Math.abs(h-a.alt-t*dz);
+   const w=ease((.95-across)/.6)*ease((155-vertical)/95)*ease(Math.min(t,1-t)*6);
+   amount+=w*(a.cm+(b.cm-a.cm)*ease(t));weight+=w;mix=Math.max(mix,w);
+  }
+  return weight?raw+(amount/weight-raw)*mix:raw;
  }
  for(let y=0;y<grid.height;y++)for(let x=0;x<grid.width;x++){
   const k=y*grid.width+x;
@@ -886,5 +949,5 @@ function localSnow(bytes,central,records,now,sample,fade){
   return k<0?0:fade(distance[k]/10,k);
  }};
 }
-return {regionalSnow,localSnow,grid,metrics,cols,rows,indexAt,rgb,snowAlpha,terrain,interpolate,sampleRain,analyze,hasModel,bulletinAge,parisDay,tempUse,nearbyTemperature,temperatureSite,separated,regionalBias};
+return {nearbySnow,regionalSnow,localSnow,grid,metrics,cols,rows,indexAt,rgb,snowAlpha,terrain,interpolate,sampleRain,analyze,hasModel,bulletinAge,parisDay,tempUse,nearbyTemperature,temperatureSite,separated,regionalBias};
 });

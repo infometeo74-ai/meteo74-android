@@ -192,7 +192,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
   map=L.map('obs-map',{attributionControl:true,zoomSnap:.25,zoomDelta:1,minZoom:7,maxZoom:19,scrollWheelZoom:false});
   map.attributionControl.setPrefix(false);
   markers=L.layerGroup().addTo(map);map.on('zoomend',drawFlakes);
-  refreshNames=root.MeteoMapPlaces.attach(map,'tilePane',depthLabels,townTemperature);
+  refreshNames=root.MeteoMapPlaces.attach(map,'tilePane',depthLabels,townTemperature,inSnow);
   map.createPane('obsTerrain').style.zIndex=310;map.createPane('obsField').style.zIndex=325;
   map.createPane('obsRegion').style.zIndex=320;
   map.createPane('obsLine').style.zIndex=335;
@@ -248,7 +248,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
   return {boxes,fillGaps(){for(const p of points)if(p.priority>=2)place(p);}};
  }
  function pointContent(){
-  const {pos,height,place,pending,mapHeight}=reading,weather=pointLabel(pos,mapHeight??height?.z);
+  const {pos,height,place,pending,mapHeight}=reading,weather=pointLabel(pos,mapHeight??height?.z,place);
   if(!height&&!pending&&!place)return weather||'Donnée indisponible ici';
   const name=place?'<strong>'+escape(place)+'</strong>':'';
   let title=pending?'Lecture de l’altitude…':'Altitude indisponible',detail='';
@@ -292,7 +292,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
   state.pending=false;state.height=height||state.height;
   popup.setContent(pointContent());
  }
- function pointLabel({lng,lat},altitude){
+ function pointLabel({lng,lat},altitude,place){
    if(metric==='temp'){
     const cell=Field.indexAt(lng,lat);
     const reading=townReading(lng,lat,altitude??(cell>=0&&terrain?.[cell]&32768?terrain[cell]&32767:regionalDem?.[R?.indexAt(lng,lat)]));
@@ -338,15 +338,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
    const h=altitude??((field.dem||terrain)[k]&32767);
    // Compare like elevations. Stations almost sharing coordinates can
    // also have different observation days, notably at a resort base.
-   let nearby;
-   const now=Date.now();
-   for(const s of field.stations){
-    const dz=Math.abs(h-s.alt),d=Math.hypot((lat-s.lat)*111.2,(lng-s.lon)*77.25);
-    if(dz>220||d>5||s.approxLevel)continue;
-    const age=s.bulletinDay?24*Field.bulletinAge(s.bulletinDay,now):(now-s.time)/hour;
-    const score=(s.bulletinDay ? .15 : 0)+(d/5)**2+(dz/220)**2+.1*(Math.max(0,age)/36)**2;
-    if(!nearby||score<nearby.score)nearby={s,d,score};
-   }
+   const nearby=Field.nearbySnow(field.stations,lng,lat,h,place,Date.now());
    if(!nearby)return Number.isFinite(v)?label+'<small>Aucun relevé proche à cette altitude</small>':label;
    const {s,d}=nearby,source=s.bulletinDay?
     (s.source==='Estimation du domaine skiable'?'Estimation du domaine · ':'Domaine skiable · bulletin du ')+dayLabel(s.bulletinDay):escape(s.source||'Météo-France')+' · '+readingTime(s);

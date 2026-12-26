@@ -117,7 +117,7 @@
     const touches = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
     const compare = (a, b) => a[3] - b[3] || b[4] - a[4] || a[1] - b[1] || a[2] - b[2];
 
-    function attach(map, basePane = 'tilePane', addValues, townReading) {
+    function attach(map, basePane = 'tilePane', addValues, townReading, inspectTowns) {
         basemap(map, basePane);
         const pane = map.createPane('townNames');
         pane.style.zIndex = '450';
@@ -215,7 +215,7 @@
                     }
                     // A long offset name can sit several kilometres away from
                     // its pass at radar scale. Inspect the feature itself.
-                    const kind=row[5],interactive=!!reading||!!kind&&(container.id==='obs-map'||container.id==='map');
+                    const kind=row[5],interactive=!!reading||!!inspectTowns?.()||!!kind&&(container.id==='obs-map'||container.id==='map');
                     const icon = L.divIcon({className:'meteo-town'+(kind?' meteo-'+kind:'')+(atValue?' at-value':''), iconAnchor:[0,0], iconSize:[0,0], html:span});
                     const marker=L.marker(coord,{pane:'townNames',icon,keyboard:interactive,interactive,bubblingMouseEvents:false,alt:reading?name+' '+reading:name}).addTo(labels);
                     if(interactive)marker.on('click',()=>map.fire('click',{latlng:L.latLng(coord),place:name}));

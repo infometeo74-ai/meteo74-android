@@ -250,3 +250,39 @@ test('Les variantes de noms ne se propagent ni aux autres stations ni à une aut
  assert.deepEqual(reports.map(s=>s.values.snow),[10,0,180]);
  assert.ok(reports.every(s=>snow().inside(s.lon,s.lat)));
 });
+test('Praz · un alias de station reste local et le bulletin nommé prime sur le résumé',async()=>{
+ const {resortDepths}=await import(server+'normalize.mjs'),points=require(server+'ski-points.json'),area=require(server+'territory.json');
+ const day='2026-12-26',base={name:'Station',altitude:1036,cm:5},named={name:'Praz sur Arly',altitude:1035,cm:20};
+ const rows=snow=>resortDepths([{station_id:'praz-sur-arly',day,snow},
+  {station_id:'flumet-st-nicolas-la-chapelle',day,snow:[base,{name:'Flumet',altitude:1030,cm:10}]}],points,area);
+ for(const levels of [[base,named],[named,base],[base]]){
+  const found=rows(levels);
+  assert.deepEqual(found.map(p=>[p.name,p.values.snow]),[['Praz-sur-Arly',levels.length===2?20:5],['Flumet',10]]);
+ }
+ assert.equal(rows([{...base,altitude:1500}]).length,1);
+});
+
+test('Le nom de la commune distingue Praz de Flumet et écarte les niveaux approximatifs',()=>{
+ const praz={...site,name:'Praz-sur-Arly',lon:6.57087,lat:45.8333,alt:1035,values:{snow:20}};
+ const flumet={...praz,name:'Flumet',lon:6.543436,lat:45.823664,alt:1030,values:{snow:10}};
+ const at=name=>F.nearbySnow([flumet,praz],6.556,45.828,1030,name,time).s;
+ assert.equal(at('Praz sur Arly'),praz);
+ assert.equal(at('Flumet'),flumet);
+ assert.equal(F.nearbySnow([{...praz,approxLevel:true}],praz.lon,praz.lat,1035,'Praz',time),undefined);
+});
+
+test('Vallée ascendante · transition progressive, zéro mesuré et barrière rocheuse',()=>{
+ const a={...site,values:{snow:20}},b={...site,lon:site.lon+4/77.25,alt:site.alt+120,values:{snow:3}};
+ const build=(reports,ridge=0)=>F.analyze('snow',dem,reports,model(),null,time,outline,(lat,lon)=>{
+  const x=(lon-a.lon)*77.25,y=(lat-a.lat)*111.2;
+  return {z:a.alt+x*30+Math.max(0,Math.abs(y)-.45)*480+ridge*Math.max(0,1-Math.abs(x-2)/.4)};
+ });
+ const at=(f,x)=>f.at(a.lon+x/77.25,a.lat,a.alt+x*30);
+ const field=build([a,b]);
+ assert.equal(at(field,0),20);assert.equal(at(field,4),3);
+ for(let i=1;i<=16;i++)assert.ok(Math.abs(at(field,i/4)-at(field,(i-1)/4))<2);
+ assert.ok(at(build([a]),2.5)>=17);
+ const dry={...b,values:{snow:0}};
+ assert.equal(at(build([a,dry]),4),0);
+ assert.equal(at(build([a,dry],600),2.6),0);
+});

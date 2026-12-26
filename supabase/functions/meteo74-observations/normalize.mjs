@@ -312,11 +312,16 @@ export function resortDepths(rows,points,area){
             if(!contains(lon,lat,area)&&!(meta?.regional ? borderDistance(lon,lat,area.rings)<=50 : nearDepartmentBorder(lon,lat,area,12)))continue;
             // Same instrument, same day: prefer the named owner to a copy
             // in a neighbouring resort's report, regardless of DB row order.
-            const old=unique.get(id),primary=owner===row.station_id;
-            if(old&&(old.site.bulletinDay>row.day||old.site.bulletinDay===row.day&&(old.primary||!primary)))continue;
+            const old=unique.get(id),primary=(owner===row.station_id?2:0)+(pointName(label)===name?1:0);
+            if(old&&(old.site.bulletinDay>row.day||old.site.bulletinDay===row.day&&old.primary>=primary))continue;
             const source=meta?.estimated?'Estimation du domaine skiable':'Bulletin du domaine skiable';
             unique.set(id,{primary,site:{id,resortId:owner,name:meta?.display||reading.name,...(meta?.regional&&['bas des pistes','haut des pistes'].includes(name)?{approxLevel:true}:{}),alt,lat,lon,time:null,bulletinDay:row.day,source,values:{snow:cm}}});
         }
     }
-    return [...unique.values()].map(item=>item.site);
+    const sites=[...unique.values()].map(item=>item.site);
+    // A previous generic base/top entry and a new named level can share
+    // a location. Never count them twice in the valley interpolation.
+    return sites.filter(s=>!s.approxLevel||!sites.some(p=>!p.approxLevel&&p.resortId===s.resortId&&
+        p.bulletinDay>=s.bulletinDay&&Math.abs(p.alt-s.alt)<=40&&
+        Math.hypot((s.lat-p.lat)*111.2,(s.lon-p.lon)*77.25)<.35));
 }

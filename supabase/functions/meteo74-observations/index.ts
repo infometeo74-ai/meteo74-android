@@ -35,7 +35,7 @@ async function memo(key:string,age:number,load:()=>Promise<any>){
 }
 async function json(url:string){
     const res=await fetch(url,{headers:author,signal:AbortSignal.timeout(11500)});
-    if(!res.ok)throw Error("Source indisponible");
+    if(!res.ok)throw Object.assign(Error("Source indisponible"),{status:res.status});
     return res.json();
 }
 const networks=createNetworks(json,memo,territory);
@@ -163,11 +163,11 @@ async function hourlyTable(){
     const id=await memo("mf-resource",86400000,latestResource).catch(()=>cache.get("mf-resource")?.value||"ecc5739f-2e98-4600-a1c4-79e05a7991c9");
     return "https://tabular-api.data.gouv.fr/api/resources/"+id+"/data/?";
 }
-async function hourlySnow(dept="74"){
+async function hourlySnow(dept="74",size=200){
     // Not all snow gauges report in the newest departmental hour. Request
     // actual heights only (zero included), then select the latest per site.
     const url=dept==="74"?await hourlyTable():"https://tabular-api.data.gouv.fr/api/resources/"+await memo("snow-resource-"+dept,86400000,()=>latestResource(dept))+"/data/?";
-    const body=await json(url+"AAAAMMJJHH__sort=desc&NEIGETOT__greater=-1&page_size=200&columns=NUM_POSTE,NOM_USUEL,LAT,LON,ALTI,AAAAMMJJHH,NEIGETOT,QNEIGETOT");
+    const body=await json(url+"AAAAMMJJHH__sort=desc&NEIGETOT__greater=-1&page_size="+size+"&columns=NUM_POSTE,NOM_USUEL,LAT,LON,ALTI,AAAAMMJJHH,NEIGETOT,QNEIGETOT");
     const stations=dept==="74"?meteoFrance(body.data,territory):nearbySnow(body.data,territory,dept);
     if(!stations.length)throw Error("Hauteurs horaires indisponibles");
     return {stations};
@@ -200,11 +200,27 @@ async function storedDepths(from:string,to:string){
     if(!r.ok)throw Error("Bulletins indisponibles");
     return resortDepths(await r.json(),skiPoints,territory);
 }
+async function departmentDepths(dept:string){
+    const key=dept==="74"?"mf-snow-hour":"snow-hour-"+dept;
+    // A slow tabular query must not wipe out the neighbouring valley.
+    // Retry once with fewer rows on timeout. snowSurface still checks
+    // individual timestamps, including those from the previous batch.
+    return memo(key,1800000,async()=>{
+        try{return await hourlySnow(dept);}
+        catch(error){
+            if(error instanceof Error && (error.name==="TimeoutError"||("status" in error&&Number(error.status)>=500)))return hourlySnow(dept,100);
+            throw error;
+        }
+    }).catch(error=>{
+        const prior=cache.get(key)?.value;
+        if(!prior?.stations?.length){if(dept==="74")return hourly();throw error;}
+        return {...prior,partial:true};
+    });
+}
 async function snowSurface(){
     const now=Date.now(),today=parisDay(now),yesterday=new Date(Date.parse(today)-86400000).toISOString().slice(0,10);
     const sources=await Promise.allSettled([storedDepths(yesterday,today),networks.mountainDay(today),networks.mountainDay(yesterday),
-        memo("mf-snow-hour",1800000,()=>hourlySnow().catch(hourly)),
-        ...["73","01"].map(dept=>memo("snow-hour-"+dept,1800000,()=>hourlySnow(dept))),
+        ...["74","73","01"].map(departmentDepths),
         memo("regional-live",150000,regionalStations).then(result=>({
             // LiveStation six-minute snowDepth can be zero even at snowy sites.
             // Use verified hourly NEIGETOT for French snow, including real zeros.
@@ -214,6 +230,7 @@ async function snowSurface(){
     const stations=new Map(),missing:string[]=[];
     sources.forEach((r,i)=>{
         if(r.status==="rejected"){missing.push(["Bulletins ski","Réseau nivo","Réseau nivo","Météo-France horaire","Météo-France Savoie","Météo-France Ain","Réseaux alpins"][i]);return;}
+        if(r.value.partial)missing.push(i===3?"Météo-France horaire":i===4?"Météo-France Savoie":"Météo-France Ain");
         if(i===6)missing.push(...(r.value.missing||[]));
         const rows=i>=3?r.value.stations:r.value;
         for(const s of rows){
@@ -238,7 +255,7 @@ Deno.serve(async req=>{
     const mode=params.get("mode")||"live";
     if(mode!=="live"&&mode!=="hourly"&&mode!=="daily"&&mode!=="field"&&mode!=="snow")return reply({error:"Mode inconnu"},400);
     try {
-        if(mode==="snow")return reply(await memo("snow-neighbours-v3-"+parisDay(Date.now()),600000,snowSurface),200,0);
+        if(mode==="snow")return reply(await memo("snow-neighbours-v6-"+parisDay(Date.now()),600000,snowSurface),200,0);
         if(mode==="field"){
             const hour=3600000,now=Date.now(),current=Math.floor(now/hour)*hour;
             const raw=params.get("time"),time=raw===null?current:Number(raw);
