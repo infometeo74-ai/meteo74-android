@@ -154,14 +154,15 @@ function chartTemperatureScale(hours){
  return {low:Math.floor(min),high:Math.ceil(max),step:Math.ceil((max-min)/4)};
 }
 // Keep gaps aligned to their UTC hour, including changes in local time.
+const chartRadius=7*24;
 function chartHours(data,now){
  const hour=Math.floor(now/3600)*3600,byTime=new Map();
  data.hourly.time.forEach((time,i)=>{
   const t=data.hourly.temperature_2m?.[i],mm=data.hourly.precipitation?.[i];
   byTime.set(time,{time,temperature:finite(t)?t:null,rain:finite(mm)&&mm>=0?mm:null});
  });
- return Array.from({length:576},(_,i)=>{
-  const time=hour+(i-336)*3600;
+ return Array.from({length:2*chartRadius+1},(_,i)=>{
+  const time=hour+(i-chartRadius)*3600;
   return byTime.get(time)||{time,temperature:null,rain:null};
  });
 }
@@ -233,6 +234,6 @@ function dailyCloud(data,i){
 function validForecast(d){return d&&finite(d.current?.time)&&Array.isArray(d.hourly?.time)&&Array.isArray(d.daily?.time)&&typeof d.timezone==='string';}
 function direction(v){return finite(v)?['N','NE','E','SE','S','SO','O','NO'][Math.round(v/45)%8]:'—';}
 function scale(values){const clean=values.filter(finite);if(!clean.length)return null;let low=Math.floor(Math.min(...clean))-1,high=Math.ceil(Math.max(...clean))+1;return {low,high,ratio:v=>(v-low)/(high-low)};}
-const api={chartTemperatureScale,chartHours,finite,fmt,normalizeSearch,condition,weatherSymbol,wetHour,validPlace,placeKey,forecastURL,date,clock,hours,dailyCloud,dailyClouds,periodClouds,daytimeClouds,hasLowCloudLayer,validForecast,direction,scale};
+const api={chartRadius,chartTemperatureScale,chartHours,finite,fmt,normalizeSearch,condition,weatherSymbol,wetHour,validPlace,placeKey,forecastURL,date,clock,hours,dailyCloud,dailyClouds,periodClouds,daytimeClouds,hasLowCloudLayer,validForecast,direction,scale};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.MeteoCore=api;
 })(typeof window!=='undefined'?window:globalThis);

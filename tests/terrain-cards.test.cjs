@@ -147,38 +147,38 @@ test('Le graphique conserve les heures manquantes et limite le choix à sept jou
  for(const days of [undefined,0,8,2.1])assert.equal(C.hours({hourly},now,days).length,24);
 });
 
-test('La chronologie conserve 14 jours passés et 10 jours de prévisions au changement d’heure',()=>{
+test('La chronologie conserve 7 jours passés et 7 jours de prévisions au changement d’heure',()=>{
  const end=Date.UTC(2026,9,25,4)/1000;
- const hourly={time:[end-336*3600,end-3600,end,end+3600,end+239*3600],temperature_2m:[-4,0,2,6,9],precipitation:[0,1.5,0,3,7]};
+ const hourly={time:[end-168*3600,end-3600,end,end+3600,end+168*3600],temperature_2m:[-4,0,2,6,9],precipitation:[0,1.5,0,3,7]};
  const h=C.chartHours({hourly},end+3599);
- assert.equal(h.length,576);
+ assert.equal(h.length,337);
  assert.equal(h[0].temperature,-4);
  assert.equal(h[0].rain,0);
- assert.equal(h[336].time,end);
- assert.equal(h[335].temperature,0);
- assert.equal(h[335].rain,1.5);
- assert.equal(h[337].temperature,6);
+ assert.equal(h[168].time,end);
+ assert.equal(h[167].temperature,0);
+ assert.equal(h[167].rain,1.5);
+ assert.equal(h[169].temperature,6);
  assert.equal(h.at(-1).rain,7);
- assert.ok(h.every((p,i)=>p.time===end+(i-336)*3600));
+ assert.ok(h.every((p,i)=>p.time===end+(i-168)*3600));
 });
 test('Les précipitations absentes ou négatives ne sont pas assimilées à zéro',()=>{
  const time=Date.UTC(2026,11,26,19)/1000;
  const hourly={time:[time,time+3600,time+7200],temperature_2m:[null,3,4],precipitation:[.02,null,-1]};
  const h=C.chartHours({hourly},time);
- assert.equal(h[336].temperature,null);
- assert.equal(h[336].rain,.02);
- assert.equal(h[337].rain,null);
- assert.equal(h[338].rain,null);
- assert.equal(h[339].rain,null);
- assert.equal(h[339].temperature,null);
+ assert.equal(h[168].temperature,null);
+ assert.equal(h[168].rain,.02);
+ assert.equal(h[169].rain,null);
+ assert.equal(h[170].rain,null);
+ assert.equal(h[171].rain,null);
+ assert.equal(h[171].temperature,null);
 });
 
-test('Axe thermique fixe sur les 576 heures, indépendamment de la fenêtre affichée',()=>{
- const rows=Array.from({length:576},(_,i)=>({temperature:i===0?-6.3:i===575?12.3:4}));
+test('Axe thermique fixe sur les 337 heures, indépendamment de la fenêtre affichée',()=>{
+ const rows=Array.from({length:337},(_,i)=>({temperature:i===0?-6.3:i===336?12.3:4}));
  const axis=C.chartTemperatureScale(rows);
  assert.deepEqual(axis,{low:-10,high:15,step:5});
- for(const days of [1,2,3,4,5,6,7]){
-  const h=rows.slice(200,200+24*days);
+ for(const days of [.25,.5,1,2,3,4,5,6,7]){
+  const h=rows.slice(100,100+24*days);
   assert.ok(h.every(p=>p.temperature>=axis.low&&p.temperature<=axis.high));
  }
 });

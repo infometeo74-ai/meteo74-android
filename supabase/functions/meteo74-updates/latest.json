@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 78,
-  "versionName": "0.10.34",
-  "file": "Meteo74-0.10.34.apk",
+  "versionCode": 79,
+  "versionName": "0.10.35",
+  "file": "Meteo74-0.10.35.apk",
   "size": 12575652,
-  "sha256": "73f6d78974738b690d34fbf9edd11e6236e4226e1e8430998bc714b30af99529",
-  "notes": "Échelle de température fixe pendant le défilement, ligne de gel, graphique agrandi et bilan de la période avec horaires des extrêmes, moyenne et cumul des précipitations.",
-  "sourceCommit": "f4272ecbb795d494fb8abc88a7b2fe0e5219bc01"
+  "sha256": "b9ca1b02fc2c1b70a303a33e91002ffd92fc06f0fba19e5a525b6efd14dd2838",
+  "notes": "Graphique de J−7 à J+7 avec une vue de 12 h par défaut. En 6 h et 12 h, chaque heure est indiquée. Naviguez avec les flèches ou le curseur.",
+  "sourceCommit": "f6d2489892224e873f1f179d35fa52496711e531"
 }
