@@ -51,3 +51,36 @@ test('La correction compare le modèle à la même altitude et à la minute de l
     const shifted=await stationForecasts(points,null,now,fetcher);
     assert.equal(attachModel(s,shifted).modelTemp,undefined);
 });
+
+const peers=[
+    {...site('mf-A',9.9,5,1830),lon:6.37},
+    {...site('mf-B',7.2,7,1600),lon:6.08},
+    {...site('slf-C',6.4,8,2070),lon:6.57}
+];
+test('Pic chaud isolé en altitude : mesure consultable sans influence sur la carte',async()=>{
+    const {currentStations}=await api;
+    const field=require('../app/src/main/assets/web/observations-field.js');
+    for(const id of ['crea-X','ff-X']){
+        const sensor=site(id,19.6,id==='crea-X'?53:3,1850);
+        const [checked]=currentStations([sensor,...peers],now);
+        assert.equal(checked.tempUse,'indicative');
+        assert.deepEqual(checked.values,sensor.values);
+        assert.equal(field.temperatureSite(checked,now),null);
+        const [updated]=currentStations([sensor,...peers,site(id,8,0,1850)],now);
+        assert.ok(field.temperatureSite(updated,now));
+    }
+});
+test('Confirmation locale, inversion, altitude, distance, doublons et fraîcheur des témoins',async()=>{
+    const {currentStations}=await api;
+    const sensor=site('crea-X',19.6,3,1850);
+    for(const group of [
+        [...peers,{...site('smn-D',18,8,1900),lon:6.3}],
+        peers.slice(0,2),
+        peers.map(s=>({...s,alt:950})),
+        peers.map(s=>({...s,lon:s.lon+0.5})),
+        peers.map(s=>({...s,time:now-65*60000})),
+        [...peers.slice(0,2),{...peers[0],id:'metar-D'}]
+    ])assert.equal(currentStations([sensor,...group],now)[0].tempUse,'reference');
+    for(const s of [site('crea-X',-4,2,1850),site('mf-X',19.6,2,1850),site('crea-X',11,2,1850)])
+        assert.equal(currentStations([s,...peers],now)[0].tempUse,'reference');
+});

@@ -4,6 +4,27 @@ const reference=s=>/^(mf|metar|smn|crea|slf)-/.test(s.id);
 const distance=(a,b)=>Math.hypot((a.lat-b.lat)*111.2,(a.lon-b.lon)*77.25);
 const validAltitude=z=>Number.isFinite(z)&&z>=100&&z<=4900;
 
+// Only screen isolated *warm* peaks. Never extrapolate temperatures from
+// the valley floor to a ridge (or assume a fixed lapse rate during inversions).
+function isolatedHeat(s,primary){
+    if(!validAltitude(s.alt)||!Number.isFinite(s.values.temp)||!/^(crea|ff|ic|wl|vda)-/.test(s.id))return false;
+    const peers=primary.filter(a=>Math.abs(a.time-s.time)<=3600000&&Math.abs(a.alt-s.alt)<=370&&distance(a,s)<=45)
+        .sort((a,b)=>distance(a,s)-distance(b,s));
+    if(peers.length<3||distance(peers[0],s)>20)return false;
+    const sites=[];
+    for(const a of peers){
+        // A nearby confirmation takes precedence over a colder regional median.
+        if(distance(a,s)<=15&&s.values.temp-a.values.temp<=3)return false;
+        if(!sites.some(b=>distance(a,b)<0.8))sites.push(a);
+        if(sites.length===7)break;
+    }
+    if(sites.length<3)return false;
+    const temps=sites.map(a=>a.values.temp).sort((a,b)=>a-b);
+    const mid=Math.floor(temps.length/2);
+    const median=(temps[mid]+temps[temps.length-1-mid])/2;
+    return s.values.temp-median>5&&s.values.temp-temps[temps.length-1]>2.5;
+}
+
 // A sensor can still provide wind when its thermometer is unrepresentative.
 // Do not discard official readings solely for disagreeing with their neighbours:
 // inversions can create large, genuine differences even over short distances.
@@ -29,7 +50,13 @@ export function currentStations(rows,now){
     }
     const all=uniqueAirfield([...unique.values()]);
     const anchors=all.filter(s=>reference(s)&&validAltitude(s.alt)&&Number.isFinite(s.values.temp)&&now-s.time<60*60000);
-    return all.map(s=>quality(s,anchors)).filter(s=>Object.keys(s.values).length);
+    const primary=anchors.filter(s=>!s.id.startsWith('crea-'));
+    const indicative=new Set(all.filter(s=>isolatedHeat(s,primary)));
+    const trusted=anchors.filter(s=>!indicative.has(s));
+    return all.map(s=>{
+        const checked=quality(s,trusted);
+        return indicative.has(s)&&checked.tempUse!=='excluded'?{...s,tempUse:'indicative'}:checked;
+    }).filter(s=>Object.keys(s.values).length);
 }
 
 export function mergeSites(previous,received,now){

@@ -1,6 +1,12 @@
 # Météo74 0.10.26
 
-26 décembre 2026 · Android 70 · 476 tests réussis.
+26 décembre 2026 · Android 70 · 478 tests réussis après le correctif serveur.
+
+## Températures observées
+
+Reconstitution partielle du 26 décembre à 12 h 53 (Paris) avec 77 relevés CREA, Météo-France et SLF, les grilles de midi et le relief Android. Dans la maille locale des capteurs, le calcul passe de 18,7 à 7,7 °C au refuge des Prés et de 16,7 à 5,1 °C au Couvercle. Les valeurs calculées aux points de Chamonix, Albertville et Bourg-Saint-Maurice sont inchangées. Ce test contrôle la propagation des mesures, sans établir la température réelle de chaque maille.
+
+Le serveur conserve les valeurs isolées à titre indicatif. Le contrôle exige au moins trois sites distincts de référence à moins de 370 m de dénivelé et dans un rayon de 45 km, dont un à 20 km au plus. Une confirmation à 15 km ou moins protège les épisodes chauds locaux. Les tests couvrent aussi les inversions, le vieillissement et les doublons.
 
 ## Webcams des fiches de ski
 
