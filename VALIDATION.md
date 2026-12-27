@@ -1,3 +1,12 @@
+# Météo74 0.10.50
+
+27 décembre 2026 · Android 94
+
+- 556 tests Node réussis. L’actualisation simulée au quart d’heure suivant retire le petit soleil lorsque le signal devient isolé. Contrôles de nuit, de pluie, de brouillard, d’unité incorrecte, de données manquantes et de cumul décalé.
+- Comparaison avec la 0.10.49 sur 1 560 heures de prévision pour 13 lieux, à partir de réponses Open-Meteo du 27 décembre. Sur 523 heures de jour, 26 pictogrammes de ciel couvert et 4 de nuages bas indiquent désormais des éclaircies possibles. Les 30 heures sont sèches. Les données météo, y compris les températures et les précipitations, restent identiques. La comparaison porte sur les sorties de l’application et ne mesure pas leur justesse par rapport au temps observé.
+- À Reignier-Ésery, le jeu de données de 10 h donne des éclaircies possibles à 11 h et à midi et un ciel couvert de 13 h à 16 h. Contrôle de la fiche et de la carte sur 120 heures. Chromium mobile à 320 et 390 px en clair et en sombre, défilement tactile des 24 heures sans comparateur, concordance de la période sélectionnée sur les deux écrans.
+- Code Android recompilé avec le JDK 17 et les outils Android 35. Ressources natives de la 0.10.49 et bibliothèques AndroidX existantes. Vérification des 261 ressources web embarquées, de l’alignement, des signatures v2 et v3 et du maintien du certificat. Aucun essai sur téléphone physique.
+
 # Météo74 0.10.49
 
 27 décembre 2026 · Android 93

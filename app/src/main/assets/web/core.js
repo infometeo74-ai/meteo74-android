@@ -79,8 +79,10 @@ function detailedWeather(code,day,cloud,precip,details={}){
   // The instantaneous direct beam and hourly sunshine totals apply to different time windows.
   const direct=details.direct_normal_irradiance;
   const sun=details.sunnyBreaks??(finite(direct)&&percentage(cloud)?direct>120&&cloud<85:null);
-  const sky=lowCloudSky(code,cloud,lowFraction,day,sun);
+  const breaks=day&&cloud>=85&&details.sunThroughCloud===true;
+  const sky=lowCloudSky(code,cloud,lowFraction,day,breaks||sun);
   if(sky)return sky;
+  if(breaks&&!windy)return [5,'Éclaircies possibles'];
   if(finite(cloud)&&cloud>=65&&cloud<85&&sun!==true)return [day?5:11,'Nuageux'];
   if(day&&code===2&&cloud>=65&&cloud<85&&sun===true)return [4,'Nuageux avec éclaircies'];
   if(code===0&&percentage(cloud)&&cloud>=40&&cloud<85)return [day?4:10,'Éclaircies'];
@@ -201,7 +203,21 @@ function alignForecast(rows,hourly,now){
   if(finite(mm)&&mm>=0)h.rain=mm;
  }
 }
-function hours(data,now=Date.now()/1000,days=1){days=Number.isInteger(days)&&days>=1&&days<=7?days:1;const h=data?.hourly;if(!Array.isArray(h?.time))return [];const floor=Math.floor(now/3600)*3600;return h.time.map((time,i)=>({time,i,temperature:h.temperature_2m?.[i],probability:h.precipitation_probability?.[i],code:h.weather_code?.[i],cloud:h.cloud_cover?.[i],precip:h.precipitation?.[i],details:{cloud_cover_low:h.cloud_cover_low?.[i],lowAllowed:h.lowAllowed?.[i],sunnyBreaks:percentage(h.cloud_cover?.[i])&&h.cloud_cover[i]<85&&hourSunshine(h,i)>=600,wind_speed_10m:h.wind_speed_10m?.[i],wind_gusts_10m:h.wind_gusts_10m?.[i],rain:h.rain?.[i],showers:h.showers?.[i],snowfall:h.snowfall?.[i]},isDay:h.is_day?.[i]!==0})).filter(x=>x.time>=floor&&x.time<floor+days*24*3600);}
+function hours(data,now=Date.now()/1000,days=1){
+ days=Number.isInteger(days)&&days>=1&&days<=7?days:1;
+ const h=data?.hourly;
+ if(!Array.isArray(h?.time))return [];
+ const floor=Math.floor(now/3600)*3600;
+ return h.time.map((time,i)=>({
+  time,i,temperature:h.temperature_2m?.[i],probability:h.precipitation_probability?.[i],code:h.weather_code?.[i],cloud:h.cloud_cover?.[i],precip:h.precipitation?.[i],
+  details:{cloud_cover_low:h.cloud_cover_low?.[i],lowAllowed:h.lowAllowed?.[i],
+   sunThroughCloud:h.sunThroughCloud?.[i]===true,
+   sunnyBreaks:percentage(h.cloud_cover?.[i])&&h.cloud_cover[i]<85&&hourSunshine(h,i)>=600,
+   wind_speed_10m:h.wind_speed_10m?.[i],wind_gusts_10m:h.wind_gusts_10m?.[i],
+   rain:h.rain?.[i],showers:h.showers?.[i],snowfall:h.snowfall?.[i]},
+  isDay:h.is_day?.[i]!==0
+ })).filter(x=>x.time>=floor&&x.time<floor+days*24*3600);
+}
 // Sunshine is a total for the preceding hour. Use the value ending the displayed hour.
 function hourSunshine(hourly,i){
  const seconds=hourly.skySunshine?.[i]??hourly.sunshine_duration?.[i+1];
@@ -213,7 +229,7 @@ function drySkyCode(total,clear){
 function periodClouds(hourly,indices){
  let totalSum=0,lowSum=0,totalCount=0,lowCount=0;
  let comparedDry=0,clearHours=0;
- let lightHours=0,sunHours=0,breakSeconds=0;
+ let lightHours=0,sunHours=0,breakSeconds=0,breakHours=0;
  let assessed=0,supported=0,run=0,longest=0,stratusHours=0,previous=-2;
  const compared=[0,0,0],modelSum=[0,0,0],modelCount=[0,0,0];
  for(const i of indices){
@@ -241,6 +257,7 @@ function periodClouds(hourly,indices){
    if(seconds!==null&&percentage(total)){
     sunHours++;
     if(total<85)breakSeconds+=seconds;
+    else if(hourly.sunThroughCloud?.[i]===true)breakHours++;
    }
   }
  }
@@ -253,7 +270,10 @@ function periodClouds(hourly,indices){
  // reclassify when the comparison covers at least two thirds of it.
  const total=totalCount>=required?totalSum/totalCount:null;
  const dryCode=comparedDry>=required?drySkyCode(total,clearHours*2>indices.length):null;
- return {total,dryCode,low:lowCount>=required?lowSum/lowCount:null,sunnyBreaks,
+ // Count the daylight left in a shortened period. One hour can matter
+ // near the end of the morning, but cannot define a six-hour outlook.
+ const sunThroughCloud=lightHours>0&&breakHours>=Math.ceil(lightHours/3)&&sunHours>=Math.ceil(2*lightHours/3);
+ return {total,dryCode,low:lowCount>=required?lowSum/lowCount:null,sunnyBreaks,sunThroughCloud,
   lowAllowed:assessed>=required?supported>assessed/2:null,modelMask,
   modelLow:modelCount.map((n,k)=>n>=required?Math.round(modelSum[k]/n):null),
   stratus:longest>=3&&stratusHours>=required};

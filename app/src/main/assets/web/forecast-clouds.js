@@ -77,11 +77,12 @@
         const next=m.time[j+1];
         const consecutive=C.finite(next)?next===m.time[j]+3600:
             typeof next==='string'&&Date.parse(next+'Z')-Date.parse(m.time[j]+'Z')===3600000;
-        const seconds=families(skyIds.map((id,k)=>{
+        const durations=skyIds.map((id,k)=>{
             const key='sunshine_duration_'+id,v=m[key]?.[j+1];
             if(!consecutive||!C.finite(covers[k])||u[key]!=='s'||!C.finite(v)||v<0||v>3600)return null;
             return v;
-        }),weights);
+        });
+        const seconds=families(durations,weights);
         if(seconds.length>=2)(h.skySunshine??=[])[i]=weighted(seconds,600);
         const code=h.weather_code?.[i];
         // Fog, precipitation (including traces), icing and thunderstorms
@@ -103,6 +104,19 @@
         // allowed even between two overcast hours if confirmed at that time.
         const clear=votes.filter(e=>e.value<=20);
         const direct=h.skySunshine?.[i];
+        // Cover is a snapshot. A mostly overcast sky can still break up
+        // within the hour. Require independent, simultaneous evidence and
+        // keep the weight of missing sunshine reports out of the support.
+        if(total>=85&&h.is_day?.[i]===1&&seconds.length>=2){
+            const support=families(covers.map((v,k)=>C.finite(v)?Number(durations[k]>=900):null),weights);
+            // Ask for a majority under a dense deck or with a minority
+            // rain signal. Never change the rain signal or the WMO code here.
+            const strict=total>=90||C.hasLowCloudLayer(total,h.cloud_cover_low?.[i])||h.disputedRain?.[i];
+            if(support.filter(e=>e.value>=.5).length>=2&&weighted(support)>=(strict ? .55 : .40)&&
+               Math.min(direct,weighted(seconds))>=(strict?1800:1200)){
+                (h.sunThroughCloud??=[])[i]=true;
+            }
+        }
         const fullSun=clear.length>=2&&clear.reduce((s,e)=>s+e.weight,0)>.5&&!h.disputedRain?.[i]&&
             !(h.is_day?.[i]===1&&C.finite(direct)&&direct<600);
         h.weather_code[i]=C.drySkyCode(total,fullSun);
@@ -293,6 +307,7 @@
         data.skyCompared=false;
         delete h.comparedSky;
         delete h.skySunshine;
+        delete h.sunThroughCloud;
         delete h.disputedRain;
         const ends=m&&horizons(m);
         refine(data,comparison,observation,ends);

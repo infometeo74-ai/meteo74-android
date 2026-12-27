@@ -104,7 +104,7 @@
         const lowSky=dry&&clouds.lowAllowed!==false&&C.hasLowCloudLayer(clouds.total,clouds.low);
         const cover=(dry||clouds.total>=85)&&C.finite(clouds.total)?clouds.total:h.cloud_cover?.[representative];
         const details={cloud_cover_low:lowSky?clouds.low:null,sunnyBreaks:clouds.sunnyBreaks,lowAllowed:clouds.lowAllowed,modelMask:clouds.modelMask,modelLow:clouds.modelLow,stratus:clouds.stratus,lowSky,
-            intermittent:wet.length>0&&wet.length*2<indices.length};
+            sunThroughCloud:dry&&clouds.sunThroughCloud,intermittent:wet.length>0&&wet.length*2<indices.length};
         for (const key of ['rain','showers','snowfall']) details[key]=h[key]?.[representative];
         const periodCode=dry&&C.finite(clouds.dryCode)?clouds.dryCode:code;
         return summary(periodCode,day,cover,h.precipitation?.[representative],low,high,details);
@@ -115,7 +115,7 @@
         const lowSky=[0,1,2,3].includes(code)&&!(precip>0)&&clouds.lowAllowed!==false&&C.hasLowCloudLayer(clouds.total,clouds.low);
         const total=clouds.total??d.cloud_cover_mean?.[i];
         const details={cloud_cover_low:lowSky?clouds.low:null,sunnyBreaks:clouds.sunnyBreaks,lowAllowed:clouds.lowAllowed,
-            modelMask:clouds.modelMask,modelLow:clouds.modelLow,stratus:clouds.stratus,lowSky};
+            sunThroughCloud:precip===0&&clouds.sunThroughCloud,modelMask:clouds.modelMask,modelLow:clouds.modelLow,stratus:clouds.stratus,lowSky};
         return {code,total,precip,details};
     }
     // Convert timestamps once per hour for a whole batch. Keep the epoch

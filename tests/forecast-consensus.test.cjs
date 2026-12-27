@@ -60,6 +60,59 @@ test('une éclaircie d’une heure confirmée entre deux heures couvertes reste 
     assert.deepEqual(h.weather_code.slice(10,13),[3,0,3]);
 });
 
+function sunshine(m,minutes,j=2){
+    minutes.forEach((v,k)=>m['sunshine_duration_'+ids[k]][j+1]=v===null?null:v*60);
+}
+test('Reignier · les éclaircies possibles à 11 h et midi ne deviennent pas du grand soleil',()=>{
+    const {h,m,run}=fixture([0,100,100,91,90,98]);
+    sunshine(m,[60,0,49,0,47,0]);
+    [41,100,100,91,63,99].forEach((v,k)=>m['cloud_cover_'+ids[k]][3]=v);
+    sunshine(m,[60,0,57,2,57,0],3);
+    sunshine(m,[60,0,60,0,0,0],4);
+    const data=run(),hours=C.hours(data,start+7200).slice(0,3);
+    assert.deepEqual(hours.map(a=>a.cloud),[89,86,100]);
+    assert.deepEqual(hours.map(a=>C.weatherSymbol(a.code,a.isDay,a.cloud,a.precip,a.details)),
+        ['m74-005','m74-005','m74-006']);
+    assert.deepEqual(h.weather_code.slice(11,14),[3,3,3]);
+    assert.equal(F.hourSummary(h,[11,12,13,14,15,16],'hours').label,'Éclaircies possibles');
+    assert.equal(F.card(data,new Date((start+3600)*1000)).values['2026-12-27/morning'].icon,'m74-005');
+    assert.equal(F.hourSummary(h,[6,7,8,9,10,11],'hours').label,'Ciel couvert');
+    M.check(data,null);
+    assert.equal(icon(data),'m74-006');
+});
+test('un ciel très nuageux peut laisser passer le soleil malgré un scénario de pluie minoritaire',()=>{
+    const {m,h,run}=fixture(Array(6).fill(88));
+    sunshine(m,[60,60,60,59,60,44]);
+    rainfall(m,2,.4,51);
+    rainfall(m,5,.4,51);
+    assert.equal(icon(run()),'m74-005');
+    assert.equal(h.disputedRain[11],true);
+    assert.equal(h.precipitation[11],0);
+});
+test('les grilles suisses seules, des données incomplètes ou une courte trouée ne suffisent pas',()=>{
+    for(const minutes of [[0,0,0,60,60,0],[null,null,60,null,null,60],[15,15,15,15,15,15],[60,0,60,0,0,0]]){
+        const {m,run}=fixture(Array(6).fill(88));
+        sunshine(m,minutes);
+        assert.equal(icon(run()),'m74-006');
+    }
+});
+test('la nuit, le brouillard, les précipitations et les données décalées restent prioritaires',()=>{
+    for(const mode of ['nuit','brouillard','pluie','décalage','unité']){
+        const {m,u,h,run}=fixture(Array(6).fill(88));
+        sunshine(m,Array(6).fill(60));
+        if(mode==='nuit')h.is_day[11]=0;
+        if(mode==='décalage')m.time[3]+=60;
+        ids.forEach((id,k)=>{
+            if(mode==='brouillard')m['weather_code_'+id][2]=45;
+            if(mode==='pluie')rainfall(m,k,1);
+            if(mode==='unité')u['sunshine_duration_'+id]='min';
+        });
+        const data=run();
+        assert.equal(h.sunThroughCloud?.[11],undefined,mode);
+        assert.equal(icon(data),mode==='brouillard'?'m74-074':mode==='pluie'?'m74-016':'m74-006',mode);
+    }
+});
+
 test('un unique modèle clair ne remplace pas la prévision initiale couverte',()=>{
     const {h,run}=fixture([0]);
     assert.equal(icon(run()),'m74-006');

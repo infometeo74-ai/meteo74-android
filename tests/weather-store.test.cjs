@@ -91,3 +91,38 @@ test('La prévision de secours reste disponible et la comparaison est retentée 
     assert.equal(next.retrySky,false);
     assert.equal(next.data.hourly.cloud_cover[1],97);
 });
+test('La fiche recalcule les éclaircies à chaque actualisation sans interaction sur une heure',async()=>{
+    const clouds=require('../app/src/main/assets/web/forecast-clouds.js');
+    const storage={get:(k,d)=>d,set(){},remove(){}};
+    const origin=Date.UTC(2026,11,27,9);
+    const hours=[0,1,2].map(n=>origin/1000+n*3600);
+    let time=origin,calls=0;
+    const store=create({C,clouds,storage,now:()=>time,online:()=>true,fetchJSON:async url=>{
+        if(new URL(url).searchParams.has('forecast_hours')){
+            calls++;
+            const hourly={time:hours},hourly_units={};
+            for(const id of ['meteofrance_arome_france','icon_seamless','meteoswiss_icon_ch1']){
+                hourly['cloud_cover_'+id]=[100,88,100];
+                hourly['sunshine_duration_'+id]=[0,0,calls===1||id==='meteofrance_arome_france'?3600:0];
+                hourly_units['sunshine_duration_'+id]='s';
+            }
+            return {hourly,hourly_units};
+        }
+        const data=sample(time);
+        data.hourly={time:hours,cloud_cover:[100,100,100],weather_code:[3,3,3],precipitation:[0,0,0],is_day:[1,1,1]};
+        return data;
+    }});
+    const nextIcon=async()=>{
+        const {data}=await store.ensureWeather(place);
+        const h=C.hours(data,time/1000+3600)[0];
+        assert.equal(h.time,hours[1]);
+        return C.weatherSymbol(h.code,h.isDay,h.cloud,h.precip,h.details);
+    };
+    assert.equal(await nextIcon(),'m74-005');
+    time+=14*60000;
+    assert.equal(await nextIcon(),'m74-005');
+    assert.equal(calls,1);
+    time+=60000;
+    assert.equal(await nextIcon(),'m74-006');
+    assert.equal(calls,2);
+});

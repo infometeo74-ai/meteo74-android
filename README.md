@@ -1,6 +1,6 @@
 # Météo74 pour Android
 
-Version 0.10.49 · 27 décembre 2026 · `fr.meteo74.android`
+Version 0.10.50 · 27 décembre 2026 · `fr.meteo74.android`
 
 L’accueil résume les six prochaines heures. La fiche conserve le graphique horaire. L’alerte de précipitations à 30 minutes repose exclusivement sur les échos radar récents et leur déplacement. Le délai est affiché à la minute. La température locale et les données du modèle servent uniquement à estimer la forme des précipitations. Elle fonctionne au premier plan sur l’accueil et la fiche, sans notification système.
 
@@ -17,6 +17,10 @@ Le graphique associe la température horaire (courbe orange) aux précipitations
 La température sélectionnée reste visible au-dessus de la courbe. Quand la période est entièrement sèche, un message remplace les barres vides. Les journées alternent entre deux teintes, de minuit à minuit en heure de Paris. Les en-têtes s’adaptent à l’espace visible. La courbe lissée passe par les valeurs horaires sans marqueurs. Seule une valeur isolée entre deux lacunes conserve un point. Le glissement est continu avec une décélération en fin de geste, désactivée en mode de réduction des animations.
 
 Les cartes horaires défilent sans ouvrir de fenêtre. La fiche et la carte utilisent le même calcul en arrière-plan sur les 120 prochaines heures. Les données nécessaires sont regroupées dans une seule requête complémentaire par lieu ou par lot.
+
+À chaque actualisation, Météo74 compare la couverture nuageuse au début de l’heure et la durée d’ensoleillement prévue pendant cette heure. Même avec 85 % de nuages ou plus, le pictogramme peut montrer une éclaircie si au moins deux familles de modèles la prévoient. Ce calcul concerne les heures sèches de jour. Le ciel reste représenté comme très nuageux.
+
+Le calcul demande au moins 20 minutes de soleil en moyenne pondérée et 40 % du poids des modèles en faveur d’une trouée d’au moins 15 minutes. Dès 90 % de couverture, en présence d’une couche basse importante ou en cas de pluie minoritaire, les seuils passent à 30 minutes et 55 %. Ces seuils sont des règles d’affichage. La durée réelle d’une éclaircie peut varier. Le résumé d’une période exige ce signal pendant au moins un tiers des heures de jour de la période, avec suffisamment de données disponibles.
 
 Pour le ciel, la température et le soutien à un scénario de précipitations, les poids de départ sont de 36 % pour les grilles suisses ensemble, 26 % pour AROME, 22 % pour ICON du DWD, 8 % pour GFS et 8 % pour ECMWF IFS. Ces poids sont des choix de calcul. Ils ne mesurent ni la probabilité de pluie ni la fiabilité observée. La répartition s’adapte aux données disponibles pour chaque variable. Les références de résolution et de portée sont celles des fiches Open-Meteo de [MétéoSuisse](https://open-meteo.com/en/docs/meteoswiss-api), [Météo-France](https://open-meteo.com/en/docs/meteofrance-api) et du [DWD](https://open-meteo.com/en/docs/dwd-api).
 
@@ -36,7 +40,7 @@ Les cartes d’observations utilisent une seule grille de 300 × 300 cellules, d
 
 ## Installation et mises à jour
 
-[Télécharger Météo74 0.10.49 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.49.apk)
+[Télécharger Météo74 0.10.50 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.50.apk)
 
 Pour une première installation sur Android 7 ou plus récent, ouvre le lien depuis le téléphone, puis ouvre le fichier APK téléchargé et confirme l’installation. Si tu utilises Météo74 0.3.3 ou une version antérieure, installe cet APK par-dessus l’application pour conserver tes favoris.
 
