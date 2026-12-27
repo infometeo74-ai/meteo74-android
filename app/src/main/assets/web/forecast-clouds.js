@@ -78,9 +78,13 @@
             // Reject a lone clear forecast only with strong independent support.
             // Keep the entire sky and precipitation group from one model.
             let source=complete[0];
-            if(source&&read('weather_code',source)===0&&read('cloud_cover',source)<35&&read('precipitation',source)===0){
+            // Codes 1 and 2 can also be the only prediction of sunny spells.
+            // Avoid counting the two Swiss resolutions as independent votes.
+            if(source&&[0,1,2].includes(read('weather_code',source))&&read('cloud_cover',source)<65&&
+               ['precipitation','rain','showers','snowfall'].every(key=>read(key,source)===0)){
                 const covered=complete.filter(id=>read('cloud_cover',id)>=85);
-                if(covered.length>=2&&covered.length*3>=complete.length*2){
+                const independent=new Set(covered.map(id=>id===ch1||id===ch2?'ch':id));
+                if(independent.size>=2&&covered.length*3>=complete.length*2){
                     const wet=covered.filter(id=>read('precipitation',id)>0);
                     source=wet.length>complete.length/2?wet[0]:covered.find(id=>read('precipitation',id)===0)??covered[0];
                 }

@@ -100,3 +100,35 @@ test('La correction d’un thermomètre est indépendante de la frontière admin
  const outside={...station,lon:5.86,lat:46.39};
  assert.ok(Number.isFinite(R.regionalSurface('temp',dem,[outside],small,null,time).values[R.indexAt(5.86,46.39)]));
 });
+
+test('Les hauteurs calculées hors interface restent identiques après transfert, y compris les pentes et les vallées',async()=>{
+ const time=Date.UTC(2026,11,26,8),n=1080;
+ const model={time,...R.grid,nx:10,ny:10,snowElevation:Array(100).fill(1300),values:{snow:Array(100).fill(12)}};
+ const grid={...model,region:model};
+ const lon=i=>5+(510+i)*.2/77.25,lat=45.1+530*.2/111.2;
+ const sample=(y,x)=>({z:1300+Math.abs(y-lat)*111.2*550+(x-lon(0))*77.25*15});
+ const records=Array.from({length:6},(_,i)=>({id:String(i),lon:lon(i*5),lat,time,alt:sample(lat,lon(i*5)).z,values:{snow:12+i*4}}));
+ const branches=Buffer.alloc(54);
+ branches.writeUIntLE((530*n+510)*8,0,3);branches.fill(1,3,53);
+ const previous=global.MeteoValleyBranches;
+ try{
+  global.MeteoValleyBranches=branches.toString('base64');
+  const expected=R.regionalSnow(bytes,grid,records,time,sample,T.fade);
+  let deliver;
+  const response=new Promise(resolve=>deliver=resolve);
+  const ctx=vm.createContext({ObservationField:F,ForecastTemperature:T,MeteoTerrain:{load:async()=>true,sample},
+    onmessage:null,postMessage:(data,transfer)=>deliver(structuredClone(data,{transfer})),importScripts(){}});
+  vm.runInContext(fs.readFileSync(path.join(web,'observations-region-worker.js'),'utf8'),ctx);
+  ctx.onmessage({data:{metric:'snow',prepareSnow:true,fine:true,bytes,model:grid,records,now:time}});
+  const {snow}=await response;
+  assert.ok(snow.slope&&snow.floor&&snow.bias&&snow.table);
+  const actual=R.regionalSnow(bytes,grid,records,time,sample,T.fade,{queryOnly:true,prepared:snow});
+  assert.equal(actual.values,undefined);
+  for(let i=0;i<60;i++)for(const dz of [0,60,220,500]){
+   const x=lon(i),y=lat+dz/111200,z=sample(y,x).z;
+   assert.equal(actual.at(x,y,z),expected.at(x,y,z));
+  }
+ }finally{
+  if(previous===undefined)delete global.MeteoValleyBranches;else global.MeteoValleyBranches=previous;
+ }
+});

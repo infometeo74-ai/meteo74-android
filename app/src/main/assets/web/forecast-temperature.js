@@ -15,11 +15,34 @@
         const t=Math.max(0,Math.min(1,(60-distance)/10,edge/6));
         return t*t*(3-2*t);
     }
-    function prepare(bytes,sites) {
+    function finish(rows) {
+        let step;
+        do {step=rows.next();} while(!step.done);
+        return step.value;
+    }
+    // Keep input and painting responsive on WebViews without workers and
+    // when reading the terrain sampler, which belongs to the main thread.
+    async function inSlices(rows) {
+        let start=performance.now();
+        for(;;){
+            const step=rows.next();
+            if(step.done)return step.value;
+            if(performance.now()-start<6)continue;
+            if(root.scheduler?.yield)await root.scheduler.yield();
+            else await new Promise(resolve=>setTimeout(resolve,0));
+            start=performance.now();
+        }
+    }
+    function* prepareRows(bytes,sites) {
         if(bytes.byteLength!==width*height*2&&bytes.byteLength!==width*height*4)throw Error('Relief thermique incomplet');
         const view=new DataView(bytes);
-        const dem=Uint16Array.from({length:width*height},(_,i)=>view.getUint16(i*2,true));
-        const mask=bytes.byteLength===dem.length*4?Float32Array.from(dem,(_,i)=>fade(view.getInt16(2*(dem.length+i),true)/10,i)):null;
+        const dem=new Uint16Array(width*height);
+        const mask=bytes.byteLength===dem.length*4?new Float32Array(dem.length):null;
+        for(let i=0;i<dem.length;i++){
+            dem[i]=view.getUint16(i*2,true);
+            if(mask)mask[i]=fade(view.getInt16(2*(dem.length+i),true)/10,i);
+        }
+        yield;
         const points=sites.map(({lat,lon})=>{
             const x=Math.min(width-1,Math.max(0,Math.floor((lon-west)*width/(east-west))));
             const y=Math.min(height-1,Math.max(0,Math.floor((merc(lat)-top)*height/(bottom-top))));
@@ -27,25 +50,60 @@
         });
         const indices=new Int16Array(dem.length*count).fill(-1);
         const distance=new Float32Array(indices.length).fill(Infinity), weights=new Float32Array(indices.length);
-        for(let y=0;y<height;y++){
-            const dy2=points.map(p=>((p.lat-latAt(y))*111.2)**2);
+        // The distances along each axis are separable. Visit each site's
+        // 50 km neighbourhood in the original order, including ties.
+        const limit=50*50;
+        const columns=points.map(({lon})=>{
+            const dx2=new Float64Array(width);
+            let first=width,last=-1;
             for(let x=0;x<width;x++){
-                const start=(y*width+x)*count, end=start+count, lon=lonAt(x);
-                for(let p=0;p<points.length;p++){
-                    const d=dy2[p]+((points[p].lon-lon)*77.25)**2;
-                    if(d>=distance[end-1]||d>50*50)continue;
+                dx2[x]=((lon-lonAt(x))*77.25)**2;
+                if(dx2[x]<=limit){first=Math.min(first,x);last=x;}
+            }
+            return {dx2,first,last};
+        });
+        for(let y=0;y<height;y++){
+            const lat=latAt(y);
+            for(let p=0;p<points.length;p++){
+                const dy2=((points[p].lat-lat)*111.2)**2;
+                if(dy2>limit)continue;
+                const {dx2,first,last}=columns[p];
+                for(let x=first;x<=last;x++){
+                    const start=(y*width+x)*count,end=start+count,d=dy2+dx2[x];
+                    if(d>=distance[end-1]||d>limit)continue;
                     let k=end-1;
                     while(k>start && distance[k-1]>d){distance[k]=distance[k-1];indices[k]=indices[k-1];k--;}
                     distance[k]=d;indices[k]=p;
                 }
-                for(let k=start;k<end;k++)weights[k]=1/((1+distance[k])*(1+Math.sqrt(distance[k])/8));
             }
+            for(let k=y*width*count;k<(y+1)*width*count;k++)
+                weights[k]=1/((1+distance[k])*(1+Math.sqrt(distance[k])/8));
+            yield;
         }
         return {points,dem,indices,distance,weights,mask};
     }
+    const prepare=(bytes,sites)=>finish(prepareRows(bytes,sites));
+    async function prepareAsync(bytes,sites) {
+        if(root.Worker){
+            let worker,timeout;
+            try{
+                worker=new root.Worker('forecast-temperature-worker.js');
+                return await new Promise((resolve,reject)=>{
+                    timeout=setTimeout(reject,3000);
+                    worker.onerror=e=>{e.preventDefault();reject();};
+                    worker.onmessageerror=reject;
+                    worker.onmessage=({data})=>data?.dem?.length===width*height?resolve(data):reject();
+                    // Retain the small input buffer for the local fallback.
+                    worker.postMessage({bytes,sites});
+                });
+            }catch{/* A blocked or failed worker must not hide the map. */}
+            finally{clearTimeout(timeout);worker?.terminate();}
+        }
+        return inSlices(prepareRows(bytes,sites));
+    }
     // Sample the bundled grid once. Panning or zooming into detailed tiles
     // must not change the colours of an already displayed forecast.
-    function withTerrain(plan,sample) {
+    function* terrainRows(plan,sample) {
         const dem=plan.dem.slice();
         function at(lat,lon,fallback){
             const z=sample(lat,lon,9)?.z;
@@ -57,10 +115,13 @@
                 const i=y*width+x;
                 dem[i]=at(lat,lonAt(x),dem[i]);
             }
+            yield;
         }
         const points=plan.points.map(p=>({...p,z:at(p.lat,p.lon,p.z)}));
         return {...plan,dem,points};
     }
+    const withTerrain=(plan,sample)=>finish(terrainRows(plan,sample));
+    const withTerrainAsync=(plan,sample)=>inSlices(terrainRows(plan,sample));
     function surface(plan,values,regional,elevations) {
         if(!plan||values.filter(Number.isFinite).length<3)return null;
         const {points,dem,indices,distance,weights}=plan;
@@ -106,6 +167,6 @@
         }
         ctx.putImageData(pixels,0,0);return canvas.toDataURL('image/png');
     }
-    const api={home,fade,bounds,width,height,prepare,withTerrain,surface,image};
+    const api={home,fade,bounds,width,height,prepare,prepareAsync,withTerrain,withTerrainAsync,surface,image};
     if(typeof module==='object'&&module.exports)module.exports=api;else root.ForecastTemperature=api;
 })(globalThis);

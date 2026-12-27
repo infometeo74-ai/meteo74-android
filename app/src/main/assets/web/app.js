@@ -1,10 +1,11 @@
-/* Météo74 · Android 0.10.46 · Interface embarquée, données publiques en ligne. */
+/* Météo74 · Android 0.10.47 · Interface embarquée, données publiques en ligne. */
 (()=>{'use strict';
 const C=window.MeteoCore,$=id=>document.getElementById(id);
 for(const id of ['station-credits','map-credits','model-credits','radar-credits']){
     document.querySelectorAll('[data-'+id+']').forEach(slot=>slot.replaceWith($(id).content.cloneNode(true)));
 }
-const PRESETS=[{name:'Reignier-Ésery',latitude:46.13333,longitude:6.26667,admin2:'Haute-Savoie'},{name:'Annecy',latitude:45.8992,longitude:6.1294,admin2:'Haute-Savoie'},{name:'Annemasse',latitude:46.1944,longitude:6.2377,admin2:'Haute-Savoie'},{name:'Thonon-les-Bains',latitude:46.3705,longitude:6.4798,admin2:'Haute-Savoie'},{name:'Chamonix',latitude:45.9237,longitude:6.8694,admin2:'Haute-Savoie'},{name:'Sallanches',latitude:45.936,longitude:6.632,admin2:'Haute-Savoie'}];
+const PRESETS=['Reignier-Ésery','Annecy','Annemasse','Thonon-les-Bains','Chamonix','Sallanches']
+    .map(name=>window.PlacePhoto?.search(name)[0]).filter(C.validPlace);
 const storage={get(k,f){try{return JSON.parse(localStorage.getItem('meteo74.'+k))??f;}catch{return f;}},set(k,v){try{localStorage.setItem('meteo74.'+k,JSON.stringify(v));}catch{}},remove(k){try{localStorage.removeItem('meteo74.'+k);}catch{}}};
 const saved=storage.get('place',null);
 const oldFavorites=storage.get('favorites',null);
@@ -419,8 +420,10 @@ function renderFocus(p,record){
     else{
         const label=errors.get(C.placeKey(p))||'Chargement des prévisions…';
         for(const id of ['hourly','daily-list'])$(id).innerHTML='<p class="empty-text">'+escape(label)+'</p>';
-        for(const id of ['details','sun-track','outlook'])$(id).replaceChildren();
+        for(const id of ['details','sun-track','outlook','period-list'])$(id).replaceChildren();
+        $('detail-periods').hidden=true;
     }
+    if(state.view==='forecast')forecastMap.sync();
     updateCredits();
 }
 async function loadFocus(force=false) {
@@ -428,7 +431,7 @@ async function loadFocus(force=false) {
     const current=activeEntry();
     if(!current?.place){
         nearby?.stop();
-        state.data=null;$('forecast-place').textContent='Choisir un lieu';
+        state.data=null;$('forecast-place').textContent='Choisir un lieu';$('fm-place').hidden=true;
         $('daily-list').innerHTML='<div class="forecast-empty"><button class="place-action primary" data-follow>Ma position</button><button class="place-action" data-add>Ajouter une ville</button></div>';
         updateCredits();return;
     }
@@ -454,13 +457,13 @@ function renderWeather(){const d=state.data;if(!d)return;const c=d.current,tz=d.
 
  const uv=di<0?null:a.uv_index_max[di],uvLabel=!C.finite(uv)?'Non disponible':uv<3?'Faible':uv<6?'Modéré':uv<8?'Élevé':uv<11?'Très élevé':'Extrême';
  const detail=(symbol,title,value,unit,sub)=>'<article class="detail-card"><div class="detail-label">'+icon(symbol)+title+'</div><div class="detail-value">'+value+'<small>'+unit+'</small></div><p>'+sub+'</p></article>';
- const next=hours.slice(0,6),wet=next.find(h=>h.precip>0);
+ const next=hours.slice(0,6),wet=next.find(h=>C.wetHour(d.hourly,h.i));
  const start=Math.floor(Date.now()/3600000)*3600;
  const complete=next.length===6&&next.every((h,i)=>h.time===start+(i+1)*3600&&C.finite(h.precip)&&h.precip>=0);
  const temps=next.map(h=>h.temperature).filter(C.finite);
  const risk=Math.max(...next.map(h=>C.finite(h.probability)?h.probability:0));
  const uncertain=next.some(h=>!C.finite(h.probability));
- const outlook=wet?'Précipitations vers '+C.date(wet.time,tz,{hour:'2-digit'}):
+ const outlook=wet?'Créneau '+C.clock(wet.time-3600,tz)+' – '+C.clock(wet.time,tz):
   risk>=30?'Risque de précipitations · '+C.fmt(risk)+' %':uncertain?'Cumul prévu · 0 mm':'Temps sec prévu';
  const trend=complete&&temps.length===6?C.fmt(Math.min(...temps))+'° à '+C.fmt(Math.max(...temps))+'°':'';
  const summary=complete?MeteoForecastModel.hourSummary(d.hourly,next.map(h=>h.i),'hours'):null;
@@ -484,6 +487,7 @@ function renderWeather(){const d=state.data;if(!d)return;const c=d.current,tz=d.
   detail('drop','Humidité',C.fmt(humidity),'%',dew===null?'Humidité relative':'Point de rosée '+C.fmt(243.12*dew/(17.62-dew),1)+'°')+
   detail('pressure','Pression',C.fmt(c.pressure_msl),'hPa','Au niveau de la mer')+
   (C.finite(a.wind_gusts_10m_max?.[di])?detail('wind','Rafale maximale',C.fmt(a.wind_gusts_10m_max[di]),'km/h','Prévue sur la journée'):'');
+ if(state.view==='detail')renderPeriods(d);
  renderDaily(d,di);
 }
 const duration=$('chart-days'),chart=$('temperature-chart');
@@ -786,11 +790,69 @@ function drawHistory(data,hour){
  plot.onpointercancel=()=>jump(start,selected);
  paint(start,selected);
 }
+// Keep the rolling six-hour outlook and civil time windows distinct.
+const F=MeteoForecastModel;
+function regional(p){
+    return p&&p.latitude>=45.1&&p.latitude<=47&&p.longitude>=5&&p.longitude<=7.73;
+}
+function periodBody(slot,value,title){
+    const symbol=value.icon?'<img alt="" width="42" height="42" src="'+weatherImage(value.icon+'.webp')+'">':'';
+    const range=[value.low,value.high].every(C.finite)?'<b class="slot-temps"><span class="fm-low">'+C.fmt(value.low)+'°</span> <span class="fm-high">'+C.fmt(value.high)+'°</span></b>':'';
+    return '<span class="slot-heading">'+escape(title)+'<small>'+escape(slot.span||slot.dateLabel)+'</small></span>'+
+        symbol+'<span class="slot-sky">'+escape(value.label||'Ciel indisponible')+'</span>'+range;
+}
+function renderPeriods(d){
+    const region=regional(activeEntry()?.place),now=new Date(),values=region&&F.card(d,now)?.values;
+    const rows=values?F.periods(now).filter(p=>p.span&&values[p.key]):[];
+    $('detail-periods').hidden=!rows.length;
+    const list=$('period-list'),key=C.placeKey(activeEntry().place);
+    const left=list.dataset.place===key?list.scrollLeft:0;
+    list.dataset.place=key;
+    list.innerHTML=rows.map(p=>'<button type="button" class="period-card" data-period="'+p.key+'">'+
+        periodBody(p,values[p.key],p.label)+'</button>').join('');
+    list.scrollLeft=left;
+}
+$('period-map').onclick=()=>$('period-list').firstElementChild?.click();
+$('period-list').onclick=e=>{
+    const button=e.target.closest('button[data-period]');
+    if(!button)return;
+    forecastMap.select(button.dataset.period);
+    switchView('forecast');
+};
+function cardRecords(){
+    const records=new Map(),now=new Date();
+    for(const {place} of entries()){
+        if(!regional(place))continue;
+        const row=cached(place);
+        if(!row||now-row.fetchedAt>=900000)continue;
+        // The local catalogue and forecast markers use four decimals.
+        // Never substitute a different point just because its name matches.
+        const key=Number(place.latitude.toFixed(4))+','+Number(place.longitude.toFixed(4));
+        records.set(key,{...F.card(row.data,now),time:row.fetchedAt});
+    }
+    return records;
+}
+function mapPeriod(slot){
+    const area=$('fm-place'),entry=activeEntry(),p=entry?.place;
+    const row=!slot.trend&&regional(p)&&cached(p);
+    const value=row&&F.card(row.data)?.values?.[slot.key];
+    area.hidden=!value;
+    if(!value){area.replaceChildren();return;}
+    const name=entry.key==='location'?'Ma position':p.name;
+    const label=name+' · '+slot.label;
+    area.innerHTML=periodBody(slot,value,label)+(!forecasts.fresh(row)?'<small class="saved-slot">Prévision enregistrée</small>':'');
+}
 function renderDaily(d,di){const a=d.daily,tz=d.timezone,sc=C.scale([...a.temperature_2m_min,...a.temperature_2m_max]);$('daily-list').innerHTML=a.time.map((t,i)=>{if(di<0||i<di)return '';const lo=a.temperature_2m_min[i],hi=a.temperature_2m_max[i];
- const {code,total,details:sky}=MeteoForecastModel.daySky(a,i,C.dailyClouds(d,i));
- const co=C.condition(code,true,total,a.precipitation_sum?.[i],sky);
+ let co=regional(activeEntry()?.place)&&F.card(d)?.values?.[F.civil(t).slice(0,10)+'/day'];
+ let symbol;
+ if(co?.icon)symbol='<img class="weather-icon" width="384" height="384" alt="'+escape(co.label)+'" src="'+weatherImage(co.icon+'.webp')+'">';
+ else{
+  const {code,total,precip,details}=F.daySky(a,i,C.dailyClouds(d,i));
+  co=C.condition(code,true,total,precip,details);
+  symbol=weather(code,true,total,precip,details);
+ }
  const left=sc&&C.finite(lo)?Math.max(0,100*sc.ratio(lo)):0,range=sc&&C.finite(lo)&&C.finite(hi)?Math.max(3,100*(hi-lo)/(sc.high-sc.low)):0;
- return '<details class="daily-row" data-time="'+t+'"><summary aria-label="'+escape(C.date(t,tz,{weekday:'long',day:'numeric',month:'long'})+', '+co.label+', '+C.fmt(lo)+' à '+C.fmt(hi)+' degrés')+'"><span class="daily-date"><b>'+(i===di?'Aujourd’hui':i===di+1&&di>=0?'Demain':C.date(t,tz,{weekday:'long'}))+'</b><small>'+C.date(t,tz,{day:'numeric',month:'short'})+'</small></span>'+weather(code,true,total,a.precipitation_sum?.[i],sky)+'<span class="rain-prob">'+C.fmt(a.precipitation_probability_max[i])+' %</span><span class="daily-range"><span>'+C.fmt(lo)+'°</span><span class="range-track"><span class="range-fill" style="left:'+left+'%;width:'+range+'%"></span></span><span>'+C.fmt(hi)+'°</span></span></summary><div class="daily-extra"><strong>'+co.label+'</strong><div class="daily-extra-grid"><span>Pluie / neige : '+C.fmt(a.precipitation_sum[i],1)+' mm</span><span>UV maximum : '+C.fmt(a.uv_index_max[i],1)+'</span><span>Vent max. : '+C.fmt(a.wind_speed_10m_max[i])+' km/h</span><span>Rafales : '+C.fmt(a.wind_gusts_10m_max[i])+' km/h</span><span>Lever : '+C.clock(a.sunrise[i],tz)+'</span><span>Coucher : '+C.clock(a.sunset[i],tz)+'</span></div></div></details>';}).join('')||'<p class="empty-text">Actualisez les prévisions.</p>';}
+ return '<details class="daily-row" data-time="'+t+'"><summary aria-label="'+escape(C.date(t,tz,{weekday:'long',day:'numeric',month:'long'})+', '+co.label+', '+C.fmt(lo)+' à '+C.fmt(hi)+' degrés')+'"><span class="daily-date"><b>'+(i===di?'Aujourd’hui':i===di+1&&di>=0?'Demain':C.date(t,tz,{weekday:'long'}))+'</b><small>'+C.date(t,tz,{day:'numeric',month:'short'})+'</small></span>'+symbol+'<span class="rain-prob">'+C.fmt(a.precipitation_probability_max[i])+' %</span><span class="daily-range"><span>'+C.fmt(lo)+'°</span><span class="range-track"><span class="range-fill" style="left:'+left+'%;width:'+range+'%"></span></span><span>'+C.fmt(hi)+'°</span></span></summary><div class="daily-extra"><strong>'+co.label+'</strong><div class="daily-extra-grid"><span>Pluie / neige : '+C.fmt(a.precipitation_sum[i],1)+' mm</span><span>UV maximum : '+C.fmt(a.uv_index_max[i],1)+'</span><span>Vent max. : '+C.fmt(a.wind_speed_10m_max[i])+' km/h</span><span>Rafales : '+C.fmt(a.wind_gusts_10m_max[i])+' km/h</span><span>Lever : '+C.clock(a.sunrise[i],tz)+'</span><span>Coucher : '+C.clock(a.sunset[i],tz)+'</span></div></div></details>';}).join('')||'<p class="empty-text">Actualisez les prévisions.</p>';}
 // Tabs are siblings. Preserve the drill-down that launched a secondary view.
 let returnPoint=null;
 function goBack(){
@@ -914,7 +976,7 @@ function startFollowing(){
     renderPlaces();switchView('now');window.scrollTo(0,0);locationWatch.start(true);
 }
 const observations=MeteoObservations.create({liveStations,$,icon,escape,fetchJSON,storage,service:MeteoService});
-const forecastMap=MeteoForecastMap.create({$,C,fetchJSON,storage});
+const forecastMap=MeteoForecastMap.create({$,C,fetchJSON,storage,cardRecords,onPeriod:mapPeriod});
 const webcams=MeteoWebcams.create({$,icon,escape,openDialog,catalog:MeteoWebcamCatalog,normalize:C.normalizeSearch,backToStation:goBack});
 const winter=MeteoSnow.create({liveStations,$,C,storage,icon,weather,escape,fetchJSON,catalog:SnowStations,service:MeteoService,observations,isPinned:id=>state.stationIds.includes(id),pinStation,goHome:()=>switchView('now'),webcams,openWebcams:station=>switchView('webcams',null,{station})});
 const radar=MeteoRadar.create({liveStations,$,C,storage,icon,escape,fetchJSON,place:()=>activeEntry()?.place||null});

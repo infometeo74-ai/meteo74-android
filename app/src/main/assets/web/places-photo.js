@@ -16,12 +16,20 @@ function search(text,remote=[]){
  if(q.length<2)return remote;
  const exact=byName.get(q);
  const hits=data.items.filter(i=>i===exact||C.normalizeSearch(i.name).startsWith(q));
+ const used=new Set();
  const local=hits.sort((a,b)=>Number(b===exact)-Number(a===exact)||a.name.localeCompare(b.name,'fr')).slice(0,8)
-  .map(item=>remote.find(p=>match(p)===item)||{
-    name:item.name,longitude:item.point[0],latitude:item.point[1],
-    admin2:'Haute-Savoie',admin1:'Auvergne-Rhône-Alpes',country:'France',country_code:'FR'
+  .map(item=>{
+    const same=remote.find(p=>match(p)===item&&C.normalizeSearch(p.name)===C.normalizeSearch(item.name));
+    if(same){
+     used.add(same);
+     if(same.latitude===item.point[1]&&same.longitude===item.point[0])return same;
+    }
+    // A town has the same reference point online, offline and on the map.
+    // Neighbourhoods and former municipalities retain their own coordinates.
+    return {name:item.name,longitude:item.point[0],latitude:item.point[1],
+     admin2:'Haute-Savoie',admin1:'Auvergne-Rhône-Alpes',country:'France',country_code:'FR'};
   });
- return [...local,...remote.filter(p=>!local.includes(p))].slice(0,15);
+ return [...local,...remote.filter(p=>!used.has(p))].slice(0,15);
 }
 function photoURL(item,width){
  if(!item.file)return data.base+item.code+'.webp';

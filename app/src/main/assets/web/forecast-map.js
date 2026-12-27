@@ -3,13 +3,13 @@
     const F = root.MeteoForecastModel;
     const T = root.ForecastTemperature, area = T.bounds, home = T.home||area;
     const freshFor = 3600000, keepFor = 24*3600000;
-    const summaryVersion = 7;
+    const summaryVersion = 8;
     const keyOf = town => town.lat+','+town.lon;
     const overlap = (a,b) => a[0]<b[2] && b[0]<a[2] && a[1]<b[3] && b[1]<a[3];
-    function create({$,fetchJSON,storage,C}) {
+    function create({$,fetchJSON,storage,C,cardRecords=()=>new Map(),onPeriod}) {
         let map,relief,reading,layer,overviewZoom=0,assets,loadingAssets,active=false;
         let revision=0,timer,clock,request,trend=false,period,periodSignature='',openKey;
-        let shown=new Map(),art={},periods=[];
+        let shown=new Map(),art={},periods=[],cards=new Map();
         let temperature=storage.get('forecast-temperature-view',true)!==false;
         let colour=storage.get('forecast-temperature-fill','high')==='low'?'low':'high';
         let fieldLayer,fieldKey='',fieldFrame;
@@ -34,34 +34,53 @@
                 for(const key of cache.keys()) if(!keep.has(key)&&!shown.has(key)) cache.delete(key);
             }
         }
+        // A recent forecast for the very same location already contains
+        // the regional corrections and any local station adjustment. Keep
+        // it independent of the 14-day map cache and of the EC46 series.
+        function shared(key){
+            if(period.trend)return null;
+            const r=cards.get(key);
+            return usable(r,15*60000)&&r.date===periods[0].date&&available(r.values[period.key])?r:null;
+        }
         function entry(key) {
+            const card=shared(key);
+            if(card)return card;
             const store=currentSource(),record=store.cache.get(key);
-            if(!usable(record,store.keep))return null;
+            if(!usable(record,store.keep)||!available(record.values[period.key])){
+                const preview=request?.preview.get(key);
+                if(preview)return preview;
+                if(!usable(record,store.keep))return null;
+            }
             return record.version===store.version||store.failed.has(key)||!navigator.onLine ? record : null;
         }
         const valueAt=key=>entry(key)?.values[period.key];
         const available=v=>temperature?(C.finite(v?.low)||C.finite(v?.high)):!!v?.icon;
         function targets(){
             const wanted=new Map([...shown.values()].map(item=>[item.key,item.town]));
-            if(temperature&&assets?.plan)for(const t of assets.fieldSites)wanted.set(keyOf(t),t);
+            if(temperature&&assets?.plan&&shown.size)for(const t of assets.fieldSites)wanted.set(keyOf(t),t);
             return wanted;
         }
         function status() {
-            if(!active||!period||!shown.size) return;
+            if(!active||!period) return;
+            if(!shown.size){message('');return;}
             const store=currentSource();
             const keys=[...targets().keys()],records=keys.map(entry);
             const ready=records.filter(r=>available(r?.values[period.key])).length;
-            if(request && ready<records.length) message('Chargement des prévisions…');
+            if(request&&ready<records.length){
+                const visibleReady=[...shown.keys()].every(k=>available(valueAt(k)));
+                message(visibleReady&&temperature?'Chargement du fond thermique…':'Chargement des prévisions…');
+            }
             else if(ready<records.length) message(ready?'Prévisions indisponibles pour certains lieux.':'Prévisions indisponibles. Touchez Actualiser pour réessayer.');
-            else if(records.some(r=>r.version!==store.version)) message('Prévisions à actualiser.');
-            else if(!navigator.onLine||records.some((r,i)=>r.date!==periods[0].date||Date.now()-r.time>=store.fresh||store.invalidated.has(keys[i])))
+            else if(request?.preview.size)message('Comparaison des modèles…');
+            else if(records.some((r,i)=>!shared(keys[i])&&r.version!==store.version)) message('Prévisions à actualiser.');
+            else if(!navigator.onLine||records.some((r,i)=>!shared(keys[i])&&(r.date!==periods[0].date||!fresh(r,store,Date.now())||store.invalidated.has(keys[i]))))
                 message(request?'Actualisation des prévisions…':'Dernières prévisions enregistrées.');
             else if(temperature&&assets?.terrainError)message('Fond thermique indisponible.');
             else message('');
         }
         function tip(town) {
             const box=document.createElement('div'),name=document.createElement('strong'),line=document.createElement('div'),details=document.createElement('div');
-            name.textContent=town.name;line.className='fm-tip-period';line.textContent=(period.trend?'Tendance · ':'')+period.label+' · '+period.dateLabel;
+            name.textContent=town.name;line.className='fm-tip-period';line.textContent=(period.trend?'Tendance · ':'')+period.label+' · '+period.dateLabel+(period.span?' · '+period.span:'');
             const value=entry(keyOf(town))?.values[period.key];
             if(value) {
                 details.textContent=value.label||'État du ciel indisponible';
@@ -114,7 +133,7 @@
             if(active&&map){cancelAnimationFrame(fieldFrame);fieldFrame=requestAnimationFrame(drawField);}
             if(openKey && shown.has(openKey)) {
                 const item=shown.get(openKey);
-                if(item.marker.isPopupOpen()) item.marker.getPopup().setContent(tip(item.town));
+                if(item.marker.isPopupOpen())keepVisible(item.marker.getPopup().setContent(tip(item.town)));
             }
             status();
         }
@@ -136,12 +155,28 @@
             if(!assets.plan||!root.MeteoTerrain)return;
             try{
                 if(!await root.MeteoTerrain.load())return;
-                assets.plan=T.withTerrain(assets.plan,root.MeteoTerrain.sample);
+                assets.plan=await (T.withTerrainAsync??T.withTerrain)(assets.plan,root.MeteoTerrain.sample);
             }catch{return;} // The original embedded grid remains usable.
             fieldKey='';
             if(active&&temperature&&!period.extended){
                 cancelAnimationFrame(fieldFrame);
                 fieldFrame=requestAnimationFrame(drawField);
+            }
+        }
+        // Auto-panning would rebuild the markers and close the popup.
+        // Shift the bubble instead, keeping the map and its scale stationary.
+        function keepVisible(popup){
+            const node=popup.getElement?.();
+            if(!node)return;
+            node.style.marginLeft='0px';node.style.marginBottom='20px';
+            const view=map.getContainer().getBoundingClientRect(),box=node.getBoundingClientRect();
+            const dx=Math.max(view.left+5-box.left,Math.min(0,view.right-5-box.right));
+            const dy=Math.max(view.top+5-box.top,Math.min(0,view.bottom-5-box.bottom));
+            node.style.marginLeft=dx+'px';node.style.marginBottom=(20-dy)+'px';
+            const arrow=node.querySelector('.leaflet-popup-tip-container');
+            if(arrow){
+                arrow.style.left=(box.width/2-dx)+'px';
+                arrow.hidden=!!dy||Math.abs(dx)>box.width/2-13;
             }
         }
         async function readTerrain({latlng}){
@@ -151,8 +186,8 @@
             box.className='terrain-reading';
             box.setAttribute('role','status');
             box.textContent='Lecture de l’altitude…';
-            const popup=L.popup({maxWidth:210}).setLatLng(latlng).setContent(box).openOn(map);
-            reading={popup,ctl};
+            const popup=L.popup({maxWidth:210,autoPan:false}).setLatLng(latlng).setContent(box).openOn(map);
+            reading={popup,ctl};keepVisible(popup);
             const result=await root.MeteoTerrain.read(lat,lng,ctl.signal).catch(()=>null);
             if(!active||ctl.signal.aborted||reading?.popup!==popup)return;
             if(Number.isFinite(result?.z)){
@@ -161,7 +196,7 @@
                 source.textContent=result.source+(result.step?' · maille '+result.step.toLocaleString('fr-FR')+' m':'');
                 box.replaceChildren(heading,source);
             }else box.textContent='Altitude indisponible ici';
-            popup.update();
+            popup.update();keepVisible(popup);
         }
         function viewControls(){
             $('fm-weather').setAttribute('aria-pressed',String(!temperature));
@@ -184,11 +219,12 @@
         function cancelRequest() {
             const old=request;request=null;
             old?.ctl.abort();
+            if(old?.dirty)save(old.store);
         }
         function controls(now=new Date()) {
             const next=F.periods(now);
             const selected=next.find(p=>p.key===period?.key && p.trend===trend) || next.find(p=>p.trend===trend);
-            const signature=next[0].key+'|'+selected.key+'|'+trend;
+            const signature=next[0].key+'|'+next[0].span+'|'+selected.key+'|'+trend;
             if(periods[0]?.date!==next[0].date){local.failed.clear();ensemble.failed.clear();}
             periods=next; period=selected;
             if(request&&(request.store!==currentSource()||request.today!==next[0].date))cancelRequest();
@@ -201,7 +237,7 @@
                 const b=document.createElement('button');b.type='button';b.dataset.key=p.key;
                 b.setAttribute('aria-pressed',String(p.key===period.key));
                 b.setAttribute('aria-label',(p.trend?'J'+p.dayNumber+' · ':'')+p.label+' · '+p.dateLabel);b.textContent=p.label;
-                if(p.kind==='day') {const small=document.createElement('small');small.textContent=(p.trend?'J'+p.dayNumber+' · ':'')+p.dateLabel;b.append(small);}
+                const small=document.createElement('small');small.textContent=p.span||(p.trend?'J'+p.dayNumber+' · ':'')+p.dateLabel;b.append(small);
                 fragment.append(b);
             }
             $periods.replaceChildren(fragment);
@@ -210,7 +246,18 @@
             $('fm-uncertainty').hidden=!period.trend;
             $('fm-uncertainty').textContent=period.extended?'J'+period.dayNumber+' · Tendance ECMWF · forte incertitude':'J'+period.dayNumber+' · Tendance';
         }
-        function refresh(){controls();paint();pump();}
+        function refresh(){
+            controls();cards=cardRecords();
+            onPeriod?.(period);
+            paint();pump();
+        }
+        function select(key){
+            const next=F.periods().find(p=>p.key===key);
+            if(!next)return;
+            trend=next.trend;period=next;
+            if(active)refresh();
+        }
+        function sync(){if(active)refresh();}
         function setBand(toTrend) {if(trend!==toTrend){trend=toTrend;refresh();}}
         $('fm-short').onclick=()=>setBand(false);$('fm-trend').onclick=()=>setBand(true);
         $periods.onclick=e=>{const b=e.target.closest('button');if(!b)return;period=periods.find(p=>p.key===b.dataset.key);refresh();};
@@ -218,13 +265,27 @@
             if(loadingAssets) return loadingAssets;
             loadingAssets=Promise.all(['forecast/towns.json','forecast/icon-bounds.json','haute-savoie.geojson'].map(name=>fetchJSON('assets/'+name))).then(async ([towns,icons,shape])=>{
                 art=icons;const result={towns,shape,fieldSites:towns};
-                try {
-                    const [extra,bytes,outer]=await Promise.all([fetchJSON('assets/forecast/thermal-points.json'),
-                        fetch('assets/forecast/altitudes.bin').then(r=>{if(!r.ok)throw Error('Relief indisponible');return r.arrayBuffer();}),
-                        Promise.resolve(fetchJSON('assets/forecast/region.json')).catch(()=>[])]);
-                    result.fieldSites=towns.concat(extra,outer);result.plan=T.prepare(bytes,result.fieldSites);
-                }catch{result.terrainError=true;}
-                return assets=result;
+                // Start Leaflet and the visible towns without waiting for
+                // the 90,000-cell interpolation plan.
+                async function prepareField(){
+                    try {
+                        const [extra,bytes,outer]=await Promise.all([fetchJSON('assets/forecast/thermal-points.json'),
+                            fetch('assets/forecast/altitudes.bin').then(r=>{if(!r.ok)throw Error('Relief indisponible');return r.arrayBuffer();}),
+                            Promise.resolve(fetchJSON('assets/forecast/region.json')).catch(()=>[])]);
+                        result.fieldSites=towns.concat(extra,outer);
+                        result.plan=await (T.prepareAsync??T.prepare)(bytes,result.fieldSites);
+                    }catch{result.terrainError=true;}
+                }
+                assets=result;
+                if(T.prepareAsync){
+                    prepareField().then(()=>{
+                        if(map){
+                            refineField();
+                            if(active){if(shown.size)schedule();paint();pump();}
+                        }
+                    });
+                }else await prepareField();
+                return result;
             }).catch(error=>{loadingAssets=null;throw error;});
             return loadingAssets;
         }
@@ -274,7 +335,7 @@
             const center=map.getCenter?.();
             const away=center&&(center.lat<home[0][0]||center.lat>home[1][0]||center.lng<home[0][1]||center.lng>home[1][1]);
             const detailed=delta>=.48||away||!assets.towns.some(t=>bounds.contains([t.lat,t.lon]));
-            const rows=detailed?await root.MeteoMapPlaces.placesIn(bounds,true):[];
+            const rows=detailed?await root.MeteoMapPlaces.placesIn(bounds,true).catch(()=>[]):[];
             if(!active||token!==revision)return;
             const sites=[],keys=new Set(),unit=Math.min(size.x/860,size.y/803);
             const baseWidth=1.56*Math.max(19,Math.min(45,57*unit));
@@ -309,8 +370,8 @@
                 const hit=Math.round(Math.max(32,width+3));
                 const marker=L.marker([town.lat,town.lon],{title:town.name,alt:town.name,keyboard:true,
                     icon:L.divIcon({className:'fm-marker',html:wrap,iconSize:[hit,hit],iconAnchor:[hit/2,hit/2]})}).addTo(layer);
-                marker.bindPopup(()=>tip(town),{closeButton:true,autoPan:false,offset:[0,-width/2]});
-                marker.on('popupopen',()=>{openKey=key;});
+                marker.bindPopup(()=>tip(town),{closeButton:true,autoPan:false,maxWidth:Math.min(220,size.x-60),maxHeight:size.y-84,offset:[0,-width/2]});
+                marker.on('popupopen',({popup})=>{openKey=key;keepVisible(popup);});
                 shown.set(key,{...site,marker,symbol,wrap});
             }
             paint();pump();
@@ -444,54 +505,93 @@
                 wrap.append(caption);occupied.push(best.rect);
             }
         }
-        async function pump() {
-            if(!active||request||!shown.size||!assets||!period||!navigator.onLine)return;
+        function fresh(row,store,now){
+            return usable(row,store.fresh,now)&&(store===ensemble||
+                Math.floor(row.time/freshFor)===Math.floor(now/freshFor));
+        }
+        // Two bounded batches. Recompute the priorities after each response
+        // so a pan needn't wait for all the background sites to finish.
+        function pump(){
+            if(!active||!assets||!period||!map)return;
             const today=F.localNow().date,now=Date.now();
             if(today!==periods[0].date){refresh();return;}
-            const store=currentSource(), {cache,failed}=store;
-            const next=[...targets().values()].filter(t=>{
+            const store=currentSource(),{cache,failed}=store;
+            if(request&&(request.store!==store||request.today!==today))cancelRequest();
+            const wanted=targets();
+            if(request&&(!navigator.onLine||(request.busy.size&&![...request.busy].some(key=>wanted.has(key)))))cancelRequest();
+            const queue=!navigator.onLine?[]:[...wanted.values()].filter(t=>{
                 const key=keyOf(t),r=cache.get(key);
-                return (failed.get(key)||0)<=now && (!usable(r,store.fresh,now)||r.version!==store.version||
-                    store.invalidated.has(key)||r.date!==today||!available(r.values[period.key]));
-            }).slice(0,12);
-            if(!next.length){status();return;}
-            const ctl=new AbortController();request={store,ctl,today};status();
-            try {
-                const extended=store===ensemble;
-                const [response,comparisons]=await Promise.all([
-                    fetchJSON(extended?F.ensembleUrl(next,today):F.url(next),ctl.signal,30000),
-                    extended?Promise.resolve(null):root.ForecastClouds.compare(next,fetchJSON,ctl.signal)
-                ]);
-                if(ctl.signal.aborted||today!==F.localNow().date)return;
+                return !request?.busy.has(key)&&!shared(key)&&(failed.get(key)||0)<=now&&
+                    (!fresh(r,store,now)||r.version!==store.version||store.invalidated.has(key)||
+                     r.date!==today||!available(r.values[period.key]));
+            });
+            if(queue.length&&!request)request={store,ctl:new AbortController(),today,busy:new Set(),preview:new Map(),running:0};
+            while(queue.length&&request.running<2){
+                const batch=queue.splice(0,12);
+                batch.forEach(t=>request.busy.add(keyOf(t)));
+                request.running++;
+                loadBatch(request,batch);
+            }
+            if(request&&!request.running){
+                if(request.dirty)save(store);
+                request=null;
+            }
+            status();
+        }
+        async function loadBatch(job,next){
+            const {store,ctl,today}=job,{cache,failed}=store,extended=store===ensemble;
+            const current=()=>request===job&&!ctl.signal.aborted&&today===F.localNow().date;
+            const first=extended?periods.find(p=>p.extended).date:today;
+            const stamp=new Date();
+            const parse=row=>{
+                if(F.firstDate(row)!==first)return null;
+                const values=extended?F.ensembleSummary(row):F.summarize(row,stamp);
+                return values?{values,elevation:row.elevation}:null;
+            };
+            try{
+                const primary=fetchJSON(extended?F.ensembleUrl(next,today):F.url(next),ctl.signal,18000);
+                let pending=!extended;
+                const checks=extended?null:Promise.resolve(root.ForecastClouds.compare(next,fetchJSON,ctl.signal,true))
+                    .catch(()=>new Map()).finally(()=>{pending=false;});
+                const response=await primary;
+                if(!current())return;
+                // A slow optional comparison must not leave the map blank.
+                // These provisional values are never written to storage.
+                if(pending&&!extended&&next.some(t=>!available(valueAt(keyOf(t))))){
+                    const initial=F.batch(response,next,parse);
+                    for(const [i,row] of initial)job.preview.set(keyOf(next[i]),{...row,time:Date.now(),date:today,version:store.version});
+                    if(initial.size)paint();
+                }
+                const comparisons=await checks;
+                if(!current())return;
                 if(comparisons){
                     const rows=Array.isArray(response)?response:[response];
                     rows.forEach((row,i)=>{
                         const town=next[row?.location_id??i];
-                        if(town)root.ForecastClouds.check(row,comparisons.get(keyOf(town)));
+                        if(town&&row)root.ForecastClouds.check(row,comparisons.get(keyOf(town)));
                     });
                 }
-                // A response for yesterday must not reset the freshness of today's forecast.
-                const first=extended?periods.find(p=>p.extended).date:today;
-                const parse=extended?F.ensembleSummary:F.summarize;
-                const records=F.batch(response,next,row=>{
-                    if(row?.daily?.time?.[0]!==first)return null;
-                    const values=parse(row);
-                    return values?{values,elevation:row.elevation}:null;
-                });
+                const records=F.batch(response,next,parse);
                 next.forEach((t,i)=>{
                     const key=keyOf(t),record=records.get(i),values=record?.values;
                     const complete=available(values?.[period.key]);
-                    if(values&&(complete||!available(valueAt(key)))) {
-                        cache.set(key,{time:Date.now(),date:today,version:store.version,...record});
-                        store.invalidated.delete(key);
+                    if(values&&(complete||!available(cache.get(key)?.values[period.key]))){
+                        cache.set(key,{time:stamp.getTime(),date:today,version:store.version,...record});
+                        store.invalidated.delete(key);job.dirty=true;
                     }
                     if(complete)failed.delete(key);else failed.set(key,Date.now()+120000);
                 });
-                if(records.size)save(store);
-            } catch {
-                if(!ctl.signal.aborted) next.forEach(t=>failed.set(keyOf(t),Date.now()+120000));
-            } finally {
-                if(request?.ctl===ctl) {request=null;if(active)refresh();}
+            }catch{
+                if(current())next.forEach(t=>failed.set(keyOf(t),Date.now()+120000));
+            }finally{
+                if(request===job){
+                    job.running--;
+                    for(const t of next){job.busy.delete(keyOf(t));job.preview.delete(keyOf(t));}
+                    if(active){
+                        if(today!==F.localNow().date)refresh();
+                        else {paint();pump();}
+                    }
+                }
             }
         }
         async function enter(force=false) {
@@ -512,7 +612,7 @@
             } catch {if(active)message('Carte indisponible. Touchez Actualiser pour réessayer.');}
         }
         function leave() {active=false;++revision;clearTimeout(timer);clearInterval(clock);cancelAnimationFrame(fieldFrame);cancelRequest();map?.closePopup();relief?.suspend();}
-        return {enter,leave};
+        return {enter,leave,select,sync};
     }
     root.MeteoForecastMap={create};
 })(globalThis);

@@ -52,6 +52,10 @@
    <div class="section-title"><h2>Les prochaines heures</h2><button class="text-button" data-view="forecast">10 jours</button></div>
    <div id="outlook"></div>
    <div id="hourly" class="hourly-scroll"><p class="empty-text">Chargement des prévisions…</p></div>
+   <section id="detail-periods" hidden>
+    <div class="section-title"><h2>Par période</h2><button type="button" class="text-button" id="period-map">Voir sur la carte</button></div>
+    <div id="period-list"></div>
+   </section>
    <article id="shared-chart" class="chart-card"><div class="section-title"><h2>Température et pluie</h2>
     <select id="chart-days" aria-label="Durée affichée sur le graphique">
      <option value="0.25">6 h</option><option value="0.5">12 h</option><option value="1">24 h</option><option value="2">2 jours</option><option value="3">3 jours</option>
@@ -154,6 +158,7 @@
    </div>
    <div class="fm-bands" role="group" aria-label="Échéance de la carte"><button id="fm-short" aria-pressed="true">Prévisions à 10 jours</button><button id="fm-trend" aria-pressed="false">Tendances · J11 à J20</button></div>
    <div id="fm-periods" class="fm-periods" role="group" aria-label="Période de prévision"></div>
+   <div id="fm-place" hidden></div>
    <p id="fm-uncertainty" class="fm-uncertainty" hidden></p>
    <p id="fm-status" role="status" hidden></p>
    <footer class="weather-credits fm-source"><a href="https://open-meteo.com/">Open-Meteo</a>
@@ -310,7 +315,7 @@
      <label><input type="radio" name="app-theme" value="dark"><span>Sombre</span></label>
     </div>
    </fieldset>
-   <img src="assets/brand.webp" alt="Météo74" class="about-logo"><details id="photo-sources"><summary>Photographies des communes</summary><p>Wikimedia Commons · Photos d’illustration, dont une vue ancienne de Loisin. Recadrage, contraste et couleurs ajustés à l’affichage. Chaque adaptation conserve la licence indiquée.</p><div id="photo-credits"></div></details><p><strong>Votre météo en Haute-Savoie.</strong><br>Version Android 0.10.46</p><a id="app-update" class="update-button" href="meteo74://updates"><span data-icon="refresh"></span><span>Rechercher une mise à jour<small>Téléchargement dans l’application</small></span><span data-icon="chevron"></span></a><details id="artwork-collection" class="artwork-collection"><summary>Collection de pictogrammes</summary><div id="artwork-gallery" class="artwork-gallery"></div></details><section class="notice74"><h3>Estimations et responsabilité</h3>
+   <img src="assets/brand.webp" alt="Météo74" class="about-logo"><details id="photo-sources"><summary>Photographies des communes</summary><p>Wikimedia Commons · Photos d’illustration, dont une vue ancienne de Loisin. Recadrage, contraste et couleurs ajustés à l’affichage. Chaque adaptation conserve la licence indiquée.</p><div id="photo-credits"></div></details><p><strong>Votre météo en Haute-Savoie.</strong><br>Version Android 0.10.47</p><a id="app-update" class="update-button" href="meteo74://updates"><span data-icon="refresh"></span><span>Rechercher une mise à jour<small>Téléchargement dans l’application</small></span><span data-icon="chevron"></span></a><details id="artwork-collection" class="artwork-collection"><summary>Collection de pictogrammes</summary><div id="artwork-gallery" class="artwork-gallery"></div></details><section class="notice74"><h3>Estimations et responsabilité</h3>
     <p>Les stations fournissent des relevés ponctuels. Entre ces points, Météo74 estime les conditions météo et l’enneigement à partir des mesures, des modèles et du relief. Les altitudes et les données radar peuvent aussi être approximatives.</p>
     <p>Les données peuvent être incomplètes ou retardées. Pour votre sécurité, consultez les alertes officielles et les consignes locales.</p>
     <a href="https://vigilance.meteofrance.fr/fr/haute-savoie">Vigilance Météo-France ↗</a>

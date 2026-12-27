@@ -203,7 +203,7 @@ test('An older depth report has less influence on today’s snow, including a ze
 });
 
 // Exercise the actual controller, terrain and field computation without using a live server.
-function mapSession(metric,respond,liveStations,rainValues){
+function mapSession(metric,respond,liveStations,rainValues,overrides={}){
  const cache={'obs-metric':metric},calls=[],elements={},events={},clock={time:now};
  const $=id=>elements[id]??={style:{},appendChild(){}};
  const map={getSize:()=>({x:345,y:377}),attributionControl:{setPrefix(){}},on(name,fn){events[name]=fn;},createPane:()=>({style:{}}),
@@ -220,6 +220,7 @@ function mapSession(metric,respond,liveStations,rainValues){
   AbortController,setInterval(fn){clock.tick=fn;},clearInterval(){delete clock.tick;},navigator:{onLine:true},
   document:{hidden:false,createElement:()=>canvas},L:{map:()=>map,layerGroup:pane,imageOverlay:()=>({...pane(),getElement:()=>map.image={style:{}}}),geoJSON:pane,popup:()=>popup,circleMarker:()=>marker},
   fetch:async()=>({ok:true,arrayBuffer:async()=>bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length)})};
+ Object.assign(context,overrides);
  require('node:vm').runInNewContext(fs.readFileSync(path.join(web,'observations.js'),'utf8'),context);
  const controller=context.MeteoObservations.create({$,icon:()=>'',escape:x=>x,liveStations,service:{base:'https://test.invalid/'},
   storage:{get:(k,d)=>cache[k]??d,set:(k,v)=>cache[k]=v},fetchJSON:async(url,signal)=>{
@@ -560,4 +561,62 @@ test('Les températures restent sans symbole et les relevés directs gardent leu
   assert.match(popup.label,direct?/Relevé de proximité/:/^Température<br>/);
   controller.leave();
  }
+});
+
+test('Le dernier cumul valide est consultable pendant une requête radar lente',async()=>{
+ const values=new Float32Array(terrain.length).fill(2.5);
+ const ready=({mode,time,now})=>mode==='field'?observationGrid(time):{mode,retrievedAt:now,stations:[]};
+ const fresh=mapSession('rain',ready,null,values);
+ fresh.controller.enter();await fresh.controller.refresh();fresh.controller.leave();
+ let release;
+ const reading=new Promise(resolve=>release=resolve);
+ const cached=mapSession('rain',ready,null,null,{SwissRadar:{loadFrames:()=>reading}});
+ cached.cache['obs-rain-v1']=fresh.cache['obs-rain-v1'];
+ cached.controller.enter();
+ await new Promise(resolve=>setImmediate(resolve));
+ cached.inspect();assert.match(cached.popup.label,/2,5 mm/);
+ release([]);await cached.controller.refresh();
+ assert.match(cached.$('obs-alert').textContent,/Dernier cumul radar enregistré/);
+ cached.controller.leave();
+});
+
+test('Neige régionale, annulation, retour immédiat et secours si le worker échoue',async()=>{
+ const regional=new Uint8Array(fs.readFileSync(path.join(web,'assets/forecast/altitudes.bin'))).buffer;
+ const jobs=[],layers=[];
+ let cm=20;
+ const session=mapSession('snow',({mode,time,now})=>{
+  if(mode==='field'){
+   const model=observationGrid(time,cm);
+   return {...model,region:{...model,...F.regional().grid}};
+  }
+  return {mode,retrievedAt:now,stations:[]};
+ },null,null,{
+   ForecastTemperature:require(path.join(web,'forecast-temperature.js')),
+   fetch:async url=>({ok:true,arrayBuffer:async()=>url.endsWith('altitudes.bin')?regional:terrain.buffer.slice(0)}),
+   MeteoTerrain:{attach:()=>({resume(){},suspend(){},refresh(){}}),load:async()=>true,sample:()=>({z:900})},
+   MeteoSnowLayer:{attach(map,{field}){layers.push(field);return {};}},
+   Worker:class{postMessage(data){this.payload=data;jobs.push(this);}terminate(){this.closed=true;}}
+ });
+ const view=session.controller;
+ view.enter();await view.refresh();
+ const old=jobs.at(-1);
+ assert.ok(old.payload.prepareSnow&&old.payload.fine);
+ view.suspend();assert.ok(old.closed);
+ await view.refresh();
+ const running=jobs.at(-1);
+ assert.notEqual(old,running);
+ old.onmessage({data:{error:true}});
+ assert.equal(layers.length,0);
+ running.onmessageerror();
+ assert.equal(layers.length,1);
+ const depth=()=>layers.at(-1).at(place.lon,place.lat,900);
+ assert.equal(depth(),20);
+ const count=jobs.length;
+ view.leave();view.resorts([],()=>{},'');await view.refresh();
+ assert.equal(jobs.length,count);
+ cm=38;await view.refresh(true);
+ assert.ok(jobs.length>count);
+ jobs.at(-1).onerror();
+ assert.equal(depth(),38);
+ view.leave();
 });

@@ -42,3 +42,22 @@
 .fm-glyph.fm-digits{display:flex;align-items:center;justify-content:center;background:#fffffff2;border-radius:4px;box-shadow:0 0 0 .5px #5a768280;font:750 13px system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
 .fm-tip-temps{display:flex;gap:12px;margin:5px 0;font-size:14px}
 .fm-uncertainty{color:#526b78;font-size:12px;margin:3px 0 6px}
+
+/* The detail strip and selected map period read the same forecast. */
+#period-map{font-size:12px}
+#period-list{display:flex;gap:8px;overflow-x:auto;scrollbar-width:thin;padding:2px 1px 8px;scroll-snap-type:x proximity}
+.period-card,#fm-place{border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);font-size:13px}
+.period-card{display:flex;flex-direction:column;align-items:center;gap:4px;padding:11px 6px;flex:0 0 142px;scroll-snap-align:start}
+.period-card:active{background:var(--soft)}
+.slot-heading{font-weight:700;line-height:1.28}
+.slot-heading small{display:block;color:var(--muted);font-size:11px;font-weight:500;margin-top:3px}
+.slot-sky{font-size:12px;line-height:1.25}
+.slot-temps{display:flex;gap:9px;white-space:nowrap;font-size:15px;margin-top:auto}
+#fm-place:not([hidden]){display:grid;grid-template-columns:1fr 44px auto;grid-template-rows:auto auto;align-items:center;column-gap:8px;row-gap:2px;padding:10px 12px;margin:6px 0}
+#fm-place .slot-heading{grid-column:1;grid-row:1;overflow-wrap:anywhere}
+#fm-place .slot-sky{grid-column:1;grid-row:2}
+#fm-place img{grid-column:2;grid-row:1/3}
+#fm-place .slot-temps{grid-column:3;grid-row:1/3;margin:0}
+#fm-place .saved-slot{grid-column:1/-1;color:var(--warning);margin-top:4px}
+html[data-theme=dark] :is(#fm-place,.period-card) .fm-low{color:#82bfff}
+html[data-theme=dark] :is(#fm-place,.period-card) .fm-high{color:#ffa0a7}

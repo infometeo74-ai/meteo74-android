@@ -7,7 +7,7 @@ const C=require(base+'core.js'),F=require(base+'forecast-model.js');
 const run=()=>new Promise(resolve=>setImmediate(resolve));
 
 // One town, a controllable Paris clock and a network that can resolve even after abort.
-async function fixture(start='2026-12-20T08:00:00Z',extra=[],terrain) {
+async function fixture(start='2026-12-20T08:00:00Z',extra=[],terrain,options={}) {
     let now=Date.parse(start),layout,tick,popup;
     class Clock extends Date { constructor(){super(now);} static now(){return now;} }
     const noop=()=>{},element=()=>({dataset:{},style:{},classList:{toggle:noop},setAttribute:noop,
@@ -24,7 +24,7 @@ async function fixture(start='2026-12-20T08:00:00Z',extra=[],terrain) {
         L:{map:()=>map,latLngBounds:()=>({pad:noop}),control:{zoom:layer},imageOverlay:layer,geoJSON:layer,layerGroup:layer,marker:layer,divIcon:noop,
             popup:()=>({setLatLng(){return this;},setContent(node){this.node=node;return this;},openOn(map){map.closePopup();popup=this;return this;},update:noop})},
         MeteoTerrain:terrain,MeteoForecastModel:{...F,localNow:()=>F.localNow(new Clock())},MeteoMapPlaces:{basemap:noop},ForecastTemperature:{prepare:()=>({}),withTerrain:plan=>plan},
-        ForecastClouds:{compare:()=>new Map(),check:noop},ObservationField:{metrics:{temp:{colors:[]}}},
+        ForecastClouds:{compare:()=>new Map(),check:noop,...options.clouds},ObservationField:{metrics:{temp:{colors:[]}}},
         fetch:async()=>({ok:true,arrayBuffer:noop})};
     vm.runInNewContext(fs.readFileSync(base+'forecast-map.js','utf8'),context);
     function fetchJSON(url,signal) {
@@ -32,7 +32,7 @@ async function fixture(start='2026-12-20T08:00:00Z',extra=[],terrain) {
         if(url.startsWith('assets/'))return url.endsWith('towns.json')?[{name:'Reignier',lat:46,lon:6}]:[];
         return new Promise(resolve=>calls.push({url:new URL(url),signal,resolve}));
     }
-    const view=context.MeteoForecastMap.create({$,C,fetchJSON,storage:{get:(k,d)=>stored.get(k)??d,set:(k,v)=>stored.set(k,v)}});
+    const view=context.MeteoForecastMap.create({$,C,fetchJSON,cardRecords:options.cardRecords,storage:{get:(k,d)=>stored.get(k)??d,set:(k,v)=>stored.set(k,v)}});
     const enter=async(force=false)=>{await view.enter(force);await layout?.();layout=null;};
     await enter();
     return {view,enter,marker,calls,stored,$,panes,listeners,popup:()=>popup,network:context.navigator,advance:minutes=>{now+=minutes*60000;tick();}};
@@ -154,4 +154,49 @@ test('le relief des prévisions suit la carte et une lecture périmée ne rempla
     await enter();
     assert.equal(popup(),null);
     assert.deepEqual(events,['forecastHD','refresh','suspend','resume']);
+});
+
+test('la carte réutilise la fiche récente du même point et se resynchronise sans second appel',async()=>{
+    let value=3;
+    const cardRecords=()=>new Map([['46,6',{time:Date.parse('2026-12-20T08:00:00Z'),date:'2026-12-20',
+        values:{'2026-12-20/morning':{low:value,high:7,label:'Couvert'}}}]]);
+    const {view,calls,marker,advance}=await fixture(undefined,[],undefined,{cardRecords});
+    assert.equal(calls.length,0);
+    assert.match(marker.title,/Minimale 3°/);
+    value=5;view.sync();
+    assert.match(marker.title,/Minimale 5°/);
+    advance(15);
+    assert.equal(calls.length,1);
+    calls[0].resolve(report(6));await run();
+    assert.match(marker.title,/Minimale 6°/);
+});
+
+test('la carte montre le premier modèle sans attendre le second, seul le résultat final est conservé',async()=>{
+    let finish;
+    const clouds={compare:()=>new Promise(resolve=>finish=resolve),check:row=>{row.hourly.temperature_2m[0]=4;}};
+    const {calls,marker,stored,$}=await fixture(undefined,[],undefined,{clouds});
+    calls[0].resolve(report(8));await run();
+    assert.match(marker.title,/Minimale 8°/);assert.match($('fm-status').textContent,/Comparaison/);
+    assert.equal(stored.has('forecast-map-v1'),false);
+    finish(new Map());await run();
+    assert.match(marker.title,/Minimale 4°/);
+    assert.equal(stored.get('forecast-map-v1')[0][1].values['2026-12-20/morning'].low,4);
+});
+
+test('deux lots simultanés au plus, villes prioritaires, aucune coordonnée en double',async()=>{
+    const extra=Array.from({length:37},(_,i)=>({lat:46+(i+1)/100,lon:6.25}));
+    const {calls,stored,marker,view}=await fixture(undefined,extra);
+    assert.equal(calls.length,2);
+    assert.equal(calls[0].url.searchParams.get('latitude').split(',')[0],'46');
+    calls[1].resolve(Array.from({length:12},()=>report(5)));await run();
+    assert.equal(calls.length,3);
+    calls[0].resolve(Array.from({length:12},()=>report(2)));await run();
+    assert.match(marker.title,/Minimale 2°/);
+    assert.equal(calls.length,4);
+    const keys=calls.flatMap(x=>x.url.searchParams.get('latitude').split(','));
+    assert.equal(keys.length,38);assert.equal(new Set(keys).size,38);
+    view.leave();
+    assert.ok(calls[2].signal.aborted&&calls[3].signal.aborted);
+    calls[3].resolve([report(14),report(15)]);await run();
+    assert.equal(stored.get('forecast-map-v1').length,24);
 });

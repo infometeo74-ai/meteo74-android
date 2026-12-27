@@ -154,3 +154,73 @@ test('Une éclaircie isolée ne représente pas les six heures couvertes de la f
  assert.equal(sky.label,'Ciel couvert');
  assert.equal(sky.icon,F.hourSummary(h,h.time,'afternoon').icon);
 });
+
+const F=require('../app/src/main/assets/web/forecast-model.js');
+function dayFixture(){
+ const midnight=Date.parse('2026-12-26T23:00:00Z')/1000;
+ const time=Array.from({length:49},(_,i)=>midnight+3600*i);
+ return {daily:{time:[midnight,midnight+86400],weather_code:[0,0],precipitation_sum:[0,0],
+   temperature_2m_min:[-4,-4],temperature_2m_max:[9,9]},
+   hourly:{time,weather_code:time.map(()=>0),temperature_2m:time.map(()=>4),is_day:time.map(()=>1),
+    precipitation:time.map(()=>0),cloud_cover:time.map(()=>0)}};
+}
+test('le cumul de 11 h à midi appartient au matin, y compris si le code manque',()=>{
+ for(const code of [61,0,null]){
+  const d=dayFixture(),h=d.hourly;
+  h.precipitation[12]=1;h.weather_code[12]=code;d.daily.precipitation_sum[0]=1;
+  const now=new Date('2026-12-27T05:30:00Z');
+  const v=F.summarize(d,now),card=F.card(d,now);
+  const morning=v['2026-12-27/morning'];
+  assert.equal(morning.label,'Pluie intermittente');
+  assert.equal(morning.icon,F.hourSummary(h,[7,8,9,10,11,12],'hours').icon);
+  assert.equal(v['2026-12-27/afternoon'].label,'Ciel dégagé');
+  assert.deepEqual(card.values,v);
+ }
+});
+test('les heures passées sortent du créneau courant sans modifier les valeurs du jour',()=>{
+ const d=dayFixture(),h=d.hourly;
+ h.precipitation[8]=2;h.weather_code[8]=61;h.temperature_2m[8]=-3;
+ d.current={time:h.time[8]+900,temperature_2m:3};
+ const first=F.card(d,new Date('2026-12-27T06:35:00Z')).values;
+ const next=F.card(d,new Date('2026-12-27T07:20:00Z')).values;
+ assert.match(first['2026-12-27/morning'].label,/Pluie/);
+ assert.equal(next['2026-12-27/morning'].label,'Ciel dégagé');
+ assert.equal(next['2026-12-27/morning'].low,3);
+ assert.equal(h.temperature_2m[8],-3);
+ assert.equal(next['2026-12-27/day'].low,-4);
+});
+test('à minuit, la neige prévaut sur un code journalier de pluie sans cumul le lendemain',()=>{
+ const d=dayFixture(),h=d.hourly;
+ d.daily.weather_code[0]=80;d.daily.precipitation_sum[0]=2;
+ h.weather_code[24]=71;h.precipitation[24]=2;
+ const v=F.summarize(d);
+ assert.match(v['2026-12-27/day'].label,/Neige/);
+ assert.match(v['2026-12-27/night'].label,/Neige/);
+ assert.equal(v['2026-12-28/day'].label,'Ciel dégagé');
+});
+test('le retour à l’heure d’hiver garde deux fois 2 h et le printemps saute 2 h',()=>{
+ for(const [midnight,hours] of [['2026-10-24T22:00Z',7],['2026-03-28T23:00Z',5]]){
+  const start=Date.parse(midnight)/1000,time=Array.from({length:hours+2},(_,i)=>start+3600*i);
+  const d={daily:{time:[start]},hourly:{time,weather_code:time.map(()=>0),temperature_2m:time.map((_,i)=>i),precipitation:time.map((_,i)=>i===hours?1:0)}};
+  const v=F.summarize(d),day=F.firstDate(d);
+  assert.equal(v[day+'/dawn'].high,hours-1);
+  assert.match(v[day+'/dawn'].label,/Pluie/);
+  assert.doesNotMatch(v[day+'/morning'].label,/Pluie/);
+ }
+});
+test('un modèle isolé peu nuageux ne masque pas un ciel couvert confirmé, le désaccord reste possible',()=>{
+ for(const votes of [2,3]){
+  const {data,comparison}=fixture(),m=comparison.hourly;
+  data.hourly.weather_code=data.hourly.time.map(()=>0);
+  data.hourly.cloud_cover=data.hourly.time.map(()=>10);
+  for(const name of ['meteofrance_arome_france',...(votes===2?['icon_seamless']:[])]){
+   for(const key of ['precipitation','rain','snowfall','showers','cloud_cover_low','cloud_cover_mid','cloud_cover_high'])
+    m[key+'_'+name][1]=0;
+   m['weather_code_'+name][1]=1;
+   m['cloud_cover_'+name][1]=40;
+  }
+  M.check(data,comparison);
+  assert.equal(data.hourly.weather_code[1],votes===3?61:1);
+  assert.equal(data.hourly.precipitation[1],votes===3?2:0);
+ }
+});

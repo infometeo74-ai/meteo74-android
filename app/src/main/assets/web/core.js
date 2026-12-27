@@ -21,7 +21,7 @@ function wetHour(h,i){
 function reportedWeather(code,precip,details={}){
  const rain=positive(details.rain),showers=positive(details.showers),snow=positive(details.snowfall);
  if(precip===0&&(rain||showers||snow))precip=undefined;
- if([0,1,2,3].includes(code)&&(positive(precip)||rain||showers||snow)){
+ if((code==null||[0,1,2,3].includes(code))&&(positive(precip)||rain||showers||snow)){
   code=snow?73:showers&&!rain?80:63;
  }
  return {code,precip};
@@ -93,8 +93,8 @@ function detailedWeather(code,day,cloud,precip,details={}){
  return null;
 }
 function weatherSymbol(code,day=true,cloud,precip,details){
- if(!finite(code)||!weatherArtwork[code])return null;
  ({code,precip}=reportedWeather(code,precip,details));
+ if(!finite(code)||!weatherArtwork[code])return null;
  const sky=cloudState(code,cloud,precip);
  let entry=detailedWeather(code,day,cloud,precip,details)?.[0];
  if(!entry){
@@ -268,6 +268,6 @@ function dailyCloud(data,i){
 function validForecast(d){return d&&finite(d.current?.time)&&Array.isArray(d.hourly?.time)&&Array.isArray(d.daily?.time)&&typeof d.timezone==='string';}
 function direction(v){return finite(v)?['N','NE','E','SE','S','SO','O','NO'][Math.round(v/45)%8]:'—';}
 function scale(values){const clean=values.filter(finite);if(!clean.length)return null;let low=Math.floor(Math.min(...clean))-1,high=Math.ceil(Math.max(...clean))+1;return {low,high,ratio:v=>(v-low)/(high-low)};}
-const api={temperaturePaths,alignForecast,chartRadius,chartTemperatureScale,chartHours,finite,fmt,normalizeSearch,condition,weatherSymbol,wetHour,validPlace,placeKey,forecastURL,date,clock,hours,dailyCloud,dailyClouds,periodClouds,daytimeClouds,hasLowCloudLayer,validForecast,direction,scale};
+const api={temperaturePaths,alignForecast,chartRadius,chartTemperatureScale,chartHours,finite,fmt,normalizeSearch,condition,weatherSymbol,reportedWeather,wetHour,validPlace,placeKey,forecastURL,date,clock,hours,dailyCloud,dailyClouds,periodClouds,daytimeClouds,hasLowCloudLayer,validForecast,direction,scale};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.MeteoCore=api;
 })(typeof window!=='undefined'?window:globalThis);

@@ -73,7 +73,7 @@ function rainWorker(bytes,dem,signal){
  });
 }
 function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
- let active=false,map,terrain,shape,demPromise,geometryError=false,layer,refreshNames,field=null,fieldKey='',popup;
+ let active=false,suspended=false,map,terrain,shape,demPromise,geometryError=false,layer,refreshNames,field=null,fieldKey='',popup;
  let metric='temp',resortStations=null,onStation=null,markers=null,lastQuery='',lastPanel=null;
  let selectedSite=null,thermometer=null;
  let reliefLayer,reading,outline,snowSample,loadingSnowRelief;
@@ -93,13 +93,28 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
  };
  let frame=storage.get('obs-v3-model',null);
  const R=Field.regional?.();
- let regionalBytes,regionalDem,regionalDistance,worker,layerMetric;
+ let regionalBytes,regionalDem,regionalDistance,worker,workerTimer,layerMetric;
  function stopWorker(){
-  if(worker){worker.terminate();worker=null;fieldKey='';}
+  if(worker){clearTimeout(workerTimer);worker.terminate();worker=null;fieldKey='';}
+ }
+ function compute(payload,done){
+  let job;
+  try{job=worker=new Worker('observations-region-worker.js');}catch{done(null);return;}
+  const finish=data=>{
+   if(worker!==job)return;
+   clearTimeout(workerTimer);job.terminate();worker=null;
+   if(active&&!suspended){done(data);render();}
+  };
+  workerTimer=setTimeout(()=>finish(null),30000);
+  job.onmessage=({data})=>finish(data?.error?null:data);
+  job.onerror=job.onmessageerror=()=>finish(null);
+  try{job.postMessage(payload);}catch{finish(null);}
  }
  function clearLayer(){
   if(layer)map.removeLayer(layer);
+  const old=layerMetric;
   layer=null;field=null;layerMetric=null;
+  if(old)refreshNames?.();
  }
  function regionalLayer(model,records,acc,now,signature){
   // One model and one set of terrain-aware corrections for the entire viewport.
@@ -124,8 +139,15 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
     };
    }
    layerMetric=metric;
-   layer=L.imageOverlay(canvas.toDataURL('image/png'),[[g.south,g.west],[g.north,g.east]],
-    {pane:'obsField',interactive:false,alt:metrics[metric].label}).addTo(map);
+   // Leaflet can position a canvas directly, without PNG encoding and a
+   // second asynchronous image decode between two consecutive frames.
+   const Canvas=L.ImageOverlay.extend({_initImage(){
+    this._image=canvas;
+    canvas.className='leaflet-image-layer'+(this._zoomAnimated?' leaflet-zoom-animated':'');
+    canvas.style.pointerEvents='none';
+    canvas.setAttribute('aria-label',metrics[metric].label);
+   }});
+   layer=new Canvas('',[[g.south,g.west],[g.north,g.east]],{pane:'obsField',interactive:false}).addTo(map);
    if(inRain())layer.getElement().style.imageRendering='pixelated';
    refreshNames?.();
    if(reading&&popup?.isOpen())popup.setContent(pointContent());
@@ -137,16 +159,36 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
     const alpha=root.ForecastTemperature.fade(regionalDistance[i]/10,i);
     if(!alpha||!Number.isFinite(values[i])){values[i]=NaN;continue;}
     const c=R.rgb(metric,values[i]);
-    if(c)pixels.set([...c,alpha*(confidence?confidence[i]:218)],i*4);
+    if(c)pixels.set([...c,alpha*(confidence?confidence[i]:metric==='temp'?218:values[i]===0?128:194)],i*4);
    }
    paint({pixels,values,stations});
   }
-  try{
-   const job=worker=new Worker('observations-region-worker.js');
-   job.onmessage=({data})=>{if(worker===job){job.terminate();worker=null;paint(data);}};
-   job.onerror=()=>{if(worker===job){job.terminate();worker=null;fallback();}};
-   job.postMessage({metric,bytes:regionalBytes,model:source,records,now,radar});
-  }catch{worker?.terminate();worker=null;fallback();}
+  compute({metric,bytes:regionalBytes,model:source,records,now,radar},data=>{
+   if(data?.pixels&&data.values)paint(data);else fallback();
+  });
+ }
+ let savedSnow;
+ function snowLayer(model,records,now,signature){
+  if(layerMetric!==metric)clearLayer();
+  if(!model&&!records.length){clearLayer();return;}
+  if(loadingSnowRelief&&!snowSample){fieldKey='';return;}
+  const sample=snowSample;
+  function paint(next){
+   if(fieldKey!==signature||!active||suspended)return;
+   clearLayer();layerMetric=metric;field=next;
+   savedSnow={signature,model,field};
+   layer=root.MeteoSnowLayer.attach(map,{pane:'obsField',field,dem:field.dem,onDraw:refreshNames?.repaint??refreshNames});
+   refreshNames?.();
+   if(reading&&popup?.isOpen())popup.setContent(pointContent());
+  }
+  if(savedSnow?.signature===signature&&savedSnow.model===model){paint(savedSnow.field);return;}
+  savedSnow=null;
+  compute({metric,bytes:regionalBytes,model,records,now,prepareSnow:true,fine:!!sample},data=>{
+   if(fieldKey!==signature)return;
+   const args=[regionalBytes,model,records,now,sample,root.ForecastTemperature.fade,
+    {queryOnly:true,prepared:data?.snow}];
+   paint(R.regionalSnow(...args)||R.localSnow(...args));
+  });
  }
  let rain=null,rainChecked=0;
  let snapshot=liveStations?liveStations.peek():storage.get('obs-v1-live',null);
@@ -158,7 +200,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
    (frame.region?.time===frame.time&&R?.hasModel(metric,frame.region)))?frame:null;
  function complete(model){
   return model?.values?.[metric]?.every(Number.isFinite)&&(!inSnow()||
-   (model.snowElevation.every(Number.isFinite)&&!model.snowValleys?.some(point=>!Number.isFinite(point?.[3]))));
+   (model.snowElevation?.every(Number.isFinite)&&!model.snowValleys?.some(point=>!Number.isFinite(point?.[3]))));
  }
  function fit(){if(map){map.invalidateSize({pan:false});map.fitBounds(domain,{padding:[12,12],animate:false});}}
  function townReading(lng,lat,z){
@@ -366,13 +408,13 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
   return true;
  }
  async function geometry(){
-  if(terrain&&shape)return;
+  if(terrain&&shape&&(!R||!root.ForecastTemperature||regionalBytes))return;
   if(demPromise)return demPromise;
   demPromise=(async()=>{
    const [heights,line,regional]=await Promise.all([
     terrain?null:fetch('assets/observations-terrain.bin').then(r=>{if(!r.ok)throw Error('Relief indisponible');return r.arrayBuffer();}),
-    shape?null:fetchJSON('assets/haute-savoie.geojson'),
-    R&&!regionalBytes?fetch('assets/forecast/altitudes.bin').then(r=>r.arrayBuffer()).catch(()=>null):null
+    shape?null:Promise.resolve(fetchJSON('assets/haute-savoie.geojson')).catch(()=>null),
+    R&&root.ForecastTemperature&&!regionalBytes?fetch('assets/forecast/altitudes.bin').then(r=>r.ok?r.arrayBuffer():null).catch(()=>null):null
    ]);
    if(regional?.byteLength===R?.grid.width*R?.grid.height*4){
     regionalBytes=regional;
@@ -382,7 +424,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
    }
    if(heights){terrain=Field.terrain(heights);if(!reliefLayer)L.imageOverlay(relief(terrain),bounds,{pane:'obsTerrain',opacity:.5,interactive:false,alt:''}).addTo(map);}
    if(line){outline=line;shape=L.geoJSON(line,{pane:'obsLine',interactive:false,style:{color:'#345b66',weight:1.7,opacity:.85,fill:false}}).addTo(map);}
-   geometryError=false;
+   geometryError=!shape;
   })().catch(()=>{geometryError=true;}).finally(()=>{demPromise=null;if(active)render();});
   return demPromise;
  }
@@ -443,23 +485,22 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
   });
  }
  function render(){
-  if(!active||!map)return;
+  if(!active||suspended||!map)return;
   const records=visibleRecords();
   const model=currentModel(),acc=inRain()?currentRain():null;
   const now=Date.now();
-  const signature=[metric,inSnow()?0:snapshot?.retrievedAt,inSnow()?snowSnapshot?.retrievedAt:0,records.map(s=>s.id).join('.'),model?.time,model?.region?.source,model?.region?.partial,acc?.time,!!acc?.values,!!terrain,!!regionalBytes,metric==='temp'?Math.floor(now/minute):0].join('/');
+  const signature=[metric,inSnow()?0:snapshot?.retrievedAt,inSnow()?snowSnapshot?.retrievedAt:0,records.map(s=>s.id).join('.'),model?.time,model?.region?.source,model?.region?.partial,acc?.time,!!acc?.values,!!terrain,!!regionalBytes,inSnow()&&!!snowSample,metric==='temp'?Math.floor(now/minute):0].join('/');
   updateStation();
   if(terrain&&signature!==fieldKey){
    stopWorker();
    fieldKey=signature;
    if(!inSnow()&&regionalBytes&&root.ForecastTemperature){
     regionalLayer(model,records,acc,now,signature);
+   }else if(inSnow()&&regionalBytes&&root.MeteoSnowLayer&&root.MeteoTerrain&&root.ForecastTemperature){
+    snowLayer(model,records,now,signature);
    }else{
     clearLayer();layerMetric=metric;
-    const wide=inSnow()&&root.MeteoSnowLayer&&root.MeteoTerrain&&root.ForecastTemperature&&
-     (R?.regionalSnow(regionalBytes,model,records,now,snowSample,root.ForecastTemperature.fade)||
-      R?.localSnow(regionalBytes,model,records,now,snowSample,root.ForecastTemperature.fade));
-    field=wide||(model||acc||records.length?Field.analyze(metric,terrain,records,model,acc,now,outline,snowSample):null);
+    field=model||acc||records.length?Field.analyze(metric,terrain,records,model,acc,now,outline,snowSample):null;
     if(inSnow()&&field&&root.MeteoSnowLayer&&root.MeteoTerrain){
      layer=root.MeteoSnowLayer.attach(map,{pane:'obsField',field,dem:field.dem||terrain,onDraw:refreshNames?.repaint??refreshNames});
     }else if(field&&field.values.some(Number.isFinite))layer=L.imageOverlay(colored(metric,field.values,field.confidence),bounds,{pane:'obsField',opacity:inSnow()?1:metric==='temp' ? .94 : .88,interactive:false,alt:'Carte en couleurs · '+metrics[metric].label}).addTo(map);
@@ -480,6 +521,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
     caption='Température · '+stamp(Math.max(...field.stations.map(s=>s.time)));
    }
   }
+  if(worker||inSnow()&&loadingSnowRelief)caption=layer?'Actualisation de la carte…':'Calcul de la carte…';
   $('obs-caption').textContent=caption;
   $('obs-method').textContent=inSnow()&&(!model?.region||!complete(model))?' · Hachures = hauteur inconnue':'';
   const warnings=[];
@@ -534,6 +576,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
    if(frame?.time===t&&((Field.hasModel(metric,frame)&&!Field.hasModel(metric,next))||
       (Number.isFinite(frame.cycle)&&next.cycle<frame.cycle)))throw Error('Grille incomplète');
    if(frame?.time===t&&frame.region?.time===t&&!next.region)next.region=frame.region;
+   if(frame?.time===t&&JSON.stringify(frame)===JSON.stringify(next))return;
    frame=next;storage.set('obs-v3-model',next);fieldKey='';
   });
  }
@@ -554,7 +597,8 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
    if(signal.aborted)return;
    if(next.mode!==key||!Array.isArray(next.stations)||!recent(next.retrievedAt,age+minute)||
       (recent(old?.retrievedAt,age+minute)&&next.retrievedAt<old.retrievedAt))throw Error('Relevés invalides');
-   if(snow)snowSnapshot=next;else snapshot=next;
+   if(old?.retrievedAt===next.retrievedAt&&JSON.stringify(old)===JSON.stringify(next))return;
+   if(snow){snowSnapshot=next;savedSnow=null;}else snapshot=next;
    if(!shared)storage.set(snow?'obs-snow-surface':'obs-v1-live',next);
    if(snow===inSnow())fieldKey='';
   });
@@ -566,8 +610,13 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
    try{
     await geometry();if(!terrain||signal.aborted)throw Error('Relief indisponible');
     const dem=regionalDem||terrain,cacheKey=regionalDem?'obs-rain-region-v2':'obs-rain-v1';
-    if(!rain){
-     try{const saved=storage.get(cacheKey,null);if(recent(saved?.time,45*minute))rain={time:saved.time,values:expandRain(saved.encoded,dem.length)};}catch{}
+    if(!currentRain()||rain.values.length!==dem.length){
+     rain=null;
+     try{
+      const saved=storage.get(cacheKey,null);
+      if(recent(saved?.time,45*minute))rain={time:saved.time,values:expandRain(saved.encoded,dem.length)};
+     }catch{}
+     if(rain)render(); // Show valid cached accumulations while the radar request runs.
     }
     const frames=await SwissRadar.loadFrames(fetchJSON,signal,'CPC');
     const frame=frames.at(-1),t=frame.time*1000;
@@ -583,7 +632,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
   });
  }
  async function refresh(force=false){
-  if(!active||document.hidden)return;
+  if(!active||suspended||document.hidden)return;
   if(force){reliefLayer?.refresh();layer?.refresh?.();}
   const started=fieldTime();
   const jobs=[geometry(),loadField(force),loadStations(force)];
@@ -592,10 +641,11 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
   const t=root.MeteoTerrain;
   if(inSnow()&&t?.load&&t.sample&&!snowSample){
    loadingSnowRelief??=t.load().then(ok=>{
-    if(!ok)return;
-    snowSample=t.sample;
-    if(active&&inSnow()){fieldKey='';render();}
-   }).finally(()=>{loadingSnowRelief=null;});
+    if(ok)snowSample=t.sample;
+   }).catch(()=>{}).finally(()=>{
+    loadingSnowRelief=null;
+    if(active&&inSnow())render();
+   });
    jobs.push(loadingSnowRelief);
   }
   if(inRain())jobs.push(loadRain(force));
@@ -605,12 +655,12 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
   if(active&&modelHour!==null&&started!==fieldTime())await refresh();
  }
  function stop(){
-  stopWorker();
+  suspended=true;stopWorker();
   reliefLayer?.suspend();layer?.suspend?.();
   for(const key of Object.keys(pending))cancel(key);
   modelHour=null;clearInterval(interval);
  }
- function schedule(){reliefLayer?.resume();layer?.resume?.();clearInterval(interval);interval=setInterval(()=>refresh(),minute);}
+ function schedule(){suspended=false;reliefLayer?.resume();layer?.resume?.();clearInterval(interval);interval=setInterval(()=>refresh(),minute);}
  function drawFlakes(){
   if(!markers)return;
   markers.clearLayers();
@@ -640,7 +690,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
   if(moved){
    map.closePopup();
    if(bank[target])map.setView(bank[target].center,bank[target].zoom,{animate:false});else fit();
-   lastPanel=target;fieldKey='';
+   lastPanel=target;
   }
   geometry();schedule();refresh();
  }

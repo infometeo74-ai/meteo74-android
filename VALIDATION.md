@@ -1,3 +1,12 @@
+# Météo74 0.10.47
+
+27 décembre 2026 · Android 91
+
+- 525 tests Node réussis. Vérifications des cumuls à midi et à minuit, des deux changements d’heure, des prévisions en désaccord, des réponses tardives, de la réutilisation des fiches et du chargement par groupes.
+- Chromium mobile en 320 et 390 px, en clair et en sombre. Réponses Open-Meteo enregistrées à Annecy et sur douze communes, complétées par des données de test pour simuler les autres points. Contrôle du créneau, des températures, du pictogramme, du texte, des limites de la bulle et de trois retours successifs sur la carte. Aucun essai sur téléphone physique ni mesure de la justesse météorologique sur la durée.
+- Grille thermique de 90 000 cellules comparée avec et sans tâche en arrière-plan. Contrôle de la neige avec relief embarqué et stations simulées sur 40 000 points. Pas d’écart de hauteur observé. Le temps de réponse dépend aussi du réseau et des fournisseurs.
+- Code Android recompilé avec le JDK 17 et les outils Android 35. Ressources natives et bibliothèques AndroidX reprises de la 0.10.46. Les 261 ressources web embarquées ont été comparées aux sources. Alignement, signatures v2 et v3 et continuité du certificat contrôlés.
+
 # Météo74 0.10.43
 
 26 décembre 2026 · Android 87

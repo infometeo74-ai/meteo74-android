@@ -202,7 +202,7 @@ test('Le résumé à six heures distingue temps sec, pluie et données incomplè
         await flush();s.open(C.placeKey(first));await flush();
         const text=s.$('outlook').innerHTML;
         if(mm===null)assert.equal(text,'');
-        else assert.match(text,mm?/Précipitations vers/:/Temps sec prévu/);
+        else assert.match(text,mm?/Créneau \d\d:\d\d – \d\d:\d\d/:/Temps sec prévu/);
         assert.doesNotMatch(s.$('details').innerHTML,/Visibilité|Nébulosité/);
     }
 });

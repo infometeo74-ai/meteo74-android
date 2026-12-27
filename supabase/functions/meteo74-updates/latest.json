@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 90,
-  "versionName": "0.10.46",
-  "file": "Meteo74-0.10.46.apk",
-  "size": 12563789,
-  "sha256": "80656f1a8234aa61819fcb6231e6b2bafcfbd07d98cf3d788445ead3fb8fcb47",
-  "notes": "Prévisions harmonisées entre la fiche et la carte. Nouveau résumé du ciel sur six heures et meilleure prise en compte des nuages et de la pluie au changement d’heure.",
-  "sourceCommit": "3c5941bd9f669cf90f439e9a9371b7693fb0f904"
+  "versionCode": 91,
+  "versionName": "0.10.47",
+  "file": "Meteo74-0.10.47.apk",
+  "size": 12567972,
+  "sha256": "89c6c6d64e91f9136d421de588b63fbf83d4aee663b444893efc92c54157dbda",
+  "notes": "La fiche et la carte partagent les mêmes créneaux. Ciel, pluie et neige mieux harmonisés. Sur les cartes, les villes visibles chargent en priorité et les calculs du relief et de la neige passent en arrière-plan.",
+  "sourceCommit": "149982a8d73e1b985f2c741d57a0dd1c27cc72dd"
 }
