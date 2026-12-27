@@ -620,3 +620,76 @@ test('Neige régionale, annulation, retour immédiat et secours si le worker éc
  assert.equal(depth(),38);
  view.leave();
 });
+
+test('Le sélecteur conserve le cadrage et sépare les 24 h de chutes des hauteurs au sol',async()=>{
+ const model=observationGrid(now,75);
+ model.snowValleys=[[place.lat,place.lon,500,75]];
+ model.fresh={hours:24,values:Array(4).fill(4.2),valleys:[[place.lat,place.lon,500,4.2]]};
+ const station={...place,id:'local',alt:terrain[F.indexAt(place.lon,place.lat)]&32767,time:now,values:{snow:82}};
+ const {controller,$,map,cache,inspect,popup,calls}=mapSession('snow',({mode})=>
+  mode==='field'?model:{mode,retrievedAt:now,stations:[station]});
+ const depth=$('obs-snow-depth'),fresh=$('obs-snow-fresh');
+ for(const b of [depth,fresh])b.setAttribute=(key,val)=>b[key]=val;
+ let fits=0;map.fitBounds=()=>fits++;
+ controller.enter();await controller.refresh();
+ assert.equal($('obs-snow-kind').hidden,false);
+ inspect();assert.match(popup.label,/82 cm/);
+ const initialFits=fits;
+ await fresh.onclick();
+ assert.equal(fresh['aria-pressed'],'true');assert.equal(depth['aria-pressed'],'false');
+ assert.equal(cache['obs-snow-fresh'],true);
+ assert.match($('obs-key-name').textContent,/Neige fraîche 24 h/);
+ assert.match($('obs-caption').textContent,/Du 24 nov.*23:00 au 25 nov.*23:00/);
+ assert.match($('obs-ticks').innerHTML,/60\+/);
+ assert.equal(cache['obs-v3-model'].values.snow[0],75);
+ inspect();assert.match(popup.label,/4,2 cm.*neige fraîche.*24 h/);
+ assert.doesNotMatch(popup.label,/75 cm|82 cm|au sol/);
+ const k=F.indexAt(place.lon,place.lat)*4;
+ assert.deepEqual([...map.pixels.slice(k,k+4)],[...F.rgb('fresh',4.2),225]);
+ await depth.onclick();
+ assert.equal(fits,initialFits);
+ inspect();assert.match(popup.label,/82 cm/);
+ assert.equal(calls.filter(c=>c.mode==='field').length,1);
+ controller.leave();
+});
+test('En mode frais un zéro est connu, une heure manquante efface le cumul et les relevés ne reviennent pas',async()=>{
+ const {controller,$,clock,inspect,popup,calls,map}=mapSession('snow',({mode,time,now:t})=>{
+  if(mode!=='field')return {mode,retrievedAt:t,stations:[]};
+  return {...observationGrid(time,98),fresh:{hours:24,values:Array(4).fill(time===now?0:null)}};
+ });
+ controller.enter();await controller.refresh();await $('obs-snow-fresh').onclick();
+ inspect();assert.match(popup.label,/0 cm.*neige fraîche/);
+ const i=F.indexAt(place.lon,place.lat);
+ assert.equal(map.pixels[4*i+3],0);
+ controller.leave();controller.enter();await controller.refresh();
+ assert.match($('obs-key-name').textContent,/fraîche/);
+ clock.time+=hour;
+ await controller.refresh();
+ assert.match($('obs-caption').textContent,/indisponible/);
+ assert.equal(calls.filter(c=>c.mode==='snow').length,1);
+ await $('obs-snow-depth').onclick();inspect();assert.match(popup.label,/98 cm/);
+ controller.leave();
+});
+test('Une ancienne grille ou une mauvaise période de cumul ne remplace jamais la neige fraîche',()=>{
+ const frame=observationGrid(now,70);
+ frame.snowValleys=[[place.lat,place.lon,500,70]];
+ assert.equal(F.freshSnowFrame(frame),null);
+ for(const fresh of [{hours:12,values:[1,1,1,1]},{hours:24,values:[1,1]},{hours:24,values:[null,-1,NaN,'0']}]){
+  assert.equal(F.freshSnowFrame({...frame,fresh}),null);
+ }
+ const mesh={...frame,fresh:{hours:24,values:[.3,.3,.3,.3]}};
+ assert.equal(F.freshSnowFrame({...frame,region:{...mesh,time:now-hour}}),null);
+ const converted=F.freshSnowFrame({...frame,region:mesh});
+ assert.equal(F.hasModel('snow',converted),false);
+ assert.equal(F.hasModel('snow',converted.region),true);
+ assert.deepEqual(converted.region.snowValleys,[]);
+ const field=F.analyze('snow',terrain,[{...place,time:now,alt:500,values:{snow:90}}],converted.region,null,now);
+ assert.equal(field.stations.length,0);
+ assert.ok(Math.abs(field.at(place.lon,place.lat,500)-.3)<1e-5);
+});
+test('Les autres cartes météo masquent la sélection du type de neige',async()=>{
+ const {controller,$}=mapSession('temp',({mode,time})=>mode==='field'?observationGrid(time):{mode,retrievedAt:now,stations:[]});
+ controller.enter();await controller.refresh();
+ assert.equal($('obs-snow-kind').hidden,true);
+ controller.leave();
+});

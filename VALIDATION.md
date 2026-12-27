@@ -1,3 +1,12 @@
+# Météo74 0.10.53
+
+27 décembre 2026 · Android 97
+
+- 572 tests Node réussis. Vérification des fenêtres glissantes de 24 heures, du changement d’heure de validité, des données manquantes ou futures, du repli en cas de panne et du maintien des sept couches existantes.
+- Contrôle du service de production à 13 h, heure de Paris. Les 132 points de la grille départementale, les 88 points supplémentaires et les 306 points de la grille régionale fournissent tous un cumul. Les hauteurs au sol restent disponibles séparément. Ces cumuls proviennent du modèle et ne constituent pas une mesure de terrain.
+- Dans Chromium mobile, contrôle de **Montagne → Carte** et **Carte → Neige** en clair et sombre, à 320 et 390 px. Tests avec une grille réelle et des données simulées, dont 75 cm au sol pour 4,2 cm de chutes, zéro centimètre de chutes et une grille sans cumul. Les boutons conservent le cadrage et le choix reste mémorisé. Vérification de la légende, des chiffres, des infobulles et des changements rapides de couche. Essais sans les tuiles vectorielles distantes et sans appareil Android physique.
+- Compilation JDK 17 et outils Android 35. Conservation des ressources natives et des 3 397 classes de bibliothèques de la version 0.10.52. Contrôle du contenu des 264 ressources web, de l’alignement, des signatures Android v2 et v3 et du maintien du certificat.
+
 # Météo74 0.10.52
 
 27 décembre 2026 · Android 96

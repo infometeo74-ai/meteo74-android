@@ -130,7 +130,12 @@
   <section id="view-map" class="view" aria-label="Cartes météo en couleurs de la Haute-Savoie" hidden>
    <header class="obs-heading"><div><p>Haute-Savoie</p><h1>Cartes météo</h1></div><button class="stations-open" id="map-stations" aria-haspopup="dialog"><span data-icon="thermometer"></span>Stations</button></header>
    <div id="obs-filters" class="obs-filters" role="group" aria-label="Mesure affichée"></div>
-   <div id="weather-map-host"><div id="obs-panel"><article class="obs-map-card">
+   <div id="weather-map-host"><div id="obs-panel">
+   <div id="obs-snow-kind" role="group" aria-label="Quantité de neige affichée" hidden>
+    <button type="button" id="obs-snow-depth" aria-pressed="true" aria-controls="obs-map">Neige au sol</button>
+    <button type="button" id="obs-snow-fresh" aria-pressed="false" aria-controls="obs-map">Neige fraîche 24 h</button>
+   </div>
+   <article class="obs-map-card">
     <div id="obs-map" role="region" aria-label="Carte en couleurs de la Haute-Savoie et des alentours"></div>
     <button id="obs-center" class="obs-center" aria-label="Recentrer sur la Haute-Savoie" title="Recentrer" data-icon="locate"></button>
     <div class="obs-key"><div class="obs-key-head"><strong id="obs-key-name"></strong><span id="obs-key-unit"></span><button type="button" id="obs-depth-values" aria-label="Afficher les hauteurs sur la carte" aria-pressed="false" aria-controls="obs-map" hidden>Chiffres</button></div>
@@ -187,7 +192,7 @@
   </section>
   <section id="view-snow" class="view" hidden>
    <div id="snow-directory">
-    <header class="snow-heading"><h1>Neige &amp; stations</h1><button id="snow-layout" aria-controls="snow-map-host snow-groups"><span data-icon="map"></span>Carte</button></header>
+    <header class="snow-heading"><h1>Montagne</h1><button id="snow-layout" aria-controls="snow-map-host snow-groups"><span data-icon="map"></span>Carte</button></header>
     <div class="search-field snow-search"><span data-icon="search"></span><input id="snow-search" type="search" placeholder="Station ou secteur" aria-label="Rechercher une station ou un secteur" autocomplete="off"></div>
     <div class="snow-tabs" role="group" aria-label="Pratique"><button data-ski="alpin" aria-pressed="true"><span data-icon="mountain"></span>Ski alpin</button><button data-ski="fond" aria-pressed="false"><span data-icon="tracks"></span>Ski de fond</button></div>
     <div class="snow-selectors" role="group" aria-label="Filtrer les stations">
@@ -272,7 +277,7 @@
   </article>
  </template>
  <nav class="bottom-nav" aria-label="Navigation principale">
-<button data-view="now" class="active" aria-current="page"><span data-icon="sun"></span><span>Accueil</span></button><button data-view="map"><span data-icon="map"></span><span>Carte</span></button><button data-view="radar"><span data-icon="radar"></span><span>Radar</span></button><button data-view="forecast"><span data-icon="calendar"></span><span>Prévisions</span></button><button data-view="snow"><span data-icon="mountain"></span><span>Neige</span></button><button data-view="webcams"><span data-icon="camera"></span><span>Webcams</span></button></nav>
+<button data-view="now" class="active" aria-current="page"><span data-icon="sun"></span><span>Accueil</span></button><button data-view="map"><span data-icon="map"></span><span>Carte</span></button><button data-view="radar"><span data-icon="radar"></span><span>Radar</span></button><button data-view="forecast"><span data-icon="calendar"></span><span>Prévisions</span></button><button data-view="snow"><span data-icon="mountain"></span><span>Montagne</span></button><button data-view="webcams"><span data-icon="camera"></span><span>Webcams</span></button></nav>
 
  <dialog id="add-dialog" aria-labelledby="add-title">
   <div class="dialog-heading"><h2 id="add-title">Ajouter à l’accueil</h2><button class="icon-button close-dialog" aria-label="Fermer" data-icon="close"></button></div>
@@ -320,7 +325,7 @@
      <label><input type="radio" name="app-theme" value="dark"><span>Sombre</span></label>
     </div>
    </fieldset>
-   <img src="assets/brand.webp" alt="Météo74" class="about-logo"><details id="photo-sources"><summary>Photographies des communes</summary><p>Wikimedia Commons · Photos d’illustration, dont une vue ancienne de Loisin. Recadrage, contraste et couleurs ajustés à l’affichage. Chaque adaptation conserve la licence indiquée.</p><div id="photo-credits"></div></details><p><strong>Votre météo en Haute-Savoie.</strong><br>Version Android 0.10.52</p><a id="app-update" class="update-button" href="meteo74://updates"><span data-icon="refresh"></span><span>Rechercher une mise à jour<small>Téléchargement dans l’application</small></span><span data-icon="chevron"></span></a><details id="artwork-collection" class="artwork-collection"><summary>Collection de pictogrammes</summary><div id="artwork-gallery" class="artwork-gallery"></div></details><section class="notice74"><h3>Estimations et responsabilité</h3>
+   <img src="assets/brand.webp" alt="Météo74" class="about-logo"><details id="photo-sources"><summary>Photographies des communes</summary><p>Wikimedia Commons · Photos d’illustration, dont une vue ancienne de Loisin. Recadrage, contraste et couleurs ajustés à l’affichage. Chaque adaptation conserve la licence indiquée.</p><div id="photo-credits"></div></details><p><strong>Votre météo en Haute-Savoie.</strong><br>Version Android 0.10.53</p><a id="app-update" class="update-button" href="meteo74://updates"><span data-icon="refresh"></span><span>Rechercher une mise à jour<small>Téléchargement dans l’application</small></span><span data-icon="chevron"></span></a><details id="artwork-collection" class="artwork-collection"><summary>Collection de pictogrammes</summary><div id="artwork-gallery" class="artwork-gallery"></div></details><section class="notice74"><h3>Estimations et responsabilité</h3>
     <p>Les stations fournissent des relevés ponctuels. Entre ces points, Météo74 estime les conditions météo et l’enneigement à partir des mesures, des modèles et du relief. Les altitudes et les données radar peuvent aussi être approximatives.</p>
     <p>Les données peuvent être incomplètes ou retardées. Pour votre sécurité, consultez les alertes officielles et les consignes locales.</p>
     <a href="https://vigilance.meteofrance.fr/fr/haute-savoie">Vigilance Météo-France ↗</a>

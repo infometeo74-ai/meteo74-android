@@ -33,9 +33,10 @@ const metrics={
  gust:{label:'Rafales',unit:'km/h',short:'',icon:'wind',radius:19,vertical:500,stops:[0,10,25,45,65,90,120,160],colors:['#d5e8e2','#aadbd5','#63c3b4','#8fba78','#eac466','#e18d50','#b94f73','#72468b'],ticks:[0,25,45,65,90,120,160]},
  humidity:{label:'Humidité',unit:'%',short:'',icon:'drop',radius:22,vertical:750,stops:[0,20,40,60,80,100],colors:['#e4bd7c','#dfcb92','#c1d9af','#8bcab9','#57aaba','#4078a3'],ticks:[0,20,40,60,80,100]},
  pressure:{label:'Pression au niveau de la mer',brief:'Pression',unit:'hPa',short:'',icon:'pressure',radius:16,vertical:0,stops:[970,985,1000,1015,1030,1045],colors:['#8264ae','#7083c0','#73baca','#a6cdb0','#e2ce81','#d69060'],ticks:[970,985,1000,1015,1030,1045]},
- snow:{label:'Neige au sol',unit:'cm',short:'',icon:'mountain',radius:10,vertical:150,stops:[0,1,5,10,25,50,100,150,200,250,300],colors:['#f2f5f1','#d7f6fa','#a4e3ef','#69cadd','#379bc9','#286cba','#634dc0','#9b388e','#b51a58','#620e33','#000000'],ticks:[0,10,25,50,100,200,300]}
+ snow:{label:'Neige au sol',brief:'Neige',unit:'cm',short:'',icon:'mountain',radius:10,vertical:150,stops:[0,1,5,10,25,50,100,150,200,250,300],colors:['#f2f5f1','#d7f6fa','#a4e3ef','#69cadd','#379bc9','#286cba','#634dc0','#9b388e','#b51a58','#620e33','#000000'],ticks:[0,10,25,50,100,200,300]}
 };
 Object.assign(metrics,{
+ fresh:{...metrics.snow,label:'Neige fraîche sur 24 h',stops:[0,.2,1,2,5,10,20,30,40,50,60],ticks:[0,1,2,5,10,20,40,60]},
  minTemp:{...metrics.temp,label:'Température minimale',brief:'T° mini'},
  maxTemp:{...metrics.temp,label:'Température maximale',brief:'T° maxi'},
  rainDay:{...metrics.rain,label:'Précipitations sur 24 h',brief:'Pluie 24 h',stops:[0,1,5,10,20,40,70,120],colors:['#e6eeef','#b7e5e6','#78d0d8','#3eadd0','#3a80c6','#5e5cbd','#9146a6','#c33578'],ticks:[0,5,10,20,40,70,120]},
@@ -58,8 +59,10 @@ function rgb(metric,v){
 }
 // Retain the relief beneath the usual snow shades, then fade out the
 // underlying map towards the opaque black end of the colour scale.
-function snowAlpha(cm){
- if(!Number.isFinite(cm)||cm<.5)return 0;
+function snowAlpha(cm,fresh=false){
+ if(!Number.isFinite(cm)||cm<(fresh ? .05 : .5))return 0;
+ // Fresh snow reaches opaque black at 60 cm, ground depth at 300 cm.
+ if(fresh)cm*=5;
  return 225+Math.round(30*Math.max(0,Math.min(1,(cm-250)/50)));
 }
 function terrain(bytes){
@@ -103,6 +106,22 @@ function hasModel(metric,frame){
  const {nx,ny,west,east,south,north}=frame;
  return Number.isInteger(nx)&&nx>1&&Number.isInteger(ny)&&ny>1&&[west,east,south,north].every(Number.isFinite)&&west<east&&south<north&&
   data.some((value,i)=>Number.isFinite(value)&&(metric!=='snow'||(value>=0&&Number.isFinite(elev[i]))));
+}
+// Use a separate input for snowfall. Never borrow depth readings, including
+// the additional valley points, from an older or incomplete server response.
+function freshSnowFrame(frame){
+ if(!frame)return null;
+ function grid24(g){
+  const {nx,ny,west,east,south,north,time,cycle,source,partial,snowElevation,fresh}=g;
+  const valid=fresh?.hours===24&&Array.isArray(fresh.values)&&fresh.values.length===nx*ny;
+  const snow=valid?fresh.values.map(v=>Number.isFinite(v)&&v>=0?v:null):[];
+  const snowValleys=valid&&Array.isArray(fresh.valleys)?fresh.valleys.filter(p=>Array.isArray(p)&&p.length===4):[];
+  return {nx,ny,west,east,south,north,time,cycle,source,partial,snowElevation,snowValleys,values:{snow},fresh24:true};
+ }
+ const local=grid24(frame);
+ const outer=frame.region&&frame.region.time===frame.time?grid24(frame.region):null;
+ local.region=hasModel('snow',outer)?outer:null;
+ return local.region||hasModel('snow',local)?local:null;
 }
 // ICON supplies native cell heights, including extra valley and ridge samples.
 // Bucket by position so that each pixel visits only neighbouring cells.
@@ -566,7 +585,7 @@ function snowProfiles(frame){
    }
    const w=(1-d2/(range*range))**2/Math.sqrt(2+d2),i=Math.min(nz-2,Math.floor(p.z)),b=w*(p.z-i),a=w-b;
    total[i]+=a;total[i+1]+=b;
-   if(p.cm<.5)continue;
+   if(p.cm<(frame.fresh24 ? .05 : .5))continue;
    wet[i]+=a;wet[i+1]+=b;sum[i]+=a*p.cm;sum[i+1]+=b*p.cm;
   }
   // With missing model cells, normalization alone would spread a lone
@@ -1275,7 +1294,7 @@ function snowField(dem,records,frame,now,outline,sample,options){
  const inside=snowBoundary(dem,outline);
  // Always use the same bundled terrain level, regardless of zoom or network.
  const elevation=(lon,lat)=>sample?.(lat,lon,9)?.z??snowTerrain(dem,lon,lat);
- const state=options?.prepared||snowSupport(records,frame,now,inside,elevation,sample);
+ const state=options?.prepared||snowSupport(frame?.fresh24?[]:records,frame,now,inside,elevation,sample);
  const {table,stations,bins,links,routes,calibration}=state;
  const base=table&&snowProfileAt(table,frame),bias=state.bias&&snowBiasAt(state.bias);
  // Interpolate terrain along the path, fading an observation if a ridge
@@ -1401,7 +1420,7 @@ function snowField(dem,records,frame,now,outline,sample,options){
   if(weight)raw+=(amount/weight-raw)*mix;
   return raw;
  }
- if(!options?.prepared&&base&&sample&&globalThis.MeteoValleyBranches)
+ if(!frame?.fresh24&&!options?.prepared&&base&&sample&&globalThis.MeteoValleyBranches)
   state.floor=drainageFloor(rawAt,elevation,bins,inside,ease,base);
  if(state.floor)adjust=floorAt(state.floor,elevation);
  if(!options?.prepared&&region&&state.floor&&calibration.length>5)
@@ -1512,5 +1531,5 @@ function localSnow(bytes,model,records,now,sample,fade,options){
   return k<0?0:fade(distance[k]/10,k);
  }};
 }
-return {regionalSurface,temperatureQuery,valleyCells,nearbySnow,regionalSnow,localSnow,grid,metrics,cols,rows,indexAt,rgb,snowAlpha,terrain,interpolate,sampleRain,analyze,hasModel,bulletinAge,parisDay,tempUse,nearbyTemperature,temperatureSite,separated,regionalBias};
+return {regionalSurface,temperatureQuery,valleyCells,nearbySnow,regionalSnow,localSnow,grid,metrics,cols,rows,indexAt,rgb,snowAlpha,terrain,interpolate,sampleRain,analyze,hasModel,freshSnowFrame,bulletinAge,parisDay,tempUse,nearbyTemperature,temperatureSite,separated,regionalBias};
 });

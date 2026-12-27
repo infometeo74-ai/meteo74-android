@@ -29,7 +29,7 @@ async function tiles(t,v,level,valid){
         for(let x=Math.floor(v.x/span);x*span<v.x+v.w;x++)jobs.push(load(x,y));
     return Promise.all(jobs);
 }
-async function raster(v,level,sheets,field,dem,palette,valid){
+async function raster(v,level,sheets,field,dem,palette,valid,precision=1){
     const t=root.MeteoTerrain,F=root.ObservationField;
     const ratio=Math.min(level===9&&v.level>9?1:2,Math.sqrt(300000/(v.w*v.h)));
     const w=Math.ceil(v.w*ratio),h=Math.ceil(v.h*ratio),world=256*2**v.zoom;
@@ -56,8 +56,8 @@ async function raster(v,level,sheets,field,dem,palette,valid){
                         pixels[k]=66;pixels[k+1]=81;pixels[k+2]=92;
                         pixels[k+3]=(px+py)%9<2?95:15;
                     }
-                }else if(cm>=.5){
-                    const c=palette[Math.min(palette.length-1,Math.round(cm))];
+                }else if(cm*precision>=.5){
+                    const c=palette[Math.min(palette.length-1,Math.round(cm*precision))];
                     pixels[k]=c[0];pixels[k+1]=c[1];pixels[k+2]=c[2];pixels[k+3]=c[3];
                 }
                 if(field.fade&&pixels[k+3])pixels[k+3]*=field.fade(a,b);
@@ -71,9 +71,11 @@ async function raster(v,level,sheets,field,dem,palette,valid){
     }
     return image;
 }
-function attach(map,{pane,field,dem,onDraw}){
+function attach(map,{pane,field,dem,onDraw,fresh=false}){
     const F=root.ObservationField,t=root.MeteoTerrain;
-    const palette=Array.from({length:F.metrics.snow.stops.at(-1)+1},(_,i)=>[...F.rgb('snow',i),F.snowAlpha(i)]);
+    const metric=fresh?'fresh':'snow',precision=fresh?10:1;
+    const palette=Array.from({length:F.metrics[metric].stops.at(-1)*precision+1},(_,i)=>
+        [...F.rgb(metric,i/precision),F.snowAlpha(i/precision,fresh)]);
     // Retain ImageOverlay's pan and animated zoom anchoring without encoding
     // and decoding several large PNGs on the WebView's main thread.
     const CanvasOverlay=L.ImageOverlay.extend({
@@ -93,7 +95,7 @@ function attach(map,{pane,field,dem,onDraw}){
         const v=area(map,(field.spatial||F).grid);
         if(!v)return;
         async function paint(level,sheets,current){
-            const image=await raster(v,level,sheets,field,dem,palette,current);
+            const image=await raster(v,level,sheets,field,dem,palette,current,precision);
             if(!image||!current())return;
             const node=layer.getElement();
             node.width=image.width;node.height=image.height;

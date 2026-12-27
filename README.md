@@ -1,6 +1,6 @@
 # Météo74 pour Android
 
-Version 0.10.52 · 27 décembre 2026 · `fr.meteo74.android`
+Version 0.10.53 · 27 décembre 2026 · `fr.meteo74.android`
 
 L’accueil résume les six prochaines heures. La fiche conserve le graphique horaire. L’alerte de précipitations à 30 minutes repose exclusivement sur les échos radar récents et leur déplacement. Le délai est affiché à la minute. La température locale et les données du modèle servent uniquement à estimer la forme des précipitations. Elle fonctionne au premier plan sur l’accueil et la fiche, sans notification système.
 
@@ -40,7 +40,7 @@ Les cartes d’observations utilisent une seule grille de 300 × 300 cellules, d
 
 ## Installation et mises à jour
 
-[Télécharger Météo74 0.10.52 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.52.apk)
+[Télécharger Météo74 0.10.53 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.53.apk)
 
 Pour une première installation sur Android 7 ou plus récent, ouvre le lien depuis le téléphone, puis ouvre le fichier APK téléchargé et confirme l’installation. Si tu utilises Météo74 0.3.3 ou une version antérieure, installe cet APK par-dessus l’application pour conserver tes favoris.
 
@@ -48,7 +48,7 @@ Pour une première installation sur Android 7 ou plus récent, ouvre le lien dep
 
 ## Relief et altitudes dans les Alpes
 
-Le relief apparaît directement dans **Carte**, **Neige**, **Prévisions** et **Radar**. Les courbes de niveau s’affinent avec le zoom sur les cartes météo. Dans **Carte**, touchez un point ou un repère de montagne pour consulter l’altitude du terrain et sa source. La pente et l’orientation sont calculées sur deux axes de 10 m lorsque les quatre voisins sont exploitables. Les 1 181 repères regroupent 757 sommets, 355 cols et 69 lacs.
+Le relief apparaît directement dans **Carte**, **Montagne**, **Prévisions** et **Radar**. Les courbes de niveau s’affinent avec le zoom sur les cartes météo. Dans **Carte**, touchez un point ou un repère de montagne pour consulter l’altitude du terrain et sa source. La pente et l’orientation sont calculées sur deux axes de 10 m lorsque les quatre voisins sont exploitables. Les 1 181 repères regroupent 757 sommets, 355 cols et 69 lacs.
 
 La consultation ponctuelle utilise le [MNT LiDAR HD de l’IGN](https://geoservices.ign.fr/lidarhd), RGE ALTI ou [swisstopo](https://www.swisstopo.admin.ch/), selon la couverture. La maille de 50 cm désigne le pas horizontal du MNT LiDAR HD. La qualité verticale varie selon le terrain, la date et la position choisie. Le point d’un nom de lieu peut être décalé par rapport au sommet. Les altitudes des glaciers et des dômes de neige évoluent.
 
@@ -70,11 +70,11 @@ Météo74 vérifie les données de l’écran visible à la reprise de l’appli
 | --- | --- |
 | Accueil et détail d’une ville | Au prochain quart d’heure, même si l’écran reste ouvert |
 | Carte | Toutes les 3 minutes pour les observations et le cumul radar, toutes les 10 minutes pour les relevés de neige. La carte change d’heure de validité à chaque heure pleine. |
-| Neige | Bulletins vérifiés par l’application toutes les 15 minutes et répertoire partagé synchronisé toutes les 30 minutes. Météo des stations consultées toutes les 20 minutes. |
+| Montagne | Bulletins vérifiés par l’application toutes les 15 minutes et répertoire partagé synchronisé toutes les 30 minutes. Météo des stations consultées toutes les 20 minutes. |
 | Radars et webcams | Toutes les 5 minutes pour les catalogues radar et les webcams visibles. Toutes les 2 minutes pour le satellite si la couche est activée. |
 | Carte des prévisions | À l’heure pleine pour la carte locale, au changement de jour à Paris et toutes les 12 heures pour EC46. La fiche récente du même point est réutilisée pendant 15 minutes. |
 
-La carte de neige et l’onglet Neige partagent les mêmes mesures. Une grille sans hauteurs exploitables déclenche une nouvelle tentative. Les relevés anciens ont moins de poids. Si le bulletin d’un domaine est indisponible, la fiche indique la dernière vérification. Les ouvertures de la veille ou vérifiées il y a plus de 90 minutes sont masquées.
+La carte de neige au sol et l’onglet Montagne partagent les mêmes mesures. Une grille sans hauteurs exploitables déclenche une nouvelle tentative. Les relevés anciens ont moins de poids. Si le bulletin d’un domaine est indisponible, la fiche indique la dernière vérification. Les ouvertures de la veille ou vérifiées il y a plus de 90 minutes sont masquées.
 
 La pluie, la bruine et la neige ont priorité sur les nuages bas pour les pictogrammes et les libellés. Les heures de précipitations ne servent plus à confirmer une couche de stratus. Une probabilité de pluie seule ne suffit pas à afficher de la pluie.
 
@@ -133,17 +133,21 @@ Dans **Carte**, les températures à deux mètres d’ICON-CH1 ou, à défaut, I
 
 Dans **Carte**, deux stations de référence proches peuvent préciser la température entre leurs altitudes, même si le versant est plus chaud que le fond de vallée. Les relevés doivent être espacés de 20 minutes au maximum et les stations de 12 km au maximum. Le calcul vérifie le relief entre elles et le point estimé. Il conserve les mesures locales récentes et ne prolonge pas cette pente au-delà des deux altitudes.
 
-Dans **Carte**, choisir la température, la pluie sur une heure, le vent moyen, les rafales, l’humidité, la pression ou la hauteur de neige au sol. La neige utilise un seul calcul continu sur le relief, enrichi des points de vallée et des relevés des deux côtés de la limite. Les autres couches conservent leur grille centrale détaillée. Les sept couches et le fond des prévisions se prolongent sur environ 50 km au-delà du contour, puis disparaissent progressivement sur 10 km. Le fondu se termine un peu plus tôt à l’extrême est, à la limite du relief embarqué. La grille périphérique comprend 306 points ICON-CH1. Les prévisions utilisent 33 points supplémentaires. Les radars de plus grande étendue conservent leur couverture. Toucher un endroit affiche la valeur locale estimée. Le modèle Météo-France fourni par Open-Meteo est échantillonné en 132 points, puis interpolé sur le relief embarqué. Des gradients locaux corrigent l’effet de l’altitude sur la température. Les écarts entre les mesures et le modèle ajustent automatiquement la surface à proximité des stations, avec une influence qui diminue selon la distance, l’écart d’altitude et le décalage horaire.
+Dans **Carte**, choisir la température, la pluie sur une heure, le vent moyen, les rafales, l’humidité, la pression ou la neige. La neige au sol utilise un seul calcul continu sur le relief, enrichi des points de vallée et des relevés des deux côtés de la limite. Les autres couches conservent leur grille centrale détaillée. Les sept couches et le fond des prévisions se prolongent sur environ 50 km au-delà du contour, puis disparaissent progressivement sur 10 km. Le fondu se termine un peu plus tôt à l’extrême est, à la limite du relief embarqué. La grille périphérique comprend 306 points ICON-CH1. Les prévisions utilisent 33 points supplémentaires. Les radars de plus grande étendue conservent leur couverture. Toucher un endroit affiche la valeur locale estimée. Le modèle Météo-France fourni par Open-Meteo est échantillonné en 132 points, puis interpolé sur le relief embarqué. Des gradients locaux corrigent l’effet de l’altitude sur la température. Les écarts entre les mesures et le modèle ajustent automatiquement la surface à proximité des stations, avec une influence qui diminue selon la distance, l’écart d’altitude et le décalage horaire.
 
 La carte utilise les mesures récentes des réseaux décrits ci-dessus. Chaque variable dispose de son propre filtrage. La grille des températures part du modèle horaire Météo-France alors que les villes utilisent la prévision ponctuelle Open-Meteo au quart d’heure. Les estimations peuvent donc différer. Un marqueur de station affiche la mesure publiée. Le radar et les pluviomètres de MétéoSuisse donnent le cumul sur une heure, complété par la grille si nécessaire. Les pluviomètres de Haute-Savoie ajustent ce cumul lorsque dix mesures consécutives de six minutes sont disponibles. La carte indique son heure de validité, ses sources et le nombre de stations utilisées. Les services récupèrent une seule grille partagée pour les variables du département et la conservent sur trois heures. [Modèle Météo-France via Open-Meteo](https://open-meteo.com/en/docs/meteofrance-api) · [Phénoclim](https://spot.creamontblanc.org/programmes/phenoclim)
 
+Dans **Montagne → Carte** et **Carte → Neige**, deux boutons permettent de changer de quantité sans déplacer la carte. Météo74 mémorise le dernier choix.
+
+**Neige fraîche 24 h** affiche le cumul estimé des chutes pendant les 24 dernières heures complètes. Les deux dates sous la carte sont en heure de Paris. Météo74 additionne les 24 valeurs horaires de `snowfall` en centimètres à chaque point du modèle, puis estime le cumul local selon la position et l’altitude. Un point auquel il manque une heure est écarté. Si la couverture est insuffisante, les hachures ou un message indiquent l’absence d’estimation. Les chiffres s’affichent au dixième de centimètre et le dégradé atteint le noir à 60 cm. La neige tombée peut avoir fondu ou s’être tassée depuis. Les hauteurs des bulletins de ski servent uniquement à la carte de neige au sol.
+
 **Neige au sol** affiche par défaut les couleurs du manteau neigeux et les noms de lieux. Touchez la carte pour lire la hauteur estimée en centimètres, l’altitude et, si un relevé proche existe à une altitude comparable, le nom du poste, la date et la valeur observée.
 
-Le bouton **Chiffres** sous la carte affiche aussi des hauteurs ponctuelles sans pastille. Ce choix est mémorisé et commun à **Carte** et **Neige**. Le nom du village peut se décaler pour laisser le chiffre à sa position sur le terrain. Sur une forte pente, une altitude plus précise peut donner une estimation différente. La fiche conserve le chiffre touché et indique alors aussi la valeur au point affiné.
+Le bouton **Chiffres** sous la carte affiche aussi des hauteurs ponctuelles sans pastille. Ce choix est mémorisé et commun à **Carte** et **Montagne**. Le nom du village peut se décaler pour laisser le chiffre à sa position sur le terrain. Sur une forte pente, une altitude plus précise peut donner une estimation différente. La fiche conserve le chiffre touché et indique alors aussi la valeur au point affiné.
 
-Le sol nu laisse apparaître le fond de carte. Les hachures signalent une hauteur inconnue. Le dégradé passe du bleu au violet, puis au bordeaux et au **noir à partir de 300 cm**. La fiche indique aussi les hauteurs supérieures à trois mètres.
+En mode **Neige au sol**, le sol nu laisse apparaître le fond de carte. Les hachures signalent une hauteur inconnue. Le dégradé passe du bleu au violet, puis au bordeaux et au **noir à partir de 300 cm**. La fiche indique aussi les hauteurs supérieures à trois mètres.
 
-Le modèle [MétéoSuisse ICON-CH1](https://open-meteo.com/en/docs/meteoswiss-api) est complété par ICON-D2 en secours. La grille de 132 points est complétée par 54 points de vallée et 34 points sur les versants et en altitude. Ces 220 échantillons proviennent du modèle, à l’altitude native des mailles. Le zoom affine le relief sans multiplier les observations de neige. La carte combine ces estimations avec les bulletins des stations de ski et les mesures de Météo-France. Chaque poste garde son propre horaire. L’altitude, l’ancienneté, la distance et les crêtes intermédiaires limitent l’influence d’un relevé. L’épaisseur réelle peut varier fortement entre deux points de mesure.
+Le modèle [MétéoSuisse ICON-CH1](https://open-meteo.com/en/docs/meteoswiss-api) est complété par ICON-D2 en secours. La grille de 132 points est complétée par 54 points de vallée et 34 points sur les versants et en altitude. Ces 220 échantillons proviennent du modèle, à l’altitude native des mailles. Le zoom affine le relief sans multiplier les observations de neige. La carte de neige au sol combine ces estimations avec les bulletins des stations de ski et les mesures de Météo-France. Chaque poste garde son propre horaire. L’altitude, l’ancienneté, la distance et les crêtes intermédiaires limitent l’influence d’un relevé. L’épaisseur réelle peut varier fortement entre deux points de mesure.
 
 Dans un fond de vallée encaissé, la carte suit les passages que le relief laisse ouverts autour du poste. Sur les versants attenants, elle part de l’altitude du relevé et cherche par paliers de 50 m un niveau où le modèle prévoit davantage de neige. Elle utilise l’altitude du terrain pour raccorder ces deux hauteurs. La montée finale ne compte plus une deuxième fois comme un obstacle. Le raccord s’arrête à la crête et ne se prolonge pas sur la pente opposée.
 
@@ -163,9 +167,9 @@ Le service de la carte accepte les observations de l’API officielle WeatherLin
 
 Le service sélectionne les stations publiques actives situées en Haute-Savoie. Il utilise l’heure du capteur, le vent moyen et les rafales sur dix minutes, et le cumul glissant sur une heure lorsque l’appareil le fournit. Les températures extérieures, l’humidité et la pression dont la référence est précisée sont envoyées en unités métriques. Le partage Basic donne accès aux conditions courantes par pas de quinze minutes. Les observations reçues contribuent aux couleurs de la carte.
 
-## Neige et stations
+## Montagne et stations
 
-L’onglet **Neige** réunit 40 stations et accès de ski alpin et 22 sites de ski de fond en Haute-Savoie. S’y ajoutent 38 stations alpines et 14 sites nordiques en Savoie, dans l’Ain et le Jura, en Suisse et en Vallée d’Aoste. Les dix secteurs géographiques se déplient et la recherche accepte aussi le nom d’un domaine ou d’un secteur. Cet onglet fonctionne dès le premier lancement, même quand aucune commune n’a encore été choisie.
+L’onglet **Montagne** réunit 40 stations et accès de ski alpin et 22 sites de ski de fond en Haute-Savoie. S’y ajoutent 38 stations alpines et 14 sites nordiques en Savoie, dans l’Ain et le Jura, en Suisse et en Vallée d’Aoste. Les dix secteurs géographiques se déplient et la recherche accepte aussi le nom d’un domaine ou d’un secteur. Cet onglet fonctionne dès le premier lancement, même quand aucune commune n’a encore été choisie.
 
 En Haute-Savoie, les 40 fiches alpines distinguent 49 secteurs de prévision. Chaque secteur a un point de départ et un sommet de pistes nommé, avec ses propres coordonnées et son altitude. Le catalogue conserve la référence de chaque sommet. Le signe ≈ distingue les hauteurs déterminées à partir des tracés de pistes de la DDT et du relief IGN. Les sites nordiques utilisent un point météo identifié. Les deux pratiques disposent de cinq jours de prévisions.
 

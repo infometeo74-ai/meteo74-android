@@ -6,6 +6,9 @@
 .obs-filters button{display:inline-flex;align-items:center;gap:5px;flex-shrink:0;min-height:37px;padding:5px 11px;border:1px solid #ccdde3;background:#fff;border-radius:20px;font-size:12px;font-weight:650;white-space:nowrap}
 .obs-filters button[aria-pressed=true]{background:#215a66;border-color:#215a66;color:#fff}
 .obs-filters .icon{width:15px;height:15px}
+#obs-snow-kind:not([hidden]){display:grid;grid-template-columns:1fr 1.15fr;gap:3px;padding:3px;margin:0 0 9px;border-radius:15px;border:1px solid var(--line);background:var(--surface)}
+#obs-snow-kind button{min-height:40px;padding:4px 2px;border-radius:12px;color:var(--muted);background:transparent;font-size:13px;font-weight:650}
+#obs-snow-kind button[aria-pressed=true]{color:white;background:var(--primary)}
 .obs-map-card{position:relative;border-radius:18px;overflow:hidden;border:1px solid #cbdce0;background:#fff;box-shadow:0 3px 13px #183d4e0a}
 #obs-map{height:clamp(285px,47dvh,485px);background:#e7efeb;isolation:isolate}
 #obs-map .leaflet-control-zoom{border:1px solid #c9d6da;box-shadow:0 1px 5px #2539431a;overflow:hidden;border-radius:9px}

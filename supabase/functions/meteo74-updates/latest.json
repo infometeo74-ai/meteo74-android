@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 96,
-  "versionName": "0.10.52",
-  "file": "Meteo74-0.10.52.apk",
-  "size": 12412554,
-  "sha256": "8ca22ec0e067182a9f84c55dcbe8a905aa9953044baf7b0b15f2cd5f57d60e32",
-  "notes": "Le filtre LIVE regroupe 38 webcams vidéo sur la carte et dans la galerie. Touchez une vue pour lancer le direct. Si un lecteur YouTube reste noir, utilisez « Ouvrir YouTube ». Les fiches de ski présentent uniquement les vues de leur domaine.",
-  "sourceCommit": "c13f3be5d474f8c77538596a12e63b4af2c98fbd"
+  "versionCode": 97,
+  "versionName": "0.10.53",
+  "file": "Meteo74-0.10.53.apk",
+  "size": 12416650,
+  "sha256": "b6f28d884ab5b0e523759350b675c7ac6721dac46eb697c9aa7bcf77a9a862df",
+  "notes": "L’onglet Neige devient Montagne. Sur la carte, passez de la neige au sol au cumul estimé des chutes des 24 dernières heures sans perdre le zoom.",
+  "sourceCommit": "1a02754b2d60f44da268e4cdd89ca6f4d9f96654"
 }

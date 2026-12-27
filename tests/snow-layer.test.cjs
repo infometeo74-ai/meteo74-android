@@ -14,7 +14,7 @@ const base=heights(1200),low=heights(1300),high=heights(1800);
 const site={inside:()=>true,at:(lon,lat,z)=>(z-1000)/10};
 // A fractional zoom crossing four adjacent tiles. Only DOM and tile I/O
 // are mocked, the production Mercator and elevation interpolation run here.
-function setup(field,detail){
+function setup(field,detail,fresh=false){
     const calls=[],events={},node={style:{},dataset:{},getContext:()=>({putImageData(image){calls.push(image);}})};
     const map={
         getPixelBounds:()=>({min:{x:cx-8,y:cy-8},max:{x:cx+8,y:cy+8}}),
@@ -32,7 +32,7 @@ function setup(field,detail){
         ImageData:class{constructor(w,h){this.width=w;this.height=h;this.data=new Uint8ClampedArray(w*h*4);}},
         performance:{now:()=>0},requestAnimationFrame:cb=>cb()};
     vm.runInNewContext(script,context);
-    const layer=context.MeteoSnowLayer.attach(map,{field,dem:[]});
+    const layer=context.MeteoSnowLayer.attach(map,{field,dem:[],fresh});
     return {calls,events,layer};
 }
 test('La couleur suit la maille du relief à chaque centre de pixel, sans joint entre les tuiles',async()=>{
@@ -79,5 +79,15 @@ test('La neige passe du bordeaux au noir opaque dès 300 cm et conserve les haut
         if(cm>=300)assert.deepEqual(color,[0,0,0,255]);
         else if(cm===0)assert.equal(color[3],0);
         else assert.deepEqual(color,[...F.rgb('snow',cm),cm===250?225:240]);
+    }
+});
+test('La neige fraîche montre les dixièmes, conserve les zéros transparents et passe au noir dès 60 cm',async()=>{
+    for(const cm of [0,.03,.1,.3,1,4.2,50,60,80]){
+        const {calls}=setup({...site,at:()=>cm},()=>low,true);
+        await tick();
+        const color=[...calls.at(-1).data.slice(0,4)];
+        if(cm>=60)assert.deepEqual(color,[0,0,0,255]);
+        else if(cm<.05)assert.equal(color[3],0);
+        else assert.deepEqual(color,[...F.rgb('fresh',cm),225]);
     }
 });
