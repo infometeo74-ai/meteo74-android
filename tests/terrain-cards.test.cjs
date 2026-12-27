@@ -39,7 +39,6 @@ function setup({favorites=[first,second],position,overview=false,hourly}={}){
     const nodes=new Map();
     const $=key=>{if(!nodes.has(key))nodes.set(key,node());return nodes.get(key);};
     $('weather-card').content={firstElementChild:{cloneNode:node}};
-    $('sky-hint').lastChild={textContent:''};
     const module={create:()=>({leave(){},suspend(){},refresh(){},placeChanged(){},loadHome(){},stopHome(){}})};
     let initialized=0,move,loaded=false;
     const context={
@@ -215,4 +214,21 @@ test('Un cumul nul avec 63 % de risque ne donne pas une promesse de temps sec',a
  const s=setup({hourly});await flush();s.open(C.placeKey(first));await flush();
  assert.match(s.$('outlook').innerHTML,/63 %/);
  assert.doesNotMatch(s.$('outlook').innerHTML,/Temps sec/);
+});
+
+test('les prévisions horaires restent des cartes simples même avec les données de plusieurs modèles',async()=>{
+    const start=Math.floor(Date.now()/3600000)*3600;
+    const time=Array.from({length:7},(_,i)=>start+i*3600);
+    const hourly={time,temperature_2m:time.map(()=>5),weather_code:time.map(()=>3),
+        precipitation:time.map(()=>0),precipitation_probability:time.map(()=>20),
+        skyModels:time.map(()=>[10,90,100,75,80,95]),disputedRain:[false,true]};
+    const s=setup({hourly});await flush();s.open(C.placeKey(first));await flush();
+    const strip=s.$('hourly');
+    assert.equal(strip.innerHTML.match(/<article class="hour-card">/g)?.length,6);
+    assert.doesNotMatch(strip.innerHTML,/<button|aria-haspopup|data-sky-time/);
+    assert.equal(typeof strip.onclick,'undefined');
+    assert.match(strip.innerHTML,/5°.*20 %/);
+    assert.match(s.$('outlook').innerHTML,/Pluie possible, peu confirmée/);
+    const html=fs.readFileSync(require.resolve('../app/src/main/assets/web/index.html'),'utf8');
+    assert.doesNotMatch(html,/sky-dialog|sky-hint|Touchez une heure/);
 });

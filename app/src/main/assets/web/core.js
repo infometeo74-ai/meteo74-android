@@ -229,7 +229,7 @@ function periodClouds(hourly,indices){
   previous=i;
   const total=hourly.cloud_cover?.[i];
   if(percentage(total)){totalSum+=total;totalCount++;}
-  if(percentage(total)&&hourly.skyModels?.[i]&&[0,1,2,3].includes(hourly.weather_code?.[i])&&!wetHour(hourly,i)){
+  if(percentage(total)&&hourly.comparedSky?.[i]&&[0,1,2,3].includes(hourly.weather_code?.[i])&&!wetHour(hourly,i)){
    comparedDry++;
    if(hourly.weather_code[i]===0)clearHours++;
   }

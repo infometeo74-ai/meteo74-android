@@ -1,4 +1,4 @@
-/* Météo74 · Android 0.10.48 · Interface embarquée, données publiques en ligne. */
+/* Météo74 · Android 0.10.49 · Interface embarquée, données publiques en ligne. */
 (()=>{'use strict';
 const C=window.MeteoCore,$=id=>document.getElementById(id);
 for(const id of ['station-credits','map-credits','model-credits','radar-credits']){
@@ -419,7 +419,6 @@ function renderFocus(p,record){
     }
     else{
         const label=errors.get(C.placeKey(p))||'Chargement des prévisions…';
-        renderHours([],null);
         for(const id of ['hourly','daily-list'])$(id).innerHTML='<p class="empty-text">'+escape(label)+'</p>';
         for(const id of ['details','sun-track','outlook','period-list'])$(id).replaceChildren();
         $('detail-periods').hidden=true;
@@ -453,72 +452,13 @@ async function loadFocus(force=false) {
     notice(errors.has(C.placeKey(p))?(data?'Dernières prévisions enregistrées.':'Météo indisponible. Touchez Actualiser pour réessayer.'):'');
 }
 function todayIndex(d){const now=C.date(Date.now()/1000,d.timezone,{year:'numeric',month:'2-digit',day:'2-digit'});return d.daily.time.findIndex(t=>C.date(t,d.timezone,{year:'numeric',month:'2-digit',day:'2-digit'})===now);}
-function renderHours(hours,data){
-    const strip=$('hourly'),dialog=$('sky-dialog'),tz=data?.timezone;
-    const valid=v=>C.finite(v)&&v>=0&&v<=100;
-    const names=ForecastClouds.skyNames||[];
-    const rows=new Map();
-    const html=hours.map(h=>{
-        const values=data.hourly.skyModels?.[h.i];
-        const compare=Array.isArray(values)&&names.filter((name,k)=>valid(values[k])).length>=2;
-        const time=C.date(h.time,tz,{hour:'2-digit'});
-        const body='<span>'+time+'</span>'+weather(h.code,h.isDay,h.cloud,h.precip,h.details)+
-            '<strong>'+C.fmt(h.temperature)+'°</strong><span class="rain-prob">'+icon('drop')+C.fmt(h.probability)+' %</span>';
-        if(!compare)return '<article class="hour-card">'+body+'</article>';
-        rows.set(h.time,{h,values});
-        return '<button type="button" class="hour-card" aria-haspopup="dialog" aria-controls="sky-dialog" aria-describedby="sky-hint" data-sky-time="'+h.time+'">'+body+'</button>';
-    }).join('');
-    if(hours.length)strip.innerHTML=html;
-    const hint=$('sky-hint'),fallback=regional(state.place)&&data?.skyCompared===false;
-    hint.hidden=!rows.size&&!fallback;
-    hint.lastChild.textContent=rows.size?'Touchez une heure pour comparer les modèles':'Comparaison des modèles momentanément indisponible';
-    const times=[...rows.keys()];
-    function show(time){
-        const row=rows.get(time);
-        if(!row){
-            if(dialog.open)closeDialog(dialog);
-            return;
-        }
-        const {h,values}=row,index=times.indexOf(time);
-        dialog.dataset.time=time;
-        $('sky-town').textContent=state.place?.name||'Ma position';
-        $('sky-date').textContent=C.date(time,tz,{weekday:'short',day:'numeric',month:'short'})+' · '+C.date(time,tz,{hour:'2-digit'});
-        const label=C.condition(h.code,h.isDay,h.cloud,h.precip,h.details).label;
-        $('sky-result').innerHTML=weather(h.code,h.isDay,h.cloud,h.precip,h.details)+
-            '<span><small>Prévision Météo74</small><strong>'+escape(label)+'</strong></span>'+
-            (valid(h.cloud)?'<b>'+C.fmt(h.cloud)+' %</b>':'');
-        const cover=[];
-        $('sky-models').innerHTML=names.map((name,k)=>{
-            const v=values[k];
-            if(valid(v))cover.push(v);
-            return '<div><span>'+escape(name)+'</span>'+(valid(v)?
-                '<span class="sky-track" aria-hidden="true"><i style="width:'+v+'%"></i></span><b>'+C.fmt(v)+' %</b>':
-                '<span></span><b aria-label="Indisponible">—</b>')+'</div>';
-        }).join('');
-        const low=C.fmt(Math.min(...cover)),high=C.fmt(Math.max(...cover));
-        const agreement=ForecastClouds.skyAgreement(values);
-        const range=low===high?'Tous les modèles disponibles indiquent '+low+' % de nuages.':
-            agreement||'Les modèles prévoient entre '+low+' et '+high+' % de nuages.';
-        const isolated=data.hourly.disputedRain?.[h.i]?'La pluie est peu confirmée pour cette heure.':'';
-        $('sky-range').textContent=[range,isolated].filter(Boolean).join(' ');
-        $('sky-prev').disabled=index===0;
-        $('sky-next').disabled=index===times.length-1;
-        $('sky-prev').onclick=()=>show(times[index-1]);
-        $('sky-next').onclick=()=>show(times[index+1]);
-        openDialog('sky-dialog');
-    }
-    strip.onclick=e=>{
-        const hour=e.target.closest('button[data-sky-time]');
-        if(hour)show(Number(hour.dataset.skyTime));
-    };
-    // A refresh may shift the hourly series. Preserve the selected instant,
-    // or close the comparison if it is no longer available.
-    if(dialog.open)show(Number(dialog.dataset.time));
-}
 function renderWeather(){const d=state.data;if(!d)return;const c=d.current,tz=d.timezone,di=todayIndex(d),a=d.daily;
  const hours=C.hours(d,Date.now()/1000+3600);
- renderHours(hours,d);
- if(!hours.length)$('hourly').innerHTML='<p class="empty-text">Les prévisions enregistrées ne couvrent plus les prochaines heures. Actualisez la météo.</p>';
+ $('hourly').innerHTML=hours.length?hours.map(h=>
+  '<article class="hour-card"><span>'+C.date(h.time,tz,{hour:'2-digit'})+'</span>'+
+  weather(h.code,h.isDay,h.cloud,h.precip,h.details)+'<strong>'+C.fmt(h.temperature)+'°</strong>'+
+  '<span class="rain-prob">'+icon('drop')+C.fmt(h.probability)+' %</span></article>'
+ ).join(''):'<p class="empty-text">Les prévisions enregistrées ne couvrent plus les prochaines heures. Actualisez la météo.</p>';
 
  const uv=di<0?null:a.uv_index_max[di],uvLabel=!C.finite(uv)?'Non disponible':uv<3?'Faible':uv<6?'Modéré':uv<8?'Élevé':uv<11?'Très élevé':'Extrême';
  const detail=(symbol,title,value,unit,sub)=>'<article class="detail-card"><div class="detail-label">'+icon(symbol)+title+'</div><div class="detail-value">'+value+'<small>'+unit+'</small></div><p>'+sub+'</p></article>';

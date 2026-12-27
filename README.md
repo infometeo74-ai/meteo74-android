@@ -1,6 +1,6 @@
 # Météo74 pour Android
 
-Version 0.10.48 · 27 décembre 2026 · `fr.meteo74.android`
+Version 0.10.49 · 27 décembre 2026 · `fr.meteo74.android`
 
 L’accueil résume les six prochaines heures. La fiche conserve le graphique horaire. L’alerte de précipitations à 30 minutes repose exclusivement sur les échos radar récents et leur déplacement. Le délai est affiché à la minute. La température locale et les données du modèle servent uniquement à estimer la forme des précipitations. Elle fonctionne au premier plan sur l’accueil et la fiche, sans notification système.
 
@@ -16,11 +16,13 @@ Le graphique associe la température horaire (courbe orange) aux précipitations
 
 La température sélectionnée reste visible au-dessus de la courbe. Quand la période est entièrement sèche, un message remplace les barres vides. Les journées alternent entre deux teintes, de minuit à minuit en heure de Paris. Les en-têtes s’adaptent à l’espace visible. La courbe lissée passe par les valeurs horaires sans marqueurs. Seule une valeur isolée entre deux lacunes conserve un point. Le glissement est continu avec une décélération en fin de geste, désactivée en mode de réduction des animations.
 
-Sur les 120 prochaines heures, la température donne davantage de poids à AROME au début, avec ICON-CH1 en complément, puis à ICON-CH2 et ICON. Les poids diminuent à l’approche de la fin des données disponibles. Au départ, AROME compte au maximum pour moitié. Quand les trois familles régionales sont disponibles, la contribution de chaque modèle est limitée à un écart de 3 °C autour de la médiane des trois familles.
+Les cartes horaires défilent sans ouvrir de fenêtre. La fiche et la carte utilisent le même calcul en arrière-plan sur les 120 prochaines heures. Les données nécessaires sont regroupées dans une seule requête complémentaire par lieu ou par lot.
 
-Pour le ciel, Météo74 compare heure par heure les données disponibles d’AROME, ICON, GFS, ICON-CH1, ICON-CH2 et ECMWF IFS. Les deux grilles suisses comptent pour une seule contribution. Par temps sec, à partir de trois contributions, le calcul écarte la valeur la plus faible et la plus haute, puis prend la moyenne des autres. Avec deux contributions, les deux comptent à parts égales. Un plein soleil demande un accord majoritaire et tient compte de la durée d’ensoleillement si elle est renseignée. Les synthèses sèches tiennent compte de la couverture du créneau, limitée aux heures de jour pour la synthèse quotidienne. Touchez une heure dans la fiche pour comparer les valeurs.
+Pour le ciel, la température et le soutien à un scénario de précipitations, les poids de départ sont de 36 % pour les grilles suisses ensemble, 26 % pour AROME, 22 % pour ICON du DWD, 8 % pour GFS et 8 % pour ECMWF IFS. Ces poids sont des choix de calcul. Ils ne mesurent ni la probabilité de pluie ni la fiabilité observée. La répartition s’adapte aux données disponibles pour chaque variable. Les références de résolution et de portée sont celles des fiches Open-Meteo de [MétéoSuisse](https://open-meteo.com/en/docs/meteoswiss-api), [Météo-France](https://open-meteo.com/en/docs/meteofrance-api) et du [DWD](https://open-meteo.com/en/docs/dwd-api).
 
-Les cumuls et la nature des précipitations proviennent d’un même modèle. Quand la prévision initiale est sèche, une pluie minoritaire ou à égalité avec le temps sec est signalée comme incertaine. Pour la pluie seule, s’il existe au moins trois contributions pluvieuses, un cumul qui diffère de plus de 1 mm et d’un facteur supérieur à trois de la valeur centrale est remplacé par le scénario le plus proche de celle-ci. Le vent est traité séparément. La prévision initiale reste disponible si la comparaison échoue. Ces choix de pondération ne constituent pas une mesure de la précision locale.
+ICON-CH1 reçoit au départ 80 % du poids suisse lorsque les deux grilles répondent. ICON-CH2 prend progressivement le relais. Les poids d’AROME et des grilles suisses diminuent en fin de série. AROME HD remplace AROME pour la température lorsqu’elle est disponible. Les deux grilles françaises ne comptent jamais deux fois. Pour le vent et les rafales, la priorité va à une paire de valeurs complète sur une grille fine.
+
+Un modèle isolé a une influence limitée sur le ciel, les couches de nuages, l’ensoleillement et la température. Par temps sec, le résumé quotidien privilégie les heures de jour. Pour confirmer une pluie face à un ciel initialement sec, le calcul demande au moins deux familles de modèles et au moins 55 % du poids disponible. Le cumul et la phase proviennent d’un seul scénario complet. Une pluie peu confirmée peut rester signalée comme possible. L’heure de l’alerte imminente dépend exclusivement du radar.
 
 Les paramètres expliquent comment les valeurs sont estimées. Les crédits sont regroupés par thème sous « Sources ». Les paramètres donnent accès à la vigilance officielle et aux limites de responsabilité.
 
@@ -34,7 +36,7 @@ Les cartes d’observations utilisent une seule grille de 300 × 300 cellules, d
 
 ## Installation et mises à jour
 
-[Télécharger Météo74 0.10.48 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.48.apk)
+[Télécharger Météo74 0.10.49 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.49.apk)
 
 Pour une première installation sur Android 7 ou plus récent, ouvre le lien depuis le téléphone, puis ouvre le fichier APK téléchargé et confirme l’installation. Si tu utilises Météo74 0.3.3 ou une version antérieure, installe cet APK par-dessus l’application pour conserver tes favoris.
 
@@ -78,7 +80,7 @@ Dans **Prévisions**, la vue **Températures** affiche les minimales en bleu et 
 
 Les lieux visibles sont demandés en premier, par groupes de douze et deux groupes au maximum en parallèle. Si la comparaison des modèles prend du temps, une première estimation est affichée pendant le chargement. Seul le résultat final est conservé. Un créneau qui couvre le même lieu réutilise la prévision de la fiche récente, avec son ajustement de température éventuel. Le fond thermique et la préparation de la neige au sol utilisent des tâches en arrière-plan lorsque la WebView le permet.
 
-Les créneaux des trois premiers jours utilisent les extrêmes horaires du créneau, puis la carte affiche les extrêmes quotidiens. Les modèles AROME, ICON et GFS disponibles permettent de comparer les étages nuageux sur les cinq premiers jours. La fiche d’une localité détaille les couvertures basses par modèle. La mention « stratus possible » demande une couche basse persistante et humide, corroborée par plusieurs modèles. Les précipitations et le brouillard conservent leurs libellés spécifiques.
+Les créneaux des trois premiers jours utilisent les extrêmes horaires du créneau, puis la carte affiche les extrêmes quotidiens. Les couches de nuages suivent la pondération régionale. La bulle de la carte conserve les valeurs de nuages bas d’AROME, ICON et GFS lorsqu’elles sont disponibles. La mention « stratus possible » demande une couche basse persistante et humide, corroborée par plusieurs modèles. Les précipitations et le brouillard conservent leurs libellés spécifiques.
 
 Le sélecteur propose les prévisions jusqu’à J10 et les tendances de J11 à J20 (J1 est aujourd’hui, à l’heure de Paris). À partir de J15, les températures représentent la médiane des scénarios de la maille régionale ECMWF EC46. La fiche donne l’intervalle interquartile et la part des scénarios atteignant 1 mm dans la journée. Les prévisions à courte échéance et les tendances se conservent séparément pour la consultation hors connexion. [Open-Meteo](https://open-meteo.com/en/docs) · [ECMWF EC46 via Open-Meteo](https://open-meteo.com/en/docs/seasonal-forecast-api)
 

@@ -25,7 +25,7 @@ test('regional hours taper and hand over on shorter runs, keeping current and lo
  const h=data.hourly;
  assert.ok(h.temperature_2m[1]>h.temperature_2m[42]);
  assert.ok(h.temperature_2m[50]<5);
- assert.deepEqual([0,1,42,43,114,115,121].map(i=>h.precipitation[i]),[0,1,1,3,3,4,0]);
+ assert.deepEqual([0,1,42,43,114,115,121].map(i=>h.precipitation[i]),[0,2,3,3,3,4,0]);
  assert.deepEqual([0,121].map(i=>h.temperature_2m[i]),[5,5]);
  assert.equal(data.daily.precipitation_sum[2],72);
  assert.equal(data.daily.temperature_2m_max[0],Math.max(...h.temperature_2m.slice(0,24)));
@@ -53,7 +53,7 @@ test('chart shares future hours only, aligned by timestamp',()=>{
  const rows=[-1,0,2,121].map(i=>({time:start+i*3600,temperature:0,rain:0}));
  C.alignForecast(rows,data.hourly,start);
  assert.deepEqual(rows.map(h=>h.temperature),[0,0,data.hourly.temperature_2m[2],5]);
- assert.deepEqual(rows.map(h=>h.rain),[0,0,1,0]);
+ assert.deepEqual(rows.map(h=>h.rain),[0,0,2,0]);
 });
 test('smooth cubic controls remain within hourly endpoints and the gap stays open',()=>{
  const v=[0,5,8,2,null,1,1];
@@ -85,11 +85,11 @@ test('Une mesure directe récente ajuste les premières heures puis son influenc
 test('Le cumul inclut la dernière heure du jour et le soleil vient du modèle du ciel',()=>{
  const {data,comparison}=fixture();
  data.hourly.sunshine_duration=data.hourly.time.map(()=>3600);
- comparison.hourly.precipitation_meteofrance_arome_france[24]=7;
- comparison.hourly_units.sunshine_duration_meteofrance_arome_france='s';
- comparison.hourly.sunshine_duration_meteofrance_arome_france=[null,0];
+ comparison.hourly.precipitation_meteoswiss_icon_ch1[24]=3;
+ comparison.hourly_units.sunshine_duration_meteoswiss_icon_ch1='s';
+ comparison.hourly.sunshine_duration_meteoswiss_icon_ch1=[null,0];
  M.check(data,comparison);
- assert.equal(data.daily.precipitation_sum[0],30);
+ assert.equal(data.daily.precipitation_sum[0],23*2+3);
  assert.equal(data.hourly.sunshine_duration[1],0);
  assert.equal(data.hourly.sunshine_duration[2],null);
 });
@@ -221,7 +221,27 @@ test('un modèle isolé peu nuageux ne masque pas un ciel couvert confirmé, le 
    m['cloud_cover_'+name][1]=40;
   }
   M.check(data,comparison);
-  assert.equal(data.hourly.weather_code[1],votes===3?61:1);
+  assert.equal(data.hourly.weather_code[1],votes===3?61:2);
   assert.equal(data.hourly.precipitation[1],votes===3?2:0);
  }
+});
+
+test('le poids passe progressivement de CH1 à CH2 puis aux modèles à plus longue échéance',()=>{
+ const {data,comparison}=fixture();
+ const m=comparison.hourly;
+ const time=m.time;
+ data.hourly.cloud_cover=data.hourly.time.map(()=>0);
+ data.hourly.weather_code=data.hourly.time.map(()=>0);
+ for(const [id,value,end] of [['meteofrance_arome_france',40,42],['meteoswiss_icon_ch1',15,30],
+     ['meteoswiss_icon_ch2',85,114],['icon_seamless',45,120],['gfs_seamless',40,120],['ecmwf_ifs025',40,120]]){
+     m['cloud_cover_'+id]=time.map((_,j)=>j<=end?value:null);
+     delete m['precipitation_'+id];
+ }
+ M.check(data,comparison);
+ const cover=data.hourly.cloud_cover;
+ assert.ok(cover[21]<cover[25]&&cover[25]<cover[30]);
+ assert.equal(cover[30],cover[31]);
+ assert.ok(cover[90]>cover[102]&&cover[102]>cover[114]);
+ assert.equal(cover[114],cover[115]);
+ assert.equal(cover[121],0);
 });

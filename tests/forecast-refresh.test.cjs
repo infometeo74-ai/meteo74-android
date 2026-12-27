@@ -176,7 +176,7 @@ test('la carte montre le premier modèle sans attendre le second, seul le résul
     const clouds={compare:()=>new Promise(resolve=>finish=resolve),check:row=>{row.hourly.temperature_2m[0]=4;}};
     const {calls,marker,stored,$}=await fixture(undefined,[],undefined,{clouds});
     calls[0].resolve(report(8));await run();
-    assert.match(marker.title,/Minimale 8°/);assert.match($('fm-status').textContent,/Comparaison/);
+    assert.match(marker.title,/Minimale 8°/);assert.equal($('fm-status').textContent,'');
     assert.equal(stored.has('forecast-map-v1'),false);
     finish(new Map());await run();
     assert.match(marker.title,/Minimale 4°/);

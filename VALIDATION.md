@@ -1,3 +1,13 @@
+# Météo74 0.10.49
+
+27 décembre 2026 · Android 93
+
+- 551 tests Node réussis. Vérification des scénarios locaux opposés aux prévisions globales, de la limitation des valeurs isolées, des échéances courtes, des données manquantes et de la bascule entre les deux grilles suisses. Contrôle du remplacement de la température AROME par AROME HD et du maintien des scénarios complets de pluie et de neige.
+- Relecture de 1 560 heures sur 13 points à partir des réponses Open-Meteo. Vérification des valeurs hors plage, de la cohérence des cumuls et de la phase. Comparaison de la fiche et de la carte de Reignier-Ésery sur 120 heures. Les données reçues comprenaient la température et le vent d’AROME HD, sans couverture totale ni code météo pour cette grille.
+- Chromium mobile à 320 et 390 px en clair et en sombre. Les 24 heures défilent au toucher, sans fenêtre de comparaison. Le pictogramme, le libellé et les températures de la période sélectionnée restent identiques après passage à la carte.
+- Code Android recompilé avec le JDK 17 et les outils Android 35. Ressources natives de la 0.10.48 et bibliothèques AndroidX existantes. Vérification des 261 ressources web, de l’alignement, des signatures v2 et v3 et de la continuité du certificat.
+- Aucun essai sur téléphone physique ni mesure de la précision des prévisions sur la durée.
+
 # Météo74 0.10.48
 
 27 décembre 2026 · Android 92

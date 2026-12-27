@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 92,
-  "versionName": "0.10.48",
-  "file": "Meteo74-0.10.48.apk",
+  "versionCode": 93,
+  "versionName": "0.10.49",
+  "file": "Meteo74-0.10.49.apk",
   "size": 12572068,
-  "sha256": "d5af9503f8a95c66bd68aa04bddcbbad5127a608056b979af72254ddd8640b5a",
-  "notes": "Prévisions plus nuancées quand les modèles divergent. Touchez une heure sur la fiche pour comparer jusqu’à six modèles de couverture nuageuse. Le résumé des journées sèches privilégie les heures de jour. Le radar reste seul à déterminer l’arrivée des précipitations.",
-  "sourceCommit": "71d86d0ab289392211c20e0fe2d17666a1926dfe"
+  "sha256": "2e4f88f270c4991f2ce428a6ebbda1b23aa3fe63ec37ba2691edddc88bfa3a90",
+  "notes": "La fiche horaire retrouve son affichage simple. À courte échéance, les prévisions privilégient les grilles locales à maille fine et tiennent compte des modèles plus larges. Le radar reste seul à déterminer l’arrivée des précipitations.",
+  "sourceCommit": "9b61ae8ca79fe67a2108f413c962100c2db400c7"
 }

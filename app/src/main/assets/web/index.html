@@ -52,7 +52,6 @@
    <div class="section-title"><h2>Les prochaines heures</h2><button class="text-button" data-view="forecast">10 jours</button></div>
    <div id="outlook"></div>
    <div id="hourly" class="hourly-scroll"><p class="empty-text">Chargement des prévisions…</p></div>
-   <p id="sky-hint" hidden><span data-icon="info"></span>Touchez une heure pour comparer les modèles</p>
    <section id="detail-periods" hidden>
     <div class="section-title"><h2>Par période</h2><button type="button" class="text-button" id="period-map">Voir sur la carte</button></div>
     <div id="period-list"></div>
@@ -250,7 +249,7 @@
   </details></footer>
  </main>
  <template id="model-credits">
-   <div class="credit-row"><b>Ciel</b><div>Pour les cinq prochains jours, Météo74 compare les prévisions disponibles d’AROME, ICON, GFS, ICON-CH1, ICON-CH2 et ECMWF IFS. Les deux grilles suisses comptent ensemble. Par temps sec, à partir de trois contributions, Météo74 écarte la couverture la plus basse et la plus haute, puis fait la moyenne des autres. La durée d’ensoleillement aide à distinguer un ciel nuageux de véritables éclaircies.</div></div>
+   <div class="credit-row"><b>Ciel</b><div>À courte échéance, Météo74 privilégie les modèles à maille fine et tient compte des autres prévisions.</div></div>
    <div class="credit-row"><b>Météo</b><div>Données adaptées par Météo74 · <a href="https://open-meteo.com/en/license">Open-Meteo</a> · Météo-France, MétéoSuisse, DWD, NOAA, ECMWF IFS, <a href="https://open-meteo.com/en/docs/seasonal-forecast-api">ECMWF EC46</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></div></div>
 </template>
  <template id="station-credits">
@@ -277,21 +276,6 @@
  <nav class="bottom-nav" aria-label="Navigation principale">
 <button data-view="now" class="active" aria-current="page"><span data-icon="sun"></span><span>Accueil</span></button><button data-view="map"><span data-icon="map"></span><span>Carte</span></button><button data-view="radar"><span data-icon="radar"></span><span>Radar</span></button><button data-view="forecast"><span data-icon="calendar"></span><span>Prévisions</span></button><button data-view="snow"><span data-icon="mountain"></span><span>Neige</span></button><button data-view="webcams"><span data-icon="camera"></span><span>Webcams</span></button></nav>
 
- <dialog id="sky-dialog" aria-labelledby="sky-title">
-  <div class="dialog-heading">
-   <div><h2 id="sky-title">Couverture nuageuse</h2><p id="sky-town"></p></div>
-   <button type="button" class="icon-button close-dialog" aria-label="Fermer" data-icon="close"></button>
-  </div>
-  <div class="sky-time">
-   <button type="button" class="icon-button" id="sky-prev" data-icon="chevron" aria-label="Heure précédente disponible"></button>
-   <strong id="sky-date" aria-live="polite"></strong>
-   <button type="button" class="icon-button" id="sky-next" data-icon="chevron" aria-label="Heure suivante disponible"></button>
-  </div>
-  <div id="sky-result"></div>
-  <h3>Part du ciel couverte de nuages</h3>
-  <div id="sky-models"></div>
-  <p id="sky-range"></p>
- </dialog>
  <dialog id="add-dialog" aria-labelledby="add-title">
   <div class="dialog-heading"><h2 id="add-title">Ajouter à l’accueil</h2><button class="icon-button close-dialog" aria-label="Fermer" data-icon="close"></button></div>
   <div class="add-options">
@@ -332,7 +316,7 @@
      <label><input type="radio" name="app-theme" value="dark"><span>Sombre</span></label>
     </div>
    </fieldset>
-   <img src="assets/brand.webp" alt="Météo74" class="about-logo"><details id="photo-sources"><summary>Photographies des communes</summary><p>Wikimedia Commons · Photos d’illustration, dont une vue ancienne de Loisin. Recadrage, contraste et couleurs ajustés à l’affichage. Chaque adaptation conserve la licence indiquée.</p><div id="photo-credits"></div></details><p><strong>Votre météo en Haute-Savoie.</strong><br>Version Android 0.10.48</p><a id="app-update" class="update-button" href="meteo74://updates"><span data-icon="refresh"></span><span>Rechercher une mise à jour<small>Téléchargement dans l’application</small></span><span data-icon="chevron"></span></a><details id="artwork-collection" class="artwork-collection"><summary>Collection de pictogrammes</summary><div id="artwork-gallery" class="artwork-gallery"></div></details><section class="notice74"><h3>Estimations et responsabilité</h3>
+   <img src="assets/brand.webp" alt="Météo74" class="about-logo"><details id="photo-sources"><summary>Photographies des communes</summary><p>Wikimedia Commons · Photos d’illustration, dont une vue ancienne de Loisin. Recadrage, contraste et couleurs ajustés à l’affichage. Chaque adaptation conserve la licence indiquée.</p><div id="photo-credits"></div></details><p><strong>Votre météo en Haute-Savoie.</strong><br>Version Android 0.10.49</p><a id="app-update" class="update-button" href="meteo74://updates"><span data-icon="refresh"></span><span>Rechercher une mise à jour<small>Téléchargement dans l’application</small></span><span data-icon="chevron"></span></a><details id="artwork-collection" class="artwork-collection"><summary>Collection de pictogrammes</summary><div id="artwork-gallery" class="artwork-gallery"></div></details><section class="notice74"><h3>Estimations et responsabilité</h3>
     <p>Les stations fournissent des relevés ponctuels. Entre ces points, Météo74 estime les conditions météo et l’enneigement à partir des mesures, des modèles et du relief. Les altitudes et les données radar peuvent aussi être approximatives.</p>
     <p>Les données peuvent être incomplètes ou retardées. Pour votre sécurité, consultez les alertes officielles et les consignes locales.</p>
     <a href="https://vigilance.meteofrance.fr/fr/haute-savoie">Vigilance Météo-France ↗</a>

@@ -42,16 +42,16 @@ test('Reignier-Ésery · à 11 h le 27 décembre, AROME seul au soleil ne masque
     const covers=[0,100,100,91,78,95];
     const {h,run}=fixture(covers);
     const data=run();
-    assert.deepEqual(h.skyModels[11],covers);
-    // (84.5 + 95 + 100) / 3 after grouping the Swiss grids and trimming.
-    assert.equal(h.cloud_cover[11],93);
-    assert.match(M.skyAgreement(covers),/AROME.*0 %.*78 et 100 %/);
+    assert.equal(h.comparedSky[11],true);
+    assert.equal(h.skyModels,undefined);
+    // Swiss coverage is 88.4 %. The lone low reading is bounded to 68.4.
+    assert.equal(h.cloud_cover[11],Math.round(.26*68.4+.22*100+.08*100+.36*88.4+.08*95));
     assert.equal(icon(data),'m74-006');
     assert.equal(F.card(data,new Date(start*1000)).values['2026-12-27/morning'].label,'Ciel couvert');
     assert.equal(h.precipitation[11],0);
     assert.equal(data.skyCompared,true);
     const url=new URL(M.url([{lat:46.1368,lon:6.2702}],true));
-    for(const id of ids)assert.ok(url.searchParams.get('models').split(',').includes(id));
+    for(const id of [...ids,'meteofrance_arome_france_hd'])assert.ok(url.searchParams.get('models').split(',').includes(id));
 });
 
 test('une éclaircie d’une heure confirmée entre deux heures couvertes reste visible',()=>{
@@ -66,10 +66,10 @@ test('un unique modèle clair ne remplace pas la prévision initiale couverte',(
     assert.equal(h.cloud_cover[11],100);
 });
 
-test('les deux résolutions suisses partagent une voix et GFS peut départager le ciel',()=>{
+test('les deux résolutions suisses partagent leur poids et GFS peut départager le ciel',()=>{
     const {h,run}=fixture([0,100,100,0,0]);
     run();
-    assert.equal(h.cloud_cover[11],50);
+    assert.equal(h.cloud_cover[11],Math.round(100*(22+8)/(26+22+8+36)));
     const short=fixture([0,100,100]);
     assert.equal(icon(short.run()),'m74-006');
     const clear=fixture([0,100,0]);
@@ -83,7 +83,7 @@ test('des champs de pluie manquants ne rendent pas les couvertures valides inuti
     m.cloud_cover_meteoswiss_icon_ch1[2]=null;
     u.cloud_cover_ecmwf_ifs025='mm';
     assert.equal(icon(run()),'m74-006');
-    assert.equal(h.cloud_cover[11],95);
+    assert.equal(h.cloud_cover[11],Math.round((26*75+22*100+8*95)/56));
 });
 
 test('le soleil de 11 h à midi dépend du cumul finissant à midi et non de celui de 11 h',()=>{
@@ -115,16 +115,16 @@ test('le vote sur les nuages ne supprime ni les aléas ni les traces confirmées
 
 test('deux scénarios opposés à trois ne donnent ni plein soleil ni ciel bouché',()=>{
     for(const [values,expected] of [
-        [[0,0,0,100,100,100],33],
-        [[100,100,100,0,0,0],67],
-        [[2,100,5,100,100,91],65],
-        [[100,0],50]
+        [[0,0,0,100,100,100],44],
+        [[100,100,100,0,0,0],56],
+        [[2,100,5,100,100,91],66],
+        [[100,0],54]
     ]){
         const {h,run}=fixture(values);
         const sky=icon(run());
         assert.equal(h.cloud_cover[11],expected);
         assert.ok(!['m74-001','m74-006'].includes(sky));
-        assert.match(M.skyAgreement(values),/divergent/);
+        assert.ok(h.cloud_cover[11]>12&&h.cloud_cover[11]<85);
     }
 });
 
@@ -209,19 +209,19 @@ test('une comparaison périmée ou indisponible ne transforme pas le ciel des he
 test('la synthèse du jour sec privilégie les heures de jour même après une nuit couverte',()=>{
     const {h,data}=fixture([]);
     h.is_day=h.time.map((t,i)=>Number(i>=8&&i<17));
-    h.skyModels=[];
+    h.comparedSky=[];
     data.daily.precipitation_sum=[0];
     for(let i=8;i<17;i++){
         h.cloud_cover[i]=i===15?100:55;
         h.weather_code[i]=i===15?3:2;
-        h.skyModels[i]=[h.cloud_cover[i],h.cloud_cover[i]];
+        h.comparedSky[i]=true;
     }
     const day=()=>F.summarize(data)['2026-12-27/day'];
     assert.equal(day().label,'Éclaircies');
     data.daily.weather_code[0]=95;
     assert.match(day().label,/Orage/);
     data.daily.weather_code[0]=3;
-    h.skyModels.length=10;
+    h.comparedSky.length=10;
     assert.equal(day().label,'Ciel couvert');
 });
 
@@ -240,4 +240,73 @@ test('82 % de nuages avec ensoleillement prévu reste un ciel nuageux avec écla
     assert.equal(C.condition(2,true,82,0,{sunnyBreaks:true}).label,'Nuageux avec éclaircies');
     assert.equal(C.condition(2,true,82,0,{sunnyBreaks:false}).label,'Nuageux');
     assert.equal(C.condition(3,true,93,0,{sunnyBreaks:true}).label,'Ciel couvert');
+});
+
+test('les grilles régionales pèsent plus que les modèles globaux, qui gardent un effet',()=>{
+    function cover(readings){
+        const {h,run}=fixture(readings);
+        run();
+        return h.cloud_cover[11];
+    }
+    const local=cover([10,10,90,10,10,90]),global=cover([90,90,10,90,90,10]);
+    assert.equal(local,23);
+    assert.equal(global,77);
+    assert.ok(local>10&&local<50&&global>50&&global<90);
+    // Reverse the same intra-Swiss disagreement. CH1 wins at two hours.
+    assert.ok(cover([50,50,50,10,90,50])<cover([50,50,50,90,10,50]));
+    assert.equal(cover([50,50,50,40,null,50]),cover([50,50,50,40,40,50]));
+    // No single model, even the finest, owns the forecast.
+    assert.ok(cover([100,100,100,0,0,100])>=85);
+    assert.ok(cover([0,0,0,100,100,0])<=12);
+});
+test('deux centres régionaux peuvent confirmer une pluie malgré des modèles globaux secs',()=>{
+    function forecast(wet){
+        const {h,m,run}=fixture([100,100,100,100,100,100]);
+        wet.forEach(k=>rainfall(m,k,k===3?1.2:.6));
+        run();
+        return h;
+    }
+    const regional=forecast([0,3,4]),broad=forecast([2,5]);
+    assert.equal(regional.precipitation[11],1.2);
+    assert.equal(regional.rain[11],1.2);
+    assert.equal(broad.precipitation[11],0);
+    assert.equal(broad.disputedRain[11],true);
+    assert.equal(forecast([3,4]).precipitation[11],0);
+});
+test('un code de pluie sans cumul ne suffit pas face aux prévisions sèches',()=>{
+    const {h,m,run}=fixture([75,72,65,68,90,40]);
+    h.weather_code[11]=m.weather_code_icon_seamless[2]=61;
+    rainfall(m,4,.2,51);
+    run();
+    assert.equal(h.weather_code[11],2);
+    assert.equal(h.precipitation[11],0);
+    assert.equal(h.disputedRain[11],true);
+});
+test('AROME HD remplace la température AROME dans une seule contribution et peut manquer',()=>{
+    function temperature(hd,standard,unit='°C'){
+        const {h,m,u,run}=fixture([50,50,50,50,50,50]);
+        for(const [k,id] of [...ids,'meteofrance_arome_france_hd'].entries()){
+            const key='temperature_2m_'+id;
+            m[key]=m.time.map(()=>k===6?hd:k===0?standard:6);
+            u[key]=k===6?unit:'°C';
+        }
+        run();
+        return h.temperature_2m[11];
+    }
+    assert.equal(temperature(8,4),6.5);
+    assert.equal(temperature(8,4),temperature(8,8));
+    assert.equal(temperature(null,4),5.5);
+    assert.equal(temperature(8,4,'°F'),temperature(null,4));
+});
+test('une couche basse confirmée par les mailles régionales résiste à deux modèles globaux',()=>{
+    const {h,m,u,run}=fixture([100,100,100,100,100,100]);
+    h.cloud_cover_mid[11]=0;
+    for(const [k,id] of ids.entries()){
+        m['cloud_cover_low_'+id][2]=[2,5].includes(k)?0:98;
+        m['cloud_cover_mid_'+id][2]=0;
+        m['relative_humidity_2m_'+id]=m.time.map(()=>95);
+        u['relative_humidity_2m_'+id]='%';
+    }
+    assert.equal(icon(run()),'m74-012');
+    assert.equal(h.stratusSignal[11],true);
 });

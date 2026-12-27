@@ -61,29 +61,3 @@
 #fm-place .saved-slot{grid-column:1/-1;color:var(--warning);margin-top:4px}
 html[data-theme=dark] :is(#fm-place,.period-card) .fm-low{color:#82bfff}
 html[data-theme=dark] :is(#fm-place,.period-card) .fm-high{color:#ffa0a7}
-
-/* Per-hour cloud comparison. The strip stays the same size without model data. */
-button.hour-card:active{border-color:var(--blue)}
-#sky-hint{display:flex;align-items:center;gap:6px;margin:4px 0 0;color:var(--muted);font-size:clamp(11px,3.3vw,12px)}
-#sky-hint .icon{display:block;width:15px;height:15px}
-#sky-dialog{max-width:415px;padding:clamp(14px,4.6vw,22px);font-size:14px;overflow:auto;overscroll-behavior:contain}
-#sky-dialog .dialog-heading{margin-bottom:10px}
-#sky-dialog h2{font-size:clamp(17px,5vw,20px)}
-#sky-town,#sky-range,#sky-result small{color:var(--muted);font-size:12px;line-height:1.45}
-#sky-town{margin-top:3px;overflow-wrap:anywhere}
-.sky-time,#sky-result{display:flex;align-items:center;gap:8px;justify-content:space-between}
-.sky-time{font-size:14px;text-align:center}
-.sky-time .icon-button{width:40px;height:40px;color:var(--blue)}
-.sky-time .icon-button:disabled{opacity:.33}
-#sky-prev .icon{transform:rotate(180deg)}
-#sky-result{margin:12px 0 16px;padding:10px 12px;border-radius:15px;background:var(--soft)}
-#sky-result .weather-icon{width:42px;height:42px;flex:none}
-#sky-result>span:not(.weather-icon){flex:1}
-#sky-result strong{display:block}
-#sky-result b{font-size:17px;color:var(--blue);white-space:nowrap}
-#sky-dialog h3{margin:0 0 4px;font-size:13px;font-weight:650}
-#sky-models>div{display:grid;align-items:center;grid-template-columns:78px 1fr 48px;gap:9px;min-height:32px;font-size:13px}
-#sky-models b{text-align:right;font-variant-numeric:tabular-nums;font-weight:650}
-.sky-track,.sky-track i{display:block;height:7px;border-radius:5px;background:var(--line)}
-.sky-track i{background:var(--blue)}
-#sky-range{border-top:1px solid var(--line);margin-top:6px;padding-top:10px}
