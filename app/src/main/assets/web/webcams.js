@@ -369,17 +369,22 @@ function create({$,icon,escape,openDialog,catalog,normalize,backToStation}){
         const label=data=>dashboardTiles.has(button)&&!data.time?'Heure non précisée':dated(data.time);
         const request={};cardRequests.set(button,request);
         const live=()=>awake()&&button.isConnected&&nearby.has(button)&&cardRequests.get(button)===request;
-        const old=imageData.get(img)?.data||cache.get(photo(c));
+        const old=imageData.get(img)?.data||cache.get(photo(c))||cache.get(photo(c,true));
         try{
-            let data;
-            try{data=await load(c,false,force);}
-            catch(error){
-                if(!live()||navigator.onLine===false||photo(c)===photo(c,true))throw error;
-                data=await load(c,true,force);
+            // Some operators supply a broken thumbnail alongside a valid
+            // large image. Retry when either fetching or decoding fails.
+            const large=dashboardTiles.has(button)&&!!button.classList?.contains('dl-l');
+            for(const full of [large,!large]){
+                try{
+                    const data=await load(c,full,force);
+                    if(!live())return;
+                    await display(img,data);
+                    if(live())time.textContent=label(data);
+                    return;
+                }catch(error){
+                    if(!live()||navigator.onLine===false||full!==large||photo(c)===photo(c,true))throw error;
+                }
             }
-            if(!live())return;
-            await display(img,data);
-            if(live())time.textContent=label(data);
         }catch{
             if(!live())return;
             if(old){
@@ -440,8 +445,8 @@ function create({$,icon,escape,openDialog,catalog,normalize,backToStation}){
         watchCards(target.children);
     }
 
-    // Dashboard tiles share the gallery's bounded queue and cache. No video
-    // stream or third-party player is created until the user opens a tile.
+    // A tile always keeps its own still image ready as a fallback. The
+    // dashboard controls the separate video player and its tighter viewport.
     function releaseCard(button){
         nearby.delete(button);queue.delete(button);cardRequests.delete(button);
         detach(button.querySelector('img'));
@@ -450,7 +455,8 @@ function create({$,icon,escape,openDialog,catalog,normalize,backToStation}){
         if(!observer&&'IntersectionObserver' in root){
             const current=new IntersectionObserver(changes=>{
                 if(current!==observer||!visible)return;
-                for(const {target,isIntersecting} of changes){
+                const intersections=new Map(changes.map(row=>[row.target,row.isIntersecting]));
+                for(const [target,isIntersecting] of intersections){
                     if(!watched.has(target))continue;
                     if(isIntersecting){
                         nearby.add(target);queue.set(target,false);
@@ -544,11 +550,16 @@ function create({$,icon,escape,openDialog,catalog,normalize,backToStation}){
             tile.dataset.camera=String(entry.id);
             watchCards([tile]);
         },
+        enlargeDashboardCamera(tile){
+            if(!dashboardTiles.has(tile)||!nearby.has(tile))return;
+            const c=cameras[Number(tile.dataset.camera)];
+            if(c.image&&photo(c)!==photo(c,true)){queue.set(tile,false);pump();}
+        },
         detachDashboardCamera(tile){
             if(!dashboardTiles.delete(tile))return;
             watched.delete(tile);observer?.unobserve(tile);
             releaseCard(tile);
-            if(!dashboardTiles.size)this.leave();
+            if(!dashboardTiles.size)this.leave(true);
         },
         openDashboardCamera(camera){
             const entry=byCamera.get(camera);
@@ -598,17 +609,18 @@ function create({$,icon,escape,openDialog,catalog,normalize,backToStation}){
                 if(force||!fresh(current)||current.source!==photo(cameras[active],true))detail(active,force);
             }
             for(const button of nearby){
-                if(force||!fresh(imageData.get(button.querySelector('img'))?.data))queue.set(button,force);
+                const current=imageData.get(button.querySelector('img'))?.data;
+                if(force||!fresh(current))queue.set(button,force);
             }
             pump();
         },
-        leave(){
+        leave(keepPhotos=false){
             visible=false;suspend();locations.leave();forgetCards();cardGrid.replaceChildren();
             if(cardGrid===$('detail-camera-grid'))$('detail-cameras').hidden=true;
             else if(cardGrid!==grid)$('snow-cameras').hidden=true;
             cardGrid=grid;
             clearOrigin();
-            cache.clear();
+            if(!keepPhotos)cache.clear();
             if(dialog.open)dialog.close();
         }
     };

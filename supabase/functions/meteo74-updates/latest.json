@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 103,
-  "versionName": "0.10.59",
-  "file": "Meteo74-0.10.59.apk",
-  "size": 12478896,
-  "sha256": "6b5705f43f40438c3d552d307a0a526f06415aca66f0e479e4b705bcb311abb2",
-  "notes": "Personnalisez votre accueil. Utilisez + pour ajouter une commune, une carte, le radar, les prévisions ou une webcam. Un appui long permet de déplacer les tuiles et de choisir entre trois tailles. Vos favoris sont conservés.",
-  "sourceCommit": "849f811bb049a4f2b111574b6762483e4b5eac45"
+  "versionCode": 104,
+  "versionName": "0.10.60",
+  "file": "Meteo74-0.10.60.apk",
+  "size": 12487088,
+  "sha256": "c08ebdd74e01ff7bbfc062d800a0a4f9e602cef0c704dc2871536710dba218b9",
+  "notes": "Réglez la hauteur et la largeur de vos tuiles avec la poignée bleue ou en les touchant dans Modifier. Sur l’accueil, le radar s’anime et les webcams en direct démarrent sans son lorsque le diffuseur le permet. La lecture se suspend hors écran.",
+  "sourceCommit": "bc4e828460d24afa6d8189d4fe1b083726c44831"
 }

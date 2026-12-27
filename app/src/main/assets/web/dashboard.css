@@ -2,18 +2,18 @@
 body.brief-home.board-plain .topbar{background:linear-gradient(120deg,#102f50,#386990 68%,#5f91b2);border-radius:0 0 24px 24px}
 body.brief-home.board-plain #view-now{padding-top:clamp(100px,28vw,122px)}
 body.brief-home.board-has-alert #near-status{display:none}
-#home-cards #home-others.board-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;align-items:stretch}
+#home-cards #home-others.board-grid{display:block;position:relative;overflow-anchor:none}
 #home-cards #home-tools{margin:6px 0}
 #board-more{background:transparent;color:var(--blue);font-size:17px;font-weight:700;width:38px}
 #home-cards #board-title{letter-spacing:-.65px;font-size:clamp(17px,5vw,21px)}
 #board-hint{margin:0 0 14px;padding:10px 13px;border-radius:14px;color:var(--ink);background:var(--soft);font-size:13px;line-height:1.45}
 body.board-editing #home-tools{position:sticky;top:0;z-index:16;background:var(--paper);box-shadow:0 5px 9px -5px #061d3026}
 body.board-editing #manage-places{font-weight:750}
-.bd-unit{position:relative;min-width:0;grid-column:span 2;--h:174px;isolation:isolate;border-radius:19px;scroll-margin-block:65px 94px}
-.bd-unit[data-size=s]{grid-column:span 1;--h:150px}
+.bd-unit{position:absolute;min-width:0;--h:174px;isolation:isolate;border-radius:19px;scroll-margin-block:65px 94px}
+.bd-unit[data-size=s]{--h:150px}
 .bd-unit[data-size=l]{--h:280px}
 .bd-view{position:relative;overflow:hidden;height:var(--h);width:100%;border-radius:inherit;background:var(--surface);box-shadow:var(--shadow);isolation:isolate}
-.bd-unit[data-kind=place] .bd-view{min-height:var(--h);height:100%;display:flex}
+.bd-unit[data-kind=place] .bd-view{min-height:var(--h);height:auto;display:flex}
 #home-others .bd-unit .weather-hero{flex:1;min-width:0;display:flex;flex-direction:column}
 .bd-unit .weather-scene{flex:1}
 #home-others .bd-unit[data-size=m] :is(.hero-stats,.feels){display:none}
@@ -67,13 +67,11 @@ body.board-editing #manage-places{font-weight:750}
 .bd-choice>.icon{width:18px;height:18px;color:var(--blue)}
 .bd-choice:disabled{opacity:.64}
 .bd-choice:active:not(:disabled){background:var(--soft)}
-#tile-actions .bd-choice:nth-child(4) i{transform:rotate(-90deg)}
-#tile-actions .bd-choice:nth-child(5) i{transform:rotate(90deg)}
 @media(max-width:365px){
  #home-cards #home-tools{gap:1px}
  #home-cards #manage-places{padding:3px}
  .bd-choice{gap:8px}
- #home-cards #home-others.board-grid{gap:10px}
+ #home-cards #board-undo,#home-cards #board-more{width:32px}
 }
 /* Reserve room below the preview so editor controls never obscure a value. */
 body.board-editing .bd-unit{padding-bottom:36px;background:var(--surface)}
@@ -82,3 +80,48 @@ body.board-editing .bd-unit .bd-view{border-bottom-left-radius:14px;border-botto
 .bd-grip{bottom:9px}
 body.board-editing .bd-unit .bd-drag{inset:0 15px 0 15px;width:calc(100% - 30px)}
 body.board-editing .bd-edit{touch-action:pan-y}
+#home-primary .weather-scene{min-height:var(--board-cover,0)}
+#home-primary[style*="--board-cover"] .weather-scene{display:flex;flex-direction:column;justify-content:flex-end}
+#board-undo{width:36px;color:var(--blue);background:var(--soft);height:36px}
+#board-undo svg{width:19px;height:19px}
+#board-hint{font-size:12.5px}
+.bd-unit[data-column=right] .bd-resize{right:auto;left:-6px;cursor:nesw-resize}
+.bd-unit[data-column=right] .bd-resize svg{transform:scaleX(-1)}
+.bd-unit[data-column=right] .bd-remove{left:auto;right:-6px}
+.bd-preview{font-size:12px;padding:8px 11px;white-space:nowrap;line-height:1.4}
+.bd-unit.bd-moving{overflow-anchor:none}
+#home-others .bd-unit[data-kind=place] .weather-scene{display:flex;flex-direction:column;justify-content:space-between}
+#home-others .bd-unit[data-kind=place] .compact .hero-main{margin-block:0}
+#home-others .bd-unit[data-kind=place] .compact .hero-symbol{top:35%}
+#home-others .bd-unit .compact .weather-scene{min-height:130px}
+#home-others .bd-unit[data-size=m] .weather-scene{padding-bottom:10px}
+#home-others .bd-unit .weather-hero{box-shadow:none}
+#tile-menu[open]{overscroll-behavior:contain}
+.bd-config{display:grid;gap:9px;padding:2px 3px 14px}
+.bd-config label,.bd-config-title{display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:650;margin-top:3px}
+.bd-config output{font-size:13px;font-weight:700;color:var(--blue);font-variant-numeric:tabular-nums}
+.bd-config input{margin:0;width:100%;height:28px;accent-color:var(--primary);cursor:pointer}
+.bd-width,.bd-heights,.bd-sort{display:flex;gap:6px;align-items:stretch}
+.bd-width button,.bd-heights button,.bd-sort button{background:var(--soft);color:var(--ink);font-weight:620;font-size:13px;flex:1;min-width:0;border-radius:13px;min-height:40px;padding:6px 2px;box-shadow:inset 0 0 0 1px var(--line)}
+.bd-width button{font-size:12px;letter-spacing:-.24px;display:grid;align-content:start;justify-items:center;gap:5px;padding:10px 3px;line-height:1.2}
+.bd-width i{width:43px;max-width:90%;height:25px;display:flex;border-radius:4px;box-shadow:inset 0 0 0 1.5px currentColor;padding:3px}
+.bd-width i::after{content:"";width:48%;border-radius:2px;background:currentColor}
+.bd-width [data-pos=right] i::after{margin-left:auto}
+.bd-width [data-pos=full] i::after{width:100%}
+.bd-config button[aria-pressed=true]{color:var(--blue);background:var(--accent-soft);box-shadow:inset 0 0 0 2px var(--blue)}
+.bd-heights button{font-size:12px;letter-spacing:-.2px;min-height:36px}
+#bd-proportions{display:grid;gap:6px;margin-top:5px}
+#bd-apply{background:var(--primary);color:white;font-weight:680;min-height:43px;margin-top:3px;border-radius:13px;font-size:15px}
+.bd-sort{padding:10px 3px 3px;border-top:1px solid var(--line)}
+.bd-sort button,#bd-delete{display:flex;justify-content:center;align-items:center;gap:6px;min-height:41px}
+#bd-delete{width:100%;font-weight:600;font-size:13px;color:#b22737;margin-top:6px}
+html[data-theme=dark] #bd-delete{color:#ff9a9f}
+.bd-sort button:disabled{opacity:.42}
+#tile-actions :is(.bd-sort,#bd-delete) .icon{width:16px;height:16px}
+#bd-up svg{transform:rotate(-90deg)}
+#bd-down svg{transform:rotate(90deg)}
+@media(max-width:365px){
+ body.board-editing #home-cards #board-title{font-size:16px}
+ .bd-width button,.bd-heights button{font-size:11.5px}
+ .bd-sort,.bd-width,.bd-heights{gap:4px}
+}

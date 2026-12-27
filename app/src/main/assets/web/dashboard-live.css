@@ -11,22 +11,30 @@
     color:white;background:linear-gradient(145deg,#244f77,#0c2139);
 }
 .dl-empty{align-items:center;justify-content:center;font-size:14px}
-.dl-camera img,.dl-camera::before,.dl-station::before{
+.dl-camera>img,.dl-player,.dl-camera::before,.dl-station::before{
     position:absolute;inset:0;width:100%;height:100%;pointer-events:none;
 }
-.dl-camera img{object-fit:cover;z-index:-2}
+.dl-camera>img{object-fit:cover;z-index:-3}
+.dl-player{z-index:-2;opacity:0;overflow:hidden}
+.dl-player>*{position:absolute;inset:0;width:100%;height:100%;border:0;object-fit:cover;pointer-events:none}
+.dl-player iframe{min-width:200px;min-height:200px;inset:50% auto auto 50%;transform:translate(-50%,-50%)}
+.dl-camera:is([data-feed=playing],[data-feed=provider]) .dl-player{opacity:1}
+.dl-camera:is([data-feed=playing],[data-feed=provider]) time{display:none}
+.dl-camera[data-feed=playing]::before{background:linear-gradient(180deg,#07152725,transparent 23%,transparent 50%,#02111fe0)}
+.dl-camera[data-feed=playing] .dl-live::before{background:#ff475d}
 .dl-camera::before{content:"";z-index:-1;background:linear-gradient(180deg,#07152740,transparent 28%,#03142582 55%,#02111ff7)}
 .dl-controls,.dl-stamp,.dl-values{display:flex;align-items:center;justify-content:space-between;gap:6px}
-.dl-controls>.icon,.dl-play{
+.dl-controls>.icon{
     flex:none;display:grid;place-items:center;width:30px;height:30px;
     border-radius:50%;background:#041528ad;color:white;padding:6px;
 }
-.dl-controls .dl-play .icon{width:18px;height:18px;fill:currentColor}
 .dl-live{
     font-size:11px;font-weight:800;letter-spacing:.04em;display:inline-flex;
     align-items:center;gap:5px;border-radius:7px;background:#051321d9;padding:5px 8px;
 }
-.dl-live::before{content:"";background:#ff475d;width:7px;height:7px;border-radius:50%}
+.dl-live::before{content:"";flex:none;background:#d1dae5;width:7px;height:7px;border-radius:50%}
+.dl-camera[data-feed=failed] .dl-live{font-size:10px;letter-spacing:0;font-weight:650}
+.dl-camera[data-feed=failed] .dl-live::before{display:none}
 .dl-caption{display:grid;gap:2px;text-shadow:0 1px 3px #010f20b0}
 .dl-caption strong,.dl-station strong{
     font-size:20px;letter-spacing:-.4px;font-weight:740;line-height:1.13;
@@ -72,9 +80,3 @@ html[data-theme=dark] .dl-station::before{opacity:.15}
     .dl-measures b,.dl-l .dl-measures b{font-size:13px}
     .dl-m .dl-temp{font-size:34px}
 }
-/* Video-only locations have no operator thumbnail. Never use a still from another feed. */
-.dl-camera.dl-stream{
-    background:radial-gradient(ellipse at 75% 4%,#266f88,transparent 70%),#113350;
-}
-.dl-stream::after{content:"";position:absolute;inset:0;z-index:-2;opacity:.34;background:bottom center / 100% 74% no-repeat url(assets/alpes.svg)}
-.dl-stream .dl-play{box-shadow:0 0 0 7px #aff9ff1a,0 0 0 14px #aff9ff0e}

@@ -38,12 +38,94 @@ function create({webcams,observations,liveStations,switchView,icon,escape:esc,st
     function cameraHtml(c,size){
         if(!c)return '<div class="dl-empty">Webcam indisponible</div>';
         const badge=c.live?'<span class="dl-live">LIVE</span>':icon('camera');
-        return '<div class="dl-camera dl-'+size+(c.image?'':' dl-stream')+'">'+
+        return '<div class="dl-camera dl-'+size+(c.image?'':' dl-stream')+'" data-feed="idle">'+
             '<img alt="" hidden decoding="async" referrerpolicy="no-referrer">'+
-            '<div class="dl-controls">'+badge+(c.live?'<span class="dl-play">'+icon('play')+'</span>':'')+'</div>'+
+            (c.live?'<div class="dl-player" aria-hidden="true"></div>':'')+
+            '<div class="dl-controls">'+badge+'</div>'+
             '<div class="dl-caption"><strong>'+esc(c.town)+'</strong><span>'+esc(c.title)+'</span>'+
-            '<time>'+(c.image?'Chargement…':'Vidéo en direct')+'</time></div></div>';
+            '<time>'+(c.image?'Chargement…':'')+'</time></div></div>';
     }
+
+    // Still images may be prefetched just outside the viewport. Video streams
+    // are separate and only exist while this exact tile is actually visible.
+    const feeds=new Map();
+    let editing=false;
+    const visible=root.IntersectionObserver&&new root.IntersectionObserver(rows=>{
+        // A layout pass can report both the old and new rectangle together.
+        // Resolve its final state before disposing a playing stream.
+        const changed=new Set();
+        for(const row of rows){
+            const r=feeds.get(row.target);
+            if(!r)continue;
+            r.inView=row.isIntersecting&&row.intersectionRatio>=.01;
+            changed.add(r);
+        }
+        for(const r of changed)reconcile(r);
+    },{rootMargin:'0px 0px -64px 0px',threshold:[0,.01]});
+    function badge(r,state,text){
+        r.element.dataset.feed=state;
+        r.element.querySelector('.dl-live').textContent=text;
+    }
+    function stop(r){
+        clearTimeout(r.timer);r.timer=null;
+        r.stream?.close();r.stream=null;
+        badge(r,'idle',r.camera.image?'Photo':'Vidéo');
+    }
+    function reconcile(r,force=false){
+        if(!r.inView||editing||paused||!r.element.isConnected||root.document.hidden||
+           root.document.querySelector?.('dialog[open]')){
+            stop(r);return;
+        }
+        if(root.navigator?.onLine===false){
+            stop(r);badge(r,'failed','Hors ligne');return;
+        }
+        if(r.stream||r.timer&&!force)return;
+        clearTimeout(r.timer);r.timer=null;
+        const box=r.element.querySelector('.dl-player');
+        r.stream=root.MeteoWebcamLive.stream(box,r.camera,{
+            preview:true,
+            waiting:()=>badge(r,'waiting','Connexion…'),
+            ready:provider=>{
+                if(!provider)r.failures=0;
+                badge(r,provider?'provider':'playing',provider||'LIVE');
+            },
+            failed(){
+                r.stream=null;
+                badge(r,'failed',r.camera.image&&!r.element.querySelector('img').hidden?'Photo · direct indisponible':'Direct indisponible');
+                // Leave the actual photo visible while the broadcaster recovers.
+                const delay=Math.min(120000,10000*2**Math.min(4,r.failures++));
+                r.timer=setTimeout(()=>{r.timer=null;if(feeds.has(r.element))reconcile(r);},delay);
+            }
+        });
+    }
+    function reconcileAll(force=false){
+        for(const r of feeds.values())reconcile(r,force);
+    }
+    function watch(r){
+        if(!r.camera.live||feeds.has(r.element)||!root.MeteoWebcamLive?.stream)return;
+        r.failures=0;
+        feeds.set(r.element,r);
+        if(visible)visible.observe(r.element);
+        else{r.inView=true;reconcile(r);}
+    }
+    function unwatch(r){
+        if(!feeds.delete(r.element))return;
+        visible?.unobserve(r.element);
+        r.inView=false;stop(r);
+    }
+    function setEditing(value){
+        if(editing===value)return;
+        editing=value;reconcileAll();
+    }
+    // A modal can fully obscure the page without changing intersections.
+    if(root.MutationObserver){
+        const dialogs=new root.MutationObserver(()=>reconcileAll());
+        for(const d of root.document.querySelectorAll('dialog')){
+            dialogs.observe(d,{attributes:true,attributeFilter:['open']});
+        }
+    }
+    root.addEventListener?.('online',()=>reconcileAll(true));
+    root.addEventListener?.('offline',()=>reconcileAll());
     function measures(s,size){
         if(size==='s')return '';
         const values=s.values,metrics=[
@@ -76,11 +158,19 @@ function create({webcams,observations,liveStations,switchView,icon,escape:esc,st
         const previous=mounted.get(node);
         if(!previous)return;
         mounted.delete(node);
-        if(previous.camera)webcams.detachDashboardCamera(previous.element);
+        if(previous.camera){unwatch(previous);webcams.detachDashboardCamera(previous.element);}
         node.replaceChildren();
     }
     function render(node,tile){
         const {kind,ref}=tile,size=validSize(tile.size),previous=mounted.get(node);
+        if(kind==='cam'&&previous?.camera&&previous.ref===ref&&node.firstElementChild){
+            if(previous.size!==size){
+                previous.element.classList.replace('dl-'+previous.size,'dl-'+size);
+                if(size==='l')webcams.enlargeDashboardCamera?.(previous.element);
+                previous.size=size;
+            }
+            return;
+        }
         if(previous?.kind===kind&&previous.ref===ref&&previous.size===size&&node.firstElementChild){
             if(kind==='sensor')paint(node,previous,current());
             return;
@@ -92,13 +182,17 @@ function create({webcams,observations,liveStations,switchView,icon,escape:esc,st
             record.camera=cameras.get(ref);
             node.innerHTML=cameraHtml(record.camera,size);
             record.element=node.firstElementChild;
-            if(record.camera&&!paused)webcams.attachDashboardCamera(record.element,record.camera);
+            if(record.camera&&!paused){
+                webcams.attachDashboardCamera(record.element,record.camera);
+                watch(record);
+            }
         }else paint(node,record,current());
     }
     function open(tile){
         if(tile.kind==='cam'){
             const camera=cameras.get(tile.ref);
             if(!camera)return toast('Webcam indisponible.');
+            for(const r of feeds.values())stop(r);
             return webcams.openDashboardCamera(camera);
         }
         const site=current().get(tile.ref);
@@ -113,10 +207,10 @@ function create({webcams,observations,liveStations,switchView,icon,escape:esc,st
         for(const record of mounted.values()){
             if(record.camera){
                 webcams.attachDashboardCamera(record.element,record.camera);
-                hasCamera=true;
+                watch(record);hasCamera=true;
             }else if(record.kind==='sensor')hasSensor=true;
         }
-        if(hasCamera)webcams.refresh(force);
+        if(hasCamera){webcams.refresh(force);reconcileAll(force);}
         if(!hasSensor)return;
         // The application also requests these readings for its weather cards.
         // liveStations coalesces concurrent requests and owns their expiry.
@@ -130,9 +224,11 @@ function create({webcams,observations,liveStations,switchView,icon,escape:esc,st
     }
     function suspend(){
         paused=true;revision++;
-        for(const record of mounted.values())if(record.camera)webcams.detachDashboardCamera(record.element);
+        for(const record of mounted.values())if(record.camera){
+            unwatch(record);webcams.detachDashboardCamera(record.element);
+        }
     }
-    return {choices,render,open,refresh,suspend,remove};
+    return {choices,render,open,refresh,suspend,remove,editing:setEditing};
 }
 root.DashboardLive={create};
 })(globalThis);

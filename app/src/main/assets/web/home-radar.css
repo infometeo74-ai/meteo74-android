@@ -33,6 +33,8 @@
 #local-play:disabled{opacity:.68}
 #local-play .icon{width:20px;height:20px}
 #local-play[aria-pressed=true]{background:#086498}
+.local-progress{position:absolute;inset:auto 0 0;height:3px;z-index:3;pointer-events:none;
+ background:#6dcaff;box-shadow:0 0 4px #1477b9;transform-origin:left center}
 #local-play[aria-busy=true]{animation:local-busy 1s linear infinite}
 @keyframes local-busy{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){#local-play[aria-busy=true]{animation:none}}

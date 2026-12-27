@@ -139,3 +139,14 @@ test('La carte garde chaque webcam une seule fois quel que soit le zoom',()=>{
     const colocated=ctx.MeteoWebcams.clusters(entries.slice(0,2),()=>({x:1,y:1}));
     assert.equal(colocated.length,1);assert.equal(colocated[0].items.length,2);
 });
+
+test('Une miniature illisible laisse la place à la vraie photo du même appareil',async()=>{
+    const {view,context,img,time}=gallery();
+    img.decode=async function(){if(this.src.startsWith('small-'))throw Error('JPEG illisible');};
+    view.enter();
+    await flush();
+    assert.deepEqual(context.requests.map(r=>r.url),['small','large']);
+    assert.equal(img.hidden,false);
+    assert.ok(img.src.startsWith('large-'));
+    assert.match(time.textContent,/Image du/);
+});

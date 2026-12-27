@@ -97,3 +97,67 @@ test('Un chargement tardif ne peut pas écraser la nouvelle tuile ou la mettre �
     assert.match(node.innerHTML,/Salève/);
     assert.doesNotMatch(node.innerHTML,/Météo-France/);
 });
+
+test('Arrêt hors de la zone visible et durant l’édition, sans relance lors des déplacements et redimensionnements',async()=>{
+    const {ctx,node}=setup();
+    const visible=new Set(),timeouts=new Set(),callbacks=[];
+    const streams=[];
+    const root={document:{hidden:false},MeteoWebcamCatalog:catalog,
+        setTimeout(cb){timeouts.add(cb);return cb;},
+        clearTimeout(cb){timeouts.delete(cb);},
+        IntersectionObserver:class{
+            constructor(cb){callbacks.push(cb);}
+            observe(target){visible.add(target);}
+            unobserve(target){visible.delete(target);}
+        },
+        MeteoWebcamLive:{stream(box,c,options){
+            const s={camera:c,options,close(){this.closed=true;}};
+            streams.push(s);options.waiting();return s;
+        }}
+    };
+    vm.runInNewContext(script('dashboard-live'),root);
+    const api=root.DashboardLive.create(ctx);
+    const tile={kind:'cam',ref:'Genève · Jet d’eau · Vue des SIG',size:'m'};
+    api.render(node,tile);
+    const target=node.firstElementChild;
+    target.classList={replace(){}};
+    const intersect=(...states)=>callbacks[0](states.map(state=>({target,isIntersecting:state,intersectionRatio:state?1:0})));
+    assert.ok(visible.has(target));
+    assert.equal(streams.length,0);
+    intersect(true);
+    assert.equal(streams.length,1);
+    assert.equal(streams[0].options.preview,true);
+    streams[0].options.ready();
+    assert.equal(target.dataset.feed,'playing');
+    intersect(false,true);
+    api.render(node,{...tile,size:'s'});
+    await api.refresh(true);
+    assert.equal(streams.length,1);
+    assert.equal(streams[0].closed,undefined);
+    api.editing(true);
+    assert.ok(streams[0].closed);
+    api.editing(false);
+    assert.equal(streams.length,2);
+    intersect(false);
+    assert.ok(streams[1].closed);
+    intersect(true);
+    streams[2].options.failed();
+    assert.equal(target.dataset.feed,'failed');
+    assert.equal(timeouts.size,1);
+    await api.refresh(false);
+    assert.equal(streams.length,3);
+    await api.refresh(true);
+    assert.equal(streams.length,4);
+    assert.equal(timeouts.size,0);
+    api.suspend();
+    assert.ok(streams[3].closed);
+    intersect(true);
+    assert.equal(streams.length,4);
+    assert.equal(visible.size,0);
+    await api.refresh(false);
+    intersect(true);
+    assert.equal(streams.length,5);
+    api.remove(node);
+    assert.ok(streams[4].closed);
+    assert.equal(visible.size,0);
+});

@@ -70,6 +70,8 @@ public class MainActivity extends Activity {
         WebSettings settings = web.getSettings();
         settings.setUserAgentString(settings.getUserAgentString() + " Meteo74/" + UpdateConfig.VERSION_NAME + " (fr.meteo74.android)");
         settings.setJavaScriptEnabled(true);
+        // The dashboard starts visible webcam videos muted, before the first tap.
+        settings.setMediaPlaybackRequiresUserGesture(false);
         settings.setDomStorageEnabled(true);
         settings.setGeolocationEnabled(true);
         settings.setAllowFileAccess(false);

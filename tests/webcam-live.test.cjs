@@ -137,3 +137,75 @@ test('Le direct HLS démarre muet et refuse une liste de lecture terminée',asyn
     assert.equal(player.playing(),false);
     assert.ok($('cam-player').hidden);
 });
+
+test('Les tuiles HLS simultanées partagent leur décodeur et libèrent leur propre vidéo',async()=>{
+    const {context,created,pending}=setup();
+    const box=()=>context.document.createElement('div');
+    const boxes=[box(),box()];
+    const count={ready:0,failed:0};
+    const options={preview:true,waiting(){},ready(){count.ready++;},failed(){count.failed++;}};
+    const sessions=boxes.map((b,i)=>context.MeteoWebcamLive.stream(b,streams.filter(c=>c.live.type==='hls')[i],options));
+    const scripts=created.filter(n=>n.tagName==='SCRIPT');
+    assert.equal(scripts.length,1);
+    const decoders=[];
+    context.Hls=class {
+        static Events={ERROR:'error',MANIFEST_PARSED:'manifest',LEVEL_LOADED:'level'};
+        static isSupported(){return true;}
+        constructor(options){this.options=options;decoders.push(this);}
+        on(name,cb){this[name]=cb;}
+        attachMedia(video){this.video=video;}
+        loadSource(url){this.url=url;}
+        destroy(){this.destroyed=true;}
+    };
+    scripts[0].onload();await flush();
+    assert.equal(decoders.length,2);
+    for(const d of decoders){
+        d.manifest();d.video.onplaying();
+        assert.ok(d.video.playsInline&&d.video.muted&&d.video.autoplay&&d.video.played&&!d.video.controls);
+        assert.equal(d.options.startLevel,0);
+    }
+    assert.equal(count.ready,2);
+    sessions[0].close();
+    assert.ok(decoders[0].destroyed&&decoders[0].video.paused);
+    assert.ok(!decoders[1].destroyed);
+    decoders[0].error(null,{fatal:true});
+    assert.equal(count.failed,0);
+    decoders[1].level(null,{details:{live:false}});
+    assert.equal(count.failed,1);
+    assert.equal(pending.size,0);
+    assert.ok(boxes.every(b=>!b.children.length));
+});
+
+test('Les cadres LIVE démarrent en mode muet et ignorent les messages d’un tiers',()=>{
+    const {context}=setup();
+    const box=context.document.createElement('div'),events={};
+    context.location={origin:'https://appassets.androidplatform.net'};
+    context.addEventListener=(name,cb)=>events[name]=cb;
+    context.removeEventListener=name=>delete events[name];
+    let failed=false,plays=0;
+    const options={preview:true,waiting(){},ready(provider){if(!provider)plays++;},failed(){failed=true;}};
+    for(const camera of streams.filter(c=>['player','youtube'].includes(c.live.type))){
+        const stream=context.MeteoWebcamLive.stream(box,camera,options);
+        const frame=box.children[0],url=new URL(frame.src);
+        assert.equal(url.searchParams.get('autoplay'),'1');
+        assert.equal(url.searchParams.get(camera.live.type==='youtube'?'mute':'muted'),'1');
+        frame.contentWindow={postMessage(){}};
+        plays=0;
+        frame.onload();
+        assert.equal(plays,0);
+        if(camera.live.type==='youtube'){
+            const ready={event:'onStateChange',info:1};
+            events.message({source:frame.contentWindow,origin:url.origin,data:ready});
+            assert.equal(plays,1);
+            const data=JSON.stringify({event:'onError',info:100});
+            events.message({source:frame.contentWindow,origin:'https://example.net',data});
+            events.message({source:{},origin:url.origin,data});
+            assert.equal(failed,false);
+            events.message({source:frame.contentWindow,origin:url.origin,data});
+            assert.equal(failed,true);failed=false;
+            assert.equal(box.children.length,0);
+        }
+        stream.close();
+        assert.equal(events.message,undefined);
+    }
+});

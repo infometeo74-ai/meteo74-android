@@ -1,4 +1,4 @@
-/* Météo74 · Android 0.10.59 · Interface embarquée, données publiques en ligne. */
+/* Météo74 · Android 0.10.60 · Interface embarquée, données publiques en ligne. */
 (()=>{'use strict';
 const C=window.MeteoCore,$=id=>document.getElementById(id);
 for(const id of ['station-credits','map-credits','model-credits','radar-credits']){
@@ -1149,6 +1149,7 @@ $('stations-dialog').addEventListener('close',()=>{
 });
 let paused=true,timer,manual;
 function updateHomeRadar(first,force){
+    homeRadar?.editing?.(document.body.classList.contains('board-editing'));
     if(dashboard?.custom()&&!dashboard.hasRadar()){homeRadar?.stop();return;}
     const center=(first?.place||first?.station||!dashboard?.custom())?first:{place:{name:'Haute-Savoie',latitude:46.02,longitude:6.38}};
     if(first||dashboard?.custom())homeRadar?.update(center,force);

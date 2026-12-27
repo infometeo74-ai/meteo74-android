@@ -1,3 +1,14 @@
+# Météo74 0.10.60
+
+27 décembre 2026 · Android 104
+
+- 663 tests Node réussis. Vérification des dimensions, des colonnes indépendantes, de la migration des dispositions, des gestes et des cas hors réseau. Les scénarios couvrent le chargement, l’arrêt, la reprise et le repli sur la photo.
+- Essais tactiles sous Chromium mobile simulé à 320 et 390 px en thèmes clair et sombre. Une grande tuile partage la hauteur de deux petites. Contrôle du déplacement, du réglage vertical, de la poignée inversée à droite, du partage des colonnes, de l’annulation, de la persistance et du retour aux réglages initiaux.
+- Relecture de sept grilles OPERA du 27 décembre de 21 h à 21 h 30, heure de Paris. Vérification du démarrage, de l’évolution de l’heure, de la pause manuelle et du retour à l’écran. La dernière observation reste fixe lorsque la séquence est incomplète et ne contient qu’une image.
+- Lecture simultanée dans l’accueil des segments HLS de Genève (SIG, 1 280 × 720, son coupé), de la photo de Megève et du radar. Essai sur données préchargées du diffuseur, avec contrôle de la progression vidéo et de la reprise au retour de l’édition, du défilement et de la mise en veille.
+- Les 38 points d’accès vidéo ont répondu pendant les vérifications. Une réponse HTTP du lecteur YouTube ou Angelcam ne garantit pas la lecture continue. Les restrictions du diffuseur, la connexion et les capacités du téléphone peuvent limiter les directs simultanés. Aucun essai sur téléphone physique.
+- Alignement, 275 ressources embarquées, signatures Android v2 et v3 et certificat identique à la version 0.10.59 vérifiés.
+
 # Météo74 0.10.59
 
 27 décembre 2026 · Android 103

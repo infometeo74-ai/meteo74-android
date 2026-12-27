@@ -1,14 +1,14 @@
 # Météo74 pour Android
 
-Version 0.10.59 · 27 décembre 2026 · `fr.meteo74.android`
+Version 0.10.60 · 27 décembre 2026 · `fr.meteo74.android`
 
 Le logo est centré entre les boutons d’actualisation et de réglages. Par défaut, l’accueil présente une grande carte pour le lieu principal, les autres favoris en tuiles puis le radar local. La fiche conserve le résumé et le graphique horaires. L’alerte de précipitations à 30 minutes repose exclusivement sur les échos radar récents et leur déplacement. Le délai est affiché à la minute. La température locale et les données du modèle servent uniquement à estimer la forme des précipitations. Elle fonctionne au premier plan sur l’accueil et la fiche, sans notification système.
 
 ## Personnaliser l’accueil
 
-Un appui long sur une tuile ou le bouton **Modifier** ouvre l’éditeur. Le bouton **+** affiche les communes et stations, la position du téléphone, le radar local, les huit cartes, les webcams, les prévisions par heure et par jour, les mesures des stations météo, la neige et les pistes, les alertes et les heures de soleil. La lecture des webcams en direct démarre à la demande.
+Un appui long sur une tuile ou le bouton **Modifier** ouvre l’éditeur. Le bouton **+** affiche les communes et stations, la position du téléphone, le radar local, les huit cartes, les webcams, les prévisions par heure et par jour, les mesures des stations météo, la neige et les pistes, les alertes et les heures de soleil. Les webcams avec photo affichent leur dernière vue disponible. Dans les tuiles visibles, le lecteur des webcams en direct démarre automatiquement sans son si le diffuseur le permet. Le toucher ouvre le lecteur agrandi. Les vidéos s’arrêtent hors écran, pendant la modification, à l’ouverture d’une boîte de dialogue et en arrière-plan. En cas d’échec, la photo de la caméra reste visible si elle existe.
 
-Faites glisser une tuile pour la déplacer. Le coin inférieur droit permet de passer entre trois tailles. Un toucher ouvre les mêmes commandes avec les boutons **Monter** et **Descendre**. Les modifications sont enregistrées sur l’appareil à chaque changement. **Terminé** revient à la consultation.
+Faites glisser une tuile pour la déplacer. La poignée bleue ajuste sa hauteur verticalement et sa largeur horizontalement. Un toucher permet de choisir **Gauche**, **Droite** ou **Toute la largeur**, puis de régler la hauteur et la répartition des deux colonnes de l’accueil. Les dimensions minimales dépendent de la largeur de l’écran et du contenu. Deux petites tuiles peuvent ainsi tenir à côté d’une grande. La flèche de retour dans la barre d’édition annule la dernière modification. Les modifications sont enregistrées sur l’appareil à chaque changement. **Terminé** revient à la consultation.
 
 Le bouton **−** retire seulement la tuile. Dans le menu **•••**, **Lieux favoris** permet de modifier la liste des lieux et de choisir le premier lieu utilisé par le radar et les alertes. **Rétablir l’accueil par défaut** conserve les favoris. Sans lieu, le radar est centré sur la Haute-Savoie.
 
@@ -52,7 +52,7 @@ Les cartes d’observations utilisent une seule grille de 300 × 300 cellules, d
 
 ## Installation et mises à jour
 
-[Télécharger Météo74 0.10.59 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.59.apk)
+[Télécharger Météo74 0.10.60 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.60.apk)
 
 Pour une première installation sur Android 7 ou plus récent, ouvre le lien depuis le téléphone, puis ouvre le fichier APK téléchargé et confirme l’installation. Si tu utilises Météo74 0.3.3 ou une version antérieure, installe cet APK par-dessus l’application pour conserver tes favoris.
 
@@ -123,7 +123,7 @@ Source: MétéoSuisse · [SwissMetNet](https://opendatadocs.meteoswiss.ch/a-data
 
 Le radar local est centré sur le premier lieu, y compris le départ d’un site de ski isolé. Il reprend la source de l’onglet Radar pour la vue Suisse & Alpes, OPERA par défaut ou MétéoSuisse selon le réglage. Il affiche l’intensité des précipitations. La phase pluie ou neige et les autres couches se consultent sur le radar complet. L’alerte conserve son analyse indépendante des échos de MétéoSuisse.
 
-La touche de lecture charge jusqu’à sept balayages sur les trente dernières minutes disponibles. Les lacunes sont conservées sans interpolation entre des images distantes de plus de cinq minutes. La lecture se suspend quand on quitte l’écran. « Agrandir » ouvre le grand radar au même endroit. En l’absence de couverture au point central ou si le dernier balayage date de plus de trente minutes, un message remplace la lecture.
+Dès que la tuile devient visible, le radar affiche le dernier relevé puis anime automatiquement jusqu’à sept balayages sur les trente dernières minutes disponibles. La commande de pause reste accessible. La lecture reprend après défilement sauf en cas de pause manuelle. Si une seule image est disponible, elle reste fixe. Les lacunes sont conservées sans interpolation entre des images distantes de plus de cinq minutes. La lecture se suspend quand on quitte l’écran. « Agrandir » ouvre le grand radar au même endroit. En l’absence de couverture au point central ou si le dernier balayage date de plus de trente minutes, un message remplace la lecture.
 
 La rubrique **Webcams à proximité** se trouve uniquement sur les fiches des lieux sans caméra locale répertoriée. Une caméra de station associée, de secteur ou momentanément hors ligne compte comme une caméra locale. Le carrousel indique la distance à vol d’oiseau et propose jusqu’à six lieux distincts dans un rayon de 20 km, les plus proches en premier. La correspondance avec les secteurs utilise les contours communaux d’Etalab (Licence Ouverte 2.0).
 
@@ -231,7 +231,7 @@ La carte au-dessus de la galerie suit la recherche et les filtres. Un chiffre ra
 
 L’onglet **Webcams** présente 685 vues réparties sur 267 lieux, dont 298 vues en Haute-Savoie, 164 en Savoie, 23 dans l’Ain, 30 dans le Jura, 7 dans le Doubs, 129 en Suisse et 34 en Italie. Le filtre **Ski de fond** regroupe 35 vues. Sur 114 fiches de ski, 96 disposent de webcams du domaine, dont 22 des 36 fiches nordiques. La recherche accepte le nom de la station associée. La date de l’image apparaît lorsque le diffuseur la fournit. [Thonon Léman Tourisme](https://www.thonon-leman-tourisme.com/organiser-son-sejour/informations-utiles/webcams/) · [Téléphérique du Salève](https://www.telepherique-du-saleve.com/webcam/) · [Cluses Arve & montagnes](https://www.cluses-montagnes-tourisme.com/nos-stations/webcams/)
 
-Le filtre **LIVE** affiche 38 directs répartis sur 31 lieux, dont 15 vues sur 11 fiches de ski. Il se combine avec le secteur et la recherche. Les lecteurs se chargent à l’ouverture de la vue. La fermeture, le passage à la photo ou la mise en arrière-plan arrêtent le lecteur. Après une mise en veille, toucher « Voir le direct » pour le relancer. Sur les cinq vues sans photo publiée, une vignette avec le symbole de lecture ouvre directement la vidéo.
+Le filtre **LIVE** affiche 38 directs répartis sur 31 lieux, dont 15 vues sur 11 fiches de ski. Il se combine avec le secteur et la recherche. Dans l’onglet Webcams, les lecteurs se chargent à l’ouverture de la vue. La fermeture, le passage à la photo ou la mise en arrière-plan arrêtent le lecteur. Après une mise en veille, toucher « Voir le direct » pour le relancer. Sur les cinq vues sans photo publiée, une vignette avec le symbole de lecture ouvre directement la vidéo.
 
 Les 25 lecteurs YouTube utilisent le mode de confidentialité avancée. Trois autres lecteurs intégrés proviennent d’Angelcam. Le décodage des neuf flux HLS utilise [hls.js 1.7.5](https://github.com/video-dev/hls.js) embarqué dans l’application. Nâves diffuse une suite d’images MJPEG. La pastille indique que le diffuseur propose de la vidéo en continu. L’état de la diffusion peut changer, notamment si l’exploitant remplace son lien. Le lien du diffuseur reste accessible en cas de difficulté. Aux Contamines, les deux flux réservés au site de l’exploitant sont accessibles depuis les vues « Télésiège du Col » et « Départ de Nant Rouge et Olympique ».
 
