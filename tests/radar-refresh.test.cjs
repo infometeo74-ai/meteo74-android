@@ -423,3 +423,17 @@ test('Changement de cadrage pendant une panne du catalogue, puis expiration du c
     assert.match(s.$('radar-message').textContent,/OPERA indisponible/);
     assert.equal(s.swissCalls,0);
 });
+
+test('Le mini-radar et Suisse & Alpes partagent la source choisie et le même catalogue récent',async()=>{
+    for(const common of [true,false]){
+        const s=setup({'radar.common':common});
+        const list=await s.radar.localFrames(new AbortController().signal,false);
+        assert.equal(list.at(-1).url,common?extended(s.times[1]):'image-'+s.times[1]);
+        assert.equal(s.requests.length,0);
+        s.radar.enter();await flush();
+        assert.equal(s.franceCalls,common?1:0);
+        assert.equal(s.swissCalls,common?0:1);
+        assert.equal(s.images.at(-1).url,list.at(-1).url);
+        s.radar.leave();
+    }
+});

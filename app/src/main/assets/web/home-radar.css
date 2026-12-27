@@ -1,0 +1,45 @@
+/* The map is a shortcut. Gestures here should still scroll the favourites. */
+#local-radar{
+ position:relative;isolation:isolate;overflow:hidden;border-radius:20px;margin-top:16px;
+ height:clamp(196px,59vw,268px);background:#243e4d;color:#fff;box-shadow:var(--shadow)
+}
+#local-radar::after{
+ content:"";position:absolute;inset:0;pointer-events:none;z-index:1;border:1px solid #cae5ff38;border-radius:inherit;
+ background:linear-gradient(#071c32cc,transparent 31%,transparent 73%,#081d3299)
+}
+#local-map{position:absolute;inset:0;z-index:0;background:#233e51;pointer-events:none}
+#local-map .leaflet-base-pane{filter:none}
+#local-map .meteo-town span{
+ -webkit-text-stroke:3px #102431ba;color:#f6fafc;text-shadow:0 1px 3px #051427;font-size:12px!important
+}
+#local-map .meteo-town::before{background:white;box-shadow:0 0 2px #142c40}
+#local-map .leaflet-control-container{display:none}
+.local-layer{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#local-open{
+ position:absolute;inset:0;width:100%;height:100%;display:flex;align-items:flex-start;justify-content:space-between;
+ padding:13px 15px;z-index:2;touch-action:pan-y;color:white;text-shadow:0 1px 3px #051427;line-height:24px
+}
+#local-open strong{font-size:20px;letter-spacing:-.6px}
+#local-open span{display:flex;gap:4px;align-items:center;color:#b9e6ff;font-size:14px;font-weight:650}
+#local-open:focus-visible{outline-offset:-4px;border-radius:inherit}
+.local-marker{pointer-events:none;position:absolute;top:50%;left:50%;z-index:2;transform:translate(-50%,-6px);text-align:center;max-width:70%}
+.local-marker:before{content:"";display:block;width:9px;height:9px;border-radius:50%;margin:0 auto 5px;
+ background:#139afd;border:2px solid #fff;box-shadow:0 0 0 6px #35abff55,0 1px 6px #08233a}
+#local-name{display:block;color:white;text-shadow:0 1px 4px #041422;-webkit-text-stroke:3px #0e2238ba;paint-order:stroke fill;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
+#local-time{position:absolute;bottom:13px;left:13px;background:#061930d9;font-size:14px;padding:6px 11px;
+ border-radius:20px;font-variant-numeric:tabular-nums;font-weight:650;z-index:2;pointer-events:none;max-width:calc(100% - 78px)}
+#local-play,#local-retry{position:absolute;z-index:3;bottom:10px;right:11px;width:44px;height:44px;display:grid;place-items:center;
+ border:1px solid #d5eeff88;border-radius:50%;background:#081e36db;color:white}
+#local-play:disabled{opacity:.68}
+#local-play .icon{width:20px;height:20px}
+#local-play[aria-pressed=true]{background:#086498}
+#local-play[aria-busy=true]{animation:local-busy 1s linear infinite}
+@keyframes local-busy{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#local-play[aria-busy=true]{animation:none}}
+.local-attribution{font-size:10px;text-align:right;margin:4px 3px 0;color:var(--muted)}
+.local-attribution a{color:inherit;text-decoration:none}
+
+@media(max-height:760px){
+ #local-radar{height:184px;margin-top:12px}
+ body.brief-home #weather-credits{margin-top:8px}
+}

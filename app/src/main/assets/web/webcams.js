@@ -204,6 +204,64 @@ function cameraMap($,icon,open){
     };
 }
 
+// Some cameras use only a pass or ski sector as their location. Companion
+// index for municipalities without a named camera, from the catalog points
+// inside the commune contours (Etalab, Licence Ouverte 2.0, December 2026).
+// https://geo.api.gouv.fr/departements/74/communes?format=geojson&geometry=contour
+// Check against the current catalog. This never changes ski-area assignments.
+const sectorsByTown={
+    74014:["46.064,6.633","45.9927,6.7286","46.005,6.693","46.022,6.666","46.01,6.681",
+        "46.025,6.644","46.021,6.671","46.03,6.676","46.0345,6.6768","46.0407,6.6679",
+        "46.0311,6.6974","46.026,6.638","46.03164,6.69842","46.01303,6.67799",
+        "46.02846,6.69655","46.0247,6.70141","46.02721,6.66585","46.02963,6.69599"], // Arâches-la-Frasse
+    74068:["46.06102,5.86565"], // Chêne-en-Semine
+    74074:["46.12146,5.91894"], // Chevrier
+    74082:["46.12053,6.16907"], // Collonges-sous-Salève
+    74123:["45.6985,6.27211"], // Faverges-Seythenex
+    74282:["45.963,6.325","45.9638,6.3251"], // Fillière
+    74212:["45.94662,6.40045"], // Glières-Val-de-Borne
+    74193:["46.12933,6.17293","46.12821,6.1736","46.1282,6.17359","46.12927,6.17353"], // La Muraz
+    74148:["45.789,6.104","45.7938,6.1061"], // Leschaux
+    74159:["45.986,6.7051"], // Magland
+    74183:["46.162,6.557"], // Mieussy
+    74185:["46.15427,6.19328"], // Monnetier-Mornex
+    74196:["46.03091,6.57526"], // Nancy-sur-Cluses
+    74205:["46.19862,6.46408"], // Onnion
+    74228:["46.07464,6.09089","46.07418,6.08339"], // Saint-Blaise
+    74276:["46.1478,6.5923","46.14621,6.58211","46.1468,6.5647","46.14255,6.59167","46.14417,6.59392"], // Taninges
+    74291:["46.03242,5.89028"], // Vanzy
+    74294:["46.13139,6.70469","46.13419,6.72554","46.133,6.711"], // Verchaix
+    74296:["46.08032,6.0537"], // Vers
+    74311:["46.164,6.443"], // Viuz-en-Sallaz
+    74310:["45.797,6.104","45.80827,6.10133"], // Viuz-la-Chiésaz
+};
+const distanceFormat=new Intl.NumberFormat('fr-FR',{maximumFractionDigits:1});
+function closeCameras(entry,entries,normalize){
+    const place=entry?.place;
+    if(!place?.name||place.name==='Ma position'||!Number.isFinite(place.latitude)||!Number.isFinite(place.longitude))return [];
+    const key=normalize(place.name),code=entry.townCode||root.PlacePhoto?.match(place)?.code;
+    const points=sectorsByTown[code],nearest=new Map();
+    const rad=Math.PI/180,lat=place.latitude*rad;
+    for(const {camera:c,id} of entries){
+        // A temporary outage, or a LIVE player without a still, does not
+        // turn a local camera into a missing one.
+        if(entry.station&&c.stationIds?.includes(entry.station.id))return [];
+        if(points?.includes(c.lat+','+c.lon))return [];
+        if(!Number.isFinite(c.lat)||!Number.isFinite(c.lon))continue;
+        const dy=(c.lat-place.latitude)*rad,dx=(c.lon-place.longitude)*rad;
+        const a=Math.sin(dy/2)**2+Math.cos(lat)*Math.cos(c.lat*rad)*Math.sin(dx/2)**2;
+        const km=12742*Math.asin(Math.sqrt(Math.min(1,a)));
+        if(km>20)continue;
+        const town=normalize(c.town);
+        if(town===key||code&&root.PlacePhoto?.match({name:c.town,latitude:c.lat,longitude:c.lon})?.code===code)return [];
+        // Different views at the same site should not fill the whole strip.
+        if(!nearest.has(town)||km<nearest.get(town).km)nearest.set(town,{camera:c,id,km});
+    }
+    return [...nearest.values()].sort((a,b)=>a.km-b.km).slice(0,6).map(row=>({
+        ...row,distance:row.km<.1?'moins de 100 m':distanceFormat.format(row.km)+' km'
+    }));
+}
+
 function create({$,icon,escape,openDialog,catalog,normalize,backToStation}){
     const {cameras,photo}=catalog;
     const grid=$('cam-grid'),area=$('cam-area'),search=$('cam-search'),dialog=$('cam-dialog');
@@ -341,7 +399,7 @@ function create({$,icon,escape,openDialog,catalog,normalize,backToStation}){
         }
     }
 
-    let cardGrid=grid;
+    let cardGrid=grid,placeSignature='';
     function forgetCards(){
         observer?.disconnect();observer=null;nearby.clear();queue.clear();
         for(const img of cardGrid.querySelectorAll('img[src]'))detach(img);
@@ -368,10 +426,11 @@ function create({$,icon,escape,openDialog,catalog,normalize,backToStation}){
         forgetCards();
         cardGrid=target;
         target.onclick=selectCard;
-        target.innerHTML=list.map(({camera:c,id})=>
-            '<button class="cam-card" data-camera="'+id+'" aria-label="'+(c.live?'Voir en direct':'Agrandir la webcam')+' · '+escape(c.town+' · '+c.title)+'">'+
+        target.innerHTML=list.map(({camera:c,id,distance})=>
+            '<button class="cam-card" data-camera="'+id+'" aria-label="'+(c.live?'Voir en direct':'Agrandir la webcam')+' · '+escape(c.town+' · '+c.title+(distance?' · '+distance:''))+'">'+
             '<span class="cam-image'+(c.image?'':' cam-video-only')+'">'+(c.image?icon('camera'):'<span class="cam-play-icon"></span>')+'<img hidden alt="" decoding="async" referrerpolicy="no-referrer">'+
-            (c.live?'<span class="cam-live-badge">LIVE</span>':'')+'</span>'+
+            (c.live?'<span class="cam-live-badge">LIVE</span>':'')+
+            (distance?'<span class="cam-distance">'+distance+'</span>':'')+'</span>'+
             '<span class="cam-text"><b>'+escape(c.town)+'</b><span>'+escape(c.title)+'</span><time>'+(c.image?'Chargement…':'Vidéo en direct')+'</time></span></button>'
         ).join('');
         if('IntersectionObserver' in root){
@@ -461,6 +520,22 @@ function create({$,icon,escape,openDialog,catalog,normalize,backToStation}){
         pending.clear();
     }
     return {
+        placePreview(entry,force=false){
+            const section=$('detail-cameras'),target=$('detail-camera-grid');
+            const list=closeCameras(entry,entries,searchText);
+            const signature=list.map(e=>e.id+':'+e.distance).join('|');
+            if(visible&&cardGrid===target&&signature===placeSignature){
+                this.refresh(force);
+                return;
+            }
+            if(visible)this.leave();
+            section.hidden=!list.length;
+            if(!list.length)return;
+            visible=true;suspended=false;placeSignature=signature;
+            $('detail-camera-title').textContent=list.length===1?'Webcam à proximité':'Webcams à proximité';
+            renderCards(target,list);
+            target.scrollLeft=0;
+        },
         stationPreview({views=[]}={}){
             const section=$('snow-cameras');
             if(visible)this.leave();
@@ -495,7 +570,8 @@ function create({$,icon,escape,openDialog,catalog,normalize,backToStation}){
         },
         leave(){
             visible=false;suspend();locations.leave();forgetCards();cardGrid.replaceChildren();
-            if(cardGrid!==grid)$('snow-cameras').hidden=true;
+            if(cardGrid===$('detail-camera-grid'))$('detail-cameras').hidden=true;
+            else if(cardGrid!==grid)$('snow-cameras').hidden=true;
             cardGrid=grid;
             clearOrigin();
             cache.clear();

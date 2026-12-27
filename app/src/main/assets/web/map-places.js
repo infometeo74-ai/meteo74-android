@@ -50,6 +50,15 @@
         // Keep roads, rivers and buildings usable for placing the cursor
         // even in the middle of an opaque weather field. Draw the vector
         // tiles only once, without a solid land fill on the local maps.
+        const preview=map.getContainer?.().id==='local-map';
+        if(preview){
+            rules.splice(0,rules.length,
+                polygon('land',(z,f)=>greens.has(f.props.kind)?'#2a4b46':'#344955'),
+                polygon('ocean','#1f6181'),polygon('water_polygons','#2d7294'),
+                line('water_lines','#68afcd',1),
+                {...line('streets','#8e9da2',.8),filter:(z,f)=>major.has(f.props.kind)},
+                {...line('boundaries','#b1bec388',.9),filter:(z,f)=>Number(f.props.admin_level)<=2});
+        }
         const surface=pane==='tilePane';
         if(surface){
             pane='landmarks';
@@ -69,7 +78,7 @@
         }
         const layer = leafletLayer({
             url:'https://vector.openstreetmap.org/shortbread_v1/{z}/{x}/{y}.mvt',
-            pane, maxDataZoom:14, levelDiff:1, backgroundColor:surface?'transparent':'#eff0e9',
+            pane, maxDataZoom:14, levelDiff:1, backgroundColor:surface?'transparent':preview?'#344955':'#eff0e9',
             paintRules:rules, labelRules:[], updateWhenIdle:true,
             attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
         });

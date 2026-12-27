@@ -134,8 +134,9 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
     }
     function reposition(){position(paint,paintView);position(shade,shadeView);clouds?.reposition();}
     function surface(pane,name,tag='canvas'){const c=document.createElement(tag);c.className='radar-surface '+name;c.setAttribute('aria-hidden','true');pane.appendChild(c);return c;}
+    let focus;
     function initMap(){
-        const chosen=place(),p=chosen||{latitude:46.02,longitude:6.38};
+        const chosen=focus||place(),p=chosen||{latitude:46.02,longitude:6.38};
         // Rebuild the footprint at the end of the gesture, without letting
         // momentum carry the map beyond the prepared radar images.
         map=L.map('map',{minZoom:4,maxZoom:17,zoomSnap:.05,zoomAnimation:false,fadeAnimation:false,
@@ -707,11 +708,28 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
         cancelAnimationFrame(raf);raf=0;lastTick=null;metaAbort?.abort();metaAbort=null;++metaSeq;
         if(view){send({type:'stop'});view=null;}closeImages();++sampleToken;
     }
-    function enter(){
+    // The preview may belong to a standalone Nordic site. Opening it must
+    // not change the stored forecast location or the chosen radar settings.
+    function enter(target){
+        focus=target;
         const entering=!active;active=true;suspended=false;if(!map)initMap();map.invalidateSize({pan:false});
-        if(entering){wants=true;controls();}metadata();schedule();
+        if(entering){wants=true;controls();}
+        if(focus){
+            changeSource('swiss');
+            const center=[focus.latitude,focus.longitude];
+            marker.setLatLng(center).addTo(map);
+            map.setView(center,9,{animate:false});
+        }
+        metadata();schedule();
     }
-    function leave(){active=false;renewReading=false;cancelWork();map?.closePopup();}
+    function leave(){
+        active=false;renewReading=false;cancelWork();map?.closePopup();
+        if(focus){
+            focus=null;
+            const p=place();
+            if(p)marker.setLatLng([p.latitude,p.longitude]);else marker.remove();
+        }
+    }
     function suspend(){if(suspended)return;suspended=true;stationAttempt=-Infinity;cancelWork();}
     function resume(force=false){if(!active||document.hidden)return;if(suspended){suspended=false;map?.invalidateSize({pan:false});}const task=metadata(force);schedule();return task;}
     function frameZone(){
@@ -725,7 +743,7 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
             }else if(provider==='europe'){
                 map.fitBounds([[39,-8],[60,25]],{padding:[5,5],animate:false});
             }else{
-                const p=place();map.setView(p?[p.latitude,p.longitude]:[46.02,6.38],8,{animate:false});
+                const p=focus||place();map.setView(p?[p.latitude,p.longitude]:[46.02,6.38],8,{animate:false});
             }
         }finally{framing=false;}
     }
@@ -778,7 +796,11 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
     $('radar-opacity').oninput=e=>{opacity=Number(e.target.value)/100;storage.set('radar.opacity',opacity);if(paint){paint.style.opacity=opacity;legend();}};
     $('recenter').onclick=frameZone;$('retry-radar').onclick=refresh;
     setInterval(()=>{if(!visible())return;if(catalogDue())metadata();else{refreshStations();clouds?.poll();}},30000);
-    return {enter,leave,resume,suspend,refresh,placeChanged(){if(map){
+    async function localFrames(signal,force){
+        const list=await radarList(common?'france':'swiss',signal,force);
+        return common?sharedFrames('swiss',[],list,Date.now()/1000):list;
+    }
+    return {enter,leave,resume,suspend,refresh,localFrames,placeChanged(){if(map&&!focus){
         const p=place();
         if(!p){marker.remove();return;}
         marker.setLatLng([p.latitude,p.longitude]).addTo(map);

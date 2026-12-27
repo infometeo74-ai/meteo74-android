@@ -6,8 +6,8 @@ android {
         applicationId 'fr.meteo74.android'
         minSdk 24
         targetSdk 35
-        versionCode 101
-        versionName '0.10.57'
+        versionCode 102
+        versionName '0.10.58'
     }
     signingConfigs {
         release {

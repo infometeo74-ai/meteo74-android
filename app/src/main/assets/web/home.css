@@ -224,10 +224,12 @@ html[data-theme=dark] #climate{--cl-temp:#ffb063}
 /* The first place, its radar warning, and the favourite tiles. */
 .nordic-link{position:relative;display:flex;gap:5px;align-items:center;justify-content:center;min-height:40px;width:100%;border-top:1px solid var(--line);font-size:13px;font-weight:650;color:var(--blue)}
 .nordic-link .icon{height:16px;width:16px}
-body.brief-home .topbar{height:68px;padding:0 15px 0 10px}
-body.brief-home .topbar .brand{width:103px}
+body.brief-home .topbar{height:clamp(100px,28vw,122px);padding:0 17px;display:flex;align-items:center;justify-content:center}
+body.brief-home .topbar .brand{width:clamp(148px,43vw,182px);height:auto;filter:drop-shadow(0 2px 6px #04182a65)}
+body.brief-home .topbar .top-actions{position:absolute;inset:0 17px;width:calc(100% - 34px);justify-self:stretch;align-items:center;justify-content:space-between;pointer-events:none}
+body.brief-home .topbar .top-actions button{pointer-events:auto}
 body.brief-home .topbar .top-actions .icon-button{width:42px;height:42px;background:#04264585}
-body.brief-home #home-primary .weather-scene{padding:69px 20px 11px}
+body.brief-home #home-primary .weather-scene{padding:clamp(108px,31vw,138px) 20px 20px}
 #home-primary .card-heading h2{font-size:clamp(23px,6.6vw,29px);letter-spacing:-.7px;line-height:1.16;max-width:76%}
 #home-cards .home-meta{display:flex;align-items:center;gap:4px;font-size:13px;font-weight:500;line-height:1.3;margin-bottom:4px}
 #home-cards .home-meta .icon{width:15px;height:15px}
@@ -302,7 +304,7 @@ html[data-theme] #near-alert.ice:not([hidden]){background:#a51d31;color:#fff;bor
 @media(min-width:640px){#home-cards #home-others.is-compact{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:365px){
  body.weather-page #home-cards #home-primary,body.weather-page #detail-card{margin-inline:-12px}
- body.brief-home #home-primary .weather-scene{padding:68px 15px 12px}
+ body.brief-home #home-primary .weather-scene{padding:102px 15px 15px}
  #home-primary .hero-main>div:first-child{column-gap:7px;width:70%;max-width:70%}
  #home-primary .hero-main h3{font-size:14px}
  #home-primary .hero-symbol{width:33%}

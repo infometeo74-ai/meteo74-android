@@ -13,8 +13,8 @@
  <script src="theme.js" defer></script><script src="near-rain.js" defer></script><script src="home.js" defer></script><script src="radar-options.js" defer></script>
  <script src="vendor/leaflet.js" defer></script><script src="vendor/protomaps-leaflet.js" defer></script><script src="map-places.js" defer></script><script src="core.js" defer></script><script src="forecast-clouds.js" defer></script><script src="forecast-temperature.js" defer></script><script src="forecast-model.js" defer></script><script src="forecast-map.js" defer></script><script src="vendor/hdf5.js" defer></script><script src="vendor/proj4.js" defer></script><script src="terrain-height.js" defer></script><script src="terrain-grid.js" defer></script><script src="terrain-layer.js" defer></script><script src="swiss-radar.js" defer></script><script src="radar-colors.js" defer></script><script src="service.js" defer></script><script src="france-radar.js" defer></script><script src="europe-radar.js" defer></script><script src="valley-grid.js" defer></script><script src="observations-field.js" defer></script><script src="radar-phase.js" defer></script><script src="radar-render.js" defer></script><script src="radar-flow.js" defer></script><script src="radar-playback.js" defer></script><script src="radar-motion.js" defer></script><script src="radar-nowcast.js" defer></script><script src="radar-cloud-field.js" defer></script><script src="radar-clouds.js" defer></script><script src="radar-cloud-layer.js" defer></script><script src="radar-player.js" defer></script><script src="location.js" defer></script><script src="snow-stations.js" defer></script><script src="snow.js" defer></script><script src="snow-layer.js" defer></script><script src="observations.js" defer></script><script src="webcam-catalog.js" defer></script><script src="webcam-live.js" defer></script><script src="webcams.js" defer></script><script src="weather-store.js" defer></script>
  <script src="live-stations.js" defer></script><script src="romma-links.js" defer></script><script src="infoclimat-links.js" defer></script>
- <script src="stations-panel.js" defer></script><script src="climate.js" defer></script><script src="places-data.js" defer></script><script src="places-photo.js" defer></script><script src="resort-places.js" defer></script><script src="app.js" defer></script>
- <link rel="stylesheet" href="places-photo.css">
+ <script src="stations-panel.js" defer></script><script src="climate.js" defer></script><script src="places-data.js" defer></script><script src="places-photo.js" defer></script><script src="resort-places.js" defer></script><script src="home-radar.js" defer></script><script src="app.js" defer></script>
+ <link rel="stylesheet" href="places-photo.css"><link rel="stylesheet" href="home-radar.css">
 </head>
 <body>
  <header class="topbar"><img class="brand" src="assets/brand.webp" alt="Météo74" width="480" height="480"><div class="top-actions"><button class="icon-button" id="refresh" aria-label="Actualiser la météo" data-icon="refresh"></button><button class="icon-button" id="about" aria-label="Paramètres et mises à jour" data-icon="settings"></button></div></header>
@@ -37,6 +37,17 @@
     <div id="home-others" class="place-cards"></div>
     <button id="home-invite" hidden>Ajouter un autre lieu <span data-icon="plus"></span></button>
    </div>
+   <section id="local-radar" aria-label="Radar local" hidden>
+    <div id="local-map" aria-hidden="true"></div>
+    <button id="local-open" type="button">
+     <strong>Radar local</strong><span>Agrandir <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg></span>
+    </button>
+    <div class="local-marker" aria-hidden="true"><b id="local-name"></b></div>
+    <span id="local-time">Chargement…</span>
+    <button id="local-play" type="button" disabled data-icon="play" aria-label="Animer les 30 dernières minutes"></button>
+    <button id="local-retry" type="button" aria-label="Réessayer le chargement du radar" hidden data-icon="refresh"></button>
+   </section>
+   <div id="local-attribution" hidden class="local-attribution"><span id="local-source"></span> · <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a> · <a href="https://mapterhorn.com/attribution/">Mapterhorn</a></div>
   </section>
   <section id="view-detail" class="view" hidden>
    <button id="back-places" class="text-button back-places"><span data-icon="chevron"></span>Accueil</button>
@@ -49,6 +60,10 @@
    <div class="section-title"><h2>Les prochaines heures</h2><button class="text-button" data-view="forecast">10 jours</button></div>
    <div id="outlook"></div>
    <div id="hourly" class="hourly-scroll"><p class="empty-text">Chargement des prévisions…</p></div>
+   <section id="detail-cameras" hidden aria-labelledby="detail-camera-title">
+    <div class="section-title"><h2 id="detail-camera-title">Webcams à proximité</h2></div>
+    <div id="detail-camera-grid" class="cam-grid"></div>
+   </section>
    <section id="detail-periods" hidden>
     <div class="section-title"><h2>Par période</h2><button type="button" class="text-button" id="period-map">Voir sur la carte</button></div>
     <div id="period-list"></div>
@@ -322,7 +337,7 @@
      <label><input type="radio" name="app-theme" value="dark"><span>Sombre</span></label>
     </div>
    </fieldset>
-   <img src="assets/brand.webp" alt="Météo74" class="about-logo"><details id="photo-sources"><summary>Photos des communes et stations</summary><p>Wikimedia Commons · Vues des communes et des secteurs de montagne, dont une vue ancienne de Loisin. Photos d’illustration, hors direct. Conversion WebP, recadrage, contraste et couleurs ajustés à l’affichage. Chaque adaptation conserve la licence indiquée.</p><div id="photo-credits"></div></details><p><strong>Votre météo en Haute-Savoie.</strong><br>Version Android 0.10.57</p><a id="app-update" class="update-button" href="meteo74://updates"><span data-icon="refresh"></span><span>Rechercher une mise à jour<small>Téléchargement dans l’application</small></span><span data-icon="chevron"></span></a><details id="artwork-collection" class="artwork-collection"><summary>Collection de pictogrammes</summary><div id="artwork-gallery" class="artwork-gallery"></div></details><section class="notice74"><h3>Estimations et responsabilité</h3>
+   <img src="assets/brand.webp" alt="Météo74" class="about-logo"><details id="photo-sources"><summary>Photos des communes et stations</summary><p>Wikimedia Commons · Vues des communes et des secteurs de montagne, dont une vue ancienne de Loisin. Photos d’illustration, hors direct. Conversion WebP, recadrage, contraste et couleurs ajustés à l’affichage. Chaque adaptation conserve la licence indiquée.</p><div id="photo-credits"></div></details><p><strong>Votre météo en Haute-Savoie.</strong><br>Version Android 0.10.58</p><a id="app-update" class="update-button" href="meteo74://updates"><span data-icon="refresh"></span><span>Rechercher une mise à jour<small>Téléchargement dans l’application</small></span><span data-icon="chevron"></span></a><details id="artwork-collection" class="artwork-collection"><summary>Collection de pictogrammes</summary><div id="artwork-gallery" class="artwork-gallery"></div></details><section class="notice74"><h3>Estimations et responsabilité</h3>
     <p>Les stations fournissent des relevés ponctuels. Entre ces points, Météo74 estime les conditions météo et l’enneigement à partir des mesures, des modèles et du relief. Les altitudes et les données radar peuvent aussi être approximatives.</p>
     <p>Les données peuvent être incomplètes ou retardées. Pour votre sécurité, consultez les alertes officielles et les consignes locales.</p>
     <a href="https://vigilance.meteofrance.fr/fr/haute-savoie">Vigilance Météo-France ↗</a>

@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 101,
-  "versionName": "0.10.57",
-  "file": "Meteo74-0.10.57.apk",
-  "size": 12437203,
-  "sha256": "6347f7694568fdf9ba7f8be7b98921fd7f9abb4300fc5e8cd12f992c66e137f4",
-  "notes": "Les photos apparaissent sur les tuiles des favoris. 52 communes ont une vue renouvelée ou plus nette. 93 vues de localités et de secteurs de montagne rejoignent le catalogue. Les dernières photos consultées restent disponibles hors connexion sur les appareils compatibles.",
-  "sourceCommit": "0505500caece409793cfd93efa0c39673041c9c2"
+  "versionCode": 102,
+  "versionName": "0.10.58",
+  "file": "Meteo74-0.10.58.apk",
+  "size": 12445536,
+  "sha256": "da18b85a21626e48d2e3d830c5c29560b431d49d60eb2ba227135c0109c96563",
+  "notes": "Logo Météo74 agrandi et centré, carte principale plus haute et radar local sous les favoris. Lancez les 30 dernières minutes ou ouvrez le radar en grand. Les webcams voisines apparaissent uniquement sur les fiches sans webcam locale.",
+  "sourceCommit": "42e36ff40510b023c75b86c462b28103cccefc52"
 }

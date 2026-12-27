@@ -94,3 +94,22 @@
 @media(orientation:landscape) and (max-width:440px){
     #cam-dialog:not(.cam-playing) #cam-playback:not([hidden])~.cam-actions{padding-left:130px}
 }
+
+/* Only the commune detail can own this horizontally scrollable preview. */
+#detail-camera-grid{
+    display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x proximity;
+    overscroll-behavior-x:contain;scrollbar-width:thin;padding-bottom:4px;
+}
+#detail-camera-grid .cam-card{
+    flex:0 0 calc((100% - 10px)/2);display:flex;flex-direction:column;
+    scroll-snap-align:start;
+}
+#detail-camera-grid .cam-image{aspect-ratio:1.55}
+#detail-camera-grid .cam-text{width:100%;overflow-wrap:anywhere;line-height:1.25}
+#detail-camera-grid .cam-text b{font-size:14px}
+#detail-camera-grid time{margin-top:2px;font-size:11.5px}
+#detail-camera-grid .cam-distance{
+    position:absolute;bottom:6px;right:6px;padding:3px 7px;border-radius:12px;
+    color:white;background:#071e36dc;font-weight:650;font-size:12px;
+}
+@media(min-width:630px){#detail-camera-grid .cam-card{flex-basis:calc((100% - 20px)/3)}}

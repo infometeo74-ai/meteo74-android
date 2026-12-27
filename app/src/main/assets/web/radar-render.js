@@ -1010,7 +1010,9 @@ function engine(emit) {
             remember(v.samples,frame.time,observation,26);
         }
         ctx.putImageData(pixels,0,0);
-        return {image:bitmap(node),weather,smoothPalette:!!v.blend,phaseReady,
+        // A missing value at the pinned site is not a dry radar scan.
+        const uncovered=!!v.preview&&gridRate(grid,Math.floor(v.h/2)*v.w+Math.floor(v.w/2))<0;
+        return {image:bitmap(node),weather,smoothPalette:!!v.blend,phaseReady,uncovered,
             partial:european&&(!base||!!base.partial||!!frame.nextUrl&&(!after||!!after.partial)),
             reduced:!!(base?.reduced||after?.reduced),nationalOnly:!!grid?.nationalOnly,
             mosaicTime:observation.mosaicTime,interpolated:interpolate,moves,serial};

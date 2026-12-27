@@ -1,8 +1,8 @@
 # Météo74 pour Android
 
-Version 0.10.57 · 27 décembre 2026 · `fr.meteo74.android`
+Version 0.10.58 · 27 décembre 2026 · `fr.meteo74.android`
 
-L’accueil présente le lieu principal et les autres favoris en tuiles. La fiche conserve le résumé et le graphique horaires. L’alerte de précipitations à 30 minutes repose exclusivement sur les échos radar récents et leur déplacement. Le délai est affiché à la minute. La température locale et les données du modèle servent uniquement à estimer la forme des précipitations. Elle fonctionne au premier plan sur l’accueil et la fiche, sans notification système.
+Le logo est centré entre les boutons d’actualisation et de réglages. L’accueil présente une grande carte pour le lieu principal, les autres favoris en tuiles puis le radar local. La fiche conserve le résumé et le graphique horaires. L’alerte de précipitations à 30 minutes repose exclusivement sur les échos radar récents et leur déplacement. Le délai est affiché à la minute. La température locale et les données du modèle servent uniquement à estimer la forme des précipitations. Elle fonctionne au premier plan sur l’accueil et la fiche, sans notification système.
 
 Les 279 communes de Haute-Savoie ont chacune une photo dans le catalogue. Le choix privilégie les panoramas, les vues du village et les paysages locaux. Loisin présente une vue d’archive signalée. Le catalogue comprend aussi 19 autres localités et 74 vues de stations ou de secteurs. Les 114 entrées de Montagne utilisent une vue du secteur ou de la commune associée. Ces images illustrent le lieu indépendamment du temps actuel. Les paramètres donnent accès aux crédits et aux licences individuelles.
 
@@ -42,7 +42,7 @@ Les cartes d’observations utilisent une seule grille de 300 × 300 cellules, d
 
 ## Installation et mises à jour
 
-[Télécharger Météo74 0.10.57 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.57.apk)
+[Télécharger Météo74 0.10.58 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.58.apk)
 
 Pour une première installation sur Android 7 ou plus récent, ouvre le lien depuis le téléphone, puis ouvre le fichier APK téléchargé et confirme l’installation. Si tu utilises Météo74 0.3.3 ou une version antérieure, installe cet APK par-dessus l’application pour conserver tes favoris.
 
@@ -110,6 +110,12 @@ L’application consulte le lot partagé toutes les trois minutes pendant l’ut
 Source: MétéoSuisse · [SwissMetNet](https://opendatadocs.meteoswiss.ch/a-data-groundbased/a1-automatic-weather-stations), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). [Météo-France via LiveStation](https://meteo.kstl.fr/fr/legal), Licence Ouverte. [CREA Mont-Blanc · Phénoclim](https://blog.creamontblanc.org/?p=3389), CC BY 4.0.
 
 ## Accueil et favoris
+
+Le radar local est centré sur le premier lieu, y compris le départ d’un site de ski isolé. Il reprend la source de l’onglet Radar pour la vue Suisse & Alpes, OPERA par défaut ou MétéoSuisse selon le réglage. Il affiche l’intensité des précipitations. La phase pluie ou neige et les autres couches se consultent sur le radar complet. L’alerte conserve son analyse indépendante des échos de MétéoSuisse.
+
+La touche de lecture charge jusqu’à sept balayages sur les trente dernières minutes disponibles. Les lacunes sont conservées sans interpolation entre des images distantes de plus de cinq minutes. La lecture se suspend quand on quitte l’écran. « Agrandir » ouvre le grand radar au même endroit. En l’absence de couverture au point central ou si le dernier balayage date de plus de trente minutes, un message remplace la lecture.
+
+La rubrique **Webcams à proximité** se trouve uniquement sur les fiches des lieux sans caméra locale répertoriée. Une caméra de station associée, de secteur ou momentanément hors ligne compte comme une caméra locale. Le carrousel indique la distance à vol d’oiseau et propose jusqu’à six lieux distincts dans un rayon de 20 km, les plus proches en premier. La correspondance avec les secteurs utilise les contours communaux d’Etalab (Licence Ouverte 2.0).
 
 La grande carte et chaque tuile de favori affichent la photo du lieu lorsqu’elle est disponible. Sur téléphone, les petites tuiles occupent deux colonnes. Les températures actuelles, minimales et maximales reprennent celles de la fiche. Toucher une tuile ouvre cette fiche, où restent les prochaines heures et les prévisions.
 

@@ -1,3 +1,13 @@
+# Météo74 0.10.58
+
+27 décembre 2026 · Android 102
+
+- 630 tests Node réussis. Vérifications de la source partagée du radar, des mesures périmées, des interruptions de lecture, du changement de lieu, des retours tardifs et du classement des webcams.
+- Essais Chromium mobile simulé à 320 et 390 px en modes clair et sombre. Vérification du centrage du logo, des commandes latérales et du maintien des tuiles avec photos. Aucune validation sur téléphone Android physique.
+- Relecture de sept grilles OPERA du 27 décembre de 19 h à 19 h 30, heure de Paris. Seule la dernière image est demandée avant la lecture. Contrôle de l’animation, de la pause, du passage à la vue Suisse & Alpes, du retour à l’accueil et de l’indication d’indisponibilité en cas d’échec.
+- Sur la fiche de Reignier-Ésery, vérification des vues d’Étrembières et du Salève, de la distance, de l’agrandissement et du retour à la fiche. Aucune suggestion sur la fiche d’Annecy ni sur l’accueil. Les tests couvrent aussi La Roche-sur-Foron, Megève et les secteurs associés à une commune.
+- Vérification des 267 ressources web, de l’alignement, des signatures Android v2 et v3 et du certificat identique à la version 0.10.57.
+
 # Météo74 0.10.57
 
 27 décembre 2026 · Android 101
