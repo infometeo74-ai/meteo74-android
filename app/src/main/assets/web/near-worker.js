@@ -22,6 +22,6 @@ async function read(p){
  const [b,a]=await Promise.all([scan(last),scan(list.find(f=>f.time===time-300)).catch(()=>null)]);
  const i=SwissRadar.cell(b,p.longitude,p.latitude),w=b.width,x=i%w,y=Math.floor(i/w);
  if(Math.min(x,y,w-1-x,b.height-1-y)<46||b.dx!==1000||b.dy!==1000)return null;
- return {time,lead:NearRain.track(a?.key===b.key?a.values:null,b.values,w,i)};
+ return {time,covered:a?.key===b.key&&Number.isFinite(b.values[i]),lead:NearRain.track(a?.key===b.key?a.values:null,b.values,w,i)};
 }
 self.onmessage=e=>read(e.data).then(data=>postMessage(data)).catch(()=>postMessage(null));

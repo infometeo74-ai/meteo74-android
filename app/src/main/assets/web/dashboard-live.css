@@ -1,0 +1,80 @@
+/* Image previews and weather stations on the home screen. Parent tiles
+   handle the tap and clipping, including their own corner radius. */
+.dl-camera,.dl-station,.dl-empty{
+    position:relative;display:flex;flex-direction:column;justify-content:space-between;
+    isolation:isolate;width:100%;height:100%;padding:14px 16px;
+    text-align:left;overflow:hidden;font-variant-numeric:tabular-nums;
+}
+.dl-camera.dl-s,.dl-station.dl-s{padding:10px 11px}
+.dl-camera.dl-l,.dl-station.dl-l{padding:18px}
+.dl-camera,.dl-empty{
+    color:white;background:linear-gradient(145deg,#244f77,#0c2139);
+}
+.dl-empty{align-items:center;justify-content:center;font-size:14px}
+.dl-camera img,.dl-camera::before,.dl-station::before{
+    position:absolute;inset:0;width:100%;height:100%;pointer-events:none;
+}
+.dl-camera img{object-fit:cover;z-index:-2}
+.dl-camera::before{content:"";z-index:-1;background:linear-gradient(180deg,#07152740,transparent 28%,#03142582 55%,#02111ff7)}
+.dl-controls,.dl-stamp,.dl-values{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.dl-controls>.icon,.dl-play{
+    flex:none;display:grid;place-items:center;width:30px;height:30px;
+    border-radius:50%;background:#041528ad;color:white;padding:6px;
+}
+.dl-controls .dl-play .icon{width:18px;height:18px;fill:currentColor}
+.dl-live{
+    font-size:11px;font-weight:800;letter-spacing:.04em;display:inline-flex;
+    align-items:center;gap:5px;border-radius:7px;background:#051321d9;padding:5px 8px;
+}
+.dl-live::before{content:"";background:#ff475d;width:7px;height:7px;border-radius:50%}
+.dl-caption{display:grid;gap:2px;text-shadow:0 1px 3px #010f20b0}
+.dl-caption strong,.dl-station strong{
+    font-size:20px;letter-spacing:-.4px;font-weight:740;line-height:1.13;
+    display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;
+    overflow:hidden;overflow-wrap:anywhere;
+}
+.dl-l .dl-caption strong,.dl-station.dl-l strong{font-size:24px}
+.dl-s .dl-caption strong,.dl-station.dl-s strong{font-size:15px}
+.dl-caption span,.dl-caption time,.dl-network span{
+    font-size:14px;line-height:1.32;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.dl-s .dl-caption span{font-size:12px}
+.dl-caption time{color:#dcedff;font-size:12px}
+.dl-s .dl-caption time{font-size:11px}
+.dl-station{color:var(--ink);background:linear-gradient(140deg,#f6fcff,#d7edff)}
+.dl-station::before{
+    content:"";z-index:-1;opacity:.22;background:bottom center / 100% 55% no-repeat url(assets/alpes.svg);
+}
+html[data-theme=dark] .dl-station{background:linear-gradient(140deg,#213f5d,#112a43)}
+html[data-theme=dark] .dl-station::before{opacity:.15}
+.dl-network,.dl-measures small{display:flex;align-items:center;gap:4px;color:var(--blue)}
+.dl-network span{font-weight:620;font-size:13px}
+.dl-network .icon{width:17px;height:17px}
+.dl-s .dl-network span{font-size:12px}
+.dl-temp{white-space:nowrap;font-size:40px;font-weight:670;letter-spacing:-1.6px;line-height:1.06}
+.dl-temp sup{font-size:.53em;letter-spacing:-.3px;font-weight:550}
+.dl-s .dl-temp{font-size:32px}
+.dl-l .dl-temp{font-size:54px}
+.dl-l .dl-values{flex-direction:column;align-items:flex-start;gap:12px}
+.dl-measures{display:flex;align-items:stretch;gap:12px}
+.dl-measures span{display:grid;gap:3px}
+.dl-measures small{font-size:12px;line-height:1.3}
+.dl-measures .icon{width:14px;height:14px}
+.dl-measures b{font-size:14px;white-space:nowrap;line-height:1.2}
+.dl-l .dl-measures{width:100%;gap:8px;justify-content:space-between}
+.dl-l .dl-measures b{font-size:16px}
+.dl-stamp,.dl-missing{font-size:13px;line-height:1.25;color:var(--ink);font-weight:550}
+.dl-s .dl-stamp{font-size:11px;gap:3px;flex-wrap:wrap}
+.dl-missing{margin:auto 0;color:var(--muted)}
+@media(max-width:365px){
+    .dl-measures{gap:7px}
+    .dl-measures small{font-size:11px}
+    .dl-measures b,.dl-l .dl-measures b{font-size:13px}
+    .dl-m .dl-temp{font-size:34px}
+}
+/* Video-only locations have no operator thumbnail. Never use a still from another feed. */
+.dl-camera.dl-stream{
+    background:radial-gradient(ellipse at 75% 4%,#266f88,transparent 70%),#113350;
+}
+.dl-stream::after{content:"";position:absolute;inset:0;z-index:-2;opacity:.34;background:bottom center / 100% 74% no-repeat url(assets/alpes.svg)}
+.dl-stream .dl-play{box-shadow:0 0 0 7px #aff9ff1a,0 0 0 14px #aff9ff0e}

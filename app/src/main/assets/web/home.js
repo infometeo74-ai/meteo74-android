@@ -87,14 +87,14 @@ function create({escape:esc,icon}){
         if(snow.opening)cells.push('<span class="runs">'+icon('mountain')+esc(snow.opening)+'</span>');
         return cells.join('');
     }
-    function decorate(node,entry,snow){
+    function decorate(node,entry,snow,principal=true){
         const field=k=>node.querySelector('[data-field="'+k+'"]');
         const gps=entry.key==='location',ski=entry.station;
         const meta=node.querySelector('.home-meta');
         const alt=node.dataset.altitude;
         const kind=ski?.kind==='fond'?'Ski de fond':'Station';
         meta.innerHTML=[gps?(entry.place?.name&&entry.place.name!=='Ma position'?icon('locate')+'Ma position':''):ski?icon(ski.kind==='fond'?'tracks':'mountain')+kind:
-            node.classList.contains('compact')?'':icon('pin')+'Lieu principal',esc(alt||'')].filter(Boolean).join(' · ');
+            !principal||node.classList.contains('compact')?'':icon('pin')+'Lieu principal',esc(alt||'')].filter(Boolean).join(' · ');
         meta.hidden=!meta.innerHTML;
         const strip=node.querySelector('.resort-strip');
         strip.innerHTML=snowLine(snow);

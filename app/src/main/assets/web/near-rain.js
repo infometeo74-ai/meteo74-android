@@ -94,7 +94,7 @@ function create({show,classify}){
   clearTimeout(clock);
   const now=Date.now()/1000;
   const info=outlook(radar,now,(time,eta)=>classify?.(place,time,eta));
-  show(info);
+  show(info,valid(radar?.time)&&radar.time<=now+60&&now-radar.time<=720?{time:radar.time,available:radar.covered!==false}:null);
   if(info||valid(radar?.lead)&&radar.time+radar.lead>now+1800&&now-radar.time<=720)
    clock=setTimeout(paint,10000);
  }

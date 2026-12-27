@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 102,
-  "versionName": "0.10.58",
-  "file": "Meteo74-0.10.58.apk",
-  "size": 12445536,
-  "sha256": "da18b85a21626e48d2e3d830c5c29560b431d49d60eb2ba227135c0109c96563",
-  "notes": "Logo Météo74 agrandi et centré, carte principale plus haute et radar local sous les favoris. Lancez les 30 dernières minutes ou ouvrez le radar en grand. Les webcams voisines apparaissent uniquement sur les fiches sans webcam locale.",
-  "sourceCommit": "42e36ff40510b023c75b86c462b28103cccefc52"
+  "versionCode": 103,
+  "versionName": "0.10.59",
+  "file": "Meteo74-0.10.59.apk",
+  "size": 12478896,
+  "sha256": "6b5705f43f40438c3d552d307a0a526f06415aca66f0e479e4b705bcb311abb2",
+  "notes": "Personnalisez votre accueil. Utilisez + pour ajouter une commune, une carte, le radar, les prévisions ou une webcam. Un appui long permet de déplacer les tuiles et de choisir entre trois tailles. Vos favoris sont conservés.",
+  "sourceCommit": "849f811bb049a4f2b111574b6762483e4b5eac45"
 }

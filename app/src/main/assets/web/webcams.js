@@ -295,6 +295,7 @@ function create({$,icon,escape,openDialog,catalog,normalize,backToStation}){
 
     const cache=new Map(),pending=new Map(),nearby=new Set(),queue=new Map();
     const imageData=new WeakMap(),cardRequests=new WeakMap();
+    const dashboardTiles=new Set(),watched=new WeakSet();
     let visible=false,suspended=false,observer=null,loading=0,active=null,revision=0;
     const awake=()=>visible&&!suspended&&!document.hidden;
     const fresh=data=>data&&Date.now()>=data.at&&Date.now()-data.at<5*minute;
@@ -365,6 +366,7 @@ function create({$,icon,escape,openDialog,catalog,normalize,backToStation}){
     async function card(button,force){
         const c=cameras[Number(button.dataset.camera)],time=button.querySelector('time'),img=button.querySelector('img');
         if(!c.image)return;
+        const label=data=>dashboardTiles.has(button)&&!data.time?'Heure non précisée':dated(data.time);
         const request={};cardRequests.set(button,request);
         const live=()=>awake()&&button.isConnected&&nearby.has(button)&&cardRequests.get(button)===request;
         const old=imageData.get(img)?.data||cache.get(photo(c));
@@ -377,13 +379,13 @@ function create({$,icon,escape,openDialog,catalog,normalize,backToStation}){
             }
             if(!live())return;
             await display(img,data);
-            if(live())time.textContent=dated(data.time);
+            if(live())time.textContent=label(data);
         }catch{
             if(!live())return;
             if(old){
                 try{
                     await display(img,old);
-                    if(live())time.textContent=dated(old.time)+' · enregistrée';
+                    if(live())time.textContent=label(old)+' · enregistrée';
                     return;
                 }catch{}
             }
@@ -403,6 +405,8 @@ function create({$,icon,escape,openDialog,catalog,normalize,backToStation}){
     function forgetCards(){
         observer?.disconnect();observer=null;nearby.clear();queue.clear();
         for(const img of cardGrid.querySelectorAll('img[src]'))detach(img);
+        for(const button of dashboardTiles)detach(button.querySelector('img'));
+        dashboardTiles.clear();
     }
 
     function render(){
@@ -433,23 +437,35 @@ function create({$,icon,escape,openDialog,catalog,normalize,backToStation}){
             (distance?'<span class="cam-distance">'+distance+'</span>':'')+'</span>'+
             '<span class="cam-text"><b>'+escape(c.town)+'</b><span>'+escape(c.title)+'</span><time>'+(c.image?'Chargement…':'Vidéo en direct')+'</time></span></button>'
         ).join('');
-        if('IntersectionObserver' in root){
+        watchCards(target.children);
+    }
+
+    // Dashboard tiles share the gallery's bounded queue and cache. No video
+    // stream or third-party player is created until the user opens a tile.
+    function releaseCard(button){
+        nearby.delete(button);queue.delete(button);cardRequests.delete(button);
+        detach(button.querySelector('img'));
+    }
+    function watchCards(buttons){
+        if(!observer&&'IntersectionObserver' in root){
             const current=new IntersectionObserver(changes=>{
                 if(current!==observer||!visible)return;
                 for(const {target,isIntersecting} of changes){
+                    if(!watched.has(target))continue;
                     if(isIntersecting){
                         nearby.add(target);queue.set(target,false);
-                    }
-                    else{nearby.delete(target);queue.delete(target);cardRequests.delete(target);detach(target.querySelector('img'));}
+                    }else releaseCard(target);
                 }
                 pump();
             },{rootMargin:'160px'});
             observer=current;
-            for(const button of target.children)if(cameras[Number(button.dataset.camera)].image)current.observe(button);
-        }else{
-            for(const button of target.children){nearby.add(button);queue.set(button,false);}
-            pump();
         }
+        for(const button of buttons){
+            if(!cameras[Number(button.dataset.camera)].image)continue;
+            if(observer){watched.add(button);observer.observe(button);}
+            else{nearby.add(button);queue.set(button,false);}
+        }
+        pump();
     }
 
     async function detail(id,force=false){
@@ -520,6 +536,24 @@ function create({$,icon,escape,openDialog,catalog,normalize,backToStation}){
         pending.clear();
     }
     return {
+        attachDashboardCamera(tile,camera){
+            const entry=byCamera.get(camera);
+            if(!entry||dashboardTiles.has(tile))return;
+            visible=true;suspended=false;
+            dashboardTiles.add(tile);
+            tile.dataset.camera=String(entry.id);
+            watchCards([tile]);
+        },
+        detachDashboardCamera(tile){
+            if(!dashboardTiles.delete(tile))return;
+            watched.delete(tile);observer?.unobserve(tile);
+            releaseCard(tile);
+            if(!dashboardTiles.size)this.leave();
+        },
+        openDashboardCamera(camera){
+            const entry=byCamera.get(camera);
+            if(entry&&dashboardTiles.size)return detail(entry.id);
+        },
         placePreview(entry,force=false){
             const section=$('detail-cameras'),target=$('detail-camera-grid');
             const list=closeCameras(entry,entries,searchText);

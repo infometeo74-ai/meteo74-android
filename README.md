@@ -1,8 +1,18 @@
 # Météo74 pour Android
 
-Version 0.10.58 · 27 décembre 2026 · `fr.meteo74.android`
+Version 0.10.59 · 27 décembre 2026 · `fr.meteo74.android`
 
-Le logo est centré entre les boutons d’actualisation et de réglages. L’accueil présente une grande carte pour le lieu principal, les autres favoris en tuiles puis le radar local. La fiche conserve le résumé et le graphique horaires. L’alerte de précipitations à 30 minutes repose exclusivement sur les échos radar récents et leur déplacement. Le délai est affiché à la minute. La température locale et les données du modèle servent uniquement à estimer la forme des précipitations. Elle fonctionne au premier plan sur l’accueil et la fiche, sans notification système.
+Le logo est centré entre les boutons d’actualisation et de réglages. Par défaut, l’accueil présente une grande carte pour le lieu principal, les autres favoris en tuiles puis le radar local. La fiche conserve le résumé et le graphique horaires. L’alerte de précipitations à 30 minutes repose exclusivement sur les échos radar récents et leur déplacement. Le délai est affiché à la minute. La température locale et les données du modèle servent uniquement à estimer la forme des précipitations. Elle fonctionne au premier plan sur l’accueil et la fiche, sans notification système.
+
+## Personnaliser l’accueil
+
+Un appui long sur une tuile ou le bouton **Modifier** ouvre l’éditeur. Le bouton **+** affiche les communes et stations, la position du téléphone, le radar local, les huit cartes, les webcams, les prévisions par heure et par jour, les mesures des stations météo, la neige et les pistes, les alertes et les heures de soleil. La lecture des webcams en direct démarre à la demande.
+
+Faites glisser une tuile pour la déplacer. Le coin inférieur droit permet de passer entre trois tailles. Un toucher ouvre les mêmes commandes avec les boutons **Monter** et **Descendre**. Les modifications sont enregistrées sur l’appareil à chaque changement. **Terminé** revient à la consultation.
+
+Le bouton **−** retire seulement la tuile. Dans le menu **•••**, **Lieux favoris** permet de modifier la liste des lieux et de choisir le premier lieu utilisé par le radar et les alertes. **Rétablir l’accueil par défaut** conserve les favoris. Sans lieu, le radar est centré sur la Haute-Savoie.
+
+## Photos et prévisions
 
 Les 279 communes de Haute-Savoie ont chacune une photo dans le catalogue. Le choix privilégie les panoramas, les vues du village et les paysages locaux. Loisin présente une vue d’archive signalée. Le catalogue comprend aussi 19 autres localités et 74 vues de stations ou de secteurs. Les 114 entrées de Montagne utilisent une vue du secteur ou de la commune associée. Ces images illustrent le lieu indépendamment du temps actuel. Les paramètres donnent accès aux crédits et aux licences individuelles.
 
@@ -42,7 +52,7 @@ Les cartes d’observations utilisent une seule grille de 300 × 300 cellules, d
 
 ## Installation et mises à jour
 
-[Télécharger Météo74 0.10.58 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.58.apk)
+[Télécharger Météo74 0.10.59 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.59.apk)
 
 Pour une première installation sur Android 7 ou plus récent, ouvre le lien depuis le téléphone, puis ouvre le fichier APK téléchargé et confirme l’installation. Si tu utilises Météo74 0.3.3 ou une version antérieure, installe cet APK par-dessus l’application pour conserver tes favoris.
 

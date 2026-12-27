@@ -1,3 +1,13 @@
+# Météo74 0.10.59
+
+27 décembre 2026 · Android 103
+
+- 648 tests Node réussis. Vérification du passage à la grille personnalisée, du stockage, des doublons, du maintien des favoris masqués, des changements de taille, des aperçus et des données périmées.
+- Essais tactiles sous Chromium mobile simulé à 320 et 390 px en thèmes clair et sombre. Appui long, déplacement et annulation, redimensionnement au doigt et par menu, retrait puis ajout d’une commune, fermeture, rechargement et retour aux réglages par défaut. Aucun essai sur téléphone physique.
+- Essais sans favori, avec radar seul, avec toutes les tuiles retirées et avec la même commune fixe et localisée par GPS. Contrôle de la navigation vers les prévisions, la fiche locale, les cartes, la montagne et le radar.
+- Contrôle des huit cartes avec une grille de test. Le service régional a renvoyé une erreur HTTP 503 pendant les essais réels. Vérification du repli sur les stations disponibles et de l’état indisponible lorsque le cumul de neige fraîche ne peut pas être établi.
+- Contrôle des 275 ressources embarquées, de l’alignement, des signatures Android v2 et v3 et du certificat identique à la version 0.10.58.
+
 # Météo74 0.10.58
 
 27 décembre 2026 · Android 102

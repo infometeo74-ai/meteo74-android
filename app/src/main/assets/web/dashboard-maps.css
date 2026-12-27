@@ -1,0 +1,19 @@
+.dash-map{
+ position:absolute;inset:0;isolation:isolate;overflow:hidden;border-radius:inherit;
+ background:linear-gradient(130deg,#345667,#16405b);color:white;pointer-events:none;
+ text-align:left;text-shadow:0 1px 3px #04182a;line-height:1.2
+}
+.dash-map canvas,.dash-map:after{position:absolute;inset:0;width:100%;height:100%;z-index:-2}
+.dash-map:after{content:"";z-index:-1;background:linear-gradient(#04192be8,#04192b60 32px,transparent 58px,transparent calc(100% - 44px),#02172edb)}
+.dash-map strong,.dash-map span,.dash-map small{position:absolute;color:inherit}
+.dash-map strong{left:13px;top:11px;font-size:17px;font-weight:720;letter-spacing:-.4px}
+.dash-map span,.dash-map small{bottom:9px;font-size:12px;font-weight:650;font-variant-numeric:tabular-nums}
+.dash-map span{left:13px}
+.dash-map small{right:13px;display:flex;align-items:center;gap:6px}
+.dash-map small i{display:block;width:70px;height:7px;border-radius:7px;box-shadow:0 0 0 1px #effaff55}
+.dash-map canvas[hidden]~small,.dash-map.compact-map small i{display:none}
+.dash-map.compact-map strong{left:10px;top:10px;font-size:clamp(13px,3.8vw,16px)}
+.dash-map.compact-map span,.dash-map.compact-map small{font-size:11px;bottom:8px}
+.dash-map.compact-map span{left:10px}
+.dash-map.compact-map small{right:10px}
+html[data-theme=dark] .dash-map canvas{filter:brightness(.91)}
