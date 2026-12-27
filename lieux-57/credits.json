@@ -1,0 +1,876 @@
+{
+  "source": "Wikimedia Commons",
+  "modifications": "Conversion WebP, redimensionnement et recadrage à l’affichage. Chaque adaptation est diffusée sous la licence de la photographie d’origine.",
+  "photos": {
+    "74010.webp": {
+      "name": "Annecy",
+      "author": "Patrick",
+      "url": "https://commons.wikimedia.org/wiki/File:Annecy_(Haute-Savoie)_-_Panorama_depuis_le_ch%C3%A2teau.jpg",
+      "license": "CC BY-SA 2.0"
+    },
+    "74012.webp": {
+      "name": "Annemasse",
+      "author": "Annemasse",
+      "url": "https://commons.wikimedia.org/wiki/File:1_-_Annemasse_vu_du_ciel.jpg",
+      "license": "Domaine public"
+    },
+    "74025.webp": {
+      "name": "Ballaison",
+      "author": "Duperrier",
+      "url": "https://commons.wikimedia.org/wiki/File:Eglise_Saint-Etienne-Ballaison.jpg",
+      "license": "CC BY-SA 3.0"
+    },
+    "74042.webp": {
+      "name": "Bonneville",
+      "author": "Guilhem Vellut from Annecy, France",
+      "url": "https://commons.wikimedia.org/wiki/File:Bonneville_@_Grand_Ch%C3%A2teau_@_Rochers_de_l%27Aigle_(50995299533).jpg",
+      "license": "CC BY 2.0"
+    },
+    "74043.webp": {
+      "name": "Bons-en-Chablais",
+      "author": "Guilhem Vellut from Annecy, France",
+      "url": "https://commons.wikimedia.org/wiki/File:Langin_@_Bons-en-Chablais_(51212228569).jpg",
+      "license": "CC BY 2.0"
+    },
+    "74056.webp": {
+      "name": "Chamonix-Mont-Blanc",
+      "author": "Robbie Shade",
+      "url": "https://commons.wikimedia.org/wiki/File:Chamonix_valley_and_Mont_Blanc.jpg",
+      "license": "CC BY 2.0"
+    },
+    "74059.webp": {
+      "name": "La Chapelle-Rambaud",
+      "author": "Chapellin",
+      "url": "https://commons.wikimedia.org/wiki/File:La_Chapelle-Rambaud_-_entree_du_village.JPG",
+      "license": "CC BY-SA 3.0"
+    },
+    "74060.webp": {
+      "name": "La Chapelle-Saint-Maurice",
+      "author": "Benoît Brassoud",
+      "url": "https://commons.wikimedia.org/wiki/File:%C3%89glise_Saint-Maurice_de_La_Chapelle-Saint-Maurice-2020-04.jpg",
+      "license": "CC BY-SA 4.0"
+    },
+    "74067.webp": {
+      "name": "Chavanod",
+      "author": "Chau7",
+      "url": "https://commons.wikimedia.org/wiki/File:Chateau_de_Chavaroche-Chavanod-01.jpg",
+      "license": "CC0"
+    },
+    "74069.webp": {
+      "name": "Chênex",
+      "author": "Pucesurvitaminee",
+      "url": "https://commons.wikimedia.org/wiki/File:%C3%89glise_Ch%C3%AAnex_ext%C3%A9rieur.JPG",
+      "license": "CC BY-SA 3.0"
+    },
+    "74076.webp": {
+      "name": "Choisy",
+      "author": "B. Brassoud",
+      "url": "https://commons.wikimedia.org/wiki/File:%C3%89glise_Saint-Beno%C3%AEt_de_Choisy_(2018)-II.jpg",
+      "license": "CC BY-SA 4.0"
+    },
+    "74080.webp": {
+      "name": "La Clusaz",
+      "author": "Florian Pépellin",
+      "url": "https://commons.wikimedia.org/wiki/File:La_Clusaz_(Haute-Savoie).JPG",
+      "license": "CC BY-SA 3.0"
+    },
+    "74081.webp": {
+      "name": "Cluses",
+      "author": "Jnyssen",
+      "url": "https://commons.wikimedia.org/wiki/File:Cluses_with_Mont_Blanc_massif.jpg",
+      "license": "CC BY-SA 4.0"
+    },
+    "74085.webp": {
+      "name": "Les Contamines-Montjoie",
+      "author": "Thomon",
+      "url": "https://commons.wikimedia.org/wiki/File:Les_Contamines_en_hiver.jpg",
+      "license": "CC BY-SA 4.0"
+    },
+    "74096.webp": {
+      "name": "Cruseilles",
+      "author": "Guilhem Vellut from Annecy, France",
+      "url": "https://commons.wikimedia.org/wiki/File:Cruseilles_(50969084687).jpg",
+      "license": "CC BY 2.0"
+    },
+    "74102.webp": {
+      "name": "Dingy-Saint-Clair",
+      "author": "Guilhem Vellut from Annecy, France",
+      "url": "https://commons.wikimedia.org/wiki/File:Dingy-Saint-Clair_(51239868203).jpg",
+      "license": "CC BY 2.0"
+    },
+    "74104.webp": {
+      "name": "Doussard",
+      "author": "Guilhem Vellut from Annecy, France",
+      "url": "https://commons.wikimedia.org/wiki/File:Plage_du_Bout_du_Lac_@_Doussard_@_Walk_in_Sources_du_Lac_d%27Annecy_(40211621333).jpg",
+      "license": "CC BY 2.0"
+    },
+    "74109.webp": {
+      "name": "Éloise",
+      "author": "Guilhem Vellut from Annecy, France",
+      "url": "https://commons.wikimedia.org/wiki/File:%C3%89glise_Saint-Vincent_@_Village_@_%C3%89loise_(50641218133).jpg",
+      "license": "CC BY 2.0"
+    },
+    "74118.webp": {
+      "name": "Étrembières",
+      "author": "Sissssou",
+      "url": "https://commons.wikimedia.org/wiki/File:Chapelle_Etrembi%C3%A8re.JPG",
+      "license": "CC BY-SA 3.0"
+    },
+    "74119.webp": {
+      "name": "Évian-les-Bains",
+      "author": "Florian Pépellin",
+      "url": "https://commons.wikimedia.org/wiki/File:Rives_du_L%C3%A9man_%C3%A0_%C3%89vian_(juin_2019).JPG",
+      "license": "CC BY-SA 4.0"
+    },
+    "74133.webp": {
+      "name": "Gaillard",
+      "author": "Mairie de Gaillard",
+      "url": "https://commons.wikimedia.org/wiki/File:Roseraie_et_Tour_de_Naz.jpg",
+      "license": "CC BY-SA 4.0"
+    },
+    "74134.webp": {
+      "name": "Les Gets",
+      "author": "Ricardo Pomares",
+      "url": "https://commons.wikimedia.org/wiki/File:Les_Gets_French_Alps_(58928024).jpeg",
+      "license": "CC BY 3.0"
+    },
+    "74136.webp": {
+      "name": "Le Grand-Bornand",
+      "author": "Florian Pépellin",
+      "url": "https://commons.wikimedia.org/wiki/File:Le_Grand-Bornand_vu_de_l%27ouest_(juin_2021).JPG",
+      "license": "CC BY-SA 4.0"
+    },
+    "74162.webp": {
+      "name": "Marcellaz",
+      "author": "Sissssou",
+      "url": "https://commons.wikimedia.org/wiki/File:Marcellaz_Church_2009.JPG",
+      "license": "CC BY-SA 3.0"
+    },
+    "74164.webp": {
+      "name": "Marignier",
+      "author": "Guilhem Vellut from Annecy, France",
+      "url": "https://commons.wikimedia.org/wiki/File:Le_M%C3%B4le_@_Delanchy_@_Marignier_(51090833523).jpg",
+      "license": "CC BY 2.0"
+    },
+    "74173.webp": {
+      "name": "Megève",
+      "author": "DimiTalen",
+      "url": "https://commons.wikimedia.org/wiki/File:Wide_view_of_Meg%C3%A8ve_from_Aiguille_Croche,_Les_Contamines-Montjoie,_2025.jpg",
+      "license": "CC0"
+    },
+    "74184.webp": {
+      "name": "Minzier",
+      "author": "Semnoz at French Wikipedia",
+      "url": "https://commons.wikimedia.org/wiki/File:F-74270_Minzier_01.jpg",
+      "license": "CC BY-SA 3.0"
+    },
+    "74191.webp": {
+      "name": "Morzine",
+      "author": "Florian Pépellin",
+      "url": "https://commons.wikimedia.org/wiki/File:Vue_du_centre_de_Morzine_en_automne_(octobre_2021).JPG",
+      "license": "CC BY-SA 4.0"
+    },
+    "74201.webp": {
+      "name": "Neydens",
+      "author": "Björn S.",
+      "url": "https://commons.wikimedia.org/wiki/File:Church_of_Neydens_-_panoramio_(4).jpg",
+      "license": "CC BY-SA 3.0"
+    },
+    "74202.webp": {
+      "name": "Nonglard",
+      "author": "Christophe GUITTON",
+      "url": "https://commons.wikimedia.org/wiki/File:Eglise_11-06-2022.jpg",
+      "license": "CC BY-SA 4.0"
+    },
+    "74211.webp": {
+      "name": "Pers-Jussy",
+      "author": "Guilhem Vellut from Annecy, France",
+      "url": "https://commons.wikimedia.org/wiki/File:Montagne_des_Voirons_@_Pers-Jussy_(51724260591).jpg",
+      "license": "CC BY 2.0"
+    },
+    "74215.webp": {
+      "name": "Praz-sur-Arly",
+      "author": "DimiTalen",
+      "url": "https://commons.wikimedia.org/wiki/File:Remote_view_of_Praz-sur-Arly_and_Mont_Charvin%2C_with_hot_air_balloons%2C_from_Mont_d%27Arbois%2C_Saint-Gervais-les-Bains%2C_2025.jpg",
+      "license": "CC0"
+    },
+    "74219.webp": {
+      "name": "Quintal",
+      "author": "Nel2424",
+      "url": "https://commons.wikimedia.org/wiki/File:%C3%89glise_de_Quintal_de_face.jpg",
+      "license": "CC BY-SA 4.0"
+    },
+    "74220.webp": {
+      "name": "Reignier-Ésery",
+      "author": "Guilhem Vellut from Annecy, France",
+      "url": "https://commons.wikimedia.org/wiki/File:Reignier-%C3%89sery_(51726587539).jpg",
+      "license": "CC BY 2.0"
+    },
+    "74224.webp": {
+      "name": "La Roche-sur-Foron",
+      "author": "Guilhem Vellut from Annecy, France",
+      "url": "https://commons.wikimedia.org/wiki/File:La_Roche-sur-Foron_@_Saint-Sixt_(50698246998).jpg",
+      "license": "CC BY 2.0"
+    },
+    "74236.webp": {
+      "name": "Saint-Gervais-les-Bains",
+      "author": "Jean-Pol GRANDMONT",
+      "url": "https://commons.wikimedia.org/wiki/File:00_Saint-Gervais-Les-Bains_-_Mont_Blanc_-_JPG1.jpg",
+      "license": "CC BY 3.0"
+    },
+    "74237.webp": {
+      "name": "Saint-Gingolph",
+      "author": "Joelgrandcollot",
+      "url": "https://commons.wikimedia.org/wiki/File:Saint-Gingolph_vu_du_ciel.jpg",
+      "license": "CC BY-SA 4.0"
+    },
+    "74243.webp": {
+      "name": "Saint-Julien-en-Genevois",
+      "author": "Yzergues",
+      "url": "https://commons.wikimedia.org/wiki/File:Saint-Julien-en-Genevois_-_Le_Mail.jpg",
+      "license": "CC BY-SA 4.0"
+    },
+    "74256.webp": {
+      "name": "Sallanches",
+      "author": "Florian Pépellin",
+      "url": "https://commons.wikimedia.org/wiki/File:Vue_de_Sallanches_depuis_Combloux_(novembre_2022).JPG",
+      "license": "CC BY-SA 4.0"
+    },
+    "74258.webp": {
+      "name": "Samoëns",
+      "author": "Florian Pépellin",
+      "url": "https://commons.wikimedia.org/wiki/File:Samo%C3%ABns_depuis_le_jardin_de_la_Jaysinia_(juillet_2023)_2.JPG",
+      "license": "CC BY-SA 4.0"
+    },
+    "74265.webp": {
+      "name": "Serraval",
+      "author": "Guilhem Vellut from Annecy, France",
+      "url": "https://commons.wikimedia.org/wiki/File:Aiguille_de_Serraval_(51375478322).jpg",
+      "license": "CC BY 2.0"
+    },
+    "74273.webp": {
+      "name": "Sixt-Fer-à-Cheval",
+      "author": "historicair 19:35, 6 April 2006 (UTC)",
+      "url": "https://commons.wikimedia.org/wiki/File:Sixt.JPG",
+      "license": "CC BY-SA 3.0"
+    },
+    "74275.webp": {
+      "name": "Talloires-Montmin",
+      "author": "Fvtvr3r",
+      "url": "https://commons.wikimedia.org/wiki/File:Rive_Est_du_Lac_d%27Annecy.jpg",
+      "license": "CC BY-SA 4.0"
+    },
+    "74278.webp": {
+      "name": "Thyez",
+      "author": "Ajakane",
+      "url": "https://commons.wikimedia.org/wiki/File:Thyez_lac_du_Nanty_lac_de_baignade.jpg",
+      "license": "CC BY-SA 4.0"
+    },
+    "74280.webp": {
+      "name": "Thônes",
+      "author": "Guilhem Vellut from Annecy, France",
+      "url": "https://commons.wikimedia.org/wiki/File:Lever_de_soleil_@_Th%C3%B4nes_(51304811777).jpg",
+      "license": "CC BY 2.0"
+    },
+    "74281.webp": {
+      "name": "Thonon-les-Bains",
+      "author": "rene boulay",
+      "url": "https://commons.wikimedia.org/wiki/File:Haute-Savoie_Thonon-Les-Bains_Place_Chateau_Lac_Leman_03072014_-_panoramio.jpg",
+      "license": "CC BY-SA 3.0"
+    },
+    "74288.webp": {
+      "name": "Valleiry",
+      "author": "Pucesurvitaminee",
+      "url": "https://commons.wikimedia.org/wiki/File:13_-_%C3%89glise_de_Valleiry.JPG",
+      "license": "CC BY-SA 3.0"
+    },
+    "74289.webp": {
+      "name": "Vallières-sur-Fier",
+      "author": "Sebleouf",
+      "url": "https://commons.wikimedia.org/wiki/File:Valli%C3%A8res-sur-Fier_-_Mairie_(juil_2022).jpg",
+      "license": "CC BY-SA 4.0"
+    },
+    "74293.webp": {
+      "name": "Veigy-Foncenex",
+      "author": "Alexey M.",
+      "url": "https://commons.wikimedia.org/wiki/File:Eglise-Veigy-Foncenex-1.JPG",
+      "license": "CC BY-SA 4.0"
+    },
+    "74297.webp": {
+      "name": "Versonnex",
+      "author": "Broenberr",
+      "url": "https://commons.wikimedia.org/wiki/File:Ch%C3%A2teau_de_Cr%C3%AAte,_Versonnex,_Haute_Savoie.JPG",
+      "license": "CC BY-SA 4.0"
+    },
+    "74311.webp": {
+      "name": "Viuz-en-Sallaz",
+      "author": "Jérémy Toma",
+      "url": "https://commons.wikimedia.org/wiki/File:Viuz-en-Sallaz.jpg",
+      "license": "CC BY-SA 4.0"
+    },
+    "74312.webp": {
+      "name": "Vougy",
+      "author": "WCOMFR",
+      "url": "https://commons.wikimedia.org/wiki/File:74_VOUGY_(2).jpg",
+      "license": "CC BY-SA 4.0"
+    },
+    "saint-nicolas-la-chapelle.webp": {
+      "name": "Saint-Nicolas-la-Chapelle",
+      "author": "Clem0609",
+      "url": "https://commons.wikimedia.org/wiki/File:Vue-Saint-Nicolas.jpg",
+      "license": "CC BY-SA 4.0"
+    },
+    "flumet.webp": {
+      "name": "Flumet",
+      "author": "Florian Pépellin",
+      "url": "https://commons.wikimedia.org/wiki/File:Flumet_et_pont_de_Bellecombe_au_matin_(ao%C3%BBt_2026).JPG",
+      "license": "CC BY-SA 4.0"
+    },
+    "geneve.webp": {
+      "name": "Genève",
+      "author": "Christoph Rohner",
+      "url": "https://commons.wikimedia.org/wiki/File:Panorama_Genf.jpg",
+      "license": "Domaine public"
+    },
+    "chambery.webp": {
+      "name": "Chambéry",
+      "author": "Florian Pépellin",
+      "url": "https://commons.wikimedia.org/wiki/File:Chamb%C3%A9ry_depuis_les_Monts.JPG",
+      "license": "CC BY-SA 3.0"
+    },
+    "albertville.webp": {
+      "name": "Albertville",
+      "author": "Florian Pépellin",
+      "url": "https://commons.wikimedia.org/wiki/File:Centre_d%27Albertville_depuis_le_belv%C3%A9d%C3%A8re_de_Conflans_(avril_2024).JPG",
+      "license": "CC BY-SA 4.0"
+    },
+    "aix-les-bains.webp": {
+      "name": "Aix-les-Bains",
+      "author": "Mathis Brancquart",
+      "url": "https://commons.wikimedia.org/wiki/File:Aix-les-Bains_depuis_Revard_(mars_2021).jpg",
+      "license": "CC BY-SA 4.0"
+    },
+    "chaucisse.webp": {
+      "name": "Chaucisse",
+      "author": "Arnaud-Victor Monteux",
+      "url": "https://commons.wikimedia.org/wiki/File:Vue_du_hameau_de_Chaucisse_en_automne.jpg",
+      "license": "CC BY-SA 4.0"
+    },
+    "flumet-st-nicolas-la-chapelle.webp": {
+      "name": "Flumet · Saint-Nicolas-la-Chapelle",
+      "author": "Florian Pépellin",
+      "url": "https://commons.wikimedia.org/wiki/File:Flumet_et_Saint-Nicolas-la-Chapelle_au_matin_(ao%C3%BBt_2026).JPG",
+      "license": "CC BY-SA 4.0"
+    },
+    "avoriaz.webp": {
+      "name": "Avoriaz",
+      "author": "Krzysztof Golik",
+      "url": "https://commons.wikimedia.org/wiki/File:Avoriaz_(6).jpg",
+      "license": "CC BY-SA 4.0"
+    },
+    "bellevaux-hirmentaz.webp": {
+      "name": "Bellevaux – Hirmentaz",
+      "author": "Yorisse",
+      "url": "https://commons.wikimedia.org/wiki/File:Montagne_d%27Hirmentaz.jpg",
+      "license": "Domaine public"
+    },
+    "les-brasses.webp": {
+      "name": "Les Brasses",
+      "author": "Maison des Brasses",
+      "url": "https://commons.wikimedia.org/wiki/File:Station_des_Brasses.jpg",
+      "license": "CC BY-SA 4.0"
+    },
+    "flaine.webp": {
+      "name": "Flaine",
+      "author": "Rémih",
+      "url": "https://commons.wikimedia.org/wiki/File:View_of_Flaine_Grandes_Plati%C3%A8res_gondola_lift1.jpg",
+      "license": "CC BY-SA 4.0"
+    },
+    "les-carroz-daraches.webp": {
+      "name": "Les Carroz d’Arâches",
+      "author": "Rémih",
+      "url": "https://commons.wikimedia.org/wiki/File:Les_Carroz_d%27Ar%C3%A2ches.jpg",
+      "license": "CC BY-SA 4.0"
+    },
+    "praz-de-lyssommand.webp": {
+      "name": "Praz de Lys–Sommand",
+      "author": "Nilk95",
+      "url": "https://commons.wikimedia.org/wiki/File:Domaine_skiable_du_Praz-de-Lys.jpg",
+      "license": "CC BY 4.0"
+    },
+    "le-semnoz.webp": {
+      "name": "Le Semnoz",
+      "author": "Guilhem Vellut from Annecy, France",
+      "url": "https://commons.wikimedia.org/wiki/File:Semnoz_@_Lac_d%27Annecy_@_Annecy-le-Vieux_(34804245794).jpg",
+      "license": "CC BY 2.0"
+    },
+    "passy-plaine-joux.webp": {
+      "name": "Passy – Plaine-Joux",
+      "author": "Martin B.",
+      "url": "https://commons.wikimedia.org/wiki/File:Plain-Joux-Summer.JPG",
+      "license": "CC BY-SA 3.0"
+    },
+    "fond-plateau-de-beauregard.webp": {
+      "name": "Plateau de Beauregard",
+      "author": "Rémih",
+      "url": "https://commons.wikimedia.org/wiki/File:Plateau_de_Beauregard_@_Pointe_de_Merdassier.jpg",
+      "license": "CC BY-SA 4.0"
+    },
+    "fond-plateau-de-solaison.webp": {
+      "name": "Plateau de Solaison",
+      "author": "Rémih",
+      "url": "https://commons.wikimedia.org/wiki/File:Col_de_Solaison_@_Petit_Bargy_01.jpg",
+      "license": "CC BY-SA 4.0"
+    },
+    "fond-vallee-de-chamonix.webp": {
+      "name": "Vallée de Chamonix",
+      "author": "Florian Pépellin",
+      "url": "https://commons.wikimedia.org/wiki/File:Vall%C3%A9e_de_Chamonix_vue_du_col_du_Mont-Lachat_(juin_2019)_1.JPG",
+      "license": "CC BY-SA 4.0"
+    },
+    "fond-les-confins.webp": {
+      "name": "Les Confins",
+      "author": "Seb_cazu",
+      "url": "https://commons.wikimedia.org/wiki/File:Lac_des_Confins_DSCN7915.jpg",
+      "license": "CC BY-SA 2.5"
+    },
+    "fond-plateau-des-glieres.webp": {
+      "name": "Plateau des Glières",
+      "author": "Gnomefilliere",
+      "url": "https://commons.wikimedia.org/wiki/File:Glieres5422.JPG",
+      "license": "CC BY-SA 3.0"
+    },
+    "fond-haut-giffre.webp": {
+      "name": "Haut-Giffre",
+      "author": "Florian Pépellin",
+      "url": "https://commons.wikimedia.org/wiki/File:La_vall%C3%A9e_du_Giffre_vue_des_hauteurs_de_Samo%C3%ABns_(juillet_2023)_2.JPG",
+      "license": "CC BY-SA 4.0"
+    },
+    "fond-les-moises.webp": {
+      "name": "Les Moises",
+      "author": "Claude PIARD",
+      "url": "https://commons.wikimedia.org/wiki/File:Col_des_Moises01.JPG",
+      "license": "CC BY-SA 4.0"
+    },
+    "fond-val-de-tamie.webp": {
+      "name": "Val de Tamié",
+      "author": "Florian Pépellin",
+      "url": "https://commons.wikimedia.org/wiki/File:Col_de_Tami%C3%A9_et_RD_201C_(juin_2022).JPG",
+      "license": "CC BY-SA 4.0"
+    },
+    "les-saisies.webp": {
+      "name": "Les Saisies · Hauteluce",
+      "author": "Florian Pépellin",
+      "url": "https://commons.wikimedia.org/wiki/File:Les_Saisies_et_le_Mont-Blanc_en_hiver_(janvier_2024).JPG",
+      "license": "CC BY-SA 4.0"
+    },
+    "areches-beaufort.webp": {
+      "name": "Arêches-Beaufort",
+      "author": "Florian Pépellin",
+      "url": "https://commons.wikimedia.org/wiki/File:Ar%C3%AAches-Beaufort_depuis_T%C3%A9l%C3%A9si%C3%A8ge_du_Grand_Mont_(juillet_2024).JPG",
+      "license": "CC BY-SA 4.0"
+    },
+    "crest-voland-cohennoz.webp": {
+      "name": "Crest-Voland Cohennoz",
+      "author": "CVCLABELLEMONTAGNE",
+      "url": "https://commons.wikimedia.org/wiki/File:Crestvolandhiver.jpg",
+      "license": "CC BY-SA 4.0"
+    },
+    "notre-dame-de-bellecombe.webp": {
+      "name": "Notre-Dame-de-Bellecombe",
+      "author": "fr:Zil",
+      "url": "https://commons.wikimedia.org/wiki/File:Notre-Dame-de-Bellecombe.jpg",
+      "license": "CC BY-SA 3.0"
+    },
+    "la-giettaz.webp": {
+      "name": "La Giettaz",
+      "author": "Rémih",
+      "url": "https://commons.wikimedia.org/wiki/File:La_Giettaz_@_Pointe_de_Merdassier.jpg",
+      "license": "CC BY-SA 4.0"
+    },
+    "la-rosiere-1850.webp": {
+      "name": "La Rosière",
+      "author": "Elisavrcl",
+      "url": "https://commons.wikimedia.org/wiki/File:Drone_view_of_La_Rosi%C3%A8re_main_village,_Montvalezan,_2023.jpg",
+      "license": "CC BY-SA 4.0"
+    },
+    "les-arcs-bourg-st-maurice.webp": {
+      "name": "Les Arcs",
+      "author": "Dmitry A. Mottl",
+      "url": "https://commons.wikimedia.org/wiki/File:Les_Arcs_1950_2000.jpg",
+      "license": "Domaine public"
+    },
+    "la-plagne.webp": {
+      "name": "La Plagne",
+      "author": "Cevenol2 (fr.wikipedia.org)",
+      "url": "https://commons.wikimedia.org/wiki/File:La_Plagne_savoie_ete.JPG",
+      "license": "CC BY-SA 2.0 fr"
+    },
+    "tignes.webp": {
+      "name": "Tignes",
+      "author": "Tiia Monto",
+      "url": "https://commons.wikimedia.org/wiki/File:Tignes_and_mountains_2023.jpg",
+      "license": "CC BY-SA 4.0"
+    },
+    "savoie-grand-revard.webp": {
+      "name": "La Féclaz · Savoie Grand Revard",
+      "author": "Florian Pépellin",
+      "url": "https://commons.wikimedia.org/wiki/File:La_F%C3%A9claz_(Station,_Savoie).JPG",
+      "license": "CC BY-SA 3.0"
+    },
+    "courchevel.webp": {
+      "name": "Courchevel",
+      "author": "Nikgrech",
+      "url": "https://commons.wikimedia.org/wiki/File:Courchevel_1850.JPG",
+      "license": "CC BY-SA 3.0"
+    },
+    "pralognan-la-vanoise.webp": {
+      "name": "Pralognan-la-Vanoise",
+      "author": "Ibex73",
+      "url": "https://commons.wikimedia.org/wiki/File:Pralognan-la-Vanoise(2).JPG",
+      "license": "CC BY-SA 4.0"
+    },
+    "menthieres.webp": {
+      "name": "Menthières",
+      "author": "Patrub01",
+      "url": "https://commons.wikimedia.org/wiki/File:Ch%C3%A9zery-Forens_(01)_-_Menthi%C3%A8res.JPG",
+      "license": "CC BY-SA 3.0"
+    },
+    "les-plans-dhotonnes-plateau-de-retord.webp": {
+      "name": "Les Plans d’Hotonnes · Retord",
+      "author": "will_cyclist",
+      "url": "https://commons.wikimedia.org/wiki/File:Plan_d%27Hotonnes.jpg",
+      "license": "CC BY-SA 2.0"
+    },
+    "les-rousses.webp": {
+      "name": "Les Rousses",
+      "author": "Wikipedro",
+      "url": "https://commons.wikimedia.org/wiki/File:Les_Rousses,_vue_g%C3%A9n%C3%A9rale.jpg",
+      "license": "CC BY-SA 4.0"
+    },
+    "espace-alpin-bellefontaine.webp": {
+      "name": "Bellefontaine",
+      "author": "Pmau",
+      "url": "https://commons.wikimedia.org/wiki/File:Bellefontaine_-_img_43372.jpg",
+      "license": "CC BY-SA 4.0"
+    },
+    "champery.webp": {
+      "name": "Champéry",
+      "author": "Christian David",
+      "url": "https://commons.wikimedia.org/wiki/File:Champ%C3%A9ry_-_juillet_2022.jpg",
+      "license": "CC BY-SA 4.0"
+    },
+    "les-crosets.webp": {
+      "name": "Les Crosets · Champoussin",
+      "author": "Christian David",
+      "url": "https://commons.wikimedia.org/wiki/File:Les_Crosets_depuis_les_Mossettes.jpg",
+      "license": "CC BY-SA 4.0"
+    },
+    "morgins.webp": {
+      "name": "Morgins",
+      "author": "Christian David",
+      "url": "https://commons.wikimedia.org/wiki/File:Vallon_de_Morgins.jpg",
+      "license": "CC BY-SA 4.0"
+    },
+    "la-fouly.webp": {
+      "name": "La Fouly",
+      "author": "Aaquilino",
+      "url": "https://commons.wikimedia.org/wiki/File:La_Fouly.jpg",
+      "license": "Domaine public"
+    },
+    "les-marecottes-salvan.webp": {
+      "name": "Les Marécottes",
+      "author": "Sylenius",
+      "url": "https://commons.wikimedia.org/wiki/File:Les_Mar%C3%A9cottes_Village.jpg",
+      "license": "CC BY-SA 3.0"
+    },
+    "leysin.webp": {
+      "name": "Leysin",
+      "author": "Christian David",
+      "url": "https://commons.wikimedia.org/wiki/File:Leysin_and_surroundings_from_Le_Chamossaire,_panorama,_Villars-sur-Ollon,_Ollon,_Vaud.jpg",
+      "license": "CC BY-SA 4.0"
+    },
+    "villars-gryon.webp": {
+      "name": "Villars-Gryon",
+      "author": "I, Bledard92",
+      "url": "https://commons.wikimedia.org/wiki/File:Villars-sur-ollon.JPG",
+      "license": "CC BY-SA 3.0"
+    },
+    "verbier.webp": {
+      "name": "Verbier",
+      "author": "Jérémy Toma",
+      "url": "https://commons.wikimedia.org/wiki/File:Verbier_(VS).jpg",
+      "license": "CC BY-SA 4.0"
+    },
+    "ovronnaz.webp": {
+      "name": "Ovronnaz",
+      "author": "Earth explorer",
+      "url": "https://commons.wikimedia.org/wiki/File:Ovronnaz.jpg",
+      "license": "Domaine public"
+    },
+    "st-cergue-la-dole.webp": {
+      "name": "Saint-Cergue",
+      "author": "Roland Zumbuehl",
+      "url": "https://commons.wikimedia.org/wiki/File:St-Cergue-Mairie.jpg",
+      "license": "CC BY-SA 3.0"
+    },
+    "courmayeur.webp": {
+      "name": "Courmayeur",
+      "author": "Hagai Agmon-Snir حچاي اچمون-سنير חגי אגמון-שניר",
+      "url": "https://commons.wikimedia.org/wiki/File:CourmayeurAug052024_01.jpg",
+      "license": "CC BY-SA 4.0"
+    },
+    "la-thuile.webp": {
+      "name": "La Thuile",
+      "author": "Bbruno",
+      "url": "https://commons.wikimedia.org/wiki/File:Panorama_La_Thuile_da_Chaz_Dura.jpg",
+      "license": "CC BY-SA 4.0"
+    },
+    "fond-naves.webp": {
+      "name": "Nâves",
+      "author": "B. Brassoud",
+      "url": "https://commons.wikimedia.org/wiki/File:Village_de_Grand-N%C3%A2ves-ao%C3%BBt_2016-8.jpg",
+      "license": "CC BY-SA 4.0"
+    },
+    "fond-champagny.webp": {
+      "name": "Domaine Nordique - Vallon de Champagny le Haut",
+      "author": "Rémih",
+      "url": "https://commons.wikimedia.org/wiki/File:Champagny_le_Haut_@_Moraine_du_glacier_de_l%27%C3%89p%C3%A9na_01.jpg",
+      "license": "CC BY-SA 4.0"
+    },
+    "fond-chapelle-des-bois.webp": {
+      "name": "Chapelle-des-Bois",
+      "author": "Wikipedro",
+      "url": "https://commons.wikimedia.org/wiki/File:Chapelle-des-Bois.jpg",
+      "license": "CC BY-SA 4.0"
+    },
+    "fond-le-brassus.webp": {
+      "name": "Le Brassus / La Thomassette",
+      "author": "Giovanni-P",
+      "url": "https://commons.wikimedia.org/wiki/File:Le_Brassus_temple.jpg",
+      "license": "CC BY-SA 3.0"
+    },
+    "fond-chateau-doex.webp": {
+      "name": "Château-d'Oex",
+      "author": "Simone1986 at Italian Wikipedia",
+      "url": "https://commons.wikimedia.org/wiki/File:Ch%C3%A2teau_d%27Oex_(veduta_generale).JPG",
+      "license": "Domaine public"
+    },
+    "fond-val-ferret.webp": {
+      "name": "Courmayeur Val Ferret",
+      "author": "X-Weinzar",
+      "url": "https://commons.wikimedia.org/wiki/File:Blick_ins_Val_Ferret_vom_Col_Ferret.jpg",
+      "license": "CC BY-SA 3.0"
+    },
+    "crest-voland.webp": {
+      "name": "Crest-Voland",
+      "author": "²°¹°° at French Wikipedia",
+      "url": "https://commons.wikimedia.org/wiki/File:Crest_Voland.jpg",
+      "license": "Domaine public"
+    },
+    "bourg-st-maurice.webp": {
+      "name": "Bourg-Saint-Maurice",
+      "author": "Florian Pépellin",
+      "url": "https://commons.wikimedia.org/wiki/File:Bourg-Saint-Maurice_vu_des_Arcs_(juillet_2021).JPG",
+      "license": "CC BY-SA 4.0"
+    },
+    "beaufort.webp": {
+      "name": "Beaufort",
+      "author": "Rémih",
+      "url": "https://commons.wikimedia.org/wiki/File:Beaufort_@_Ch%C3%A2teau_de_la_Grande-Salle.jpg",
+      "license": "CC BY-SA 4.0"
+    },
+    "hauteluce.webp": {
+      "name": "Hauteluce",
+      "author": "Florian Pépellin",
+      "url": "https://commons.wikimedia.org/wiki/File:Chef-lieu_d%27Hauteluce_et_Mont-Blanc_en_automne_(octobre_2025).JPG",
+      "license": "CC BY-SA 4.0"
+    },
+    "montreux.webp": {
+      "name": "Montreux",
+      "author": "Jérémy Toma",
+      "url": "https://commons.wikimedia.org/wiki/File:Montreux_(VD).jpg",
+      "license": "CC BY-SA 4.0"
+    },
+    "martigny.webp": {
+      "name": "Martigny",
+      "author": "Christian David",
+      "url": "https://commons.wikimedia.org/wiki/File:Martigny_-_2022.jpg",
+      "license": "CC BY-SA 4.0"
+    },
+    "nyon.webp": {
+      "name": "Nyon",
+      "author": "Jérémy Toma",
+      "url": "https://commons.wikimedia.org/wiki/File:Nyon_(VD).jpg",
+      "license": "CC BY-SA 4.0"
+    },
+    "grenoble.webp": {
+      "name": "Grenoble",
+      "author": "Jean-Paul Corlin",
+      "url": "https://commons.wikimedia.org/wiki/File:Grenoble_et_les_tours_de_l%27%C3%8Ele_Verte_depuis_le_mus%C3%A9e_dauphinois.jpg",
+      "license": "CC BY-SA 4.0"
+    },
+    "bellevaux-la-chevrerie.webp": {
+      "name": "Bellevaux – La Chèvrerie",
+      "author": "Percheman",
+      "url": "https://commons.wikimedia.org/wiki/File:Bellevaux-LaCh%C3%A8vrerie.jpg",
+      "license": "CC0"
+    },
+    "montmin-col-de-la-forclaz.webp": {
+      "name": "Montmin – col de la Forclaz",
+      "author": "Protokitoy",
+      "url": "https://commons.wikimedia.org/wiki/File:Lac_d%27Annecy_2024.jpg",
+      "license": "CC0"
+    },
+    "fond-plateau-dagy.webp": {
+      "name": "Plateau d’Agy",
+      "author": "marsupilami51",
+      "url": "https://commons.wikimedia.org/wiki/File:Plateau_d%27Agy_avec_le_piste_de_ski_de_fond_-_panoramio.jpg",
+      "license": "CC BY 3.0"
+    },
+    "romme.webp": {
+      "name": "Romme",
+      "author": "JAC25",
+      "url": "https://commons.wikimedia.org/wiki/File:Romme2009-01_(10).JPG",
+      "license": "CC BY-SA 4.0"
+    },
+    "montriond-ardent.webp": {
+      "name": "Montriond – Ardent",
+      "author": "Krzysztof Golik",
+      "url": "https://commons.wikimedia.org/wiki/File:Cascade_d%27Ardent_04.jpg",
+      "license": "CC BY-SA 4.0"
+    },
+    "lullin-col-du-feu.webp": {
+      "name": "Lullin – col du Feu",
+      "author": "Christopher Henry",
+      "url": "https://commons.wikimedia.org/wiki/File:Col_du_feu_-_France_(33427303788).jpg",
+      "license": "CC BY 2.0"
+    },
+    "le-saleve-la-croisette.webp": {
+      "name": "Le Salève – La Croisette",
+      "author": "Roadrunner10",
+      "url": "https://commons.wikimedia.org/wiki/File:Vue_du_Mont_Blanc_depuis_le_plateau_du_Sal%C3%A8ve.jpg",
+      "license": "CC BY-SA 4.0"
+    },
+    "fond-le-saleve.webp": {
+      "name": "Le Salève",
+      "author": "Rémih",
+      "url": "https://commons.wikimedia.org/wiki/File:Sal%C3%A8ve_depuis_le_Parmelan.jpg",
+      "license": "CC BY-SA 4.0"
+    },
+    "les-haberes.webp": {
+      "name": "Les Habères",
+      "author": "vaudaux",
+      "url": "https://commons.wikimedia.org/wiki/File:Vue_du_village_d%27Hab%C3%A8re-Poche.jpg",
+      "license": "Domaine public"
+    },
+    "les-aillons-margeriaz.webp": {
+      "name": "Aillons-Margériaz",
+      "author": "Guilhem Vellut from Annecy, France",
+      "url": "https://commons.wikimedia.org/wiki/File:Station_des_Aillons-Margeriaz_1000_@_Sommet_du_Mont_Pelat_(51369199801).jpg",
+      "license": "CC BY 2.0"
+    },
+    "sainte-foy-tarentaise.webp": {
+      "name": "Sainte-Foy-Tarentaise",
+      "author": "DimiTalen",
+      "url": "https://commons.wikimedia.org/wiki/File:Bonconseil_or_Station_Sainte-Foy-Tarentaise,_2012.jpg",
+      "license": "CC0"
+    },
+    "monts-jura.webp": {
+      "name": "Monts Jura · Lélex",
+      "author": "Anthospace",
+      "url": "https://commons.wikimedia.org/wiki/File:L%C3%A9lex_01-_Gesamtansicht_des_Dorfes_890m_vom_Weg_aus-_WCBTH.jpg",
+      "license": "CC BY 4.0"
+    },
+    "les-diablerets.webp": {
+      "name": "Les Diablerets",
+      "author": "Wikimonster001",
+      "url": "https://commons.wikimedia.org/wiki/File:Les_diablerets,_VD.jpg",
+      "license": "CC BY-SA 4.0"
+    },
+    "champex-lac.webp": {
+      "name": "Champex-Lac",
+      "author": "Christian David",
+      "url": "https://commons.wikimedia.org/wiki/File:Lac_de_Champex,_Valais.jpg",
+      "license": "CC BY-SA 4.0"
+    },
+    "les-paccots.webp": {
+      "name": "Les Paccots",
+      "author": "Myvichel",
+      "url": "https://commons.wikimedia.org/wiki/File:Les_Paccots.JPG",
+      "license": "CC BY-SA 4.0"
+    },
+    "pila.webp": {
+      "name": "Pila",
+      "author": "Tiia Monto",
+      "url": "https://commons.wikimedia.org/wiki/File:Frazione_Pila.jpg",
+      "license": "CC BY-SA 3.0"
+    },
+    "valgrisenche.webp": {
+      "name": "Valgrisenche",
+      "author": "Tor des Geants (Snappa2006)",
+      "url": "https://commons.wikimedia.org/wiki/File:Valgrisenche_abc1.jpg",
+      "license": "CC BY-SA 2.0"
+    },
+    "lausanne.webp": {
+      "name": "Lausanne",
+      "author": "Fabiuccio",
+      "url": "https://commons.wikimedia.org/wiki/File:Lausanne_Esplanade_Montbenon.jpg",
+      "license": "Domaine public"
+    },
+    "sion.webp": {
+      "name": "Sion",
+      "author": "Christian David",
+      "url": "https://commons.wikimedia.org/wiki/File:Sion_depuis_Nax_-_2022.jpg",
+      "license": "CC BY-SA 4.0"
+    },
+    "vevey.webp": {
+      "name": "Vevey",
+      "author": "© Traumrune / Wikimedia Commons",
+      "url": "https://commons.wikimedia.org/wiki/File:Vevey-port_03.JPG",
+      "license": "CC BY-SA 3.0"
+    },
+    "saint-rhemy-crevacol.webp": {
+      "name": "Crévacol",
+      "author": "Tenam2",
+      "url": "https://commons.wikimedia.org/wiki/File:Strhemy.jpg",
+      "license": "CC BY-SA 3.0"
+    },
+    "fond-marchairuz.webp": {
+      "name": "Le Marchairuz",
+      "author": "Alexey M.",
+      "url": "https://commons.wikimedia.org/wiki/File:Col_du_Marchairuz-aerial.jpg",
+      "license": "CC BY-SA 4.0"
+    },
+    "fond-retord.webp": {
+      "name": "Plateau de Retord",
+      "author": "Les Fermes de Retord",
+      "url": "https://commons.wikimedia.org/wiki/File:Coucher_de_soleil_sur_Retord_enneig%C3%A9.JPG",
+      "license": "CC BY-SA 4.0"
+    },
+    "fond-arpy.webp": {
+      "name": "Centro Fondo Arpy - Morgex",
+      "author": "Rollopack",
+      "url": "https://commons.wikimedia.org/wiki/File:Lago_di_Arpy.jpg",
+      "license": "CC BY-SA 3.0"
+    },
+    "aoste.webp": {
+      "name": "Aoste",
+      "author": "Tiia Monto",
+      "url": "https://commons.wikimedia.org/wiki/File:Aosta_and_mountains.jpg",
+      "license": "CC BY-SA 3.0"
+    },
+    "fond-la-praille.webp": {
+      "name": "Site nordique de La Praille",
+      "author": "TouN",
+      "url": "https://commons.wikimedia.org/wiki/File:Piste_ski_alpin_domaine_Terre_Ronde_Bugey.jpg",
+      "license": "CC BY-SA 4.0"
+    },
+    "fond-orange.webp": {
+      "name": "Orange",
+      "author": "Guilhem Vellut from Annecy, France",
+      "url": "https://commons.wikimedia.org/wiki/File:Montagne_de_Sous-Dine_@_Saint-Sixt_(50699451692).jpg",
+      "license": "CC BY 2.0"
+    }
+  }
+}
