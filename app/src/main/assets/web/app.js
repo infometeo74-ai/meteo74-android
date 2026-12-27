@@ -1,4 +1,4 @@
-/* Météo74 · Android 0.10.43 · Interface embarquée, données publiques en ligne. */
+/* Météo74 · Android 0.10.44 · Interface embarquée, données publiques en ligne. */
 (()=>{'use strict';
 const C=window.MeteoCore,$=id=>document.getElementById(id);
 for(const id of ['station-credits','map-credits','model-credits','radar-credits']){
@@ -916,13 +916,11 @@ const forecastMap=MeteoForecastMap.create({$,C,fetchJSON,storage});
 const webcams=MeteoWebcams.create({$,icon,escape,openDialog,catalog:MeteoWebcamCatalog,normalize:C.normalizeSearch,backToStation:goBack});
 const winter=MeteoSnow.create({liveStations,$,C,storage,icon,weather,escape,fetchJSON,catalog:SnowStations,service:MeteoService,observations,isPinned:id=>state.stationIds.includes(id),pinStation,goHome:()=>switchView('now'),webcams,openWebcams:station=>switchView('webcams',null,{station})});
 const radar=MeteoRadar.create({liveStations,$,C,storage,icon,escape,fetchJSON,place:()=>activeEntry()?.place||null});
-const nearby=window.NearRain?.create({fetchJSON,show(info){
+const nearby=window.NearRain?.create({show(info){
     const el=$('near-alert');
     el.hidden=!info;
     if(!info){el.textContent='';return;}
-    el.classList.toggle('ice',info.ice);
-    const symbol=info.ice||info.kind==='Neige'?'snowflake':'drop';
-    const html=icon(symbol)+'<span><b>'+escape(info.title)+'</b><small>'+escape(info.detail)+'</small></span><strong>Radar</strong>'+icon('chevron');
+    const html=icon('drop')+'<span><b>'+escape(info.title)+'</b><small>'+escape(info.detail)+'</small></span><strong>Radar</strong>'+icon('chevron');
     if(el.innerHTML!==html)el.innerHTML=html;
 }});
 if(nearby)$('near-alert').onclick=()=>{

@@ -116,19 +116,30 @@ test('Radar local · seule une zone cohérente en approche annonce une arrivée'
 });
 test('Les échos périmés et les données manquantes ne provoquent pas d’alerte',()=>{
  const now=10000;
- assert.equal(rain.outlook({time:now-900,lead:0},null,now),null);
- assert.equal(rain.outlook({time:now,lead:null},null,now),null);
- assert.equal(rain.outlook({time:now,lead:2100},null,now),null);
- assert.equal(rain.outlook({time:now,lead:0},null,now).kind,'Précipitations');
+ assert.equal(rain.outlook({time:now-900,lead:0},now),null);
+ assert.equal(rain.outlook({time:now,lead:null},now),null);
+ assert.equal(rain.outlook({time:now,lead:2100},now),null);
+ assert.equal(rain.outlook({time:now,lead:0},now).title,'Précipitations à proximité');
 });
-test('Neige et pluie verglaçante · phase du modèle et délai radar indépendants',()=>{
- const now=10000,r={time:now-120,lead:720};
- const f=(code,precipitation=.5,time=now+800)=>({minutely_15:{time:[time],weather_code:[code],precipitation:[precipitation],temperature_2m:[-1]}});
- assert.equal(rain.outlook(r,f(71),now).kind,'Neige');
- assert.match(rain.outlook(r,f(61),now).detail,/10 min/);
- assert.equal(rain.outlook(r,f(61),now).ice,false);
- for(const code of [56,57,66,67])assert.equal(rain.outlook(null,f(code),now).ice,true);
- assert.equal(rain.outlook(null,f(0,0),now),null);
- assert.equal(rain.outlook(null,f(67,1,now+1900),now),null);
- assert.equal(rain.outlook(null,f(71),now).radar,false);
+test('Alerte à 30 minutes · délai calculé depuis le relevé radar seul',()=>{
+ const now=10000;
+ assert.equal(rain.outlook(null,now),null);
+ assert.equal(rain.outlook({time:now-120,lead:720},now).detail,'Radar · dans 10 min');
+ assert.equal(rain.outlook({time:now,lead:1800},now).title,'Précipitations imminentes');
+ assert.equal(rain.outlook({time:now,lead:1801},now),null);
+});
+test('Aucun appel de prévision, disparition du bandeau en cas de perte du radar',t=>{
+ let worker,shown,requests=0;
+ const original=global.Worker;
+ global.Worker=class {constructor(){worker=this;} postMessage(){} terminate(){}};
+ const alert=rain.create({fetchJSON(){requests++;return Promise.resolve({});},show(data){shown=data;}});
+ t.after(()=>{alert.stop();global.Worker=original;});
+ const place={latitude:46,longitude:6};
+ alert.update(place);
+ worker.onmessage({data:{time:Date.now()/1000,lead:0}});
+ assert.match(shown.detail,/Radar/);
+ alert.update(place,true);
+ worker.onmessage({data:null});
+ assert.equal(shown,null);
+ assert.equal(requests,0);
 });
