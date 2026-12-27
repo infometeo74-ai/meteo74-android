@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 100,
-  "versionName": "0.10.56",
-  "file": "Meteo74-0.10.56.apk",
-  "size": 12502739,
-  "sha256": "82463992dac64aec7c97df69e9ca4f2ada803b4e9badb5b7e842d99dc82307dd",
-  "notes": "Le lieu principal reste en grand, les autres favoris s’affichent en tuiles. Une commune et sa station partagent désormais un seul favori, avec la météo du village, la neige et les pistes selon les données disponibles.",
-  "sourceCommit": "5ee88ca372816dad5a806390a45b9da5ecc53349"
+  "versionCode": 101,
+  "versionName": "0.10.57",
+  "file": "Meteo74-0.10.57.apk",
+  "size": 12437203,
+  "sha256": "6347f7694568fdf9ba7f8be7b98921fd7f9abb4300fc5e8cd12f992c66e137f4",
+  "notes": "Les photos apparaissent sur les tuiles des favoris. 52 communes ont une vue renouvelée ou plus nette. 93 vues de localités et de secteurs de montagne rejoignent le catalogue. Les dernières photos consultées restent disponibles hors connexion sur les appareils compatibles.",
+  "sourceCommit": "0505500caece409793cfd93efa0c39673041c9c2"
 }

@@ -1,10 +1,12 @@
 # Météo74 pour Android
 
-Version 0.10.56 · 27 décembre 2026 · `fr.meteo74.android`
+Version 0.10.57 · 27 décembre 2026 · `fr.meteo74.android`
 
 L’accueil présente le lieu principal et les autres favoris en tuiles. La fiche conserve le résumé et le graphique horaires. L’alerte de précipitations à 30 minutes repose exclusivement sur les échos radar récents et leur déplacement. Le délai est affiché à la minute. La température locale et les données du modèle servent uniquement à estimer la forme des précipitations. Elle fonctionne au premier plan sur l’accueil et la fiche, sans notification système.
 
-Les 279 communes de Haute-Savoie ont chacune une photo réelle dans le catalogue. Une vue du bourg, un édifice ou un paysage local illustre chaque commune, indépendamment du temps actuel. Loisin présente une vue d’archive signalée. Les crédits et les licences individuelles sont disponibles dans les paramètres. Les clichés sont téléchargés à la demande. Les 245 ajouts utilisent Wikimedia Commons en secours. La recherche locale utilise les noms et coordonnées de mairie de l’API Découpage administratif (Etalab, Licence Ouverte 2.0, décembre 2026).
+Les 279 communes de Haute-Savoie ont chacune une photo dans le catalogue. Le choix privilégie les panoramas, les vues du village et les paysages locaux. Loisin présente une vue d’archive signalée. Le catalogue comprend aussi 19 autres localités et 74 vues de stations ou de secteurs. Les 114 entrées de Montagne utilisent une vue du secteur ou de la commune associée. Ces images illustrent le lieu indépendamment du temps actuel. Les paramètres donnent accès aux crédits et aux licences individuelles.
+
+Les photos se téléchargent à la demande. Sur les appareils compatibles, le cache conserve jusqu’à 24 images pour les prochaines consultations. Si le téléchargement échoue, l’application essaie la miniature de Wikimedia Commons. Le fond météo reste visible lorsque la photo est indisponible. Pour les communes de Haute-Savoie, la recherche locale utilise les noms et coordonnées de mairie de l’API Découpage administratif (Etalab, Licence Ouverte 2.0, décembre 2026).
 
 Dans la région, la rubrique **Par période** de la fiche ouvre directement le créneau correspondant dans **Prévisions**. La carte et la fiche partagent les mêmes heures en heure de Paris. Les heures écoulées sont écartées du créneau en cours. Les cumuls sont rattachés à l’heure qui se termine à l’horodatage indiqué. Par exemple, la pluie cumulée à midi appartient à la matinée. Le résumé des six prochaines heures reste glissant et peut couvrir plusieurs périodes. La fiche affiche la durée du jour, les horaires du soleil, le point de rosée calculé et les rafales lorsque les données le permettent.
 
@@ -40,7 +42,7 @@ Les cartes d’observations utilisent une seule grille de 300 × 300 cellules, d
 
 ## Installation et mises à jour
 
-[Télécharger Météo74 0.10.56 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.56.apk)
+[Télécharger Météo74 0.10.57 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.57.apk)
 
 Pour une première installation sur Android 7 ou plus récent, ouvre le lien depuis le téléphone, puis ouvre le fichier APK téléchargé et confirme l’installation. Si tu utilises Météo74 0.3.3 ou une version antérieure, installe cet APK par-dessus l’application pour conserver tes favoris.
 
@@ -109,7 +111,7 @@ Source: MétéoSuisse · [SwissMetNet](https://opendatadocs.meteoswiss.ch/a-data
 
 ## Accueil et favoris
 
-La grande carte affiche le premier lieu avec sa photo lorsqu’elle est disponible. Les autres favoris se présentent sur deux colonnes sur téléphone. Les températures actuelles, minimales et maximales reprennent celles de la fiche. Toucher une tuile ouvre cette fiche, où restent les prochaines heures et les prévisions.
+La grande carte et chaque tuile de favori affichent la photo du lieu lorsqu’elle est disponible. Sur téléphone, les petites tuiles occupent deux colonnes. Les températures actuelles, minimales et maximales reprennent celles de la fiche. Toucher une tuile ouvre cette fiche, où restent les prochaines heures et les prévisions.
 
 La recherche d’une commune et l’étoile de la station associée agissent sur un seul favori. Lors de la mise à jour, les anciens doublons se regroupent à la première place qu’ils occupaient. Pour les 25 communes associées de Haute-Savoie, le point de référence reste celui de la commune. Pour 33 autres localités, le rapprochement exige un nom complet et un emplacement cohérent. Un favori existant conserve ses coordonnées hors des 25 communes. Une station isolée ou un secteur distinct garde son accès propre.
 

@@ -12,9 +12,9 @@ html body .topbar .brand,html body .about-logo{mix-blend-mode:normal;filter:none
 .weather-scene .local-view{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-1;opacity:0;filter:contrast(1.05) saturate(1.12)}
 .local-view[data-code="74215"]{object-position:center 83%}
 .local-view.loaded{opacity:1}
-.weather-scene:has(.loaded):before{opacity:0}
-.weather-page :is(#home-primary,#detail-card) .weather-scene:after,.weather-scene:has(.loaded):after{background:linear-gradient(90deg,#061e38da,#071e3889 39%,#091d3408 83%),linear-gradient(#04152954,transparent 30%,#06182e18 64%,#04152988)}
-.weather-page :is(#home-primary,#detail-card) .weather-scene :is(h2,.feels,.hero-top,[data-field=date],small),.weather-scene:has(.loaded) :is(h2,.feels,.hero-top,[data-field=date],small),.weather-scene:has(.loaded){color:#fff}
+.weather-scene.has-photo:before{opacity:0}
+.weather-page :is(#home-primary,#detail-card) .weather-scene:after,.weather-scene.has-photo:after{background:linear-gradient(90deg,#061e38da,#071e3889 39%,#091d3408 83%),linear-gradient(#04152954,transparent 30%,#06182e18 64%,#04152988)}
+.weather-page :is(#home-primary,#detail-card) .weather-scene :is(h2,.feels,.hero-top,[data-field=date],small),.weather-scene.has-photo :is(h2,.feels,.hero-top,[data-field=date],small),.weather-scene.has-photo{color:#fff}
 .weather-page :is(#home-primary,#detail-card) .weather-scene h2{font-size:clamp(25px,7vw,34px);line-height:1.13}
 .weather-page .weather-scene .hero-symbol{width:39%;top:1px;filter:drop-shadow(0 3px 8px #08233a80)}
 .weather-page .weather-scene .hero-main{padding:9px 0 26px}
@@ -31,13 +31,28 @@ html body .topbar .brand,html body .about-logo{mix-blend-mode:normal;filter:none
 .weather-page #status{order:1}
 #home-others .weather-hero:not(.compact,.ski-hero) .hero-stats{grid-template-columns:repeat(3,minmax(0,1fr))}
 #home-others .weather-hero:not(.compact,.ski-hero) .hero-stats>div:nth-child(3){display:flex}
-#home-others .weather-scene:has(.loaded){text-shadow:0 1px 5px #071b31}
+#home-others .weather-scene.has-photo{text-shadow:0 1px 5px #071b31}
 .weather-page .topbar .top-actions .icon-button{background:#07223fcc;color:white}
 #photo-credits{max-height:45vh;overflow-y:auto;overscroll-behavior:contain;padding-right:6px;overflow-wrap:anywhere}
 #photo-credits>div{line-height:1.55;border-bottom:1px solid var(--line);padding-bottom:8px}
-.local-view[data-code="74220"]{object-position:55% 61%;filter:contrast(1.12) saturate(1.12) brightness(1.1);transform:scale(1.16);transform-origin:53% 66%}
 .local-view[data-code="74015"],.local-view[data-code="74173"]{object-position:50% 24%}
 .weather-scene.archive .hero-top::after{content:"Archive · années 1920";display:block;width:fit-content;background:#092038c9;padding:3px 7px;font-size:12px;border-radius:6px;margin-top:3px;color:white}
 .local-view[data-code="74101"]{object-position:center top;height:125%}
 .local-view:is([data-code="74006"],[data-code="74102"],[data-code="74239"]){filter:brightness(1.13) contrast(1.06) saturate(1.08)}
 .local-view:is([data-code="74031"],[data-code="74076"],[data-code="74118"],[data-code="74231"],[data-code="74293"]){object-position:50% 20%}
+
+/* Keep the centre-right open for the landscape. The title, readings and
+   low/high values have their own contrast even over a bright snow field. */
+#home-others .weather-hero .weather-scene.has-photo:after{
+ display:block;
+ background:linear-gradient(95deg,#071d33af, #081f3930 65%,transparent),
+            linear-gradient(#04172dc2,transparent 58%,#041529a6)
+}
+#home-others .weather-hero .weather-scene.has-photo,
+#home-others .weather-hero .weather-scene.has-photo :is(.card-heading h2,.home-meta,.hero-top,.feels,[data-field=date]){
+ color:white;text-shadow:0 1px 3px #031426d9
+}
+#home-others .weather-hero .weather-scene.has-photo .hero-range .low{color:#c5edff}
+#home-others .weather-hero .weather-scene.has-photo .hero-range .high{color:#ffdfbc}
+#home-others .compact .weather-scene.has-photo .hero-symbol{filter:drop-shadow(0 2px 4px #071d33a6)}
+#home-others .compact .weather-scene.archive .hero-top:after{font-size:10px;padding:2px 5px}

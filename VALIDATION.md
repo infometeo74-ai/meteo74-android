@@ -1,3 +1,13 @@
+# Météo74 0.10.57
+
+27 décembre 2026 · Android 101
+
+- 621 tests Node réussis. Les 114 entrées alpines et nordiques ont chacune une correspondance photographique, y compris les départs sans fiche communale. Vérification des noms, des coordonnées, des pays, des licences et des adresses de secours.
+- 279 communes, dont 31 avec une nouvelle vue et 21 avec le même cliché en meilleure résolution. Ajout de 19 localités et de 74 vues de stations ou de secteurs.
+- Sept essais dans Chromium mobile simulé à 320, 360 et 390 px en modes clair et sombre. Vérification des photos sur la carte principale et les petites tuiles, des favoris unifiés, du passage en grandes cartes, de la navigation et des bulletins. Aucune validation sur téléphone Android physique.
+- Essai complémentaire de réouverture hors réseau avec six photos en cache et une tuile sans correspondance. Aucune requête photo à la réouverture. Image principale illisible simulée, puis chargement de la source de secours. Vérification qu’une réponse tardive ne remplace pas le lieu affiché.
+- Vérification des 265 ressources web, de l’alignement, des signatures Android v2 et v3 et du certificat identique à la version 0.10.56.
+
 # Météo74 0.10.56
 
 27 décembre 2026 · Android 100

@@ -1,4 +1,4 @@
-/* Météo74 · Android 0.10.56 · Interface embarquée, données publiques en ligne. */
+/* Météo74 · Android 0.10.57 · Interface embarquée, données publiques en ligne. */
 (()=>{'use strict';
 const C=window.MeteoCore,$=id=>document.getElementById(id);
 for(const id of ['station-credits','map-credits','model-credits','radar-credits']){
@@ -306,6 +306,7 @@ function paintHomeEntry(entry) {
     if(!node)return;
     const s=entry.station;
     if(s&&!entry.place){
+        window.PlacePhoto?.apply(node,entry);
         const status=winter.paintHome(node,s);
         node.dataset.sky=MeteoHome.sky(status.current);
         node.dataset.altitude=C.fmt(s.areas[0].points[0][2])+' m';
