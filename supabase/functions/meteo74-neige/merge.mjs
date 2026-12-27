@@ -6,6 +6,22 @@ const snowDay=r=>r.snowDate||r.date;
 const snowInfo=['quality','lastSnowDate','lastSnowCm','freshCm','accumulation'];
 const summary=({date,publisher,scope,trails,lifts,km,areaStatus})=>({date,publisher,scope,trails,lifts,km,areaStatus});
 
+// Retain the closest reading to the map hour across devices. A later
+// bulletin still shows its newest reading on the resort's own page.
+function mapGauge(current,previous,now){
+    if(!Number.isFinite(current.freshEnd)||!Number.isFinite(current.freshCm))return current;
+    const hour=3600000,end=Math.floor(now/hour)*hour;
+    const same=previous?.find(p=>p.name===current.name&&p.altitude===current.altitude);
+    let closest=current;
+    for(const p of [same,same?.freshAtHour]){
+        if(Number.isFinite(p?.freshEnd)&&p.freshEnd<=now&&Number.isFinite(p.freshCm)&&
+           Math.abs(p.freshEnd-end)<Math.min(hour,Math.abs(closest.freshEnd-end)))closest=p;
+    }
+    const {freshAtHour,...report}=current;
+    if(closest!==current)report.freshAtHour={freshCm:closest.freshCm,freshEnd:closest.freshEnd};
+    return report;
+}
+
 // Opening counters must describe a single sector and edition. Snow has its
 // own observation date and attribution, independent of the operating report.
 export function combine(input,previous=null,now=Date.now()){
@@ -46,6 +62,8 @@ export function combine(input,previous=null,now=Date.now()){
     }
     if(snow){
         result.snowDate=snowDay(snow);
+        if(snow!==past&&past&&snowDay(past)===result.snowDate)
+            result.snow=result.snow.map(p=>mapGauge(p,past.snow,now));
         result.snowPublisher=snow.snowPublisher||snow.publisher;
         result.snowDateKind=snow.snowDateKind||(snow.snowDate?undefined:snow.dateKind);
         result.snowPublishedAt=snow.snowPublishedAt||(snow.snowDate?undefined:snow.publishedAt||snow.reportedAt);

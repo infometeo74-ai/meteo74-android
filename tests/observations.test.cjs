@@ -693,3 +693,89 @@ test('Les autres cartes météo masquent la sélection du type de neige',async()
  assert.equal($('obs-snow-kind').hidden,true);
  controller.leave();
 });
+
+test('Seules les mesures horodatées de 24 h et géolocalisées arrivent dans le flux de neige fraîche',async()=>{
+ const {freshStations,resortDepths}=await import(path.join(server,'normalize.mjs'));
+ const points=require(path.join(server,'ski-points.json'));
+ const row={station_id:'les-contamines-montjoie',day:'2026-11-25',snow:[
+  {name:'ETAPE',altitude:1450,cm:39,freshCm:3.9,freshEnd:now-minute},
+  {name:'SIGNAL',altitude:1870,cm:76,freshCm:4.8,freshEnd:now-minute},
+  {name:'VILLAGE',altitude:1160,cm:12,freshCm:8,freshEnd:now-minute},
+  {name:'INCONNU',altitude:1500,cm:50,freshCm:4,freshEnd:now-minute}
+ ]};
+ const reports=(input=row,t=now)=>freshStations(resortDepths([input],points,area),t);
+ assert.deepEqual(reports().map(s=>[s.alt,s.time,s.values]),[[1450,now-minute,{fresh:3.9}],[1870,now-minute,{fresh:4.8}]]);
+ assert.deepEqual(reports(row,now+2*hour),[]);
+ const at=(freshCm,freshEnd)=>reports({...row,snow:[{...row.snow[0],freshCm,freshEnd}]});
+ assert.equal(at(0,now).length,1);
+ for(const bad of [null,NaN,'5',-1,251])assert.equal(at(bad,now).length,0);
+ for(const bad of [undefined,null,now+minute,now-24*hour])assert.equal(at(1,bad).length,0);
+ assert.equal(reports({...row,day:'2026-11-24'}).length,0);
+});
+test('Les cumuls corrigent le modèle près des balises sans atteindre une autre altitude ou une vallée éloignée',()=>{
+ const t=now-hour/2,model=F.freshSnowFrame({...observationGrid(t,82),fresh:{hours:24,values:Array(4).fill(1.4)}});
+ const gauge={...place,id:'g',time:t-minute,alt:500,values:{snow:39,fresh:3.9}};
+ const field=(rows,input=model)=>F.analyze('snow',terrain,rows,input,null,now);
+ const map=field([gauge,{...gauge,id:'other',lon:place.lon+.019,values:{fresh:3.9}}]);
+ const read=(f,h=500,x=0)=>f.at(place.lon+x,place.lat,h);
+ assert.ok(Math.abs(read(map)-3.9)<1e-5);
+ assert.ok(read(map,500,.008)>1.4&&read(map,500,.008)<=3.900001);
+ assert.ok(Math.abs(read(map,1500)-1.4)<1e-5);
+ assert.ok(Math.abs(read(map,500,.07)-1.4)<1e-5);
+ assert.equal(map.stations.length,2);
+ assert.equal(read(field([{...gauge,values:{fresh:0}}])),0);
+ for(const m of [1,9,29,49,59]){
+  const latest={...gauge,time:t+m*minute};
+  const neighbor={...gauge,id:'nearby',lon:place.lon+.0009,values:{fresh:9}};
+  const observed=F.analyze('snow',terrain,[neighbor,latest],model,null,t+59*minute);
+  assert.equal(read(observed),3.9);
+ }
+ const dry={...model,values:{snow:[0,0,0,0]}};
+ assert.equal(read(field([gauge],dry)),3.9);
+ assert.equal(read(field([gauge],dry),500,.019),0);
+ const unmapped=field([{...gauge,time:t-hour},{...gauge,time:now+1},{...gauge,values:{snow:55}},{...gauge,approxLevel:true}]);
+ assert.equal(unmapped.stations.length,0);
+ assert.ok(Math.abs(read(unmapped)-1.4)<1e-5);
+});
+test('Le fond régional conserve la correction des balises après transfert du calcul entre deux threads',()=>{
+ const R=F.regional(),buffer=fs.readFileSync(path.join(web,'assets/forecast/altitudes.bin'));
+ const bytes=buffer.buffer.slice(buffer.byteOffset,buffer.byteOffset+buffer.length);
+ const grid={...observationGrid(now,78),fresh:{hours:24,values:Array(4).fill(1.4)}};
+ const model=F.freshSnowFrame({...grid,region:grid});
+ const station={id:'etape',time:now-minute,lat:45.80284,lon:6.71399,alt:1450,values:{fresh:3.9}};
+ const args=[bytes,model,[station],now,null,()=>1];
+ const data=R.regionalSnow(...args,{prepare:true});
+ const final=R.regionalSnow(...args,{queryOnly:true,prepared:structuredClone(data)});
+ assert.equal(final.stations.length,1);
+ assert.ok(Math.abs(final.at(station.lon,station.lat,station.alt)-3.9)<1e-5);
+ assert.ok(Math.abs(final.at(station.lon,station.lat,900)-1.4)<1e-5);
+});
+test('La fiche distingue le cumul estimé du relevé horodaté et perd sa correction au changement de période',async()=>{
+ const report={...place,id:'poste',name:'Point test',alt:500,time:now-minute,values:{fresh:3.9}};
+ const session=mapSession('snow',({mode,time,now:t})=>mode==='field'?
+  {...observationGrid(time,39),fresh:{schema:2,hours:24,values:Array(4).fill(1.4)}}:
+  {mode,retrievedAt:t,stations:mode==='fresh'?[report]:[]});
+ const {controller,$,clock,inspect,popup}=session;
+ controller.enter();await controller.refresh();
+ await $('obs-snow-fresh').onclick();inspect();
+ assert.match(popup.label,/Point test.*22:59.*3,9 cm/);
+ assert.doesNotMatch(popup.label,/39 cm/);
+ clock.time+=hour;await controller.refresh();inspect();
+ assert.match(popup.label,/1,4 cm/);assert.doesNotMatch(popup.label,/Point test/);
+ await $('obs-snow-depth').onclick();inspect();
+ assert.match(popup.label,/39 cm/);assert.doesNotMatch(popup.label,/Point test|fraîche/);
+ controller.leave();
+});
+
+test('À minuit à Paris, la carte retient la balise de 23 h 59 si elle est la plus proche',async()=>{
+ const {freshStations,resortGauges}=await import(path.join(server,'normalize.mjs'));
+ const points=require(path.join(server,'ski-points.json'));
+ const midnight=Date.parse('2026-12-27T00:00:00+01:00');
+ const report=(day,m,cm)=>({station_id:'les-contamines-montjoie',day,snow:[{
+  name:'ETAPE',altitude:1450,cm:39,freshCm:cm,freshEnd:midnight+m*minute}]});
+ const prior=report('2026-12-26',-1,3.9);
+ for(const next of [report('2026-12-27',3,null),report('2026-12-27',19,6.7)]){
+  const stations=resortGauges([next,prior],points,area);
+  assert.equal(freshStations(stations,midnight+20*minute)[0].values.fresh,3.9);
+ }
+});

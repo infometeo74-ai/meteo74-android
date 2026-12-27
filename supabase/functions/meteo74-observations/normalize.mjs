@@ -293,6 +293,7 @@ export function hourlyGauge(id,latestReport,series) {
 }
 
 const pointName=s=>String(s).normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+const gaugeDay=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Paris',day:'2-digit',month:'2-digit',year:'numeric'});
 export function resortDepths(rows,points,area){
     const unique=new Map();
     for(const row of rows){
@@ -315,7 +316,19 @@ export function resortDepths(rows,points,area){
             const old=unique.get(id),primary=(owner===row.station_id?2:0)+(pointName(label)===name?1:0);
             if(old&&(old.site.bulletinDay>row.day||old.site.bulletinDay===row.day&&old.primary>=primary))continue;
             const source=meta?.estimated?'Estimation du domaine skiable':'Bulletin du domaine skiable';
-            unique.set(id,{primary,site:{id,resortId:owner,name:meta?.display||reading.name,...(meta?.regional&&['bas des pistes','haut des pistes'].includes(name)?{approxLevel:true}:{}),alt,lat,lon,time:null,bulletinDay:row.day,source,values:{snow:cm}}});
+            // A bulletin date or a publication time cannot date a rolling
+            // snow measurement. Retain only explicitly timed, mapped gauges.
+            const gauge={};
+            if(!meta?.estimated&&!meta?.regional){
+                const valid=p=>Number.isFinite(p?.freshCm)&&p.freshCm>=0&&p.freshCm<=250&&
+                    Number.isSafeInteger(p.freshEnd)&&p.freshEnd>0&&p.freshEnd<8640000000000000&&
+                    gaugeDay.format(p.freshEnd)===row.day;
+                if(valid(reading)){
+                    gauge.freshCm=reading.freshCm;gauge.freshEnd=reading.freshEnd;
+                    if(valid(reading.freshAtHour))gauge.freshAtHour=reading.freshAtHour;
+                }
+            }
+            unique.set(id,{primary,site:{id,...gauge,resortId:owner,name:meta?.display||reading.name,...(meta?.regional&&['bas des pistes','haut des pistes'].includes(name)?{approxLevel:true}:{}),alt,lat,lon,time:null,bulletinDay:row.day,source,values:{snow:cm}}});
         }
     }
     const sites=[...unique.values()].map(item=>item.site);
@@ -324,4 +337,36 @@ export function resortDepths(rows,points,area){
     return sites.filter(s=>!s.approxLevel||!sites.some(p=>!p.approxLevel&&p.resortId===s.resortId&&
         p.bulletinDay>=s.bulletinDay&&Math.abs(p.alt-s.alt)<=40&&
         Math.hypot((s.lat-p.lat)*111.2,(s.lon-p.lon)*77.25)<.35));
+}
+
+// Around midnight a 23:59 gauge can be closer than the first reading
+// of the new day. Select on actual time before merging daily reports.
+export function resortGauges(rows,points,area){
+    const days=new Map();
+    for(const row of rows){
+        if(!row.snow?.some(p=>Number.isFinite(p.freshEnd)))continue;
+        if(!days.has(row.day))days.set(row.day,[]);
+        days.get(row.day).push(row);
+    }
+    return [...days.values()].flatMap(day=>resortDepths(day,points,area));
+}
+
+// A fresh-snow report is a separate 24 h measurement, never a change in HS.
+// Project only public gauge fields. Neither live temperatures nor total
+// depths can be mistaken for an accumulation by an older client.
+export function freshStations(sites,now){
+    const hour=3600000,end=Math.floor(now/hour)*hour,unique=new Map();
+    for(const s of sites){
+        const {id,lat,lon,alt,name}=s;
+        if(!id||!name||s.approxLevel||![lat,lon,alt].every(Number.isFinite))continue;
+        const source=s.resortId?'Balise du domaine skiable':s.source;
+        for(const candidate of [s,s.freshAtHour]){
+            if(!candidate)continue;
+            const {freshCm:cm,freshEnd:time}=candidate;
+            if(!Number.isFinite(cm)||cm<0||cm>250||!Number.isFinite(time)||time>now||Math.abs(time-end)>=hour)continue;
+            if(unique.has(id)&&Math.abs(unique.get(id).time-end)<Math.abs(time-end))continue;
+            unique.set(id,{id,name,lat,lon,alt,time,source,values:{fresh:cm}});
+        }
+    }
+    return [...unique.values()];
 }

@@ -14,7 +14,7 @@ function put(map,row){
     if(!map.has(row.id)||row.time>map.get(row.id).time)map.set(row.id,row);
 }
 export function slfRows(catalog,measurements,network,area,now){
-    const sites=new Map(),snow=new Map(),live=new Map();
+    const sites=new Map(),snow=new Map(),fresh=new Map(),live=new Map();
     for(const s of catalog){
         if(!/^[A-Z0-9]{2,10}$/.test(s.code)||!s.label)continue;
         const pos=location(s.lon,s.lat,s.elevation,area);
@@ -27,6 +27,8 @@ export function slfRows(catalog,measurements,network,area,now){
         const time=Date.parse(row.measure_date);
         if(!Number.isFinite(time)||time>now+minute||now-time>=36*hour)continue;
         // HS is observed total depth in cm. HN_1D is fresh snowfall.
+        if(network==='study-plot'&&valid(row.HN_1D,0,250)&&time<=now&&now-time<2*hour)
+            put(fresh,{...site,time,freshCm:row.HN_1D,freshEnd:time});
         if(valid(row.HS,0,1000))put(snow,{...site,time,values:{snow:Math.round(row.HS*10)/10}});
         if(network!=='imis'||!recent(time,now))continue;
         const values={};
@@ -36,7 +38,7 @@ export function slfRows(catalog,measurements,network,area,now){
         }
         if(Object.keys(values).length)put(live,{...site,time,values});
     }
-    return {live:[...live.values()],snow:[...snow.values()]};
+    return {live:[...live.values()],snow:[...snow.values()],fresh:[...fresh.values()]};
 }
 export function aostaRows(data,kind,area,checkedAt){
     if(data.res!=='OK'||!Array.isArray(data.stations))throw Error('Bulletin RAVDA absent');
@@ -125,12 +127,14 @@ export async function alpineNetworks(area,memo,previous,now){
         return slfRows(catalog,rows,network,area,now);
     }
     const parts=await Promise.allSettled([slf('imis'),slf('study-plot'),valley(area),manual(area,memo,previous,now)]);
-    const live=[],snow=new Map();
+    const live=[],snow=new Map(),fresh=new Map();
     for(const part of parts)if(part.status==='fulfilled'){
         live.push(...(part.value.live||[]));
         for(const s of part.value.snow)put(snow,s);
+        for(const s of part.value.fresh||[])put(fresh,s);
     }
     for(const s of previous?.snow||[])if(now-s.time<(s.windowEnd?90*minute:36*hour))put(snow,s);
-    return {live,snow:[...snow.values()],checked:parts[3].value?.checked||previous?.checked,
+    for(const s of previous?.fresh||[])if(now-s.time<2*hour)put(fresh,s);
+    return {live,snow:[...snow.values()],fresh:[...fresh.values()],checked:parts[3].value?.checked||previous?.checked,
         missing:parts.flatMap((p,i)=>p.status==='rejected'?[['SLF IMIS','SLF manuel','Vallée d’Aoste','MétéoSuisse neige'][i]]:[])};
 }

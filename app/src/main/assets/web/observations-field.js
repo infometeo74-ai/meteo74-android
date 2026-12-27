@@ -583,7 +583,10 @@ function snowProfiles(frame){
     count++;nearest=Math.min(nearest,d2);
     minZ=Math.min(minZ,p.z);maxZ=Math.max(maxZ,p.z);
    }
-   const w=(1-d2/(range*range))**2/Math.sqrt(2+d2),i=Math.min(nz-2,Math.floor(p.z)),b=w*(p.z-i),a=w-b;
+   // A narrow band of snowfall can sit next to a drier massif. Give
+   // nearby cells more weight for this event than for the whole snowpack.
+   const distanceWeight=frame.fresh24?2+d2:Math.sqrt(2+d2);
+   const w=(1-d2/(range*range))**2/distanceWeight,i=Math.min(nz-2,Math.floor(p.z)),b=w*(p.z-i),a=w-b;
    total[i]+=a;total[i+1]+=b;
    if(p.cm<(frame.fresh24 ? .05 : .5))continue;
    wet[i]+=a;wet[i+1]+=b;sum[i]+=a*p.cm;sum[i+1]+=b*p.cm;
@@ -1148,6 +1151,27 @@ function snowSupport(records,frame,now,inside,elevation,sample){
  const table=hasModel('snow',frame)?snowProfiles(frame):null,base=table&&snowProfileAt(table,frame);
  const stations=[],bins=Array.from({length:sx*sy},()=>[]),time=base?frame.time:now;
  const seen=new Set(),domains=new Map(),anchors=[],links=new Map(),calibration=[],valleys=[],routes=new Map();
+ if(frame?.fresh24){
+  // Only 24-hour accumulations with an actual end time can constrain this
+  // layer. Reject totals, approximate positions and mismatched windows.
+  for(const s of records){
+   const {lon,lat,alt}=s,cm=s.values?.fresh;
+   const dt=Math.abs(s.time-time)/60000;
+   if(!base||!s.id||seen.has(s.id)||s.approxLevel||![lon,lat,alt,cm,s.time].every(Number.isFinite)||
+      cm<0||cm>250||alt<0||alt>5000||s.time>now||dt>=60||!inside(lon,lat))continue;
+   const reference=base(lon,lat,alt);
+   if(!Number.isFinite(reference))continue;
+   seen.add(s.id);
+   // The closest valid reading covers at least 23 of the same 24 hours.
+   // Its value must not decay as the publication minute moves forward.
+   const site={lon,lat,alt,cm,reference};
+   const x=Math.floor(gx(lon)),y=Math.floor(gy(lat));
+   for(let i=Math.max(0,x-3);i<=Math.min(x+3,sx-1);i++)
+    for(let j=Math.max(0,y-3);j<=Math.min(y+3,sy-1);j++)bins[j*sx+i].push(site);
+   stations.push(s);
+  }
+  return {table,stations,bins};
+ }
  for(const s of records){
   const {lon,lat,alt,bulletinDay}=s,cm=s.values?.snow;
   if(![lon,lat,alt,cm].every(Number.isFinite)||cm<0||cm>1000||alt<0||alt>5000||!inside(lon,lat))continue;
@@ -1294,7 +1318,7 @@ function snowField(dem,records,frame,now,outline,sample,options){
  const inside=snowBoundary(dem,outline);
  // Always use the same bundled terrain level, regardless of zoom or network.
  const elevation=(lon,lat)=>sample?.(lat,lon,9)?.z??snowTerrain(dem,lon,lat);
- const state=options?.prepared||snowSupport(frame?.fresh24?[]:records,frame,now,inside,elevation,sample);
+ const state=options?.prepared||snowSupport(records,frame,now,inside,elevation,sample);
  const {table,stations,bins,links,routes,calibration}=state;
  const base=table&&snowProfileAt(table,frame),bias=state.bias&&snowBiasAt(state.bias);
  // Interpolate terrain along the path, fading an observation if a ridge
@@ -1308,11 +1332,34 @@ function snowField(dem,records,frame,now,outline,sample,options){
   }
   return Math.min(1,Math.max(0,(delta-120)/170));
  }
+ // Interpolate the error at each gauge, not its raw accumulation. Never
+ // stack overlapping corrections or carry them across ridges into a dry valley.
+ function freshAt(lon,lat,h,modeled,near){
+  if(!near.length||!Number.isFinite(modeled))return modeled;
+  let sum=0,mass=0,strongest=0;
+  for(const s of near){
+   const d2=((lon-s.lon)*77.25)**2+((lat-s.lat)*111.2)**2,dz=Math.abs(h-s.alt);
+   if(d2>=16||dz>=350)continue;
+   if(d2<1e-8&&dz<.01)return s.cm;
+   const close=ease(1-d2/.64)*ease(1-dz/100);
+   const exposed=d2<.16?1:1-barrier(lon,lat,h,s);
+   const influence=ease(1-Math.sqrt(d2)/4)*ease(1-dz/350)*exposed;
+   if(!influence)continue;
+   const residual=s.cm-s.reference;
+   // At the gauge retain the reading, even a measured zero. Away from
+   // it, limit positive corrections below the local rain/snow transition.
+   const support=residual>0?Math.max(close,Math.min(1,modeled/Math.max(.5,s.reference))):1;
+   const weight=influence/(.0025+d2+(dz/100)**2);
+   sum+=weight*residual*support;mass+=weight;strongest=Math.max(strongest,influence);
+  }
+  return mass?Math.max(0,modeled+strongest*sum/mass):modeled;
+ }
  let adjust;
  function rawAt(lon,lat,h){
   if(!Number.isFinite(h)||!inside(lon,lat))return NaN;
   const modeled=base?base(lon,lat,h):NaN,available=Number.isFinite(modeled);
   const cell=Math.floor(gy(lat))*sx+Math.floor(gx(lon)),near=bins[cell];
+  if(frame?.fresh24)return freshAt(lon,lat,h,modeled,near||[]);
   let total=0,sum=0,best=0,local=0;
   for(let i=0;i<near.length;i++){
    const s=near[i],dz=Math.abs(h-s.alt),dy=(lat-s.lat)*111.2,dx=(lon-s.lon)*77.25,d2=dx*dx+dy*dy;

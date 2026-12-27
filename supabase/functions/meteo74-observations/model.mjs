@@ -30,15 +30,36 @@ const format=t=>new Date(t).toISOString().slice(0,16);
 export const modelCycle=now=>Math.floor(now/(3*hour))*3*hour;
 // The SQL lease accepts increasing identifiers only. Retry an incomplete cycle
 // once per ten-minute window without redownloading a complete three-hour model.
-export const modelAttempt=now=>modelCycle(now)+305+Math.floor((now-modelCycle(now))/600000);
+export const modelAttempt=now=>modelCycle(now)+405+Math.floor((now-modelCycle(now))/600000);
 const cycleIndices=[48,49,50]; // The regional series starts 48 hours before the cycle.
 const validSnow=(p,i)=>Number.isFinite(p.hourly.snow_depth[i])&&p.hourly.snow_depth[i]>=0;
-const freshHours=24,lookback=freshHours-1;
+const freshSchema=2,freshHours=24,lookback=freshHours-1;
+// ICON on Open-Meteo uses 0.7 cm/mm. Recover only the *solid* water
+// equivalent and vary density by hour (Crocus, Vionnet et al. 2012, Eq. 1,
+// https://doi.org/10.5194/gmd-5-773-2012). Keep the original estimate
+// whenever the local temperature or wind cannot be used.
+function hourlyFresh(p){
+    const h=p.hourly,u=p.hourly_units,cm=h.snowfall;
+    if(u?.snowfall!=='cm'||!Array.isArray(cm)||cm.length!==h.time.length)return null;
+    const valid=(key,unit)=>u[key]===unit&&Array.isArray(h[key])&&h[key].length===cm.length;
+    const windScale=valid('wind_speed_10m','km/h')?1/3.6:valid('wind_speed_10m','m/s')?1:0;
+    if(!windScale||!valid('temperature_2m','°C'))return cm;
+    const water=valid('snowfall_water_equivalent','mm')?h.snowfall_water_equivalent:null;
+    return cm.map((v,i)=>{
+        const t=h.temperature_2m[i],wind=h.wind_speed_10m[i];
+        if(!Number.isFinite(v)||v<=0||!Number.isFinite(t)||!Number.isFinite(wind)||wind<0)return v;
+        // The API rounds water to 0.1 mm and snow to 0.01 cm.
+        const mm=water?.[i];
+        const solid=Number.isFinite(mm)&&mm>0&&Math.abs(.7*mm-v)<=.040001?mm:v/.7;
+        const density=Math.max(50,109+6*t+26*Math.sqrt(wind*windScale));
+        return 100*solid/density;
+    });
+}
 // Open-Meteo timestamps end the preceding hour. Sum (T-24h,T] in UTC,
 // independently of depth, melting and settling. Store only complete windows.
 function freshTotals(p){
-    const h=p.hourly,cm=h.snowfall;
-    if(p.hourly_units?.snowfall!=='cm'||!Array.isArray(cm)||cm.length!==h.time.length)return null;
+    const cm=hourlyFresh(p);
+    if(!cm)return null;
     return Array.from({length:cm.length-lookback},(_,i)=>{
         let sum=0;
         for(let j=i;j<i+freshHours;j++){
@@ -48,10 +69,10 @@ function freshTotals(p){
         return Math.round(sum*100)/100;
     });
 }
-function freshFrame(sites,index,time,valleys){
+function freshFrame(sites,index,time,schema=1,valleys){
     const usable=index>=0&&time<=Date.now();
     const read=p=>usable&&Number.isFinite(p.fresh?.[index])?p.fresh[index]:null;
-    const fresh={hours:freshHours,values:sites.map(read)};
+    const fresh={schema,hours:freshHours,values:sites.map(read)};
     if(valleys)fresh.valleys=valleys.map(p=>[p.lat,p.lon,p.z,read(p)]);
     return fresh;
 }
@@ -60,7 +81,7 @@ function freshFrame(sites,index,time,valleys){
 const freshAvailable=(sites,first=0)=>[first,first+1,first+2].every(i=>
     sites.some(p=>Number.isFinite(p.fresh?.[i])));
 export function completeModel(m,cycle){
-    if(m?.airSchema!==1||m.freshSchema!==1||m?.cycle!==cycle||!m.snowSource||m.sites?.length!==layout.nx*layout.ny||m.valleys?.length!==terrainLocations.length)return false;
+    if(m?.airSchema!==1||m.freshSchema!==freshSchema||m?.cycle!==cycle||!m.snowSource||m.sites?.length!==layout.nx*layout.ny||m.valleys?.length!==terrainLocations.length)return false;
     const start=(cycle-m.start)/hour;
     return freshAvailable(m.sites,start-lookback)&&[start,start+1,start+2].every(i=>
         m.sites.every(s=>Number.isFinite(s.snow?.[i])&&s.v.every(v=>Number.isFinite(v[i])))&&
@@ -105,11 +126,11 @@ async function regionalMesh(cycle,json,model,grid=region){
             longitude:part.map(p=>p[1].toFixed(4)).join(','),elevation:part.map(()=>'nan').join(','),
             models:model,cell_selection:'nearest',hourly:names.join(','),
             start_hour:format(cycle),end_hour:format(cycle+5*hour),timezone:'GMT',wind_speed_unit:'kmh'});
-        async function read(offset){
+        async function read(offset,includeWater=true){
             const params=new URLSearchParams(q);
             if(offset){
                 params.set('start_hour',format(cycle-offset*hour));
-                params.set('hourly',[...names,'snowfall'].join(','));
+                params.set('hourly',[...names,'snowfall',...(includeWater?['snowfall_water_equivalent']:[])].join(','));
             }
             const data=await json('https://api.open-meteo.com/v1/forecast?'+params);
             if(data.length!==part.length)throw Error('Grille régionale incomplète');
@@ -127,8 +148,8 @@ async function regionalMesh(cycle,json,model,grid=region){
                 return {z:p.elevation,v,fresh:offset?freshTotals(p):null};
             });
         }
-        // Preserve the original live request if the archive is unavailable.
-        tasks.push(()=>read(lookback).catch(()=>read(0)));
+        // The previous snowfall-only API and the live grid are fallbacks.
+        tasks.push(()=>read(lookback).catch(()=>read(lookback,false)).catch(()=>read(0)));
     }
     const chunks=[];
     for(let i=0;i<tasks.length;i+=4){
@@ -143,35 +164,61 @@ function regionalFrame(model,time){
     Object.keys(vars).forEach((key,j)=>values[key]=sites.map(p=>p.v[j][i]));
     values.snow=sites.map(p=>{const m=p.v[6][i];return Number.isFinite(m)&&m>=0?Math.round(m*100):null;});
     return {...(sites.length===compact.nx*compact.ny?compact:region),partial:!!model.partialMesh,time,values,
-        fresh:freshFrame(sites,i,time),elevation,snowElevation:elevation,source:model.meshSource||'MétéoSuisse ICON-CH1'};
+        fresh:freshFrame(sites,i,time,model.meshFreshSchema??model.freshSchema),elevation,snowElevation:elevation,source:model.meshSource||'MétéoSuisse ICON-CH1'};
 }
-export async function loadModel(cycle,json,previous,extend=false) {
+export async function loadModel(cycle,request,previous,extend=false) {
+    // All models share the same service quota. A 429 must not fan out
+    // into retries of other variables and models on the same origin.
+    let limited,first;
+    async function fetchBatch(url){
+        try{return await request(url);}
+        catch(error){if(error?.status===429)limited=error;throw error;}
+    }
+    async function json(url){
+        // When the previous grid is still usable, let the first real batch
+        // test availability before sending the rest of the parallel requests.
+        if(previous?.end>=cycle){
+            if(!first){
+                const result=fetchBatch(url);
+                first=result.then(()=>{},()=>{});
+                return result;
+            }
+            await first;
+        }
+        if(limited)throw limited;
+        return fetchBatch(url);
+    }
     const pressure=extend?(previous?.cycle===cycle&&previous.pressure||pressureLevels(cycle,json).catch(()=>null)):null;
     // Keep a single model across the entire surrounding grid. An unavailable
     // Swiss batch must not truncate all seven layers at the department line.
     const mesh=extend?(async()=>{
-        if(previous?.cycle===cycle&&previous.freshSchema===1&&previous.mesh&&previous.meshSource&&!previous.carry&&!previous.partialMesh)
-            return {mesh:previous.mesh,meshSource:previous.meshSource,partialMesh:false};
+        const oldSchema=previous?.meshFreshSchema??previous?.freshSchema??1;
+        if(previous?.cycle===cycle&&oldSchema===freshSchema&&previous.mesh&&previous.meshSource&&!previous.carry&&!previous.partialMesh)
+            return {mesh:previous.mesh,meshSource:previous.meshSource,meshFreshSchema:freshSchema,partialMesh:false};
         // Compare whole grids. Mixing native elevations between models would
         // introduce false temperature steps. A missing variable stays null.
         let best=null,score=0;
-        function consider(mesh,meshSource,reserve=false){
+        function consider(mesh,meshSource,reserve=false,meshFreshSchema=freshSchema){
             let available=0;
             for(const p of mesh)for(const series of p.v)
                 for(let h=0;h<3;h++)if(Number.isFinite(series[h]))available++;
             const quality=available/(mesh.length*7*3);
             if(quality>score){
-                best={mesh,meshSource,partialMesh:reserve||quality<1||!freshAvailable(mesh)};
+                best={mesh,meshSource,meshFreshSchema,partialMesh:reserve||quality<1||meshFreshSchema!==freshSchema||!freshAvailable(mesh)};
                 score=quality;
             }
         }
         if(previous?.cycle===cycle&&previous.mesh)
-            consider(previous.mesh,previous.meshSource,previous.carry||previous.mesh.length!==region.nx*region.ny);
+            consider(previous.mesh,previous.meshSource,previous.carry||previous.mesh.length!==region.nx*region.ny,oldSchema);
         for(const [id,source] of [['meteoswiss_icon_ch1','MétéoSuisse ICON-CH1'],['icon_d2','DWD ICON-D2']]){
             try{
                 const mesh=await regionalMesh(cycle,json,id);
                 const candidate=mesh.every(p=>p.v.every(v=>v.slice(0,3).every(Number.isFinite)));
-                if(candidate)return {mesh,meshSource:source,partialMesh:!freshAvailable(mesh)};
+                if(candidate){
+                    const complete=freshAvailable(mesh);
+                    if(!complete&&score===1&&best.mesh.length===mesh.length&&freshAvailable(best.mesh))return best;
+                    return {mesh,meshSource:source,meshFreshSchema:freshSchema,partialMesh:!complete};
+                }
                 consider(mesh,source);
             }catch(e){console.warn("Grille régionale",id,String(e).slice(0,100));}
         }
@@ -181,8 +228,8 @@ export async function loadModel(cycle,json,previous,extend=false) {
             const shift=series=>series.slice(3).concat([null,null,null]);
             const shifted=previous.mesh.map(p=>({z:p.z,v:p.v.map(shift),fresh:p.fresh?shift(p.fresh):null}));
             if(previous.mesh.length===region.nx*region.ny&&shifted.every(p=>p.v.every(series=>series.slice(0,3).every(Number.isFinite))))
-                return {mesh:shifted,meshSource:previous.meshSource||'MétéoSuisse ICON-CH1',carry:true,partialMesh:true};
-            consider(shifted,previous.meshSource,true);
+                return {mesh:shifted,meshSource:previous.meshSource||'MétéoSuisse ICON-CH1',meshFreshSchema:oldSchema,carry:true,partialMesh:true};
+            consider(shifted,previous.meshSource,true,oldSchema);
         }
         if(score<.99){
             try{consider(await regionalMesh(cycle,json,'icon_eu',compact),'DWD ICON-EU',true);}
@@ -216,7 +263,10 @@ export async function loadModel(cycle,json,previous,extend=false) {
                 return body.map((p,k)=>{
                     if(Math.abs(p.latitude-batch[k][0])>.08||Math.abs(p.longitude-batch[k][1])>.11||p.utc_offset_seconds!==0)throw Error('Coordonnées incohérentes');
                     if(p.hourly?.time?.length!==times.length||p.hourly.time.some((t,j)=>t!==times[j]))throw Error('Heures incomplètes');
-                    for(const v of variables)if(v!=='snowfall'&&p.hourly[v]?.length!==times.length)throw Error('Variable absente');
+                    // The native snow series can still provide the old cm
+                    // values if the extra variables for density are absent.
+                    const required=model?['snow_depth']:variables;
+                    for(const v of required)if(p.hourly[v]?.length!==times.length)throw Error('Variable absente');
                     return p;
                 });
             }));
@@ -232,7 +282,9 @@ export async function loadModel(cycle,json,previous,extend=false) {
             const points=[...coords,...terrainLocations];
             // Same native cells for depth and fresh snow, with the original
             // request as fallback for models that reject the extra variable.
-            const snow=await series('forecast',['snow_depth','temperature_2m','snowfall'],points,model)
+            const snow=await series('forecast',['snow_depth','temperature_2m','snowfall','snowfall_water_equivalent','wind_speed_10m'],points,model)
+                .catch(()=>series('forecast',['snow_depth','temperature_2m','snowfall','wind_speed_10m'],points,model))
+                .catch(()=>series('forecast',['snow_depth','temperature_2m','snowfall'],points,model))
                 .catch(()=>series('forecast',['snow_depth','temperature_2m'],points,model))
                 .catch(()=>series('forecast',['snow_depth'],points,model));
             if(!snow.every(p=>p.hourly_units.snow_depth==='m'&&Number.isFinite(p.elevation)))continue;
@@ -244,14 +296,27 @@ export async function loadModel(cycle,json,previous,extend=false) {
     }
     if(best){
         const {snow,label}=best;
-        air=snow.filter(p=>p.hourly_units.temperature_2m==='°C'&&Array.isArray(p.hourly.temperature_2m))
+        air=snow.filter(p=>p.hourly_units.temperature_2m==='°C'&&Array.isArray(p.hourly.temperature_2m)&&p.hourly.temperature_2m.length===times.length)
             .map(p=>({lat:p.latitude,lon:p.longitude,z:p.elevation,t:p.hourly.temperature_2m}));
         const depths=p=>p.hourly.snow_depth.map(m=>Number.isFinite(m)&&m>=0?Math.round(m*100):null);
         sites.forEach((s,i)=>{s.sz=snow[i].elevation;s.snow=depths(snow[i]);s.fresh=freshTotals(snow[i]);});
         valleys=snow.slice(count).map(p=>({lat:p.latitude,lon:p.longitude,z:p.elevation,cm:depths(p),fresh:freshTotals(p)}));
         snowSource=label;
     }else if(reuse){air=previous.air||[];snowSource=previous.snowSource||'';valleys=previous.valleys||[];}
-    return {schema:3,...(await mesh||{mesh:null}),pressure:await pressure,airSchema:1,freshSchema:1,air,cycle,start,end,sites,snowSource,valleys};
+    // On a failed migration, keep the same-hour native cells together
+    // (including their elevations) and retry on the next ten-minute lease.
+    const regionResult=await mesh||{mesh:null};
+    // The last run still covers these exact three hours. A missing native
+    // snow grid during rollover must not erase the valid data, or advance
+    // their timestamps. The original cycle keeps the next lease eligible.
+    if(!best&&previous?.cycle===cycle-3*hour&&previous.end>=cycle+2*hour&&previous.snowSource&&
+       previous.sites?.length===count&&previous.valleys?.length===terrainLocations.length&&
+       freshAvailable(previous.sites,(cycle-previous.start)/hour-lookback)&&
+       (!extend||previous.mesh?.length))return previous;
+    if(reuse&&previous.freshSchema!==freshSchema&&freshAvailable(previous.sites,48-lookback)&&
+       (!best||!freshAvailable(sites,48-lookback)))
+        return {...previous,carry:false,...regionResult,pressure:await pressure};
+    return {schema:3,...regionResult,pressure:await pressure,airSchema:1,freshSchema,air,cycle,start,end,sites,snowSource,valleys};
 
 }
 export function modelFrame(model,time) {
@@ -264,6 +329,6 @@ export function modelFrame(model,time) {
         .map(p=>[p.lat,p.lon,p.z,p.t[index]]);
     const levels=(model.pressure||[]).map(p=>p[(time-model.cycle)/hour]).filter(p=>p?.length>=4);
     const region=regionalFrame(model,time);
-    const fresh=freshFrame(model.sites,index-lookback,time,model.valleys||[]);
+    const fresh=freshFrame(model.sites,index-lookback,time,model.freshSchema,model.valleys||[]);
     return {mode:'field',levels,region,fresh,airPoints,airSource:airPoints.length?model.snowSource:'',time,cycle:model.cycle,...layout,snowElevation:model.sites.map(s=>s.sz??null),elevation:model.sites.map(s=>s.z),values,source:'Météo-France via Open-Meteo',snowSource:model.snowSource||'',snowValleys:(model.valleys||[]).map(p=>[p.lat,p.lon,p.z,p.cm[index]])};
 }

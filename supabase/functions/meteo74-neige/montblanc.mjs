@@ -278,6 +278,16 @@ function saintGervais(doc,now){
     }
     return finish(r);
 }
+// The gauges publish a local civil time, not the bulletin's fetch time.
+// Round-trip each possible Paris offset. A missing or ambiguous clock
+// during the spring/autumn transition cannot date a rolling 24-hour sum.
+function gaugeEnd(stamp,day,now){
+    if(stamp.slice(0,11)!==day+' '||!validClock.test(stamp.slice(11)))return null;
+    const clock=stamp.slice(11);
+    const ends=['+01:00','+02:00'].map(offset=>Date.parse(day+'T'+clock+offset))
+        .filter(t=>Number.isFinite(t)&&dayFormat.format(t)===day&&timeFormat.format(t)===clock);
+    return ends.length===1&&ends[0]<=now?ends[0]:null;
+}
 function lesContamines(live,meteo,now){
     const r=report(now,'Les Contamines · SECMH','Les Contamines – Hauteluce');
     const clock=timeFormat.format(now);
@@ -309,21 +319,30 @@ function lesContamines(live,meteo,now){
         const summary=txt(box.querySelector('b')).match(/Mesure auto\.\s*(.+?)\s+(\d{3,4})\s*m$/i);
         if(id&&summary&&id.slice(4).toUpperCase()===summary[1].toUpperCase())summaries.set(id,+summary[2]);
     }
+    const latest=new Map();
     for(const gauge of many(meteo,'.baliseMeteo[id^="snow"]')){
         const label=gauge.id.slice(4).toUpperCase();
         const heading=Number(txt(gauge.querySelector('h1')).match(/(\d{3,4})\s*m$/i)?.[1]);
         const summary=summaries.get(gauge.id);
         const entries=r.snow.filter(p=>p.name.toUpperCase()===label);
         const altitude=summary&&entries.some(p=>Math.abs(p.altitude-summary)<=25)?summary:heading;
-        const date=txt(gauge.querySelector('h2')).split(' ')[0];
-        if(date!==r.date||!altitude)continue;
+        const freshEnd=gaugeEnd(txt(gauge.querySelector('h2')),r.date,now);
+        if(freshEnd===null||!altitude)continue;
         const measurements=txt(gauge);
         const total=/Neige totale (\d{1,3})\s*cm/i.exec(measurements);
         const fresh=/Neige fra[iî]che \(dernières 24h00\) \+?(\d{1,3}(?:[.,]\d)?)\s*cm/i.exec(measurements);
         if(!total||!fresh)continue;
         const point=entries.find(p=>Math.abs(p.altitude-altitude)<=25);
         if(entries.length&&!point)continue;
-        const reading={altitude,cm:Number(total[1]),freshCm:Number(fresh[1].replace(',','.'))};
+        const reading={altitude,cm:Number(total[1]),freshCm:Number(fresh[1].replace(',','.')),freshEnd};
+        const previous=latest.get(label);
+        if(!previous||previous.freshEnd<freshEnd)latest.set(label,{freshEnd,point,reading});
+        else if(previous.freshEnd===freshEnd&&previous.reading&&
+            (previous.reading.cm!==reading.cm||previous.reading.freshCm!==reading.freshCm||
+             previous.reading.altitude!==altitude))previous.reading=null;
+    }
+    for(const [label,{point,reading}] of latest){
+        if(!reading)continue;
         if(point)Object.assign(point,reading);
         else r.snow.push({name:label,...reading});
     }

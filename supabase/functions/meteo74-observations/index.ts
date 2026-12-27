@@ -1,7 +1,7 @@
 import { alpineNetworks } from "./alpine-networks.mjs";
 import territory from "./territory.json" with { type: "json" };
 import skiPoints from "./ski-points.json" with { type: "json" };
-import { ffvl, sensors, aviation, nearbySnow, meteoFrance, validDay, hourlyGauge, resortDepths } from "./normalize.mjs";
+import { ffvl, sensors, aviation, nearbySnow, meteoFrance, validDay, hourlyGauge, resortDepths, resortGauges, freshStations } from "./normalize.mjs";
 
 import { frenchRegionalSites, frenchRegionalLive } from "./france-extra.mjs";
 import { swissStations } from "./swiss.mjs";
@@ -109,7 +109,7 @@ async function regionalStations(){
             eligible&&(!prior?.staticAt||now-prior.staticAt>=15*60000)?
                 sharedInfoclimat({token:staticKey,sites:staticSites,nonCommercial:Deno.env.get("INFOCLIMAT_NON_COMMERCIAL")==="true",area:territory,signal:AbortSignal.timeout(11500)}):null
         ]);
-        const alps=extra.status==="fulfilled"?extra.value:{snow:prior?.alps?.snow||[],live:[],missing:["Réseaux alpins"]};
+        const alps=extra.status==="fulfilled"?extra.value:{snow:prior?.alps?.snow||[],fresh:prior?.alps?.fresh||[],live:[],missing:["Réseaux alpins"]};
         const missing=[...alps.missing];
         if(fr.status==="rejected"||fr.value.partial)missing.push("Météo-France · LiveStation");
         if(ch.status==="rejected")missing.push("MétéoSuisse");
@@ -189,16 +189,52 @@ async function regionalModel(now:number){
     const cycle=modelCycle(now);
     return sharedCache("model",modelAttempt(now),previous=>loadModel(cycle,async (url:string)=>{
         const res=await fetch(url,{headers:author,signal:AbortSignal.timeout(20000)});
-        if(!res.ok){await res.body?.cancel();throw Error("Open-Meteo HTTP "+res.status);}return res.json();
+        if(!res.ok){
+            if(res.status===429){
+                const detail=await res.json().catch(()=>({}));
+                const span=/daily|hourly|minutely|minute|hour|day/i.exec(String(detail?.reason))?.[0]||"unknown";
+                console.warn("Open-Meteo quota",span,res.headers.get("Retry-After")||"");
+            }else await res.body?.cancel();
+            throw Object.assign(Error("Open-Meteo HTTP "+res.status),{status:res.status});
+        }
+        return res.json();
     },previous,true),m=>m?.schema===3&&m.end>=cycle&&m.sites?.length>0,m=>completeModel(m,cycle)&&!!m.mesh&&!!m.meshSource&&!m.carry&&!m.partialMesh);
 }
 const parisDay=(t:number)=>new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Paris",year:"numeric",month:"2-digit",day:"2-digit"}).format(t);
-async function storedDepths(from:string,to:string){
+async function storedDepths(from:string,to:string,forFresh=false){
     const key=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const url=Deno.env.get("SUPABASE_URL")+"/rest/v1/meteo74_ski_depths?day=gte."+from+"&day=lte."+to+"&select=day,station_id,snow";
     const r=await fetch(url,{headers:{apikey:key,Authorization:"Bearer "+key},signal:AbortSignal.timeout(4000)});
     if(!r.ok)throw Error("Bulletins indisponibles");
-    return resortDepths(await r.json(),skiPoints,territory);
+    return (forFresh?resortGauges:resortDepths)(await r.json(),skiPoints,territory);
+}
+// Only the mapped automatic gauges publish explicit rolling measurements.
+// Use the shared individual bulletin cache even if a directory refresh
+// stopped before reaching the resort. Do not refresh the whole directory.
+async function automaticGauges(id:string){
+    const key=Deno.env.get("SUPABASE_ANON_KEY");
+    if(!key)return [];
+    const url=Deno.env.get("SUPABASE_URL")+"/functions/v1/meteo74-neige?station="+encodeURIComponent(id);
+    const r=await fetch(url,{headers:{apikey:key,Authorization:"Bearer "+key},redirect:"error",signal:AbortSignal.timeout(8000)});
+    if(!r.ok){await r.body?.cancel();throw Error("Balises indisponibles");}
+    const data=await r.json();
+    return resortDepths([{station_id:id,day:data.snowDate||data.date,snow:data.snow}],skiPoints,territory);
+}
+async function freshSurface(){
+    const now=Date.now();
+    async function manualPlots(){
+        const key=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+        const url=Deno.env.get("SUPABASE_URL")+"/rest/v1/meteo74_map_cache?name=eq.stations&select=plots:payload->alps->fresh";
+        const r=await fetch(url,{headers:{apikey:key,Authorization:"Bearer "+key},signal:AbortSignal.timeout(4000)});
+        if(!r.ok)throw Error("Postes indisponibles");
+        const plots=(await r.json())[0]?.plots;
+        return Array.isArray(plots)?plots:[];
+    }
+    const results=await Promise.allSettled([storedDepths(parisDay(now-3600000),parisDay(now),true),
+        manualPlots(),automaticGauges("les-contamines-montjoie")]);
+    if(results.every(r=>r.status==="rejected"))throw Error("Balises indisponibles");
+    const rows=results.flatMap(r=>r.status==="fulfilled"?r.value:[]);
+    return {mode:"fresh",retrievedAt:now,stations:freshStations(rows,now)};
 }
 async function departmentDepths(dept:string){
     const key=dept==="74"?"mf-snow-hour":"snow-hour-"+dept;
@@ -253,8 +289,9 @@ Deno.serve(async req=>{
     if(req.method!=="GET")return reply({error:"Méthode inconnue"},405);
     const params=new URL(req.url).searchParams;
     const mode=params.get("mode")||"live";
-    if(mode!=="live"&&mode!=="hourly"&&mode!=="daily"&&mode!=="field"&&mode!=="snow")return reply({error:"Mode inconnu"},400);
+    if(mode!=="live"&&mode!=="hourly"&&mode!=="daily"&&mode!=="field"&&mode!=="snow"&&mode!=="fresh")return reply({error:"Mode inconnu"},400);
     try {
+        if(mode==="fresh")return reply(await memo("fresh-24h-"+Math.floor(Date.now()/3600000),300000,freshSurface),200,0);
         if(mode==="snow")return reply(await memo("snow-neighbours-v6-"+parisDay(Date.now()),600000,snowSurface),200,0);
         if(mode==="field"){
             const hour=3600000,now=Date.now(),current=Math.floor(now/hour)*hour;

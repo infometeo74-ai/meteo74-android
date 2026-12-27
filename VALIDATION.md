@@ -1,3 +1,15 @@
+# Météo74 0.10.54
+
+27 décembre 2026 · Android 98
+
+- 587 tests Node réussis. Vérification des unités, des heures manquantes, de la conversion de la neige avec et sans équivalent en eau, des zéros observés, de la sélection du relevé à minuit et des transitions entre cycles en cas de limitation du fournisseur.
+- Comparaison aux Contamines pour les 24 h se terminant à 14 h, heure de Paris. L’ancienne carte donnait 1,40 cm à L’Étape (1 450 m) et 1,36 cm au Signal (1 870 m). Les [balises à 13 h 59](https://www.lescontamines.net/meteo.html) indiquaient 3,9 et 4,8 cm, pour des hauteurs totales respectives de 39 et 76 cm. La carte corrigée restitue les deux cumuls aux coordonnées et altitudes des balises. Ces relevés servent au calcul et ne constituent donc pas une validation indépendante de sa précision ailleurs.
+- Recalcul séparé sur 132 séries horaires ICON enregistrées, dont 44 de la grille régionale. Les 132 cumuls concordent au centième de centimètre. Par rapport à la conversion constante, 29 augmentent, 43 baissent et 60 restent identiques.
+- Sur 70 points ICON laissés hors de la grille de la carte, le changement de pondération spatiale seul réduit l’écart absolu moyen au modèle de 0,278 à 0,256 cm sur la période testée. Ce contrôle vérifie l’interpolation sur cet épisode. Il ne mesure pas l’erreur par rapport à la neige réellement tombée.
+- À 14 h 20, Open-Meteo limitait les téléchargements (HTTP 429). La production a conservé les 132 + 88 + 306 cumuls valables pour 14 h de la grille précédente. La carte utilise déjà la nouvelle interpolation et les balises de 14 h 09. La conversion horaire a été vérifiée sur les séries enregistrées et doit prendre le relais lors du prochain renouvellement réussi. Si la première requête est limitée et que le cache reste utilisable, les autres lots attendent le prochain essai.
+- Contrôle dans Chromium mobile simulé à 320 et 390 px en sombre et en clair. Vérification des infobulles, de la superposition des chiffres, de la conservation du cadrage et du retour à la hauteur au sol. Essais avec et sans relevés locaux, avec le relief embarqué et des tuiles de relief enregistrées. Aucun essai sur téléphone Android physique.
+- Compilation JDK 17 et outils Android 35. Conservation des ressources natives et des 3 397 classes de bibliothèques de la version 0.10.53. Contrôle du contenu des 264 ressources web, de l’alignement, des signatures Android v2 et v3 et du maintien du certificat.
+
 # Météo74 0.10.53
 
 27 décembre 2026 · Android 97

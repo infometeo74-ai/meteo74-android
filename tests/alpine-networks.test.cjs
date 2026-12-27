@@ -39,3 +39,20 @@ test('The Italian interval qualifies locally for 30 minutes at reduced weight',(
  assert.equal(field.temperatureSite(site,now+hour/2),null);
  assert.equal(field.temperatureSite({...site,windowEnd:undefined},now),null);
 });
+
+test('SLF transmet HN_1D du poste manuel en cm indépendamment de HS et de son équivalent en eau',async()=>{
+ const {slfRows}=await api;
+ const {freshStations}=await import('../supabase/functions/meteo74-observations/normalize.mjs');
+ const sites=[{code:'AB1',label:'Poste',lon:7.02,lat:46.1,elevation:1840}];
+ const row={station_code:'AB1',measure_date:new Date(now).toISOString(),HS:67,HN_1D:12,HNW_1D:8};
+ const read=(h,network='study-plot')=>slfRows(sites,[{...row,HN_1D:h}],network,area,now).fresh;
+ assert.equal(slfRows(sites,[row],'study-plot',area,now).snow[0].values.snow,67);
+ const sparse=slfRows(sites,[{...row,HS:null},{...row,HS:60,measure_date:new Date(now-24*hour).toISOString()}],'study-plot',area,now);
+ assert.equal(sparse.snow[0].time,now-24*hour);
+ assert.deepEqual(freshStations(sparse.fresh,now)[0].values,{fresh:12});
+ assert.deepEqual(freshStations(read(12),now)[0].values,{fresh:12});
+ assert.deepEqual(freshStations(read(0),now)[0].values,{fresh:0});
+ assert.deepEqual(freshStations(read(null),now),[]);
+ assert.deepEqual(freshStations(read(12,'imis'),now),[]);
+ assert.deepEqual(freshStations(read(12),now+7*hour),[]);
+});

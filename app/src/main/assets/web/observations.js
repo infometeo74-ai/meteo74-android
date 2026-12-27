@@ -81,6 +81,8 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
  const pending={},failed={};
  let lastModelAttempt=0,modelHour=null,interval;
  let snowSnapshot=storage.get('obs-snow-surface',null);
+ let gauges=storage.get('obs-fresh-gauges',null);
+ if(!Array.isArray(gauges?.stations))gauges=null;
  const inSnow=()=>metric==='snow';
  let fresh=storage.get('obs-snow-fresh',false)===true;
  const inFresh=()=>inSnow()&&fresh;
@@ -258,10 +260,10 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
   if(!active||!inSnow()||!showDepth||!field?.inside||!terrain)return;
   const {min,max}=map.getPixelBounds(),points=[],placed=[],boxes=[];
   const level=Number(layer?.getElement?.()?.dataset?.level)||9;
-  function candidate(pos,priority){
+  function candidate(pos,priority,alt){
    const {lat,lng}=pos;
    if(!field.inside(lng,lat))return;
-   const z=root.MeteoTerrain?.sample(lat,lng,level)?.z??((field.dem||terrain)[(field.spatial||Field).indexAt(lng,lat)]&32767);
+   const z=alt??root.MeteoTerrain?.sample(lat,lng,level)?.z??((field.dem||terrain)[(field.spatial||Field).indexAt(lng,lat)]&32767);
    const cm=snowCm(field.at(lng,lat,z));
    if(Number.isFinite(cm)&&(cm>0||priority<2||(inFresh()&&priority===2)))points.push({pos,cm,z,priority:priority+(cm===0?4:0)});
   }
@@ -270,7 +272,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
   for(const s of [...field.stations].sort((a,b)=>String(a.id).localeCompare(String(b.id)))){
    if(s.approxLevel)continue;
    const pos=L.latLng(s.lat,s.lon),p=map.project(pos);
-   if(p.x>min.x+20&&p.x<max.x-20&&p.y>min.y+16&&p.y<max.y-16)candidate(pos,s.bulletinDay?1:0);
+   if(p.x>min.x+20&&p.x<max.x-20&&p.y>min.y+16&&p.y<max.y-16)candidate(pos,s.bulletinDay?1:0,inFresh()?s.alt:undefined);
   }
   // Sample more possible locations between ski markers. Keep the same
   // spacing and collision checks for the numbers that actually get drawn.
@@ -375,8 +377,15 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
     return estimated+'<br><small>Relevé à '+formatter.format(distance)+' km<br>'+stationLabel(site)+'</small>';
    }
    if(!inSnow())return Number.isFinite(v)?m.label+'<br><b>'+formatter.format(v)+' '+m.unit+'</b>':'Donnée indisponible ici';
-   if(inFresh())return Number.isFinite(v)?'<b>'+formatter.format(snowCm(v))+' cm</b> de neige fraîche'+
-    '<small>Cumul estimé sur 24 h</small>':'Cumul indisponible ici';
+   if(inFresh()){
+    if(!Number.isFinite(v))return 'Cumul indisponible ici';
+    const label='<b>'+formatter.format(snowCm(v))+' cm</b> de neige fraîche';
+    const near=Field.nearbySnow(field.stations,lng,lat,elevation,place,Date.now());
+    if(!near||near.d>2)return label+'<small>Cumul estimé sur 24 h</small>';
+    const s=near.s;
+    return label+'<small>Cumul estimé sur 24 h<br>'+escape(s.name||s.id)+' · '+formatter.format(s.alt)+' m'+
+     '<br>Relevé de 24 h à '+clock.format(s.time)+' · <strong>'+formatter.format(s.values.fresh)+' cm</strong></small>';
+   }
    const label=Number.isFinite(v)?'<b>'+formatter.format(Math.round(v))+' cm</b> '+(Number.isFinite(reading?.mapHeight)?
     'à '+formatter.format(Math.round(altitude))+' m':'au sol'):'Hauteur inconnue ici';
    const h=altitude??((field.dem||terrain)[k]&32767);
@@ -502,7 +511,8 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
   $('obs-ticks').innerHTML=ticks.map(n=>'<span>'+formatter.format(n)+'</span>').join('');
  }
  function visibleRecords(){
-  if(inFresh())return [];
+  if(inFresh())return freshFrame&&frame.time===fieldTime()?(gauges?.stations||[]).filter(s=>
+   Number.isFinite(s?.values?.fresh)&&Number.isFinite(s.time)&&s.time<=Date.now()&&Math.abs(s.time-frame.time)<hour):[];
   const snow=inSnow(),input=(snow?snowSnapshot:snapshot)?.stations||[];
   return input.filter(s=>{
    if(!Number.isFinite(s?.values?.[metric])||!Number.isFinite(s.lat)||!Number.isFinite(s.lon))return false;
@@ -515,7 +525,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
   const records=visibleRecords();
   const model=currentModel(),acc=inRain()?currentRain():null;
   const now=Date.now();
-  const signature=[displayMetric(),inSnow()?0:snapshot?.retrievedAt,inSnow()&&!inFresh()?snowSnapshot?.retrievedAt:0,records.map(s=>s.id).join('.'),model?.time,model?.region?.source,model?.region?.partial,acc?.time,!!acc?.values,!!terrain,!!regionalBytes,inSnow()&&!!snowSample,metric==='temp'?Math.floor(now/minute):0].join('/');
+  const signature=[displayMetric(),inSnow()?0:snapshot?.retrievedAt,inSnow()&&!inFresh()?snowSnapshot?.retrievedAt:0,records.map(s=>inFresh()?[s.id,s.time,s.values.fresh].join(':'):s.id).join('.'),model?.time,model?.region?.source,model?.region?.partial,acc?.time,!!acc?.values,!!terrain,!!regionalBytes,inSnow()&&!!snowSample,metric==='temp'?Math.floor(now/minute):0].join('/');
   updateStation();
   if(terrain&&signature!==fieldKey){
    stopWorker();
@@ -554,7 +564,8 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
   $('obs-caption').textContent=caption;
   const partialSnow=inSnow()&&(!model?.region||!complete(model));
   $('obs-method').textContent=inFresh()?
-   (model?' · Cumul estimé'+(partialSnow?' · Hachures = cumul inconnu':''):''):
+   (model?(field?.stations?.length?' · Estimation avec relevés locaux':' · Cumul estimé')+
+    (partialSnow?' · Hachures = cumul inconnu':''):''):
    (partialSnow?' · Hachures = hauteur inconnue':'');
   const warnings=[];
   if(model?.region===null||(model?.region&&R&&!R.hasModel(metric,model.region)))warnings.push('Couverture régionale partielle.');
@@ -593,9 +604,10 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
    // Keep the old 54-point valley supplement visible during an upgrade,
    // but request the extra high-elevation samples even in the same hour.
    const oldSnowGrid=inSnow()&&frame?.snowValleys?.length===54;
+   const oldDensity=inFresh()&&(frame?.fresh?.schema!==2||frame?.region?.fresh?.schema!==2);
    const oldAirGrid=metric==='temp'&&frame&&!Array.isArray(frame.airPoints)&&modelHour!==t;
    const oldRegion=frame&&(!frame.region||frame.region.partial||(inFresh()&&!freshFrame?.region));
-   if(!oldRegion&&!oldSnowGrid&&!oldAirGrid&&complete(currentModel())&&!previousCycle(frame))return;
+   if(!oldRegion&&!oldDensity&&!oldSnowGrid&&!oldAirGrid&&complete(currentModel())&&!previousCycle(frame))return;
    if(modelHour===t&&recent(lastModelAttempt,3*minute))return pending.field?.done;
   }
   return load('field',async signal=>{
@@ -612,6 +624,25 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
    const nextFresh=Field.freshSnowFrame(next);
    if(inFresh()&&frame?.time===t&&freshFrame&&!nextFresh)throw Error('Cumul absent');
    frame=next;freshFrame=nextFresh;storage.set('obs-v3-model',next);fieldKey='';
+  });
+ }
+ // Gauge availability must never block the hourly grid. A report closer
+ // to the end of the displayed window wins over a later, more offset one.
+ function loadGauges(force){
+  if(!force&&recent(gauges?.retrievedAt,10*minute)&&gauges.retrievedAt>=fieldTime())return;
+  return load('fresh',async signal=>{
+   const next=await fetchJSON(service.base+'meteo74-observations?mode=fresh',signal,10000,service.headers);
+   if(signal.aborted)return;
+   if(next.mode!=='fresh'||!Array.isArray(next.stations)||!recent(next.retrievedAt,15*minute)||
+      next.retrievedAt<gauges?.retrievedAt)throw Error('Relevés de neige fraîche indisponibles');
+   const end=fieldTime(),best=new Map();
+   for(const s of [...(gauges?.stations||[]),...next.stations]){
+    if(!s?.id||!Number.isFinite(s.values?.fresh)||!Number.isFinite(s.time)||s.time>Date.now()||Math.abs(s.time-end)>=hour)continue;
+    const old=best.get(s.id);
+    if(!old||Math.abs(s.time-end)<=Math.abs(old.time-end))best.set(s.id,s);
+   }
+   gauges={retrievedAt:next.retrievedAt,stations:[...best.values()]};
+   storage.set('obs-fresh-gauges',gauges);
   });
  }
  function loadStations(force){
@@ -670,7 +701,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
   if(force){reliefLayer?.refresh();layer?.refresh?.();}
   const started=fieldTime();
   const jobs=[geometry(),loadField(force)];
-  if(!inFresh())jobs.push(loadStations(force));
+  jobs.push(inFresh()?loadGauges(force):loadStations(force));
   // Share the relief layer's local overview. If its decoder fails, the
   // snow analysis still works on the smaller observations terrain grid.
   const t=root.MeteoTerrain;

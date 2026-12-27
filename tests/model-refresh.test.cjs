@@ -247,3 +247,155 @@ test('Les heures futures du cache ne sont jamais présentées comme des chutes d
     assert.ok(frame.fresh.valleys.every(p=>p[3]===null));
     assert.ok(frame.region.fresh.values.every(x=>x===null));
 });
+
+test('Crocus convertit la part solide heure par heure avec le vent de la maille et conserve les valeurs de repli',async()=>{
+    const {loadModel,modelFrame}=await import(modulePath);
+    const f=service(new Set());
+    const m=await loadModel(cycle,async url=>{
+        const q=new URL(url).searchParams,data=await f.json(url);
+        if(!data[0].hourly.snowfall)return data;
+        assert.equal(q.get('wind_speed_unit'),'kmh');
+        for(const [i,p] of data.entries()){
+            const h=p.hourly,u=p.hourly_units,end=h.time.length-6;
+            u.wind_speed_10m='km/h';u.snowfall_water_equivalent='mm';
+            h.temperature_2m.fill(-5);h.wind_speed_10m.fill(3.6);
+            h.snowfall.fill(0);h.snowfall[end]=1.4;
+            h.snowfall_water_equivalent.fill(0);h.snowfall_water_equivalent[end]=2;
+            if(i===1){h.temperature_2m[end]=-20;h.wind_speed_10m[end]=0;}
+            if(i===2){h.temperature_2m[end]=0;h.wind_speed_10m[end]=14.4;}
+            if(i===3){u.wind_speed_10m='m/s';h.wind_speed_10m[end]=1;}
+            if(i===4||i===5){
+                h.snowfall[end-1]=1.4;h.snowfall_water_equivalent[end-1]=2;
+                h.snowfall[end]=h.snowfall_water_equivalent[end]=0;
+                h[i===4?'wind_speed_10m':'temperature_2m'][end-1]=null;
+            }
+            if(i===6)u.wind_speed_10m='kn';
+            if(i===7)h.snowfall_water_equivalent[end]=200;
+            if(i===8)delete h.snowfall_water_equivalent;
+            if(i===9)h.snowfall[end]=1.38;
+            if(i===10)h.snowfall[end]=0;
+            if(i===11)h.wind_speed_10m[end]=-2;
+            if(i===12){
+                h.snowfall[end-1]=.7;h.snowfall_water_equivalent[end-1]=1;
+                h.wind_speed_10m[end-1]=0;h.temperature_2m[end-1]=-20;
+            }
+            if(i===13)h.snowfall[end]=null;
+        }
+        return data;
+    },null,true);
+    const frame=modelFrame(m,cycle);
+    for(const grid of [frame,frame.region]){
+        assert.equal(grid.fresh.schema,2);
+        // 2 mm at 105, 50 and 161 kg/m³. Invalid inputs retain raw cm.
+        assert.deepEqual(grid.fresh.values.slice(0,14),[1.9,4,1.24,1.9,1.4,1.4,1.4,1.9,1.9,1.9,0,1.4,3.9,null]);
+        assert.equal(grid.values.snow[0],64);
+        assert.equal(grid.values.rain[0],8);
+    }
+    assert.equal(frame.fresh.valleys[0][3],1.9);
+    assert.equal(f.calls.length,16);
+});
+
+test('Le refus de l’équivalent eau conserve le vent et la même conversion sur les deux grilles',async()=>{
+    const {loadModel,modelFrame}=await import(modulePath);
+    const f=service(new Set());
+    const m=await loadModel(cycle,async url=>{
+        if(url.includes('snowfall_water_equivalent'))throw Error('Équivalent eau indisponible');
+        const data=await f.json(url);
+        for(const p of data)if(p.hourly.snowfall){
+            p.hourly_units.wind_speed_10m='km/h';
+            p.hourly.temperature_2m.fill(-5);
+            p.hourly.wind_speed_10m.fill(3.6);
+        }
+        return data;
+    },null,true);
+    const frame=modelFrame(m,cycle);
+    for(const grid of [frame,frame.region])assert.ok(grid.fresh.values.every(v=>v===2.29));
+    assert.ok(frame.fresh.valleys.every(p=>p[3]===2.29));
+});
+
+test('Le refus du vent et de l’équivalent eau réutilise la requête de la 0.10.53',async()=>{
+    const {loadModel,modelFrame}=await import(modulePath);
+    const f=service(new Set());
+    const m=await loadModel(cycle,url=>{
+        if(url.includes('snowfall_water_equivalent'))throw Error('Équivalent eau indisponible');
+        if(url.includes('snowfall')&&url.includes('wind_speed_10m')&&url.includes('start_hour=2026-12-18'))throw Error('Vent indisponible');
+        return f.json(url);
+    },null,true);
+    const frame=modelFrame(m,cycle);
+    for(const grid of [frame,frame.region]){
+        assert.ok(grid.fresh.values.every(v=>v===1.68));
+        assert.ok(grid.values.snow.every(v=>v===64));
+    }
+});
+
+test('Le renouvellement du calcul reprend les deux grilles de la même heure sans perdre les anciennes en cas de panne',async()=>{
+    const {loadModel,modelFrame,modelAttempt,completeModel}=await import(modulePath);
+    const old=await loadModel(cycle,service(new Set()).json,null,true);
+    old.freshSchema=1;delete old.meshFreshSchema;
+    assert.equal(completeModel(old,cycle),false);
+    assert.equal(modelAttempt(cycle),cycle+405);
+    const failed=await loadModel(cycle,async()=>{throw Error('Panne simulée');},old,true);
+    const snapshot=modelFrame(failed,cycle);
+    for(const grid of [snapshot,snapshot.region]){
+        assert.equal(grid.fresh.schema,1);
+        assert.equal(grid.fresh.values[0],1.68);
+        assert.equal(grid.values.snow[0],64);
+    }
+    assert.equal(completeModel(failed,cycle),false);
+    assert.equal(failed.partialMesh,true);
+    const f=service(new Set());
+    const renewed=await loadModel(cycle,async url=>{
+        const data=await f.json(url);
+        for(const p of data)p.hourly.snowfall.fill(.14);
+        return data;
+    },failed,true);
+    assert.equal(f.calls.length,12);
+    assert.equal(completeModel(renewed,cycle),true);
+    assert.equal(renewed.partialMesh,false);
+    const frame=modelFrame(renewed,cycle);
+    for(const grid of [frame,frame.region]){
+        assert.equal(grid.fresh.schema,2);
+        assert.equal(grid.fresh.values[0],3.36);
+        assert.equal(grid.values.snow[0],64);
+    }
+    assert.equal(frame.fresh.valleys[0][3],3.36);
+});
+
+test('Un quota épuisé bloque les requêtes de secours vers le même service et préserve le cycle disponible',async()=>{
+    const {loadModel,modelFrame}=await import(modulePath);
+    const old=await loadModel(cycle,service(new Set()).json,null,true);
+    old.freshSchema=1;delete old.meshFreshSchema;
+    let attempts=0;
+    const fallback=await loadModel(cycle,async()=>{
+        attempts++;
+        throw Object.assign(Error('Limite simulée'),{status:429});
+    },old,true);
+    assert.equal(attempts,1);
+    assert.deepEqual(modelFrame(fallback,cycle).fresh,modelFrame(old,cycle).fresh);
+    assert.deepEqual(modelFrame(fallback,cycle).region.fresh,modelFrame(old,cycle).region.fresh);
+});
+
+test('Un quota après Météo-France au changement de cycle garde les trois heures ICON encore valides',async()=>{
+    const {loadModel,modelFrame,completeModel}=await import(modulePath);
+    const f=service(new Set());
+    const old=await loadModel(cycle,f.json,null,true);
+    old.sites[0].fresh.splice(-3,3,2,3,4);
+    const start=cycle+3*hour;
+    const fallback=await loadModel(start,async url=>{
+        if(url.includes('/meteofrance?')||url.includes('temperature_850hPa'))return f.json(url);
+        throw Object.assign(Error('Limite simulée'),{status:429});
+    },old,true);
+    assert.equal(completeModel(fallback,start),false);
+    for(let i=0;i<3;i++){
+        const frame=modelFrame(fallback,start+i*hour);
+        assert.equal(frame.fresh.values[0],2+i);
+        assert.equal(frame.values.snow[0],64);
+        assert.equal(frame.airPoints.length,220);
+        assert.equal(frame.fresh.valleys.length,88);
+        assert.equal(frame.region.fresh.values[0],1.68);
+        assert.equal(frame.region.time,start+i*hour);
+    }
+    assert.throws(()=>modelFrame(fallback,start+3*hour));
+    const retry=await loadModel(start,f.json,fallback,true);
+    assert.equal(completeModel(retry,start),true);
+});

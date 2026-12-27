@@ -6,7 +6,6 @@ import {displayReport} from "./reports.mjs";
 
 import { syncState, savedReport, saveReports, claimSync, finishSync, directoryReports } from "./cache.ts";
 
-const ttl = 15 * 60_000;
 const sources = new Map<string,Feed>(Object.entries(feeds));
 const reports = new Map<string, {until:number, value:unknown}>();
 const pending = new Map<string, Promise<unknown>>();
@@ -50,6 +49,8 @@ Deno.serve(async req => {
     }
     const id = params.get("station") || "";
     if (!sources.has(id)) return reply({error:"Station inconnue"},404);
+    // A dated automatic snow gauge can change within a bulletin interval.
+    const ttl = (id==="les-contamines-montjoie"?5:15)*60_000;
     const cached = reports.get(id);
     if (cached && cached.until>Date.now()) return reply(displayReport(cached.value));
     const stored=await savedReport(id).catch(()=>null);

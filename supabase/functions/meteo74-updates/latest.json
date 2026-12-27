@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 97,
-  "versionName": "0.10.53",
-  "file": "Meteo74-0.10.53.apk",
+  "versionCode": 98,
+  "versionName": "0.10.54",
+  "file": "Meteo74-0.10.54.apk",
   "size": 12416650,
-  "sha256": "b6f28d884ab5b0e523759350b675c7ac6721dac46eb697c9aa7bcf77a9a862df",
-  "notes": "L’onglet Neige devient Montagne. Sur la carte, passez de la neige au sol au cumul estimé des chutes des 24 dernières heures sans perdre le zoom.",
-  "sourceCommit": "1a02754b2d60f44da268e4cdd89ca6f4d9f96654"
+  "sha256": "748e1a7d79cb32e1ca6a26e2120340399442b41eaa3fff1edcb207b02b59671e",
+  "notes": "La carte Neige fraîche 24 h tient compte de la température et du vent pendant les chutes. Les relevés horodatés des balises disponibles corrigent le cumul à proximité.",
+  "sourceCommit": "869aa8ba023cd13cf416e1eb579942e258d545e9"
 }

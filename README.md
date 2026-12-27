@@ -1,6 +1,6 @@
 # Météo74 pour Android
 
-Version 0.10.53 · 27 décembre 2026 · `fr.meteo74.android`
+Version 0.10.54 · 27 décembre 2026 · `fr.meteo74.android`
 
 L’accueil résume les six prochaines heures. La fiche conserve le graphique horaire. L’alerte de précipitations à 30 minutes repose exclusivement sur les échos radar récents et leur déplacement. Le délai est affiché à la minute. La température locale et les données du modèle servent uniquement à estimer la forme des précipitations. Elle fonctionne au premier plan sur l’accueil et la fiche, sans notification système.
 
@@ -40,7 +40,7 @@ Les cartes d’observations utilisent une seule grille de 300 × 300 cellules, d
 
 ## Installation et mises à jour
 
-[Télécharger Météo74 0.10.53 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.53.apk)
+[Télécharger Météo74 0.10.54 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.54.apk)
 
 Pour une première installation sur Android 7 ou plus récent, ouvre le lien depuis le téléphone, puis ouvre le fichier APK téléchargé et confirme l’installation. Si tu utilises Météo74 0.3.3 ou une version antérieure, installe cet APK par-dessus l’application pour conserver tes favoris.
 
@@ -139,7 +139,11 @@ La carte utilise les mesures récentes des réseaux décrits ci-dessus. Chaque v
 
 Dans **Montagne → Carte** et **Carte → Neige**, deux boutons permettent de changer de quantité sans déplacer la carte. Météo74 mémorise le dernier choix.
 
-**Neige fraîche 24 h** affiche le cumul estimé des chutes pendant les 24 dernières heures complètes. Les deux dates sous la carte sont en heure de Paris. Météo74 additionne les 24 valeurs horaires de `snowfall` en centimètres à chaque point du modèle, puis estime le cumul local selon la position et l’altitude. Un point auquel il manque une heure est écarté. Si la couverture est insuffisante, les hachures ou un message indiquent l’absence d’estimation. Les chiffres s’affichent au dixième de centimètre et le dégradé atteint le noir à 60 cm. La neige tombée peut avoir fondu ou s’être tassée depuis. Les hauteurs des bulletins de ski servent uniquement à la carte de neige au sol.
+**Neige fraîche 24 h** estime le cumul des chutes pendant les 24 dernières heures complètes. Les deux dates sous la carte sont en heure de Paris. Les valeurs sont arrondies au dixième de centimètre et le dégradé atteint le noir à 60 cm. La neige tombée peut avoir fondu ou s’être tassée depuis.
+
+À chaque heure, Météo74 convertit l’équivalent en eau de la neige en centimètres à partir de la température et du vent de la maille ICON. La formule de densité vient de [Vionnet et al., 2012, équation 1](https://doi.org/10.5194/gmd-5-773-2012). Si l’équivalent en eau est absent ou incohérent, le calcul retrouve la part solide à partir du rapport de 0,7 cm par millimètre publié par [Open-Meteo](https://open-meteo.com/en/docs/meteoswiss-api). Si la température ou le vent manque, le calcul conserve les centimètres de neige fournis pour cette heure. Le cumul exige 24 valeurs de chutes valides. Une couverture insuffisante est signalée par des hachures ou un message.
+
+La carte donne plus de poids aux mailles proches à altitude comparable. Les balises géolocalisées des [Contamines](https://www.lescontamines.net/meteo.html) et les postes manuels [WSL/SLF](https://measurement-data.slf.ch/) peuvent corriger cette estimation quand ils publient un cumul de 24 h horodaté. La carte retient la mesure la plus proche de la fin de la période, avec moins d’une heure d’écart. La fiche du point indique l’heure et la valeur relevées à proximité. La correction diminue avec la distance, le dénivelé et les crêtes intermédiaires. Elle cesse à 4 km ou à 350 m d’écart d’altitude. Les hauteurs totales des bulletins de ski servent uniquement à la carte de neige au sol.
 
 **Neige au sol** affiche par défaut les couleurs du manteau neigeux et les noms de lieux. Touchez la carte pour lire la hauteur estimée en centimètres, l’altitude et, si un relevé proche existe à une altitude comparable, le nom du poste, la date et la valeur observée.
 
