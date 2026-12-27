@@ -126,3 +126,31 @@ test('Le bilan annuel utilise les jours réels et les seuils de gel et de préci
  assert.equal(stats.annual[3],331.6);
  assert.match(climate.markup(stats),/<tfoot>.*Année/);
 });
+test('Fiche et carte gardent la pluie régionale au changement d’heure malgré un modèle isolé au soleil',()=>{
+ const {data,comparison}=fixture();
+ data.current.time=start-900;
+ const h=data.hourly;
+ h.cloud_cover=h.time.map(()=>0);h.weather_code=h.time.map(()=>0);
+ for(const key of ['cloud_cover','weather_code','precipitation','rain','cloud_cover_low','cloud_cover_mid','cloud_cover_high'])
+  comparison.hourly[key+'_meteofrance_arome_france'][1]=0;
+ const map=structuredClone(data),models=structuredClone(comparison);
+ const iso=t=>new Date(t*1000).toISOString().slice(0,16);
+ map.hourly.time=h.time.map(iso);models.hourly.time=models.hourly.time.map(iso);
+ map.daily.time=[];delete map.current;
+ M.check(map,models);M.check(data,comparison);
+ assert.equal(h.weather_code[1],61);
+ assert.equal(h.precipitation[1],2);
+ for(const field of ['weather_code','precipitation','cloud_cover'])assert.equal(h[field][1],map.hourly[field][1]);
+ assert.equal(h.precipitation[0],0);
+});
+test('Un code dégagé avec 75 % de nuages et des éclaircies ne donne pas un plein soleil',()=>{
+ assert.equal(C.weatherSymbol(0,true,75,0,{sunnyBreaks:true}),'m74-004');
+ assert.equal(C.weatherSymbol(0,true,5,0),'m74-001');
+});
+test('Une éclaircie isolée ne représente pas les six heures couvertes de la fiche et de la carte',()=>{
+ const F=require('../app/src/main/assets/web/forecast-model.js');
+ const h={time:[0,1,2,3,4,5],is_day:Array(6).fill(1),weather_code:Array(6).fill(0),cloud_cover:[100,100,100,20,100,100]};
+ const sky=F.hourSummary(h,h.time,'hours');
+ assert.equal(sky.label,'Ciel couvert');
+ assert.equal(sky.icon,F.hourSummary(h,h.time,'afternoon').icon);
+});

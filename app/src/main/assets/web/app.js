@@ -1,4 +1,4 @@
-/* Météo74 · Android 0.10.45 · Interface embarquée, données publiques en ligne. */
+/* Météo74 · Android 0.10.46 · Interface embarquée, données publiques en ligne. */
 (()=>{'use strict';
 const C=window.MeteoCore,$=id=>document.getElementById(id);
 for(const id of ['station-credits','map-credits','model-credits','radar-credits']){
@@ -463,8 +463,10 @@ function renderWeather(){const d=state.data;if(!d)return;const c=d.current,tz=d.
  const outlook=wet?'Précipitations vers '+C.date(wet.time,tz,{hour:'2-digit'}):
   risk>=30?'Risque de précipitations · '+C.fmt(risk)+' %':uncertain?'Cumul prévu · 0 mm':'Temps sec prévu';
  const trend=complete&&temps.length===6?C.fmt(Math.min(...temps))+'° à '+C.fmt(Math.max(...temps))+'°':'';
- $('outlook').innerHTML=complete?'<div>'+icon(wet||risk>=30?'drop':'thermometer')+'<span><small>Prochaines 6 h</small><strong>'+
-  outlook+'</strong></span><b>'+trend+'</b></div>':'';
+ const summary=complete?MeteoForecastModel.hourSummary(d.hourly,next.map(h=>h.i),'hours'):null;
+ const mark=summary?.icon?'<img width="44" height="44" alt="" src="'+weatherImage(summary.icon+'.webp')+'">':icon(wet||risk>=30?'drop':'thermometer');
+ $('outlook').innerHTML=complete?'<div>'+mark+'<span><small>Prochaines 6 h</small><strong>'+
+  (summary?.label?escape(summary.label)+'<br>':'')+outlook+'</strong></span><b>'+trend+'</b></div>':'';
  const rise=a.sunrise?.[di],set=a.sunset?.[di],minutes=Math.round((set-rise)/60);
  const progress=Math.max(0,Math.min(1,(Date.now()/1000-rise)/(set-rise)));
  $('sun-track').innerHTML=C.finite(rise)&&C.finite(set)&&set>rise?
@@ -785,9 +787,7 @@ function drawHistory(data,hour){
  paint(start,selected);
 }
 function renderDaily(d,di){const a=d.daily,tz=d.timezone,sc=C.scale([...a.temperature_2m_min,...a.temperature_2m_max]);$('daily-list').innerHTML=a.time.map((t,i)=>{if(di<0||i<di)return '';const lo=a.temperature_2m_min[i],hi=a.temperature_2m_max[i];
- const clouds=C.dailyClouds(d,i),code=a.weather_code[i];
- const lowSky=[0,1,2,3].includes(code)&&clouds.lowAllowed!==false&&C.hasLowCloudLayer(clouds.total,clouds.low);
- const total=lowSky?clouds.total:C.dailyCloud(d,i),sky={cloud_cover_low:lowSky?clouds.low:null,lowAllowed:clouds.lowAllowed,sunnyBreaks:clouds.sunnyBreaks};
+ const {code,total,details:sky}=MeteoForecastModel.daySky(a,i,C.dailyClouds(d,i));
  const co=C.condition(code,true,total,a.precipitation_sum?.[i],sky);
  const left=sc&&C.finite(lo)?Math.max(0,100*sc.ratio(lo)):0,range=sc&&C.finite(lo)&&C.finite(hi)?Math.max(3,100*(hi-lo)/(sc.high-sc.low)):0;
  return '<details class="daily-row" data-time="'+t+'"><summary aria-label="'+escape(C.date(t,tz,{weekday:'long',day:'numeric',month:'long'})+', '+co.label+', '+C.fmt(lo)+' à '+C.fmt(hi)+' degrés')+'"><span class="daily-date"><b>'+(i===di?'Aujourd’hui':i===di+1&&di>=0?'Demain':C.date(t,tz,{weekday:'long'}))+'</b><small>'+C.date(t,tz,{day:'numeric',month:'short'})+'</small></span>'+weather(code,true,total,a.precipitation_sum?.[i],sky)+'<span class="rain-prob">'+C.fmt(a.precipitation_probability_max[i])+' %</span><span class="daily-range"><span>'+C.fmt(lo)+'°</span><span class="range-track"><span class="range-fill" style="left:'+left+'%;width:'+range+'%"></span></span><span>'+C.fmt(hi)+'°</span></span></summary><div class="daily-extra"><strong>'+co.label+'</strong><div class="daily-extra-grid"><span>Pluie / neige : '+C.fmt(a.precipitation_sum[i],1)+' mm</span><span>UV maximum : '+C.fmt(a.uv_index_max[i],1)+'</span><span>Vent max. : '+C.fmt(a.wind_speed_10m_max[i])+' km/h</span><span>Rafales : '+C.fmt(a.wind_gusts_10m_max[i])+' km/h</span><span>Lever : '+C.clock(a.sunrise[i],tz)+'</span><span>Coucher : '+C.clock(a.sunset[i],tz)+'</span></div></div></details>';}).join('')||'<p class="empty-text">Actualisez les prévisions.</p>';}

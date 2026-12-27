@@ -2,8 +2,8 @@
     'use strict';
     const F = root.MeteoForecastModel;
     const T = root.ForecastTemperature, area = T.bounds, home = T.home||area;
-    const freshFor = 2*3600000, keepFor = 24*3600000;
-    const summaryVersion = 6;
+    const freshFor = 3600000, keepFor = 24*3600000;
+    const summaryVersion = 7;
     const keyOf = town => town.lat+','+town.lon;
     const overlap = (a,b) => a[0]<b[2] && b[0]<a[2] && a[1]<b[3] && b[1]<a[3];
     function create({$,fetchJSON,storage,C}) {

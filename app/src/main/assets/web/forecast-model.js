@@ -68,7 +68,7 @@
     function hourSummary(h,indices,kind) {
         const temperatures=indices.map(i=>h.temperature_2m?.[i]).filter(C.finite);
         const low=temperatures.length?Math.min(...temperatures):null, high=temperatures.length?Math.max(...temperatures):null;
-        const valid=indices.filter(i => C.finite(h.weather_code[i]));
+        const valid=indices.filter(i => C.finite(h.weather_code?.[i]));
         if (!valid.length) return summary(null,false,null,null,low,high);
         // A dry hour cannot represent a spell of rain. Keep thunderstorm priority,
         // then choose the prevailing family among hours with actual precipitation.
@@ -87,11 +87,19 @@
         const code=h.weather_code[representative],dry=code>=0&&code<=3&&!wet.length;
         const clouds=C.periodClouds(h,indices);
         const lowSky=dry&&clouds.lowAllowed!==false&&C.hasLowCloudLayer(clouds.total,clouds.low);
-        const cover=lowSky?clouds.total:h.cloud_cover?.[representative];
+        const cover=dry&&C.finite(clouds.total)?clouds.total:h.cloud_cover?.[representative];
         const details={cloud_cover_low:lowSky?clouds.low:null,sunnyBreaks:clouds.sunnyBreaks,lowAllowed:clouds.lowAllowed,modelMask:clouds.modelMask,modelLow:clouds.modelLow,stratus:clouds.stratus,lowSky,
             intermittent:wet.length>0&&wet.length*2<valid.length};
         for (const key of ['rain','showers','snowfall']) details[key]=h[key]?.[representative];
         return summary(code,day,cover,h.precipitation?.[representative],low,high,details);
+    }
+    function daySky(d,i,clouds){
+        const code=d.weather_code?.[i],precip=d.precipitation_sum?.[i];
+        const lowSky=[0,1,2,3].includes(code)&&!(precip>0)&&clouds.lowAllowed!==false&&C.hasLowCloudLayer(clouds.total,clouds.low);
+        const total=clouds.total??d.cloud_cover_mean?.[i];
+        const details={cloud_cover_low:lowSky?clouds.low:null,sunnyBreaks:clouds.sunnyBreaks,lowAllowed:clouds.lowAllowed,
+            modelMask:clouds.modelMask,modelLow:clouds.modelLow,stratus:clouds.stratus,lowSky};
+        return {code,total,precip,details};
     }
     function summarize(data) {
         const d=data?.daily;
@@ -115,10 +123,8 @@
         }
         d.time.forEach((date,i)=>{
             const clouds=C.daytimeClouds(h,byDate.get(date)||[]);
-            const code=d.weather_code?.[i],lowSky=[0,1,2,3].includes(code)&&!(d.precipitation_sum?.[i]>0)&&clouds.lowAllowed!==false&&C.hasLowCloudLayer(clouds.total,clouds.low);
-            const total=(lowSky?clouds.total:null)??d.cloud_cover_mean?.[i];
-            const item=summary(code,true,total,d.precipitation_sum?.[i],d.temperature_2m_min?.[i],d.temperature_2m_max?.[i],
-                {cloud_cover_low:lowSky?clouds.low:null,sunnyBreaks:clouds.sunnyBreaks,lowAllowed:clouds.lowAllowed,modelMask:clouds.modelMask,modelLow:clouds.modelLow,stratus:clouds.stratus,lowSky});
+            const {code,total,precip,details}=daySky(d,i,clouds);
+            const item=summary(code,true,total,precip,d.temperature_2m_min?.[i],d.temperature_2m_max?.[i],details);
             if(item)values[date+'/day']=item;
         });
         for (const [key,indices] of hours) {
@@ -188,6 +194,6 @@
         }
         return records;
     }
-    const api={localNow,periods,url,summarize,ensembleUrl,ensembleSummary,batch};
+    const api={hourSummary,daySky,localNow,periods,url,summarize,ensembleUrl,ensembleSummary,batch};
     if(typeof module==='object'&&module.exports) module.exports=api; else root.MeteoForecastModel=api;
 })(globalThis);

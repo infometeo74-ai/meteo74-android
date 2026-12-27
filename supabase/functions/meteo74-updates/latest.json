@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 89,
-  "versionName": "0.10.45",
-  "file": "Meteo74-0.10.45.apk",
+  "versionCode": 90,
+  "versionName": "0.10.46",
+  "file": "Meteo74-0.10.46.apk",
   "size": 12563789,
-  "sha256": "1ae1da9c4d4f0f336193f9d27140cb2a6fb7775ddf1d3aff69996bf02e04fc18",
-  "notes": "Nouveau bandeau orange avec délai à la minute et heure estimée par radar. La température locale et le modèle servent uniquement à distinguer pluie, neige, mélange ou risque de pluie verglaçante.",
-  "sourceCommit": "7713a5b278888d36dbb83f4a8232eec938aa6dc9"
+  "sha256": "80656f1a8234aa61819fcb6231e6b2bafcfbd07d98cf3d788445ead3fb8fcb47",
+  "notes": "Prévisions harmonisées entre la fiche et la carte. Nouveau résumé du ciel sur six heures et meilleure prise en compte des nuages et de la pluie au changement d’heure.",
+  "sourceCommit": "3c5941bd9f669cf90f439e9a9371b7693fb0f904"
 }

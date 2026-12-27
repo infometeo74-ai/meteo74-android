@@ -51,7 +51,7 @@ test('la reprise et le bouton Actualiser écartent les requêtes annulées, mêm
     calls[2].resolve(report(6));await run();
     calls[1].resolve(report(12));calls[0].resolve(report(14));await run();
     assert.match(marker.title,/Minimale 6°/);
-    await enter();advance(119);assert.equal(calls.length,3);
+    await enter();advance(59);assert.equal(calls.length,3);
     advance(1);assert.equal(calls.length,4);
 });
 

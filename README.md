@@ -1,12 +1,12 @@
 # Météo74 pour Android
 
-Version 0.10.45 · 27 décembre 2026 · `fr.meteo74.android`
+Version 0.10.46 · 27 décembre 2026 · `fr.meteo74.android`
 
 L’accueil résume les six prochaines heures. La fiche conserve le graphique horaire. L’alerte de précipitations à 30 minutes repose exclusivement sur les échos radar récents et leur déplacement. Le délai est affiché à la minute. La température locale et les données du modèle servent uniquement à estimer la forme des précipitations. Elle fonctionne au premier plan sur l’accueil et la fiche, sans notification système.
 
 Les 279 communes de Haute-Savoie ont chacune une photo réelle dans le catalogue. Une vue du bourg, un édifice ou un paysage local illustre chaque commune, indépendamment du temps actuel. Loisin présente une vue d’archive signalée. Les crédits et les licences individuelles sont disponibles dans les paramètres. Les clichés sont téléchargés à la demande. Les 245 ajouts utilisent Wikimedia Commons en secours. La recherche locale utilise les noms et coordonnées de mairie de l’API Découpage administratif (Etalab, Licence Ouverte 2.0, décembre 2026).
 
-La fiche météo résume les six prochaines heures si les précipitations sont renseignées. Elle affiche la durée du jour, les horaires du soleil, le point de rosée calculé et les rafales lorsque les données le permettent.
+La fiche météo utilise la même méthode que la carte pour résumer le ciel et les précipitations des six prochaines heures si les précipitations sont renseignées. Elle affiche la durée du jour, les horaires du soleil, le point de rosée calculé et les rafales lorsque les données le permettent.
 
 Un risque de précipitations à partir de 30 % apparaît dans le résumé même si le cumul prévu est nul. Lors de la comparaison des modèles, un relevé direct disponible dans l’heure de référence, à moins de 20 minutes de l’heure de la météo courante, peut ajuster les températures. La correction est plafonnée à 2,5 °C et décroît sur six heures. Un écart supérieur à 6 °C est écarté pour le modèle concerné.
 
@@ -30,7 +30,7 @@ Les cartes d’observations utilisent une seule grille de 300 × 300 cellules, d
 
 ## Installation et mises à jour
 
-[Télécharger Météo74 0.10.45 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.45.apk)
+[Télécharger Météo74 0.10.46 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.46.apk)
 
 Pour une première installation sur Android 7 ou plus récent, ouvre le lien depuis le téléphone, puis ouvre le fichier APK téléchargé et confirme l’installation. Si tu utilises Météo74 0.3.3 ou une version antérieure, installe cet APK par-dessus l’application pour conserver tes favoris.
 
@@ -62,7 +62,7 @@ Météo74 vérifie les données de l’écran visible à la reprise de l’appli
 | Carte | Toutes les 3 minutes pour les observations et le cumul radar, toutes les 10 minutes pour les relevés de neige. La carte change d’heure de validité à chaque heure pleine. |
 | Neige | Bulletins vérifiés par l’application toutes les 15 minutes et répertoire partagé synchronisé toutes les 30 minutes. Météo des stations consultées toutes les 20 minutes. |
 | Radars et webcams | Toutes les 5 minutes pour les catalogues radar et les webcams visibles. Toutes les 2 minutes pour le satellite si la couche est activée. |
-| Carte des prévisions | Au changement de jour à Paris et après 2 heures pour les prévisions locales ou 12 heures pour les tendances EC46 |
+| Carte des prévisions | Au changement de jour à Paris et après 1 heure pour les prévisions locales ou 12 heures pour les tendances EC46 |
 
 La carte de neige et l’onglet Neige partagent les mêmes mesures. Une grille sans hauteurs exploitables déclenche une nouvelle tentative. Les relevés anciens ont moins de poids. Si le bulletin d’un domaine est indisponible, la fiche indique la dernière vérification. Les ouvertures de la veille ou vérifiées il y a plus de 90 minutes sont masquées.
 

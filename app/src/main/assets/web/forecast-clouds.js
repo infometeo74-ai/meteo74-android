@@ -17,7 +17,9 @@
         const first=m.time[0],offset=h.time.indexOf(first);
         if(offset<0)return;
         const numeric=typeof first==='number';
-        if(numeric&&data.current&&Math.floor(data.current.time/3600)*3600!==first)return;
+        // A quarter-hour observation may lag the new hourly run. The forecast
+        // timestamps must still match exactly, and an older run is never reused.
+        if(numeric&&data.current&&!(data.current.time>=first-1800&&data.current.time<first+3600))return;
         if(!numeric&&!h.time.every(t=>typeof t==='string'))return;
         const changed=new Set();
         // Compare an actual nearby reading with each run at the observation
@@ -70,9 +72,19 @@
                     changed.add(i);
                 }
             }
-            const source=priorities.find(id=>valid('precipitation',id,'mm')&&valid('snowfall',id,'cm')&&
+            const complete=priorities.filter(id=>valid('precipitation',id,'mm')&&valid('snowfall',id,'cm')&&
                 valid('rain',id,'mm')&&valid('showers',id,'mm')&&sky.every(k=>C.finite(read(k,id))&&read(k,id)>=0)&&
                 fields.slice(0,4).every(k=>percent(read(k,id)))&&Number.isInteger(read('weather_code',id))&&read('weather_code',id)<=99);
+            // Reject a lone clear forecast only with strong independent support.
+            // Keep the entire sky and precipitation group from one model.
+            let source=complete[0];
+            if(source&&read('weather_code',source)===0&&read('cloud_cover',source)<35&&read('precipitation',source)===0){
+                const covered=complete.filter(id=>read('cloud_cover',id)>=85);
+                if(covered.length>=2&&covered.length*3>=complete.length*2){
+                    const wet=covered.filter(id=>read('precipitation',id)>0);
+                    source=wet.length>complete.length/2?wet[0]:covered.find(id=>read('precipitation',id)===0)??covered[0];
+                }
+            }
             if(source){
                 if(Array.isArray(h.sunshine_duration)){
                     const seconds=read('sunshine_duration',source);

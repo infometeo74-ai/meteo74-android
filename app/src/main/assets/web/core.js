@@ -82,6 +82,7 @@ function detailedWeather(code,day,cloud,precip,details={}){
   const sky=lowCloudSky(code,cloud,lowFraction,day,sun);
   if(sky)return sky;
   if(finite(cloud)&&cloud>=65&&cloud<85&&sun!==true)return [day?5:11,'Nuageux'];
+  if(code===0&&percentage(cloud)&&cloud>=40&&cloud<85)return [day?4:10,'Éclaircies'];
  }
  if(windy){
   if(code===0&&cloudState(code,cloud,precip)!=='covered')return [day?89:91,day?'Soleil et vent':'Nuit claire et vent'];

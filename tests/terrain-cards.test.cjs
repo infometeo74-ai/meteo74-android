@@ -45,7 +45,7 @@ function setup({favorites=[first,second],position,overview=false,hourly}={}){
         document:{getElementById:$,body:node(),createElement:node,querySelectorAll:()=>[],addEventListener(){}},
         localStorage:{getItem:k=>JSON.stringify(prefs[k.slice('meteo74.'.length)]),setItem(){}},
         addEventListener(){},scrollTo(){},setInterval(){},clearInterval(){},AbortController,
-        MeteoService:{},MeteoCore:C,MeteoHome:Home,SnowStations:{stations:[]},ForecastClouds:{},
+        MeteoService:{},MeteoForecastModel:require('../app/src/main/assets/web/forecast-model.js'),MeteoCore:C,MeteoHome:Home,SnowStations:{stations:[]},ForecastClouds:{},
         MeteoWeatherStore:{create:()=>store},MeteoObservations:module,MeteoRadar:module,MeteoSnow:module,
         MeteoWebcams:module,MeteoWebcamCatalog:{},MeteoStationsPanel:module,MeteoForecastMap:module,
         MeteoLocation:{create({onPosition}){move=onPosition;return {resume(){},pause(){},start(){}};}},
