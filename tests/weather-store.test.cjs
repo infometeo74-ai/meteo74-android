@@ -66,3 +66,28 @@ test('A full persistent store does not hide a successful manual update',async()=
     await f.ensureWeather(place,true);
     assert.equal(f.cached(place).data.current.temperature_2m,4);
 });
+test('La prévision de secours reste disponible et la comparaison est retentée après trois minutes',async()=>{
+    let time=start,calls=0;
+    const clouds=require('../app/src/main/assets/web/forecast-clouds.js');
+    const storage={get:(k,d)=>d,set(){},remove(){}};
+    const store=create({C,clouds,storage,fetchJSON:async url=>{
+        if(new URL(url).searchParams.has('forecast_hours')){
+            calls++;
+            if(calls===1)throw Error('timeout');
+            return {hourly:{time:[start/1000,start/1000+3600],cloud_cover_icon_seamless:[90,99],cloud_cover_gfs_seamless:[89,95]}};
+        }
+        const data=sample();
+        data.hourly={time:[start/1000,start/1000+3600],cloud_cover:[90,50],weather_code:[3,2]};
+        return data;
+    },now:()=>time,online:()=>true});
+    const old=await store.ensureWeather(place);
+    assert.equal(old.retrySky,true);
+    assert.equal(old.data.hourly.cloud_cover[1],50);
+    time+=179999;
+    assert.equal(await store.ensureWeather(place),old);
+    time++;
+    const next=await store.ensureWeather(place);
+    assert.equal(calls,2);
+    assert.equal(next.retrySky,false);
+    assert.equal(next.data.hourly.cloud_cover[1],97);
+});

@@ -82,6 +82,7 @@ function detailedWeather(code,day,cloud,precip,details={}){
   const sky=lowCloudSky(code,cloud,lowFraction,day,sun);
   if(sky)return sky;
   if(finite(cloud)&&cloud>=65&&cloud<85&&sun!==true)return [day?5:11,'Nuageux'];
+  if(day&&code===2&&cloud>=65&&cloud<85&&sun===true)return [4,'Nuageux avec éclaircies'];
   if(code===0&&percentage(cloud)&&cloud>=40&&cloud<85)return [day?4:10,'Éclaircies'];
  }
  if(windy){
@@ -203,11 +204,15 @@ function alignForecast(rows,hourly,now){
 function hours(data,now=Date.now()/1000,days=1){days=Number.isInteger(days)&&days>=1&&days<=7?days:1;const h=data?.hourly;if(!Array.isArray(h?.time))return [];const floor=Math.floor(now/3600)*3600;return h.time.map((time,i)=>({time,i,temperature:h.temperature_2m?.[i],probability:h.precipitation_probability?.[i],code:h.weather_code?.[i],cloud:h.cloud_cover?.[i],precip:h.precipitation?.[i],details:{cloud_cover_low:h.cloud_cover_low?.[i],lowAllowed:h.lowAllowed?.[i],sunnyBreaks:percentage(h.cloud_cover?.[i])&&h.cloud_cover[i]<85&&hourSunshine(h,i)>=600,wind_speed_10m:h.wind_speed_10m?.[i],wind_gusts_10m:h.wind_gusts_10m?.[i],rain:h.rain?.[i],showers:h.showers?.[i],snowfall:h.snowfall?.[i]},isDay:h.is_day?.[i]!==0})).filter(x=>x.time>=floor&&x.time<floor+days*24*3600);}
 // Sunshine is a total for the preceding hour. Use the value ending the displayed hour.
 function hourSunshine(hourly,i){
- const seconds=hourly.sunshine_duration?.[i+1];
+ const seconds=hourly.skySunshine?.[i]??hourly.sunshine_duration?.[i+1];
  return finite(seconds)&&seconds>=0&&seconds<=3600?seconds:null;
+}
+function drySkyCode(total,clear){
+ return clear&&total<=12?0:total<=40?1:total<85?2:3;
 }
 function periodClouds(hourly,indices){
  let totalSum=0,lowSum=0,totalCount=0,lowCount=0;
+ let comparedDry=0,clearHours=0;
  let lightHours=0,sunHours=0,breakSeconds=0;
  let assessed=0,supported=0,run=0,longest=0,stratusHours=0,previous=-2;
  const compared=[0,0,0],modelSum=[0,0,0],modelCount=[0,0,0];
@@ -224,6 +229,10 @@ function periodClouds(hourly,indices){
   previous=i;
   const total=hourly.cloud_cover?.[i];
   if(percentage(total)){totalSum+=total;totalCount++;}
+  if(percentage(total)&&hourly.skyModels?.[i]&&[0,1,2,3].includes(hourly.weather_code?.[i])&&!wetHour(hourly,i)){
+   comparedDry++;
+   if(hourly.weather_code[i]===0)clearHours++;
+  }
   const low=lowCoverage(total,hourly.cloud_cover_low?.[i]);
   if(low!==null){lowSum+=low;lowCount++;}
   if(hourly.is_day?.[i]===1){
@@ -240,7 +249,11 @@ function periodClouds(hourly,indices){
  const sunnyBreaks=lightHours>0&&sunHours>=Math.ceil(2*lightHours/3)
   ?breakSeconds>=Math.max(600,lightHours*300):null;
  const modelMask=compared.reduce((mask,n,k)=>n>=required?mask|(1<<k):mask,0);
- return {total:totalCount>=required?totalSum/totalCount:null,low:lowCount>=required?lowSum/lowCount:null,sunnyBreaks,
+ // A single grey hour should not define a whole dry period. Only
+ // reclassify when the comparison covers at least two thirds of it.
+ const total=totalCount>=required?totalSum/totalCount:null;
+ const dryCode=comparedDry>=required?drySkyCode(total,clearHours*2>indices.length):null;
+ return {total,dryCode,low:lowCount>=required?lowSum/lowCount:null,sunnyBreaks,
   lowAllowed:assessed>=required?supported>assessed/2:null,modelMask,
   modelLow:modelCount.map((n,k)=>n>=required?Math.round(modelSum[k]/n):null),
   stratus:longest>=3&&stratusHours>=required};
@@ -268,6 +281,6 @@ function dailyCloud(data,i){
 function validForecast(d){return d&&finite(d.current?.time)&&Array.isArray(d.hourly?.time)&&Array.isArray(d.daily?.time)&&typeof d.timezone==='string';}
 function direction(v){return finite(v)?['N','NE','E','SE','S','SO','O','NO'][Math.round(v/45)%8]:'—';}
 function scale(values){const clean=values.filter(finite);if(!clean.length)return null;let low=Math.floor(Math.min(...clean))-1,high=Math.ceil(Math.max(...clean))+1;return {low,high,ratio:v=>(v-low)/(high-low)};}
-const api={temperaturePaths,alignForecast,chartRadius,chartTemperatureScale,chartHours,finite,fmt,normalizeSearch,condition,weatherSymbol,reportedWeather,wetHour,validPlace,placeKey,forecastURL,date,clock,hours,dailyCloud,dailyClouds,periodClouds,daytimeClouds,hasLowCloudLayer,validForecast,direction,scale};
+const api={temperaturePaths,alignForecast,chartRadius,chartTemperatureScale,chartHours,finite,fmt,normalizeSearch,condition,weatherSymbol,reportedWeather,wetHour,validPlace,placeKey,forecastURL,date,clock,hours,dailyCloud,dailyClouds,drySkyCode,periodClouds,daytimeClouds,hasLowCloudLayer,validForecast,direction,scale};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.MeteoCore=api;
 })(typeof window!=='undefined'?window:globalThis);

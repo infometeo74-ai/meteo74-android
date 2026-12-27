@@ -3,7 +3,7 @@
     const F = root.MeteoForecastModel;
     const T = root.ForecastTemperature, area = T.bounds, home = T.home||area;
     const freshFor = 3600000, keepFor = 24*3600000;
-    const summaryVersion = 8;
+    const summaryVersion = 9;
     const keyOf = town => town.lat+','+town.lon;
     const overlap = (a,b) => a[0]<b[2] && b[0]<a[2] && a[1]<b[3] && b[1]<a[3];
     function create({$,fetchJSON,storage,C,cardRecords=()=>new Map(),onPeriod}) {
@@ -76,6 +76,7 @@
             else if(!navigator.onLine||records.some((r,i)=>!shared(keys[i])&&(r.date!==periods[0].date||!fresh(r,store,Date.now())||store.invalidated.has(keys[i]))))
                 message(request?'Actualisation des prévisions…':'Dernières prévisions enregistrées.');
             else if(temperature&&assets?.terrainError)message('Fond thermique indisponible.');
+            else if(!temperature&&[...shown.keys()].some(k=>entry(k)?.retrySky))message('Comparaison des modèles indisponible pour certains lieux.');
             else message('');
         }
         function tip(town) {
@@ -506,7 +507,7 @@
             }
         }
         function fresh(row,store,now){
-            return usable(row,store.fresh,now)&&(store===ensemble||
+            return usable(row,row?.retrySky?10*60000:store.fresh,now)&&(store===ensemble||
                 Math.floor(row.time/freshFor)===Math.floor(now/freshFor));
         }
         // Two bounded batches. Recompute the priorities after each response
@@ -546,7 +547,7 @@
             const parse=row=>{
                 if(F.firstDate(row)!==first)return null;
                 const values=extended?F.ensembleSummary(row):F.summarize(row,stamp);
-                return values?{values,elevation:row.elevation}:null;
+                return values?{values,elevation:row.elevation,retrySky:!extended&&row.skyCompared===false}:null;
             };
             try{
                 const primary=fetchJSON(extended?F.ensembleUrl(next,today):F.url(next),ctl.signal,18000);

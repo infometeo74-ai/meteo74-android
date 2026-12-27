@@ -1,7 +1,7 @@
 /* One in-flight forecast per location. Keep the last usable response on failure. */
 (function(root){
 'use strict';
-const minute=60000, ttl=15*minute, review=6;
+const minute=60000, ttl=15*minute, review=7;
 function readable(C,data){
     if(!C.validForecast(data)||!data.hourly.time.length||!data.daily.time.length)return false;
     const daily=data.daily;
@@ -38,7 +38,7 @@ function create({C,clouds,storage,fetchJSON,reading,online=()=>navigator.onLine,
     function fresh(row){
         if(!row||row.data.cloudReview!==review)return false;
         const t=now(),age=t-row.fetchedAt;
-        if(age<0||age>=ttl||!timely(row.data,t))return false;
+        if(age<0||age>=(row.retrySky?3*minute:ttl)||!timely(row.data,t))return false;
         // Recheck at the next published quarter-hour, including the first forecast after midnight.
         const observed=row.data.current.time*1000;
         return observed>=Math.floor(t/ttl)*ttl;
@@ -65,7 +65,7 @@ function create({C,clouds,storage,fetchJSON,reading,online=()=>navigator.onLine,
             }
             clouds.check(data,comparison,observation);
             data.cloudReview=review;
-            const row={data,fetchedAt:now()};
+            const row={data,fetchedAt:now(),retrySky:regional&&data.skyCompared===false};
             save(key,row);errors.delete(key);
             return row;
         }).catch(()=>{

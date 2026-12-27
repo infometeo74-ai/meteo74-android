@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 91,
-  "versionName": "0.10.47",
-  "file": "Meteo74-0.10.47.apk",
-  "size": 12567972,
-  "sha256": "89c6c6d64e91f9136d421de588b63fbf83d4aee663b444893efc92c54157dbda",
-  "notes": "La fiche et la carte partagent les mêmes créneaux. Ciel, pluie et neige mieux harmonisés. Sur les cartes, les villes visibles chargent en priorité et les calculs du relief et de la neige passent en arrière-plan.",
-  "sourceCommit": "149982a8d73e1b985f2c741d57a0dd1c27cc72dd"
+  "versionCode": 92,
+  "versionName": "0.10.48",
+  "file": "Meteo74-0.10.48.apk",
+  "size": 12572068,
+  "sha256": "d5af9503f8a95c66bd68aa04bddcbbad5127a608056b979af72254ddd8640b5a",
+  "notes": "Prévisions plus nuancées quand les modèles divergent. Touchez une heure sur la fiche pour comparer jusqu’à six modèles de couverture nuageuse. Le résumé des journées sèches privilégie les heures de jour. Le radar reste seul à déterminer l’arrivée des précipitations.",
+  "sourceCommit": "71d86d0ab289392211c20e0fe2d17666a1926dfe"
 }

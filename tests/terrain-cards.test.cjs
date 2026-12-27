@@ -39,6 +39,7 @@ function setup({favorites=[first,second],position,overview=false,hourly}={}){
     const nodes=new Map();
     const $=key=>{if(!nodes.has(key))nodes.set(key,node());return nodes.get(key);};
     $('weather-card').content={firstElementChild:{cloneNode:node}};
+    $('sky-hint').lastChild={textContent:''};
     const module={create:()=>({leave(){},suspend(){},refresh(){},placeChanged(){},loadHome(){},stopHome(){}})};
     let initialized=0,move,loaded=false;
     const context={

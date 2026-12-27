@@ -13,7 +13,8 @@ function fixture(){
   for(const [key,value] of Object.entries({temperature_2m:t,precipitation:mm,rain:mm,snowfall:0,showers:0,
    weather_code:61,cloud_cover:90,cloud_cover_low:60,cloud_cover_mid:50,cloud_cover_high:20})){
    hourly[key+'_'+id]=hourly.time.map((_,j)=>j<=end?value:null);
-   hourly_units[key+'_'+id]=key==='temperature_2m'?'°C':key==='snowfall'?'cm':'mm';
+   hourly_units[key+'_'+id]=key.startsWith('cloud_cover')?'%':key==='weather_code'?'wmo code':
+    key==='temperature_2m'?'°C':key==='snowfall'?'cm':'mm';
   }
  }
  return {data,comparison:{hourly,hourly_units}};

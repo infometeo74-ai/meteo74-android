@@ -1,6 +1,6 @@
 # Météo74 pour Android
 
-Version 0.10.47 · 27 décembre 2026 · `fr.meteo74.android`
+Version 0.10.48 · 27 décembre 2026 · `fr.meteo74.android`
 
 L’accueil résume les six prochaines heures. La fiche conserve le graphique horaire. L’alerte de précipitations à 30 minutes repose exclusivement sur les échos radar récents et leur déplacement. Le délai est affiché à la minute. La température locale et les données du modèle servent uniquement à estimer la forme des précipitations. Elle fonctionne au premier plan sur l’accueil et la fiche, sans notification système.
 
@@ -16,7 +16,11 @@ Le graphique associe la température horaire (courbe orange) aux précipitations
 
 La température sélectionnée reste visible au-dessus de la courbe. Quand la période est entièrement sèche, un message remplace les barres vides. Les journées alternent entre deux teintes, de minuit à minuit en heure de Paris. Les en-têtes s’adaptent à l’espace visible. La courbe lissée passe par les valeurs horaires sans marqueurs. Seule une valeur isolée entre deux lacunes conserve un point. Le glissement est continu avec une décélération en fin de geste, désactivée en mode de réduction des animations.
 
-Sur les 120 prochaines heures, la température donne davantage de poids à AROME au début, avec ICON-CH1 en complément, puis à ICON-CH2 et ICON. Les poids diminuent à l’approche de la fin des données disponibles. Pour les précipitations et le ciel, chaque heure reprend un seul ensemble complet. Le vent est traité séparément. La prévision initiale reste disponible si la comparaison échoue. Ces priorités ne constituent pas une mesure de la précision locale.
+Sur les 120 prochaines heures, la température donne davantage de poids à AROME au début, avec ICON-CH1 en complément, puis à ICON-CH2 et ICON. Les poids diminuent à l’approche de la fin des données disponibles. Au départ, AROME compte au maximum pour moitié. Quand les trois familles régionales sont disponibles, la contribution de chaque modèle est limitée à un écart de 3 °C autour de la médiane des trois familles.
+
+Pour le ciel, Météo74 compare heure par heure les données disponibles d’AROME, ICON, GFS, ICON-CH1, ICON-CH2 et ECMWF IFS. Les deux grilles suisses comptent pour une seule contribution. Par temps sec, à partir de trois contributions, le calcul écarte la valeur la plus faible et la plus haute, puis prend la moyenne des autres. Avec deux contributions, les deux comptent à parts égales. Un plein soleil demande un accord majoritaire et tient compte de la durée d’ensoleillement si elle est renseignée. Les synthèses sèches tiennent compte de la couverture du créneau, limitée aux heures de jour pour la synthèse quotidienne. Touchez une heure dans la fiche pour comparer les valeurs.
+
+Les cumuls et la nature des précipitations proviennent d’un même modèle. Quand la prévision initiale est sèche, une pluie minoritaire ou à égalité avec le temps sec est signalée comme incertaine. Pour la pluie seule, s’il existe au moins trois contributions pluvieuses, un cumul qui diffère de plus de 1 mm et d’un facteur supérieur à trois de la valeur centrale est remplacé par le scénario le plus proche de celle-ci. Le vent est traité séparément. La prévision initiale reste disponible si la comparaison échoue. Ces choix de pondération ne constituent pas une mesure de la précision locale.
 
 Les paramètres expliquent comment les valeurs sont estimées. Les crédits sont regroupés par thème sous « Sources ». Les paramètres donnent accès à la vigilance officielle et aux limites de responsabilité.
 
@@ -30,7 +34,7 @@ Les cartes d’observations utilisent une seule grille de 300 × 300 cellules, d
 
 ## Installation et mises à jour
 
-[Télécharger Météo74 0.10.47 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.47.apk)
+[Télécharger Météo74 0.10.48 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.48.apk)
 
 Pour une première installation sur Android 7 ou plus récent, ouvre le lien depuis le téléphone, puis ouvre le fichier APK téléchargé et confirme l’installation. Si tu utilises Météo74 0.3.3 ou une version antérieure, installe cet APK par-dessus l’application pour conserver tes favoris.
 

@@ -1,3 +1,13 @@
+# Météo74 0.10.48
+
+27 décembre 2026 · Android 92
+
+- 544 tests Node réussis. Cas couverts incluant les désaccords à trois contre deux, les deux grilles suisses, les éclaircies brèves, le cumul horaire atypique, la pluie minoritaire, la neige, le verglas, les réponses incomplètes et le passage au modèle de secours.
+- Relecture de 1 560 heures sur 13 points à partir de réponses Open-Meteo enregistrées. Vérification des plages inchangées hors de la comparaison et des groupes de précipitations. À Reignier-Ésery, les heures de la fiche et de la carte ont été comparées sur 120 heures. Pour le 27 décembre à 11 h, les six couvertures de 0, 100, 100, 91, 78 et 95 % donnent 93 % et un ciel couvert. À midi, la synthèse donne 82 % et un ciel nuageux avec éclaircies.
+- Chromium mobile à 320 et 390 px, en clair et en sombre. Contrôle du comparateur à Reignier-Ésery et du passage de la fiche à la carte à Annecy, avec les réponses enregistrées et des données de test pour les points restants. Vérification des heures, des pictogrammes, des températures et du retour à la fiche.
+- Code Android recompilé avec le JDK 17 et les outils Android 35. Ressources natives de la 0.10.47 et bibliothèques AndroidX existantes. Vérification des 261 ressources web, de l’alignement, des signatures v2 et v3 et de la continuité du certificat.
+- Ces essais vérifient le fonctionnement de l'application. Aucun essai sur téléphone physique ni comparaison de la justesse des prévisions avec des observations sur plusieurs semaines.
+
 # Météo74 0.10.47
 
 27 décembre 2026 · Android 91

@@ -106,10 +106,12 @@
         const details={cloud_cover_low:lowSky?clouds.low:null,sunnyBreaks:clouds.sunnyBreaks,lowAllowed:clouds.lowAllowed,modelMask:clouds.modelMask,modelLow:clouds.modelLow,stratus:clouds.stratus,lowSky,
             intermittent:wet.length>0&&wet.length*2<indices.length};
         for (const key of ['rain','showers','snowfall']) details[key]=h[key]?.[representative];
-        return summary(code,day,cover,h.precipitation?.[representative],low,high,details);
+        const periodCode=dry&&C.finite(clouds.dryCode)?clouds.dryCode:code;
+        return summary(periodCode,day,cover,h.precipitation?.[representative],low,high,details);
     }
     function daySky(d,i,clouds){
-        const code=d.weather_code?.[i],precip=d.precipitation_sum?.[i];
+        const original=d.weather_code?.[i],precip=d.precipitation_sum?.[i];
+        const code=[0,1,2,3].includes(original)&&precip===0&&C.finite(clouds.dryCode)?clouds.dryCode:original;
         const lowSky=[0,1,2,3].includes(code)&&!(precip>0)&&clouds.lowAllowed!==false&&C.hasLowCloudLayer(clouds.total,clouds.low);
         const total=clouds.total??d.cloud_cover_mean?.[i];
         const details={cloud_cover_low:lowSky?clouds.low:null,sunnyBreaks:clouds.sunnyBreaks,lowAllowed:clouds.lowAllowed,
