@@ -113,6 +113,15 @@ public class MainActivity extends Activity {
                     updater.check(); return true;
                 }
                 if ("appassets.androidplatform.net".equals(uri.getHost()) && "https".equals(uri.getScheme())) return false;
+                // Only the player chosen in the local webcam viewer can navigate a subframe.
+                if (!request.isForMainFrame() && "https".equals(uri.getScheme())
+                        && "www.youtube-nocookie.com".equals(uri.getAuthority())
+                        && uri.getPath() != null && uri.getPath().matches("/embed/[a-zA-Z0-9_-]{11}"))
+                    return false;
+                if (!request.isForMainFrame() && "https".equals(uri.getScheme())
+                        && "v.angelcam.com".equals(uri.getAuthority()) && "/iframe".equals(uri.getPath())
+                        && uri.getQueryParameter("v") != null && uri.getQueryParameter("v").matches("[a-z0-9]{10}"))
+                    return false;
                 if ("https".equals(uri.getScheme()) && request.isForMainFrame()) {
                     try { startActivity(new Intent(Intent.ACTION_VIEW,uri)); } catch(Exception e) { Toast.makeText(MainActivity.this,"Aucun navigateur disponible.",Toast.LENGTH_SHORT).show(); }
                 }

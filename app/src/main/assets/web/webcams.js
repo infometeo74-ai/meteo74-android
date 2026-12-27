@@ -71,7 +71,10 @@ function viewer($,dialog){
         if(!pointers.delete(e.pointerId))return;
         if(tap&&e.type==='pointerup'&&!img.hidden){
             if(timer){clearTimeout(timer);timer=null;toggle(...tap);}
-            else timer=setTimeout(()=>{dialog.classList.toggle('cam-clean');timer=null;},270);
+            else timer=setTimeout(()=>{
+                timer=null;
+                if(dialog.open&&!dialog.classList.contains('cam-playing'))dialog.classList.toggle('cam-clean');
+            },270);
         }
         tap=null;
     };
@@ -149,7 +152,7 @@ function cameraMap($,icon,open){
         dismiss();
         for(const {camera,id} of list.slice().sort((a,b)=>a.text.localeCompare(b.text,'fr'))){
             const button=document.createElement('button');
-            button.type='button';button.textContent=camera.town+' · '+camera.title;
+            button.type='button';button.textContent=camera.town+' · '+camera.title+(camera.live?' · LIVE':'');
             button.onclick=()=>open(id);
             panel.append(button);
         }
@@ -162,11 +165,11 @@ function cameraMap($,icon,open){
         for(const g of clusters(entries,c=>map.project([c.lat,c.lon],zoom))){
             const n=g.items.length,c=g.items[0].camera;
             const name=n===1?c.town+' · '+c.title:n+' webcams · '+[...new Set(g.items.map(e=>e.camera.town))].slice(0,3).join(', ');
-            const pin=L.divIcon({className:'cam-pin'+(n>1?' cam-group':''),iconSize:[36,36],
+            const pin=L.divIcon({className:'cam-pin'+(n>1?' cam-group':c.live?' cam-live-pin':''),iconSize:[36,36],
                 html:n===1?icon('camera'):'<span>'+n+'</span>'});
             const marker=L.marker(map.unproject([g.x,g.y],zoom),{icon:pin,title:name,riseOnHover:true})
                 .on('click',()=>select(g)).addTo(markers);
-            marker.getElement()?.setAttribute('aria-label',name);
+            marker.getElement()?.setAttribute('aria-label',name+(n===1&&c.live?' · vidéo en direct':''));
         }
         refreshLabels();
     }
@@ -205,6 +208,8 @@ function create({$,icon,escape,openDialog,catalog,normalize,backToStation}){
     const {cameras,photo}=catalog;
     const grid=$('cam-grid'),area=$('cam-area'),search=$('cam-search'),dialog=$('cam-dialog');
     const resetViewer=viewer($,dialog);
+    const player=root.MeteoWebcamLive?.create($);
+    const liveFilter=$('cam-live-filter');
     const locations=cameraMap($,icon,id=>detail(id));
     const cmp=new Intl.Collator('fr',{sensitivity:'base',numeric:true});
     const groups=[...new Set(cameras.map(c=>c.area))].sort(cmp.compare);
@@ -227,7 +232,7 @@ function create({$,icon,escape,openDialog,catalog,normalize,backToStation}){
         return {camera,id,text,nordic};
     }).sort((a,b)=>cmp.compare(a.camera.town,b.camera.town)||cmp.compare(a.camera.title,b.camera.title));
     const byCamera=new Map(entries.map(entry=>[entry.camera,entry]));
-    let origin=null,stationOnly=false;
+    let origin=null,stationOnly=false,liveOnly=false;
     area.innerHTML='<option value="">Tous les secteurs</option><option value="nordic">Ski de fond</option><option>Haute-Savoie</option><option>Savoie</option><option>Ain</option><option>Jura</option><option>Doubs</option><option>Suisse</option><option>Italie</option>'+groups.map(g=>'<option>'+escape(g)+'</option>').join('');
 
     const cache=new Map(),pending=new Map(),nearby=new Set(),queue=new Map();
@@ -301,6 +306,7 @@ function create({$,icon,escape,openDialog,catalog,normalize,backToStation}){
 
     async function card(button,force){
         const c=cameras[Number(button.dataset.camera)],time=button.querySelector('time'),img=button.querySelector('img');
+        if(!c.image)return;
         const request={};cardRequests.set(button,request);
         const live=()=>awake()&&button.isConnected&&nearby.has(button)&&cardRequests.get(button)===request;
         const old=imageData.get(img)?.data||cache.get(photo(c));
@@ -345,7 +351,11 @@ function create({$,icon,escape,openDialog,catalog,normalize,backToStation}){
         if(!visible||cardGrid!==grid)return;
         const terms=searchText(search.value).split(' ').filter(Boolean);
         const pool=stationOnly?origin.entries:entries;
-        const list=pool.filter(({camera,text,nordic})=>(area.value==='nordic'?nordic:!area.value||camera.department===area.value||camera.area===area.value)&&terms.every(t=>text.includes(t)));
+        liveFilter.hidden=stationOnly&&!pool.some(e=>e.camera.live);
+        liveFilter.setAttribute?.('aria-pressed',String(liveOnly));
+        const list=pool.filter(({camera,text,nordic})=>(!liveOnly||camera.live)
+            &&(area.value==='nordic'?nordic:!area.value||camera.department===area.value||camera.area===area.value)
+            &&terms.every(t=>t==='live'||t==='direct'?camera.live:text.includes(t)));
         locations.update(list);
         const places=new Set(list.map(item=>item.camera.town)).size;
         $('cam-count').textContent=list.length+' webcam'+(list.length>1?'s':'')+(places?' · '+places+' lieu'+(places>1?'x':''):'');
@@ -359,9 +369,10 @@ function create({$,icon,escape,openDialog,catalog,normalize,backToStation}){
         cardGrid=target;
         target.onclick=selectCard;
         target.innerHTML=list.map(({camera:c,id})=>
-            '<button class="cam-card" data-camera="'+id+'" aria-label="Agrandir la webcam · '+escape(c.town+' · '+c.title)+'">'+
-            '<span class="cam-image">'+icon('camera')+'<img hidden alt="" decoding="async" referrerpolicy="no-referrer"></span>'+
-            '<span class="cam-text"><b>'+escape(c.town)+'</b><span>'+escape(c.title)+'</span><time>Chargement…</time></span></button>'
+            '<button class="cam-card" data-camera="'+id+'" aria-label="'+(c.live?'Voir en direct':'Agrandir la webcam')+' · '+escape(c.town+' · '+c.title)+'">'+
+            '<span class="cam-image'+(c.image?'':' cam-video-only')+'">'+(c.image?icon('camera'):'<span class="cam-play-icon"></span>')+'<img hidden alt="" decoding="async" referrerpolicy="no-referrer">'+
+            (c.live?'<span class="cam-live-badge">LIVE</span>':'')+'</span>'+
+            '<span class="cam-text"><b>'+escape(c.town)+'</b><span>'+escape(c.title)+'</span><time>'+(c.image?'Chargement…':'Vidéo en direct')+'</time></span></button>'
         ).join('');
         if('IntersectionObserver' in root){
             const current=new IntersectionObserver(changes=>{
@@ -375,7 +386,7 @@ function create({$,icon,escape,openDialog,catalog,normalize,backToStation}){
                 pump();
             },{rootMargin:'160px'});
             observer=current;
-            for(const button of target.children)current.observe(button);
+            for(const button of target.children)if(cameras[Number(button.dataset.camera)].image)current.observe(button);
         }else{
             for(const button of target.children){nearby.add(button);queue.set(button,false);}
             pump();
@@ -386,11 +397,15 @@ function create({$,icon,escape,openDialog,catalog,normalize,backToStation}){
         const c=cameras[id],gen=++revision,img=$('cam-large'),status=$('cam-time');
         const live=()=>awake()&&revision===gen&&dialog.open;
         const preview=(active===id&&imageData.get(img)?.data)||cache.get(photo(c,true))||cache.get(photo(c));
-        if(active!==id||!dialog.open)resetViewer();
+        const opening=active!==id||!dialog.open;
+        if(opening)resetViewer();
         active=id;
         $('cam-title').textContent=c.town;$('cam-location').textContent=c.title+' · '+c.area;
         $('cam-credit').href=c.source;
+        $('cam-credit').textContent=c.source?.startsWith('https://www.lescontamines.net/webcam_live-')?'Direct sur le site ↗':'Source de l’image';
         openDialog('cam-dialog');
+        if(opening)player?.open(c);
+        if(!c.image){detach(img);status.textContent='';return;}
         status.textContent=preview?dated(preview.time):'Chargement de l’image…';
         if(preview){
             try{await display(img,preview);}catch{}
@@ -414,12 +429,12 @@ function create({$,icon,escape,openDialog,catalog,normalize,backToStation}){
     // sector separate from the views reached from the station's detail page.
     function clearOrigin(){
         if(!origin)return;
-        area.value=origin.area;search.value=origin.search;
+        area.value=origin.area;search.value=origin.search;liveOnly=origin.liveOnly;
         origin=null;stationOnly=false;
     }
     function showGallery(restrict){
         stationOnly=!!(restrict&&origin);
-        if(origin){area.value='';search.value='';}
+        if(origin){area.value='';search.value='';liveOnly=false;}
         $('cam-back').hidden=!origin||!backToStation;
         $('cam-back-label').textContent=origin?.name||'';
         $('cam-scope').textContent=stationOnly?'Webcams de la station':'Haute-Savoie et alentours';
@@ -434,10 +449,12 @@ function create({$,icon,escape,openDialog,catalog,normalize,backToStation}){
     search.addEventListener('input',()=>render());
     area.onchange=()=>render();
     function selectCard(e){const button=e.target.closest('[data-camera]');if(button)detail(Number(button.dataset.camera));}
-    $('cam-reset').onclick=()=>{area.value='';search.value='';showGallery(false);};
+    liveFilter.onclick=()=>{liveOnly=!liveOnly;render();};
+    $('cam-reset').onclick=()=>{area.value='';search.value='';liveOnly=false;showGallery(false);};
     $('cam-retry').onclick=()=>{if(active!==null)detail(active,true);};
-    dialog.addEventListener('close',()=>{if(!dialog.open){revision++;active=null;resetViewer();detach($('cam-large'));}});
+    dialog.addEventListener('close',()=>{if(!dialog.open){player?.close();revision++;active=null;resetViewer();detach($('cam-large'));}});
     function suspend(){
+        player?.suspend();
         suspended=true;revision++;queue.clear();
         for(const button of nearby)cardRequests.delete(button);
         for(const job of pending.values())job.ctl.abort();
@@ -458,7 +475,7 @@ function create({$,icon,escape,openDialog,catalog,normalize,backToStation}){
             if(station&&catalog.forStation){
                 const {views}=catalog.forStation(station);
                 if(views.length)origin={name:station.name,entries:views.map(camera=>byCamera.get(camera)).filter(Boolean),
-                    area:area.value,search:search.value};
+                    area:area.value,search:search.value,liveOnly};
             }
             visible=true;suspended=false;showGallery(!!origin);
         },
@@ -467,7 +484,7 @@ function create({$,icon,escape,openDialog,catalog,normalize,backToStation}){
             if(!visible||document.hidden)return;
             suspended=false;
             // Keep the search, scroll position and open preview while refreshing only visible images.
-            if(dialog.open&&active!==null){
+            if(dialog.open&&active!==null&&!player?.playing()){
                 const current=imageData.get($('cam-large'))?.data;
                 if(force||!fresh(current)||current.source!==photo(cameras[active],true))detail(active,force);
             }

@@ -1,6 +1,6 @@
 # Météo74 pour Android
 
-Version 0.10.51 · 27 décembre 2026 · `fr.meteo74.android`
+Version 0.10.52 · 27 décembre 2026 · `fr.meteo74.android`
 
 L’accueil résume les six prochaines heures. La fiche conserve le graphique horaire. L’alerte de précipitations à 30 minutes repose exclusivement sur les échos radar récents et leur déplacement. Le délai est affiché à la minute. La température locale et les données du modèle servent uniquement à estimer la forme des précipitations. Elle fonctionne au premier plan sur l’accueil et la fiche, sans notification système.
 
@@ -30,7 +30,7 @@ Un modèle isolé a une influence limitée sur le ciel, les couches de nuages, l
 
 Les paramètres expliquent comment les valeurs sont estimées. Les crédits sont regroupés par thème sous « Sources ». Les paramètres donnent accès à la vigilance officielle et aux limites de responsabilité.
 
-Les webcams s’ouvrent en plein écran. Pincez pour zoomer, glissez pour déplacer la vue et touchez une fois pour masquer ou retrouver les commandes. « Vue entière » affiche le panorama complet.
+Les webcams s’ouvrent en plein écran. La pastille **LIVE** signale un direct vidéo. Pour les photos, pincez pour zoomer, glissez pour déplacer la vue et touchez une fois pour masquer ou retrouver les commandes. « Vue entière » affiche le panorama complet.
 
 Les cartes utilisent les stations des départements voisins, de Suisse et de la Vallée d’Aoste jusqu’à 50 km du département. La carte de neige suit les fonds de vallée repérés sur le relief embarqué, même quand les relevés sont espacés. Le réseau régional se régénère avec `python release/prepare-valleys.py` à partir de `alps.bin`. Le profil de neige en remontant une vallée utilise les écarts entre les étages du même domaine ou entre des stations du secteur. Les crêtes réduisent le poids des stations éloignées dans la correction du modèle. Sur les versants, le calcul suit les montées et les crêtes connectées par pas de 200 m. Une descente atténue le signal et les mesures locales restent prioritaires. La carte conserve le poids maximal des mesures horaires pendant six heures, puis le réduit progressivement. Les bulletins de Praz-sur-Arly et de Flumet sont distincts. La hauteur entre deux points reste une estimation.
 
@@ -40,7 +40,7 @@ Les cartes d’observations utilisent une seule grille de 300 × 300 cellules, d
 
 ## Installation et mises à jour
 
-[Télécharger Météo74 0.10.51 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.51.apk)
+[Télécharger Météo74 0.10.52 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.52.apk)
 
 Pour une première installation sur Android 7 ou plus récent, ouvre le lien depuis le téléphone, puis ouvre le fichier APK téléchargé et confirme l’installation. Si tu utilises Météo74 0.3.3 ou une version antérieure, installe cet APK par-dessus l’application pour conserver tes favoris.
 
@@ -193,7 +193,11 @@ En bas des fiches de ski alpin et nordique, les vignettes se chargent au défile
 
 La carte au-dessus de la galerie suit la recherche et les filtres. Un chiffre rapproche la vue du groupe ou donne accès à ses webcams si elles sont trop proches. Une icône de caméra ouvre la vue en plein écran. Le bouton de recentrage cadre la sélection. Les positions sont indicatives, notamment quand le diffuseur ne fournit pas de coordonnées fiables. Repères de domaine issus des fiches de stations et des remontées [OpenSkiMap](https://openskimap.org/) © contributeurs OpenStreetMap.
 
-L’onglet **Webcams** présente 662 vues réparties sur 255 lieux, dont 296 vues en Haute-Savoie, 160 en Savoie, 23 dans l’Ain, 30 dans le Jura, 2 dans le Doubs, 119 en Suisse et 32 en Italie. Le filtre **Ski de fond** regroupe 35 vues. Sur 114 fiches de ski, 96 disposent de webcams du domaine, dont 22 des 36 fiches nordiques. La recherche accepte le nom de la station associée. La date de l’image apparaît lorsque le diffuseur la fournit. [Thonon Léman Tourisme](https://www.thonon-leman-tourisme.com/organiser-son-sejour/informations-utiles/webcams/) · [Téléphérique du Salève](https://www.telepherique-du-saleve.com/webcam/) · [Cluses Arve & montagnes](https://www.cluses-montagnes-tourisme.com/nos-stations/webcams/)
+L’onglet **Webcams** présente 685 vues réparties sur 267 lieux, dont 298 vues en Haute-Savoie, 164 en Savoie, 23 dans l’Ain, 30 dans le Jura, 7 dans le Doubs, 129 en Suisse et 34 en Italie. Le filtre **Ski de fond** regroupe 35 vues. Sur 114 fiches de ski, 96 disposent de webcams du domaine, dont 22 des 36 fiches nordiques. La recherche accepte le nom de la station associée. La date de l’image apparaît lorsque le diffuseur la fournit. [Thonon Léman Tourisme](https://www.thonon-leman-tourisme.com/organiser-son-sejour/informations-utiles/webcams/) · [Téléphérique du Salève](https://www.telepherique-du-saleve.com/webcam/) · [Cluses Arve & montagnes](https://www.cluses-montagnes-tourisme.com/nos-stations/webcams/)
+
+Le filtre **LIVE** affiche 38 directs répartis sur 31 lieux, dont 15 vues sur 11 fiches de ski. Il se combine avec le secteur et la recherche. Les lecteurs se chargent à l’ouverture de la vue. La fermeture, le passage à la photo ou la mise en arrière-plan arrêtent le lecteur. Après une mise en veille, toucher « Voir le direct » pour le relancer. Sur les cinq vues sans photo publiée, une vignette avec le symbole de lecture ouvre directement la vidéo.
+
+Les 25 lecteurs YouTube utilisent le mode de confidentialité avancée. Trois autres lecteurs intégrés proviennent d’Angelcam. Le décodage des neuf flux HLS utilise [hls.js 1.7.5](https://github.com/video-dev/hls.js) embarqué dans l’application. Nâves diffuse une suite d’images MJPEG. La pastille indique que le diffuseur propose de la vidéo en continu. L’état de la diffusion peut changer, notamment si l’exploitant remplace son lien. Le lien du diffuseur reste accessible en cas de difficulté. Aux Contamines, les deux flux réservés au site de l’exploitant sont accessibles depuis les vues « Télésiège du Col » et « Départ de Nant Rouge et Olympique ».
 
 Autres sources des images et panoramas
 

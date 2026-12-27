@@ -5,10 +5,16 @@ const vm=require('node:vm'),fs=require('node:fs');
 const galleryScript=fs.readFileSync(require.resolve('../app/src/main/assets/web/webcams.js'),'utf8');
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
 
-test('each webcam has a unique full image, a public source and a usable HTTPS thumbnail',()=>{
+test('each camera has a public source and unique HTTPS photos or a dedicated live player',()=>{
     const seen=new Set();
     for(const camera of cameras){
         const large=photo(camera,true);
+        if(!large){
+            assert.ok(camera.live);
+            assert.equal(photo(camera),null);
+            assert.equal(new URL(camera.source).protocol,'https:');
+            continue;
+        }
         assert.ok(!seen.has(large),large);seen.add(large);
         assert.ok(camera.town&&camera.title&&camera.area);
         for(const url of [camera.source,photo(camera),large])assert.equal(new URL(url).protocol,'https:');
@@ -117,9 +123,9 @@ test('Le panorama se déplace, garde son zoom au rechargement et se recentre à 
 test('La carte garde chaque webcam une seule fois quel que soit le zoom',()=>{
     const ctx={};vm.runInNewContext(galleryScript,ctx);
     const entries=cameras.map((camera,id)=>({camera,id}));
-    assert.equal(entries.length,662);
+    assert.equal(entries.length,685);
     for(const {lat,lon,town} of cameras){
-        assert.ok(lat>45.35&&lat<46.8&&lon>5.5&&lon<7.4,town);
+        assert.ok(lat>45.2&&lat<47.1&&lon>5.5&&lon<7.4,town);
     }
     const ids=entries.map(e=>e.id);
     for(const scale of [150,1200,100000]){

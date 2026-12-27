@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 95,
-  "versionName": "0.10.51",
-  "file": "Meteo74-0.10.51.apk",
-  "size": 12285348,
-  "sha256": "d5d6d976488bc256d3fedf450b3b18b57351873dcb32de60c843357a7864dc18",
-  "notes": "315 nouvelles vues portent le catalogue à 662 webcams. Les fiches de ski affichent uniquement les vues rattachées au domaine. Les webcams des routes, des cols et des villages restent accessibles sur la carte et dans la galerie.",
-  "sourceCommit": "d8a26979969c7e8875bd44e913f4cea5ff9086d5"
+  "versionCode": 96,
+  "versionName": "0.10.52",
+  "file": "Meteo74-0.10.52.apk",
+  "size": 12412554,
+  "sha256": "8ca22ec0e067182a9f84c55dcbe8a905aa9953044baf7b0b15f2cd5f57d60e32",
+  "notes": "Le filtre LIVE regroupe 38 webcams vidéo sur la carte et dans la galerie. Touchez une vue pour lancer le direct. Si un lecteur YouTube reste noir, utilisez « Ouvrir YouTube ». Les fiches de ski présentent uniquement les vues de leur domaine.",
+  "sourceCommit": "c13f3be5d474f8c77538596a12e63b4af2c98fbd"
 }

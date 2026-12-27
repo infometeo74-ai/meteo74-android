@@ -1,5 +1,6 @@
-/* Verified public stills and their operators' pages. Rows: place, view, area, latitude, longitude,
-   source, image identifier or URL, optional lightweight thumbnail, optional ski station IDs.
+/* Verified public cameras and their operators' pages. Rows: place, view, area, latitude, longitude,
+   source, image identifier or URL, optional lightweight thumbnail, optional ski station IDs, optional live stream.
+   A video-only camera has no image. Never download a video to build a thumbnail.
    No station is inferred from location or the name of the town. */
 (function(root){
 'use strict';
@@ -50,6 +51,9 @@ const sources={
     "staulps": "https://www.portesdusoleil.com/webcams/webcam-saint-jean-daulps/",
     "stgervais": "https://www.saintgervais.com/je-minforme/infos-station/webcams/"
 };
+function youtube(id,source='https://www.youtube.com/watch?v='+id){
+    return {type:'youtube',id,source};
+}
 const rows=[
     ["La Clusaz", "Balme · La Bergerie", "Aravis et Bornes", 45.9009, 6.4814, "clusaz", "la-clusaz_bergerie", "small_la-clusaz_bergerie", ["la-clusaz"]],
     ["La Clusaz", "Bas du massif de Balme", "Aravis et Bornes", 45.91, 6.4676, "aravis", "la-clusaz_balme", "small_la-clusaz_balme", ["la-clusaz"]],
@@ -162,7 +166,7 @@ const rows=[
     ["Praz-sur-Arly", "Crêt du Midi", "Mont-Blanc", 45.812, 6.582, "prazarly", "val-d-arly_cret-du-midi", "small_val-d-arly_cret-du-midi", ["praz-sur-arly"]],
     ["Praz-sur-Arly", "Départ des pistes", "Mont-Blanc", 45.833, 6.571, "prazarly", "val-d-arly_depart-des-pistes", "small_val-d-arly_depart-des-pistes", ["praz-sur-arly"]],
     ["Saint-Gervais-les-Bains", "Espace Mont-Blanc", "Mont-Blanc", 45.89355, 6.71091, "stgervais", "skaping:emLT7-s5o6s-nSQL5-aoRrs", null, ["saint-gervais-les-bains"]],
-    ["Saint-Gervais-les-Bains", "Le Bettex", "Mont-Blanc", 45.8749, 6.6854, "stgervais", "st-gervais_bettex", "small_st-gervais_bettex", ["saint-gervais-les-bains"]],
+    ["Saint-Gervais-les-Bains", "Le Bettex", "Mont-Blanc", 45.8749, 6.6854, "stgervais", "st-gervais_bettex", "small_st-gervais_bettex", ["saint-gervais-les-bains"], youtube("elGbyX0KCMg", "https://www.youtube.com/channel/UCfQ4RTstiTQcFZhoyzgs96g/live")],
     ["Saint-Gervais-les-Bains", "L’Épaule", "Mont-Blanc", 45.8371, 6.6936, "stgervais", "st-gervais_epaule", "small_st-gervais_epaule", ["saint-gervais-les-bains"]],
     ["Saint-Gervais-les-Bains", "Mont Joux", "Mont-Blanc", 45.84625, 6.67612, "stgervais", "skaping:YtoTb-km0rA-sLCC3-P3JVo", null, ["saint-gervais-les-bains"]],
     ["Saint-Gervais-les-Bains", "Plateau de la Croix", "Mont-Blanc", 45.858, 6.716, "stgervais", "st-gervais_plateau-de-la-croix", "small_st-gervais_plateau-de-la-croix", ["saint-gervais-les-bains"]],
@@ -176,8 +180,8 @@ const rows=[
     ["La Chapelle-d’Abondance", "La Ville du Nant · échelle à neige", "Chablais", 46.29, 6.808, "valab", "https://webcams.valdabondance.com/echelle-neige.jpg"],
     ["Les Gets", "Mont Chéry", "Chablais", 46.1685, 6.6476, "https://app.webcam-hd.com/lesgets/les_gets_sommet-chery", "les_gets_sommet-chery", "small_les_gets_sommet-chery", ["les-gets"]],
     ["Les Gets", "Front de neige", "Chablais", 46.157, 6.668, "https://app.webcam-hd.com/lesgets/front-de-neige-panoramique", "lesgets_panoramique-front-de-neige", "small_lesgets_panoramique-front-de-neige", ["les-gets"]],
-    ["Les Gets", "Départ du Ranfoilly", "Chablais", 46.137, 6.6835, "https://app.webcam-hd.com/lesgets/depart-ranfoilly", "lesgets_depart-ranfoilly", "small_lesgets_depart-ranfoilly", ["les-gets"]],
-    ["Les Gets", "Plateau des Chavannes", "Chablais", 46.1494, 6.6849, "https://app.webcam-hd.com/lesgets/plateau-des-chavannes", "lesgets_plateau-des-chavannes", "small_lesgets_plateau-des-chavannes", ["les-gets"]],
+    ["Les Gets", "Départ du Ranfoilly", "Chablais", 46.137, 6.6835, "https://app.webcam-hd.com/lesgets/depart-ranfoilly", "lesgets_depart-ranfoilly", "small_lesgets_depart-ranfoilly", ["les-gets"], youtube("pQhl2qnwMKw")],
+    ["Les Gets", "Plateau des Chavannes", "Chablais", 46.1494, 6.6849, "https://app.webcam-hd.com/lesgets/plateau-des-chavannes", "lesgets_plateau-des-chavannes", "small_lesgets_plateau-des-chavannes", ["les-gets"], youtube("ZAq6F1Sjwoc", "https://www.youtube.com/channel/UC0iEfAh-xBABtgXsR33OQGw/live")],
     ["Les Gets", "Lac des Écoles", "Chablais", 46.15, 6.669, "https://app.webcam-hd.com/lesgets/lac", "lesgets_lac", "small_lesgets_lac", ["les-gets"]],
     ["Les Gets", "Route des Métrallins", "Chablais", 46.154, 6.66, "https://app.webcam-hd.com/lesgets/route-des-metrallins", "lesgets_route-des-metrallins", "small_lesgets_route-des-metrallins"],
     ["Châtel", "Tête du Tronchet · Torgon", "Chablais", 46.289, 6.85, "https://m.webcam-hd.com/chatel/torgon", "chatel_torgon", "small_chatel_torgon", ["chatel"]],
@@ -200,7 +204,7 @@ const rows=[
     ["Les Contamines-Montjoie", "Départ de Bûche Croisée", "Mont-Blanc", 45.7831, 6.7012, "ct", "https://www.lescontamines.net/camera/departbuche.jpg", "https://www.lescontamines.net/camera/thumb-departbuche.jpg", ["les-contamines-montjoie"]],
     ["Les Contamines-Montjoie", "L’Étape 1500", "Mont-Blanc", 45.8031, 6.7135, "ct", "https://www.lescontamines.net/camera/etape.jpg", "https://www.lescontamines.net/camera/thumb-etape.jpg", ["les-contamines-montjoie"]],
     ["Les Contamines-Montjoie", "Lac de l’Étape", "Mont-Blanc", 45.8031, 6.7135, "ct", "https://www.lescontamines.net/camera/etape-lac.jpg", "https://www.lescontamines.net/camera/thumb-etape-lac.jpg", ["les-contamines-montjoie"]],
-    ["Les Contamines-Montjoie", "Télésiège du Col", "Mont-Blanc", 45.7851, 6.674, "ct", "https://www.lescontamines.net/camera/panocol3.jpg", "https://www.lescontamines.net/camera/thumb-panocol3.jpg", ["les-contamines-montjoie"]],
+    ["Les Contamines-Montjoie", "Télésiège du Col", "Mont-Blanc", 45.7851, 6.674, "https://www.lescontamines.net/webcam_live-stream2.html", "https://www.lescontamines.net/camera/panocol3.jpg", "https://www.lescontamines.net/camera/thumb-panocol3.jpg", ["les-contamines-montjoie"]],
     ["Crest-Voland", "Le Cernix", "Val d’Arly", 45.78636, 6.51994, "arly", "skaping:tuFTM-yQIVI-psIyU-8fQFg", null, ["crest-voland-cohennoz"]],
     ["Crest-Voland", "Mont Lachat", "Val d’Arly", 45.7871, 6.52207, "arly", "skaping:CN4ci-k987j-ELwvp-33ZFx", null, ["crest-voland-cohennoz"]],
     ["Crest-Voland", "La Logère", "Val d’Arly", 45.79275, 6.50308, "arly", "skaping:pxp92-kdLjD-2QiIv-czAJ3", null, ["crest-voland-cohennoz"]],
@@ -209,7 +213,7 @@ const rows=[
     ["Notre-Dame-de-Bellecombe", "Plan des Fours", "Val d’Arly", 45.78119, 6.58953, "arly", "skaping:5oX8U-3cTYb-MvTTp-YvfBi", null, ["notre-dame-de-bellecombe"]],
     ["Notre-Dame-de-Bellecombe", "Mont Rond", "Val d’Arly", 45.79136, 6.55844, "arly", "skaping:RaGDC-2WAvr-xkTyc-57XZK", null, ["notre-dame-de-bellecombe"]],
     ["Notre-Dame-de-Bellecombe", "Centre du village", "Val d’Arly", 45.81, 6.52, "arly", "val-d-arly-ot_village", "small_val-d-arly-ot_village", ["notre-dame-de-bellecombe"]],
-    ["Les Saisies", "Espace Erwin Eckl", "Beaufortain", 45.758, 6.537, "sais", "les_saisies_espace-erwineckl", "small_les_saisies_espace-erwineckl", ["les-saisies"]],
+    ["Les Saisies", "Espace Erwin Eckl", "Beaufortain", 45.758, 6.537, "sais", "les_saisies_espace-erwineckl", "small_les_saisies_espace-erwineckl", ["les-saisies"], youtube("By4kX8UO7l0")],
     ["Les Saisies", "Boëtet", "Beaufortain", 45.753, 6.538, "sais", "regie_beaufortain", "small_regie_beaufortain", ["les-saisies"]],
     ["Les Saisies", "Domaine nordique · biathlon", "Beaufortain", 45.759, 6.529, "sais", "les_saisies_depart-domaine-nordique", "small_les_saisies_depart-domaine-nordique", ["fond-les-saisies"]],
     ["Les Saisies", "Centre station", "Beaufortain", 45.757, 6.538, "sais", "les_saisies_centre-station", "small_les_saisies_centre-station", ["les-saisies"]],
@@ -230,11 +234,11 @@ const rows=[
     ["La Rosière", "Maison du ski", "Tarentaise", 45.628, 6.85, "https://m.webcam-hd.com/la-rosiere/maison-du-ski", "la_rosiere_maison-du-ski", "small_la_rosiere_maison-du-ski", ["la-rosiere-1850"]],
     ["La Plagne", "Roche de Mio", "Tarentaise", 45.494, 6.7342, "https://app.webcam-hd.com/webcam-station-la-plagne/roche-de-mio", "la-plagne_roche-de-mio", "small_la-plagne_roche-de-mio", ["la-plagne"]],
     ["La Plagne", "Grande Rochette", "Tarentaise", 45.4917, 6.6843, "https://app.webcam-hd.com/webcam-station-la-plagne/grande-rochette", "la-plagne_la-grande-rochette", "small_la-plagne_la-grande-rochette", ["la-plagne"]],
-    ["La Plagne", "Colorado", "Tarentaise", 45.4935, 6.6795, "https://app.webcam-hd.com/webcam-station-la-plagne/colorado", "la-plagne_colorado", "small_la-plagne_colorado", ["la-plagne"]],
+    ["La Plagne", "Colorado", "Tarentaise", 45.4935, 6.6795, "https://app.webcam-hd.com/webcam-station-la-plagne/colorado", "la-plagne_colorado", "small_la-plagne_colorado", ["la-plagne"], youtube("59onPq0dJXw")],
     ["La Plagne", "Montalbert", "Tarentaise", 45.534, 6.635, "https://app.webcam-hd.com/webcam-station-la-plagne/montalbert", "la-plagne_montalbert", "small_la-plagne_montalbert", ["la-plagne"]],
     ["Montchavin-Les Coches", "Télébuffette", "Tarentaise", 45.5543, 6.7284, "https://app.webcam-hd.com/webcam-station-la-plagne/montchavin-telebuffette", "montchavin_les-coches", "small_montchavin_les-coches", ["la-plagne"]],
     ["Les Arcs", "Aiguille Rouge", "Tarentaise", 45.552, 6.849, "arcs", "les_arcs_aiguille", "small_les_arcs_aiguille", ["les-arcs-bourg-st-maurice"]],
-    ["Les Arcs", "Varet", "Tarentaise", 45.555, 6.8358, "arcs", "les_arcs_catex", "small_les_arcs_catex", ["les-arcs-bourg-st-maurice"]],
+    ["Les Arcs", "Varet", "Tarentaise", 45.555, 6.8358, "arcs", "les_arcs_catex", "small_les_arcs_catex", ["les-arcs-bourg-st-maurice"], youtube("BuB981VNriE")],
     ["Les Arcs", "Arcabulle", "Tarentaise", 45.551, 6.8108, "arcs", "les-arcs_arcabulle", "small_les-arcs_arcabulle", ["les-arcs-bourg-st-maurice"]],
     ["Les Arcs", "Arpette", "Tarentaise", 45.5724, 6.8114, "arcs", "les-arcs_arpette", "small_les-arcs_arpette", ["les-arcs-bourg-st-maurice"]],
     ["Peisey-Vallandry", "Vanoise Express", "Tarentaise", 45.5511, 6.7632, "arcs", "Peisey-Vallandry_vanoise-expresse", "small_Peisey-Vallandry_vanoise-expresse", ["les-arcs-bourg-st-maurice"]],
@@ -283,13 +287,13 @@ const rows=[
     ["Aillons-Margériaz", "Roc de Margériaz", "Bauges", 45.62984, 6.04187, "https://www.skaping.com/aillons-margeriaz/roc-de-margeriaz", "skaping:a5vkV-SWOQc-GGjmG-t1dNI", null, ["les-aillons-margeriaz"]],
     ["Le Revard", "Foyer de ski de fond de Crolles", "Bauges", 45.67856, 5.99869, "https://www.skaping.com/aix-les-bains/foyer-du-ski-de-fond-de-crolles", "skaping:TNtfs-bYFL8-ZsqTY-kvSJ6", null, ["fond-la-feclaz"]],
     ["Le Revard", "Tesson", "Bauges", 45.68323, 5.98806, "https://www.skaping.com/revard/tesson", "skaping:nm8gW-KWf6R-UOe01-E2Oty", null, ["savoie-grand-revard"]],
-    ["Chambéry", "Palais de justice", "Lac du Bourget et Chambéry", 45.56787, 5.9189, "https://www.skaping.com/chambery/palais-de-justice", "skaping:VNsTH-4K5Un-Z26OR-u5Xyj"],
+    ["Chambéry", "Palais de justice", "Lac du Bourget et Chambéry", 45.56787, 5.9189, "https://www.skaping.com/chambery/palais-de-justice", "skaping:VNsTH-4K5Un-Z26OR-u5Xyj", null, [], {"type": "hls", "url": "https://skaping2.quanteec.com/contents/encodings/live/852fb34f-b7d0-41be-746c-7561-6665-64-a0e7-f7fc4fcaf75bd/master.m3u8", "source": "https://www.skaping.com/chambery/palais-de-justice/live"}],
     ["Le Bourget-du-Lac", "Le lac", "Lac du Bourget et Chambéry", 45.65609, 5.86211, "https://www.skaping.com/grandlac/bourgetdulac", "skaping:mHzL3-kRsBo-sSomP-2fKSx"],
     ["La Chambotte", "Belvédère", "Lac du Bourget et Chambéry", 45.77381, 5.87356, "https://www.skaping.com/grandlac/chambotte", "skaping:emFwy-p4EXh-bb35Z-TskHm"],
     ["Chindrieux", "Port de Châtillon", "Lac du Bourget et Chambéry", 45.79899, 5.84436, "https://www.skaping.com/grand-lac/port-de-chatillon-360", "skaping:KUDD1-KLeOB-zNOpO-rstZx"],
     ["Aix-les-Bains", "Grand Port", "Lac du Bourget et Chambéry", 45.70353, 5.88629, "https://www.skaping.com/grandlac/grandport", "skaping:omFR5-25og7-ku4Hc-jpuP6"],
     ["Ontex", "Belvédère", "Lac du Bourget et Chambéry", 45.74894, 5.83188, "https://www.skaping.com/grand-lac/ontex-belvedere", "skaping:cF2wM-AozSC-Dzv7F-UPXXG"],
-    ["Nâves", "Le Tovet · domaine nordique", "Tarentaise", 45.567, 6.544, "https://www.naves-savoie.com/webcam/", "https://appassets.androidplatform.net/live/naves.jpg", null, ["fond-naves"]],
+    ["Nâves", "Le Tovet · domaine nordique", "Tarentaise", 45.567, 6.544, "https://www.naves-savoie.com/webcam/", "https://appassets.androidplatform.net/live/naves.jpg", null, ["fond-naves"], {"type": "mjpeg", "url": "https://camnaves.ccva-savoie.com/", "source": "https://www.naves-savoie.com/webcam/"}],
     ["Champagny-le-Haut", "Vallon nordique", "Tarentaise", 45.4543, 6.7518, "https://www.trinum.com/ibox/ftpcam/champagny_champagny-le-haut.jpg", "champagny_champagny-le-haut", "small_champagny_champagny-le-haut", ["fond-champagny"]],
     ["Tignes", "Le Lac", "Tarentaise", 45.469, 6.907, "https://tignes.roundshot.com/lac", "roundshot:220", null, ["tignes"]],
     ["Tignes", "Val Claret", "Tarentaise", 45.456, 6.901, "https://tignes.roundshot.com/val-claret", "roundshot:221", null, ["tignes"]],
@@ -405,11 +409,11 @@ const rows=[
     ["Haut Valromey", "Site nordique de Lachat", "Ain et Monts Jura", 46.07021, 5.66425, "https://app.webcam-hd.com/lachat/haut-valromey", "lachat_haut-valromey", "small_lachat_haut-valromey", ["fond-retord"]],
     ["Innimond", "Vue sur le plateau", "Ain et Monts Jura", 45.7836, 5.5726, "https://www.lejma.fr/webcams-de-lain/", "https://flying38.net/innimond/webcam.jpg"],
     ["Les Neyrolles", "A40 · mont Cornet", "Ain et Monts Jura", 46.14574, 5.63281, "https://www.windy.com/webcams/1351009950", "https://imgproxy.windy.com/_/full/plain/current/1351009950/original.jpg", "https://imgproxy.windy.com/_/preview/plain/current/1351009950/original.jpg"],
-    ["Les Plans d’Hotonnes", "Stade de biathlon", "Ain et Monts Jura", 46.0378, 5.698, "https://app.webcam-hd.com/plateau-de-retord/biathlon", "plateau-de-retord_biathlon", "small_plateau-de-retord_biathlon", ["fond-retord"]],
+    ["Les Plans d’Hotonnes", "Stade de biathlon", "Ain et Monts Jura", 46.0378, 5.698, "https://app.webcam-hd.com/plateau-de-retord/biathlon", "plateau-de-retord_biathlon", "small_plateau-de-retord_biathlon", ["fond-retord"], youtube("TSyxftQPWBE")],
     ["Lélex", "Sommet du Monthoisey", "Ain et Monts Jura", 46.287, 5.962, "https://app.webcam-hd.com/mont-jura/sommet-monthoisey", "mont-jura_sommet-monthoisey", "small_mont-jura_sommet-monthoisey", ["monts-jura"]],
     ["Nantua", "A40 · tunnel de Chamoise", "Ain et Monts Jura", 46.14215, 5.62289, "https://www.windy.com/webcams/1351009948", "https://imgproxy.windy.com/_/full/plain/current/1351009948/original.jpg", "https://imgproxy.windy.com/_/preview/plain/current/1351009948/original.jpg"],
     ["Peyrieu", "Aérodrome de Belley-Peyrieu", "Ain et Monts Jura", 45.6942, 5.69085, "https://www.windy.com/webcams/1503841420", "https://imgproxy.windy.com/_/full/plain/current/1503841420/original.jpg", "https://imgproxy.windy.com/_/preview/plain/current/1503841420/original.jpg"],
-    ["Valserhône", "Aérodrome de Bellegarde-Vouvray", "Ain et Monts Jura", 46.12321, 5.80617, "https://www.windy.com/webcams/1793909528", "https://imgproxy.windy.com/_/full/plain/current/1793909528/original.jpg", "https://imgproxy.windy.com/_/preview/plain/current/1793909528/original.jpg"],
+    ["Valserhône", "Aérodrome de Bellegarde-Vouvray", "Ain et Monts Jura", 46.12321, 5.80617, "https://www.windy.com/webcams/1793909528", "https://imgproxy.windy.com/_/full/plain/current/1793909528/original.jpg", "https://imgproxy.windy.com/_/preview/plain/current/1793909528/original.jpg", [], youtube("gIZ3LSnEy8M")],
     ["Aigle", "Le vignoble et la vallée", "Alpes vaudoises", 46.31702, 6.9784, "https://alarmemeteo.ch/webcams/suisse/aigle.html", "roundshot:665821f6b3efa91817dcf4bf55126fd8"],
     ["Chesières", "Collège Aiglon", "Alpes vaudoises", 46.30252, 7.04709, "https://alarmemeteo.ch/webcams/suisse/villars-sur-ollon.html", "roundshot:75d2c47bd00b9177189bd3f1fb6ff6ed"],
     ["Château-d’Œx", "Panorama du village", "Alpes vaudoises", 46.47651, 7.12456, "https://alarmemeteo.ch/webcams/suisse/chateau-d-oex.html", "roundshot:0ef5c044eeefd9923846df991f8cb14a"],
@@ -433,7 +437,7 @@ const rows=[
     ["Novalaise", "A43 · aire de Pré Argent", "Avant-pays savoyard", 45.56804, 5.79062, "https://www.windy.com/webcams/1700888568", "https://imgproxy.windy.com/_/full/plain/current/1700888568/original.jpg?v=2", "https://imgproxy.windy.com/_/preview/plain/current/1700888568/original.jpg?v=2"],
     ["Saint-Alban-de-Montbel", "Lac d’Aiguebelette", "Avant-pays savoyard", 45.55145, 5.78422, "https://www.skaping.com/lac-d-aiguebelette/st-alban", "skaping:NDjZ1-GJ4ZO-DqtuE-KcJvM"],
     ["La Féclaz", "Sommet de l’Orionde", "Bauges", 45.6466, 5.97082, "https://www.skaping.com/la-feclaz/orionde", "skaping:om79u-0U3Ge-RuSoX-ymxMq", null, ["savoie-grand-revard"]],
-    ["Le Revard", "Village Tipi", "Bauges", 45.68254, 6.00183, "https://www.windy.com/webcams/1754494204", "https://imgproxy.windy.com/_/full/plain/current/1754494204/original.jpg?v=2", "https://imgproxy.windy.com/_/preview/plain/current/1754494204/original.jpg?v=2", ["savoie-grand-revard"]],
+    ["Le Revard", "Village Tipi", "Bauges", 45.68254, 6.00183, "https://www.windy.com/webcams/1754494204", "https://imgproxy.windy.com/_/full/plain/current/1754494204/original.jpg?v=2", "https://imgproxy.windy.com/_/preview/plain/current/1754494204/original.jpg?v=2", ["savoie-grand-revard"], {"type": "hls", "url": "https://visionenvironnement.quanteec.com/contents/encodings/live/d7d74309-e7ee-46a2-746c-7561-6665-64-8e3c-d83cdf06c251d/master.m3u8", "source": "https://www.vision-environnement.com/live/player/player.php?id=le-revard-village-tipi"}],
     ["Beaufort", "La Pierra Menta", "Beaufortain", 45.63784, 6.65091, "https://www.windy.com/webcams/1793910944", "https://imgproxy.windy.com/_/full/plain/current/1793910944/original.jpg?v=2", "https://imgproxy.windy.com/_/preview/plain/current/1793910944/original.jpg?v=2"],
     ["Hauteluce", "Belleville · départ de la Ruelle", "Beaufortain", 45.77275, 6.64097, "https://www.lescontamines.net/webcam.html", "https://www.lescontamines.net/camera/belleville.jpg", "https://www.lescontamines.net/camera/thumb-belleville.jpg", ["les-contamines-montjoie"]],
     ["Hauteluce", "Belleville · parking et caisses", "Beaufortain", 45.77275, 6.64097, "https://www.lescontamines.net/webcam.html", "https://www.lescontamines.net/camera/bellevilleparking.jpg", "https://www.lescontamines.net/camera/thumb-bellevilleparking.jpg", ["les-contamines-montjoie"]],
@@ -475,7 +479,7 @@ const rows=[
     ["Montailleur", "Base nautique", "Combe de Savoie", 45.60558, 6.2801, "https://www.windy.com/webcams/1752903713", "https://imgproxy.windy.com/_/full/plain/current/1752903713/original.jpg?v=2", "https://imgproxy.windy.com/_/preview/plain/current/1752903713/original.jpg?v=2"],
     ["Brizon", "D186A · accès au plateau de Solaison", "Faucigny et vallée de l’Arve", 46.03245, 6.42704, "https://www.inforoute74.fr/", "https://appassets.androidplatform.net/live/inforoute/74/32.jpg"],
     ["Cluses", "Vallée de l’Arve", "Faucigny et vallée de l’Arve", 46.06033, 6.5805, "https://www.windy.com/webcams/1793911456", "https://imgproxy.windy.com/_/full/plain/current/1793911456/original.jpg?v=2", "https://imgproxy.windy.com/_/preview/plain/current/1793911456/original.jpg?v=2"],
-    ["Romme", "Village et front de neige", "Faucigny et vallée de l’Arve", 46.03091, 6.57526, "https://www.vision-environnement.com/en/webcam/france/auvergne-rhone-alpes/912-romme-sur-cluses/", "https://www.vision-environnement.com/live/modules/timelapse/capture/nsc.jpg", null, ["romme"]],
+    ["Romme", "Village et front de neige", "Faucigny et vallée de l’Arve", 46.03091, 6.57526, "https://www.vision-environnement.com/en/webcam/france/auvergne-rhone-alpes/912-romme-sur-cluses/", "https://www.vision-environnement.com/live/modules/timelapse/capture/nsc.jpg", null, ["romme"], {"type": "hls", "url": "https://visionenvironnement.quanteec.com/contents/encodings/live/4dc328e3-6fb2-48dc-746c-7561-6665-64-8dc3-ecd962cb19b7d/master.m3u8", "source": "https://www.vision-environnement.com/live/player/player.php?id=romme-sur-cluses"}],
     ["Éteaux", "A410 · aire d’Évires", "Faucigny et vallée de l’Arve", 46.04721, 6.26395, "https://www.windy.com/webcams/1703307730", "https://imgproxy.windy.com/_/full/plain/current/1703307730/original.jpg?v=2", "https://imgproxy.windy.com/_/preview/plain/current/1703307730/original.jpg?v=2"],
     ["Évires", "D1203 · col d’Évires", "Faucigny et vallée de l’Arve", 46.04362, 6.25118, "https://www.inforoute74.fr/", "https://appassets.androidplatform.net/live/inforoute/74/7.jpg"],
     ["Châtillon-sur-Cluses", "D902 · col de Châtillon", "Giffre et Grand Massif", 46.09085, 6.58508, "https://www.inforoute74.fr/", "https://appassets.androidplatform.net/live/inforoute/74/9.jpg"],
@@ -490,7 +494,7 @@ const rows=[
     ["Praz de Lys", "Vue vers le mont Maudit", "Giffre et Grand Massif", 46.14417, 6.59392, "https://www.windy.com/webcams/1793911515", "https://imgproxy.windy.com/_/full/plain/current/1793911515/original.jpg?v=2", "https://imgproxy.windy.com/_/preview/plain/current/1793911515/original.jpg?v=2", ["praz-de-lyssommand"]],
     ["Samoëns", "Tête des Saix · remontées mécaniques", "Giffre et Grand Massif", 46.02963, 6.69599, "https://www.windy.com/webcams/1263116186", "https://imgproxy.windy.com/_/full/plain/current/1263116186/original.jpg?v=2", "https://imgproxy.windy.com/_/preview/plain/current/1263116186/original.jpg?v=2", ["samoens"]],
     ["Bois-d’Amont", "D415 · 1 081 m", "Haut-Jura", 46.5072, 6.1071, "https://www.inforoute39.fr/", "https://appassets.androidplatform.net/live/inforoute/39/23.jpg"],
-    ["Bois-d’Amont", "Le village · rivière", "Haut-Jura", 46.53708, 6.13878, "https://www.windy.com/webcams/1762961407", "https://imgproxy.windy.com/_/full/plain/current/1762961407/original.jpg", "https://imgproxy.windy.com/_/preview/plain/current/1762961407/original.jpg"],
+    ["Bois-d’Amont", "Le village · rivière", "Haut-Jura", 46.53708, 6.13878, "https://www.windy.com/webcams/1762961407", "https://imgproxy.windy.com/_/full/plain/current/1762961407/original.jpg", "https://imgproxy.windy.com/_/preview/plain/current/1762961407/original.jpg", [], {"type": "hls", "url": "https://visionenvironnement.quanteec.com/contents/encodings/live/86dc4ce5-5643-4266-746c-7561-6665-64-81f9-86f4eb6c8ea7d/master.m3u8", "source": "https://www.vision-environnement.com/live/player/player.php?id=bois-d-amont"}],
     ["Cerniébaud", "Haute Joux · centre nordique", "Haut-Jura", 46.733, 6.07, "https://app.webcam-hd.com/espace-nordique-jurassien/haute-joux_cerniebaud", "haute-joux_cerniebaud", "small_haute-joux_cerniebaud"],
     ["Jeurre", "D27 · 332 m", "Haut-Jura", 46.36335, 5.7063, "https://www.inforoute39.fr/", "https://appassets.androidplatform.net/live/inforoute/39/7.jpg"],
     ["La Pesse", "Les Bois Ronds · crêt de Chalam", "Haut-Jura", 46.283, 5.852, "https://webcam.lesboisronds.fr/", "https://webcam.lesboisronds.fr/webcam_boisronds_3_PE.jpg"],
@@ -554,7 +558,7 @@ const rows=[
     ["Chamonix", "Planpraz · Altitude 2000", "Mont-Blanc", 45.9352, 6.8533, "https://www.montblancnaturalresort.com/fr/photo-webcam", "https://www.compagniedumontblanc.fr/webcam/bvt1A2000.jpg", null, ["chamonix-mont-blanc"]],
     ["Cordon", "Arrivée de la piste des Converses", "Mont-Blanc", 45.91805, 6.60754, "https://www.windy.com/webcams/1545515166", "https://imgproxy.windy.com/_/full/plain/current/1545515166/original.jpg?v=2", "https://imgproxy.windy.com/_/preview/plain/current/1545515166/original.jpg?v=2", ["cordon"]],
     ["Cordon", "Arrivée de la piste du Darbelin", "Mont-Blanc", 45.91225, 6.5914, "https://www.windy.com/webcams/1545515162", "https://imgproxy.windy.com/_/full/plain/current/1545515162/original.jpg?v=2", "https://imgproxy.windy.com/_/preview/plain/current/1545515162/original.jpg?v=2", ["cordon"]],
-    ["Cordon", "Les Miaz · vue sur le massif du Mont-Blanc", "Mont-Blanc", 45.92172, 6.60246, "https://www.chaletlescerises.fr/webcam-cordon-mont-blanc-alpes", "https://nexusapi-eu1.camera.home.nest.com/get_image?uuid=0114a1aa44f34fc48c754355c4db0695&width=1280&public=HCJGlrj5gc", "https://nexusapi-eu1.camera.home.nest.com/get_image?uuid=0114a1aa44f34fc48c754355c4db0695&width=480&public=HCJGlrj5gc"],
+    ["Cordon", "Les Miaz · vue sur le massif du Mont-Blanc", "Mont-Blanc", 45.92172, 6.60246, "https://www.chaletlescerises.fr/webcam-cordon-mont-blanc-alpes", "https://nexusapi-eu1.camera.home.nest.com/get_image?uuid=0114a1aa44f34fc48c754355c4db0695&width=1280&public=HCJGlrj5gc", "https://nexusapi-eu1.camera.home.nest.com/get_image?uuid=0114a1aa44f34fc48c754355c4db0695&width=480&public=HCJGlrj5gc", [], {"type": "hls", "url": "https://stream-eu1-charlie.dropcam.com:443/nexus_aac/0114a1aa44f34fc48c754355c4db0695/playlist.m3u8?public=HCJGlrj5gc", "source": "https://www.chaletlescerises.fr/webcam-cordon-mont-blanc-alpes"}],
     ["Cordon", "Route de Frébouges d’en Haut", "Mont-Blanc", 45.91269, 6.59033, "https://www.windy.com/webcams/1545515163", "https://imgproxy.windy.com/_/full/plain/current/1545515163/original.jpg?v=2", "https://imgproxy.windy.com/_/preview/plain/current/1545515163/original.jpg?v=2"],
     ["Cordon", "Téléski de l’Herney", "Mont-Blanc", 45.91148, 6.58148, "https://www.windy.com/webcams/1545515164", "https://imgproxy.windy.com/_/full/plain/current/1545515164/original.jpg?v=2", "https://imgproxy.windy.com/_/preview/plain/current/1545515164/original.jpg?v=2", ["cordon"]],
     ["Cordon", "Vers la tête du Colonney", "Mont-Blanc", 45.91219, 6.58824, "https://www.windy.com/webcams/1545515157", "https://imgproxy.windy.com/_/full/plain/current/1545515157/original.jpg?v=2", "https://imgproxy.windy.com/_/preview/plain/current/1545515157/original.jpg?v=2"],
@@ -565,7 +569,7 @@ const rows=[
     ["Les Contamines-Montjoie", "Bûche Croisée · file du télésiège", "Mont-Blanc", 45.78305, 6.70117, "https://www.lescontamines.net/webcam.html", "https://www.lescontamines.net/camera/filebuche.jpg", "https://www.lescontamines.net/camera/thumb-filebuche.jpg", ["les-contamines-montjoie"]],
     ["Les Contamines-Montjoie", "Col du Joly · Aiguille Croche", "Mont-Blanc", 45.78513, 6.67395, "https://www.lescontamines.net/webcam.html", "https://www.lescontamines.net/camera/panocol4.jpg", "https://www.lescontamines.net/camera/thumb-panocol4.jpg", ["les-contamines-montjoie"]],
     ["Les Contamines-Montjoie", "Col du Joly · piste des Besoens", "Mont-Blanc", 45.78513, 6.67395, "https://www.lescontamines.net/webcam.html", "https://www.lescontamines.net/camera/panocol1.jpg", "https://www.lescontamines.net/camera/thumb-panocol1.jpg", ["les-contamines-montjoie"]],
-    ["Les Contamines-Montjoie", "Départ de Nant Rouge et Olympique", "Mont-Blanc", 45.78718, 6.69441, "https://www.lescontamines.net/webcam.html", "https://www.lescontamines.net/camera/deptsdnantrouge.jpg", "https://www.lescontamines.net/camera/thumb-deptsdnantrouge.jpg", ["les-contamines-montjoie"]],
+    ["Les Contamines-Montjoie", "Départ de Nant Rouge et Olympique", "Mont-Blanc", 45.78718, 6.69441, "https://www.lescontamines.net/webcam_live-stream1.html", "https://www.lescontamines.net/camera/deptsdnantrouge.jpg", "https://www.lescontamines.net/camera/thumb-deptsdnantrouge.jpg", ["les-contamines-montjoie"]],
     ["Les Contamines-Montjoie", "Fond de Jonction", "Mont-Blanc", 45.79063, 6.69122, "https://www.lescontamines.net/webcam.html", "https://www.lescontamines.net/camera/jonction.jpg", "https://www.lescontamines.net/camera/thumb-jonction.jpg", ["les-contamines-montjoie"]],
     ["Les Contamines-Montjoie", "Gorge · arrivée et piste du Village", "Mont-Blanc", 45.80276, 6.71418, "https://www.lescontamines.net/webcam.html", "https://www.lescontamines.net/camera/tcgorgeg2.jpg", "https://www.lescontamines.net/camera/thumb-tcgorgeg2.jpg", ["les-contamines-montjoie"]],
     ["Les Contamines-Montjoie", "Le Signal · bleue des Coins", "Mont-Blanc", 45.78718, 6.69441, "https://www.lescontamines.net/webcam.html", "https://www.lescontamines.net/camera/arrtsdnantrouge.jpg", "https://www.lescontamines.net/camera/thumb-arrtsdnantrouge.jpg", ["les-contamines-montjoie"]],
@@ -632,7 +636,7 @@ const rows=[
     ["La Plagne", "Montalbert · sommet du Fornelet", "Tarentaise", 45.51671, 6.64975, "https://app.webcam-hd.com/webcam-station-la-plagne/webcam-montalbert-fornelet", "montalbert_fornelet", "small_montalbert_fornelet", ["la-plagne"]],
     ["La Rosière", "Fort de la Redoute Ruinée", "Tarentaise", 45.65695, 6.87495, "https://app.webcam-hd.com/la-rosiere/traversette", "rosiere_traversette", "small_rosiere_traversette", ["la-rosiere-1850"]],
     ["La Rosière", "Le golf", "Tarentaise", 45.634, 6.845, "https://app.webcam-hd.com/la-rosiere/golf", "la_rosiere_golf", "small_la_rosiere_golf", ["la-rosiere-1850"]],
-    ["La Rosière", "Les Eucherts · chalet Le Montana", "Tarentaise", 45.627, 6.863, "https://app.webcam-hd.com/rosiere-montana/chalets-les-clarines-le-montana", "rosiere-montana_chalets-les-clarines-le-montana", "small_rosiere-montana_chalets-les-clarines-le-montana", ["la-rosiere-1850"]],
+    ["La Rosière", "Les Eucherts · chalet Le Montana", "Tarentaise", 45.627, 6.863, "https://app.webcam-hd.com/rosiere-montana/chalets-les-clarines-le-montana", "rosiere-montana_chalets-les-clarines-le-montana", "small_rosiere-montana_chalets-les-clarines-le-montana", ["la-rosiere-1850"], youtube("d2GOk6oCtB4")],
     ["La Rosière", "Mont Valaisan", "Tarentaise", 45.66373, 6.89702, "https://app.webcam-hd.com/la-rosiere/mont-valaisan", "la_rosiere_mont-valaisan", "small_la_rosiere_mont-valaisan", ["la-rosiere-1850"]],
     ["La Rosière", "Plan de l’Arc", "Tarentaise", 45.628, 6.861, "https://app.webcam-hd.com/la-rosiere/plan-de-l-arc", "la_rosiere_plan-de-l-arc", "small_la_rosiere_plan-de-l-arc", ["la-rosiere-1850"]],
     ["La Rosière", "Roches Noires · Plan du Repos", "Tarentaise", 45.64681, 6.86182, "https://app.webcam-hd.com/la-rosiere/plan-du-repos", "la_rosiere_plan-du-repos", "small_la_rosiere_plan-du-repos", ["la-rosiere-1850"]],
@@ -712,7 +716,30 @@ const rows=[
     ["Rhêmes-Notre-Dame", "École de ski de Chanavey", "Vallée d’Aoste", 45.58, 7.121, "https://www.skilife.ski/rhemes-notre-dame/webcam/", "https://live.panoramica.it/out.php?camPerm=rhemes"],
     ["Valgrisenche", "Hôtel Perret", "Vallée d’Aoste", 45.619, 7.065, "https://www.skilife.ski/valgrisenche/webcam/", "https://live-image.panomax.com/cams/8786/recent_optimized.jpg"],
     ["Valgrisenche", "Lac de Beauregard", "Vallée d’Aoste", 45.58688, 7.03233, "https://www.windy.com/webcams/1706792348", "https://imgproxy.windy.com/_/full/plain/current/1706792348/original.jpg", "https://imgproxy.windy.com/_/preview/plain/current/1706792348/original.jpg"],
-    ["Valgrisenche", "Pistes de ski", "Vallée d’Aoste", 45.63117, 7.06474, "https://www.skilife.ski/valgrisenche/webcam/", "https://live.panoramica.it/out.php?camPerm=valgrisenche", null, ["valgrisenche"]]
+    ["Valgrisenche", "Pistes de ski", "Vallée d’Aoste", 45.63117, 7.06474, "https://www.skilife.ski/valgrisenche/webcam/", "https://live.panoramica.it/out.php?camPerm=valgrisenche", null, ["valgrisenche"]],
+    ["Épagny Metz-Tessy", "Aéroport Annecy Haute-Savoie Mont-Blanc · piste", "Lac d’Annecy", 45.93083, 6.10639, "https://www.youtube.com/watch?v=hHdYCcNDwxs", "https://i.ytimg.com/vi/hHdYCcNDwxs/maxresdefault_live.jpg", "https://i.ytimg.com/vi/hHdYCcNDwxs/mqdefault_live.jpg", [], youtube("hHdYCcNDwxs", "https://www.youtube.com/channel/UCRp42-ABYvHpG7apNaWv9dg/live")],
+    ["Annecy", "Lac depuis les hauteurs d’Annecy", "Lac d’Annecy", 45.86438, 6.13714, "https://www.vision-environnement.com/webcam/france/auvergne-rhone-alpes/4235-annecy/", null, null, [], youtube("EYW40U05npU", "https://www.youtube.com/channel/UCnDzd9cGgyFDE1AFbt9FnNA/live")],
+    ["Les Arcs", "Arc 2000 · front de neige", "Tarentaise", 45.5728, 6.8331, "https://www.youtube.com/watch?v=B0vZX9GnpxI", "https://i.ytimg.com/vi/B0vZX9GnpxI/maxresdefault_live.jpg", "https://i.ytimg.com/vi/B0vZX9GnpxI/mqdefault_live.jpg", ["les-arcs-bourg-st-maurice"], youtube("B0vZX9GnpxI")],
+    ["Les Arcs", "Arc 1800 · télésiège de Vagère", "Tarentaise", 45.5744, 6.7805, "https://www.youtube.com/watch?v=SXXHa5SoAHo", "https://i.ytimg.com/vi/SXXHa5SoAHo/maxresdefault_live.jpg", "https://i.ytimg.com/vi/SXXHa5SoAHo/mqdefault_live.jpg", ["les-arcs-bourg-st-maurice"], youtube("SXXHa5SoAHo")],
+    ["Malbuisson", "Lac Saint-Point · base nautique", "Haut-Doubs", 46.80226, 6.30498, "https://www.youtube.com/watch?v=rMq2YWwCCLI", "https://i.ytimg.com/vi/rMq2YWwCCLI/maxresdefault_live.jpg", "https://i.ytimg.com/vi/rMq2YWwCCLI/mqdefault_live.jpg", [], youtube("rMq2YWwCCLI")],
+    ["Les Grangettes", "Lac Saint-Point · plage", "Haut-Doubs", 46.8279, 6.3111, "https://www.youtube.com/watch?v=Y_V-lhe5mh8", "https://i.ytimg.com/vi/Y_V-lhe5mh8/maxresdefault_live.jpg", "https://i.ytimg.com/vi/Y_V-lhe5mh8/mqdefault_live.jpg", [], youtube("Y_V-lhe5mh8")],
+    ["Pontarlier", "Aérodrome", "Haut-Doubs", 46.90833, 6.32917, "https://www.youtube.com/watch?v=HWfzgsofpsk", "https://i.ytimg.com/vi/HWfzgsofpsk/maxresdefault_live.jpg", "https://i.ytimg.com/vi/HWfzgsofpsk/mqdefault_live.jpg", [], youtube("HWfzgsofpsk")],
+    ["Arc-sous-Cicon", "Le village", "Haut-Doubs", 47.04967, 6.37353, "https://www.youtube.com/watch?v=oB7cQhDW2xs", "https://i.ytimg.com/vi/oB7cQhDW2xs/maxresdefault_live.jpg", "https://i.ytimg.com/vi/oB7cQhDW2xs/mqdefault_live.jpg", [], youtube("oB7cQhDW2xs")],
+    ["Les Fourgs", "Haute Joux", "Haut-Doubs", 46.8342, 6.43601, "https://www.youtube.com/watch?v=kKmYogBj_FU", "https://i.ytimg.com/vi/kKmYogBj_FU/hqdefault_live.jpg", null, [], youtube("kKmYogBj_FU")],
+    ["Bessans", "Le Carreley · stade nordique", "Maurienne", 45.32256, 7.00195, "https://www.youtube.com/watch?v=EOo2yOGW4PM", "https://i.ytimg.com/vi/EOo2yOGW4PM/maxresdefault_live.jpg", "https://i.ytimg.com/vi/EOo2yOGW4PM/mqdefault_live.jpg", [], youtube("EOo2yOGW4PM")],
+    ["Les Karellis", "Front de neige", "Maurienne", 45.22908, 6.40579, "https://www.youtube.com/watch?v=vVdepOnLGWg", "https://i.ytimg.com/vi/vVdepOnLGWg/maxresdefault_live.jpg", "https://i.ytimg.com/vi/vVdepOnLGWg/mqdefault_live.jpg", [], youtube("vVdepOnLGWg")],
+    ["Genève", "Les Corsaires · Jet d’eau", "Riviera et Léman suisse", 46.20644, 6.15618, "https://vizcams.com/en/webcam/switzerland/geneva/2351-geneve/", "https://s1.vision-environnement.com/live/modules/timelapse/capture/genevecorsaire.jpg", null, [], {"type": "hls", "url": "https://visionenvironnement.quanteec.com/contents/encodings/live/74ec249f-aa1f-423d-746c-7561-6665-64-8fcb-f1582c8144edd/master.m3u8", "source": "https://vizcams.com/en/webcam/switzerland/geneva/2351-geneve/"}],
+    ["Genève", "Jet d’eau · Vue des SIG", "Riviera et Léman suisse", 46.20689, 6.15631, "https://vizcams.com/en/webcam/switzerland/geneva/118-geneve/", null, null, [], {"type": "hls", "url": "https://edge19.vedge.infomaniak.com/livecast/ik:sig2/playlist.m3u8", "source": "https://vizcams.com/en/webcam/switzerland/geneva/118-geneve/"}],
+    ["Verbier", "Médran", "Valais", 46.0927, 7.2337, "https://verbier4vallees.ch/fr/informations-utiles/webcams", "https://i.ytimg.com/vi/LVlzqBs0r6g/maxresdefault_live.jpg", "https://i.ytimg.com/vi/LVlzqBs0r6g/mqdefault_live.jpg", ["verbier"], youtube("LVlzqBs0r6g")],
+    ["Verbier", "Village depuis Chez Dany", "Valais", 46.08667, 7.23618, "https://www.verbier.ch/pratique/live/webcams/", "https://i.ytimg.com/vi/9ljoXhTxjag/maxresdefault_live.jpg", "https://i.ytimg.com/vi/9ljoXhTxjag/mqdefault_live.jpg", ["verbier"], youtube("9ljoXhTxjag")],
+    ["Villars-sur-Glâne", "Vallée de la Sarine et Préalpes", "Préalpes fribourgeoises", 46.78855, 7.13369, "https://www.youtube.com/watch?v=VreEVGrjALc", "https://i.ytimg.com/vi/VreEVGrjALc/maxresdefault_live.jpg", "https://i.ytimg.com/vi/VreEVGrjALc/mqdefault_live.jpg", [], youtube("VreEVGrjALc")],
+    ["Le Bouveret", "Swiss Vapeur Parc · Chablais-City", "Chablais valaisan", 46.3857, 6.86, "https://swissvapeur.ch/webcams.html", null, null, [], {"type": "player", "url": "https://v.angelcam.com/iframe?v=n8r927knl0&autoplay=1", "source": "https://swissvapeur.ch/webcams.html"}],
+    ["Le Bouveret", "Swiss Vapeur Parc · Pont Saint-Claude", "Chablais valaisan", 46.3857, 6.86, "https://swissvapeur.ch/webcams.html", null, null, [], {"type": "player", "url": "https://v.angelcam.com/iframe?v=16rbkjp4r4&autoplay=1", "source": "https://swissvapeur.ch/webcams.html"}],
+    ["Le Bouveret", "Swiss Vapeur Parc · Bellevue", "Chablais valaisan", 46.3857, 6.86, "https://swissvapeur.ch/webcams.html", null, null, [], {"type": "player", "url": "https://v.angelcam.com/iframe?v=2dl6dmgkrk&autoplay=1", "source": "https://swissvapeur.ch/webcams.html"}],
+    ["Aoste", "Maison Soleil · Saint-Ours", "Vallée d’Aoste", 45.73861, 7.32343, "https://www.youtube.com/watch?v=iRuSmKiYJiA", "https://i.ytimg.com/vi/iRuSmKiYJiA/hqdefault_live.jpg", null, [], youtube("iRuSmKiYJiA")],
+    ["La Salle", "Mont-Blanc vers Courmayeur", "Vallée d’Aoste", 45.73301, 7.07309, "https://vedetta.org/webcam/italia/valle-daosta/la-salle-courmayeur/", "https://vedetta.org/image-client/la-salle-courmayeur/image.jpg", null, [], {"type": "hls", "url": "https://5e0add8153fcd.streamlock.net:1936/vedetta2/la-salle-courmayeur.stream/chunklist.m3u8", "source": "https://vedetta.org/webcam/italia/valle-daosta/la-salle-courmayeur/"}],
+    ["Sion", "Golf de Sion", "Valais", 46.24139, 7.37972, "https://www.golfclubsion.ch/", "https://player.infomaniak.com/thumbnail.php?channel=71905", null, [], {"type": "hls", "url": "https://golfsion.vedge.infomaniak.com/livecast/ik:golfsion/manifest.m3u8", "source": "https://www.golfclubsion.ch/"}],
+    ["Port-Valais", "Le Bouveret · Léman", "Chablais valaisan", 46.386, 6.855, "https://www.youtube.com/watch?v=Du8kmgjsOew", "https://i.ytimg.com/vi/Du8kmgjsOew/maxresdefault_live.jpg", "https://i.ytimg.com/vi/Du8kmgjsOew/mqdefault_live.jpg", [], youtube("Du8kmgjsOew")]
 ];
 
 const departments={
@@ -725,6 +752,10 @@ const departments={
     'Avant-pays savoyard':'Savoie','Plateau du Jura':'Jura'
 };
 const directImages=[
+    'https://i.ytimg.com',
+    'https://vedetta.org',
+    'https://s1.vision-environnement.com',
+    'https://player.infomaniak.com',
     'https://samservice.ch',
     'https://la-trelasse.ch',
     'https://www.mollendruz.meteoamikuze.com',
@@ -745,12 +776,13 @@ const directImages=[
     'https://flying38.net',
     'https://webcam.lesboisronds.fr'
 ];
-const cameras=rows.map(([town,title,area,lat,lon,credit,image,thumbnail,stationIds=[]])=>({
-    town,title,area,lat,lon,department:departments[area]||'Haute-Savoie',source:sources[credit]||credit,image,thumbnail,stationIds,
-    imageOnly:credit==='sciez'||credit==='roche'||credit==='valab'||directImages.some(host=>image.startsWith(host+'/'))
+const cameras=rows.map(([town,title,area,lat,lon,credit,image,thumbnail,stationIds=[],live])=>({
+    town,title,area,lat,lon,department:departments[area]||'Haute-Savoie',source:sources[credit]||credit,image,thumbnail,stationIds,live,
+    imageOnly:credit==='sciez'||credit==='roche'||credit==='valab'||directImages.some(host=>image?.startsWith(host+'/'))
 }));
 function photo(camera,large=false){
     const id=(!large&&camera.thumbnail)||camera.image;
+    if(!id)return null;
     if(id.startsWith('https://'))return id;
     if(id.startsWith('roundshot:')){
         return 'https://backend.roundshot.com/cams/'+id.slice(10)+(large?'/medium':'/thumbnail');

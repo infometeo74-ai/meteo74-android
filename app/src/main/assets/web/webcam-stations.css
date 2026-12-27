@@ -49,3 +49,48 @@
 #snow-camera-grid .cam-text>b{font-size:12px;font-weight:500;color:var(--muted)}
 #snow-camera-grid .cam-card:only-child{grid-column:1/-1}
 #snow-camera-grid .cam-card:only-child .cam-image{aspect-ratio:2.1}
+
+/* Only a selected camera can create a player. Cards stay still as they scroll. */
+.cam-live-badge,#cam-live-filter{display:inline-flex;align-items:center;justify-content:center;gap:6px;letter-spacing:.045em;font-size:12px;font-weight:800;line-height:1}
+.cam-live-badge:before,#cam-live-filter:before,.cam-live-pin:after{content:"";width:7px;height:7px;border-radius:50%;background:#ff3449}
+.cam-live-badge{position:absolute;top:8px;left:8px;border-radius:6px;color:#fff;background:#08121fe8;padding:6px 8px;box-shadow:0 1px 5px #0002}
+.cam-live-pin:after{position:absolute;right:0;top:0;width:10px;height:10px;border:2px solid white;box-shadow:0 1px 3px #0004}
+#cam-live-filter{border-radius:12px;min-height:40px;padding:0 12px;border:1px solid #8199a866;color:var(--ink)}
+#cam-live-filter[aria-pressed=true]{color:white;background:#b4152e;border-color:#b4152e}
+#cam-live-filter[aria-pressed=true]:before{background:white}
+#cam-area-label{flex:1 1 190px}
+#cam-area-label select{flex:1}
+#cam-count{margin-left:auto}
+#cam-playback{display:flex;align-items:center;justify-content:space-between;font-size:14px;gap:6px;margin-bottom:8px}
+#cam-playback a{display:flex;align-items:center;text-decoration:underline;text-underline-offset:3px}
+#cam-mode{padding:0 16px;font-weight:700;border-radius:24px;background:#a90725;border:1px solid #ffffff47}
+#cam-video-status{font-size:13px;text-align:center;padding:0 0 8px}
+#cam-dialog.cam-playing{display:flex;flex-direction:column}
+#cam-dialog.cam-playing .dialog-heading,#cam-dialog.cam-playing .cam-footer{position:static;flex:none;padding:10px 16px}
+#cam-dialog.cam-playing :is(#cam-stage,.cam-hint,.cam-actions,.cam-zoom,#cam-time){display:none}
+#cam-dialog.cam-playing #cam-mode{background:#203347}
+#cam-dialog.cam-playing #cam-playback{margin:0}
+#cam-dialog.cam-playing #cam-video-status{padding:4px 0}
+#cam-player{flex:1;min-height:0;display:grid;place-items:center;overflow:hidden;grid-template-rows:minmax(0,1fr)}
+#cam-player>*{width:100%;height:100%;min-height:0;min-width:0;border:0;object-fit:contain}
+#cam-player iframe{max-height:max(200px,56.25vw)}
+@media(orientation:landscape) and (max-height:540px){
+    #cam-dialog.cam-playing .dialog-heading,#cam-dialog.cam-playing .cam-footer{padding:0 10px}
+    #cam-dialog.cam-playing .dialog-heading>div{display:flex;gap:8px;align-items:baseline;min-width:0;overflow:hidden}
+    #cam-dialog.cam-playing :is(h2,small){overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:0}
+    #cam-dialog.cam-playing h2{font-size:16px;flex-shrink:0;max-width:45vw}
+    #cam-dialog.cam-playing #cam-video-status{position:absolute;bottom:5px;left:30%;right:30%}
+    #cam-dialog:not(.cam-playing) #cam-playback{position:absolute;left:12px;bottom:4px;display:block;margin:0}
+    #cam-dialog:not(.cam-playing) #cam-playback a{display:none}
+    #cam-dialog:not(.cam-playing) #cam-playback:not([hidden])~.cam-actions{justify-content:flex-end}
+    #cam-dialog:not(.cam-playing) #cam-playback:not([hidden])~#cam-time{position:static;max-width:none;text-align:center}
+}
+.cam-image.cam-video-only{background:linear-gradient(155deg,#20577b,#0d2843);color:white}
+.cam-play-icon{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;border:2px solid #fff9}
+.cam-play-icon:after{content:"";border:9px solid transparent;border-left:14px solid white;margin-left:12px}
+#cam-dialog.cam-no-still :is(#cam-stage,.cam-hint,.cam-actions,.cam-zoom,#cam-time){display:none}
+#cam-dialog.cam-no-still:not(.cam-playing) #cam-playback{position:static;display:flex;margin-bottom:8px}
+#cam-dialog.cam-no-still #cam-playback a{display:flex}
+@media(orientation:landscape) and (max-width:440px){
+    #cam-dialog:not(.cam-playing) #cam-playback:not([hidden])~.cam-actions{padding-left:130px}
+}

@@ -1,3 +1,14 @@
+# Météo74 0.10.52
+
+27 décembre 2026 · Android 96
+
+- 563 tests Node réussis. Vérification du filtre LIVE sur la galerie et la carte, de sa combinaison avec la recherche, des 114 sélections de ski, du retour à la photo, de l’arrêt en arrière-plan, du nettoyage des lecteurs et du rejet des listes HLS terminées.
+- Les 662 vues précédentes sont conservées. 15 vues existantes et 23 nouvelles proposent une vidéo en direct. Sur les 38 directs, 15 sont rattachés à 11 domaines. Les autres restent accessibles depuis la galerie et sa carte. Les sites sans fiche de ski dans Météo74, dont Bessans et Les Karellis, y figurent sous leur propre nom.
+- Contrôle des listes et segments des neuf directs HLS puis de leur décodage dans Chromium mobile. Lecture du flux MJPEG à Nâves. Vérification des trois sources Angelcam du Bouveret et lecture intégrée de Chablais-City. Deux autres lecteurs, réservés au site des Contamines, restent des liens sur les photos du domaine.
+- Les 25 vidéos YouTube étaient signalées en direct et intégrables au contrôle. Les 25 pages du lecteur ont répondu en HTTP 200. Pour les deux essais de lecture intégrée aux Gets et au lac d’Annecy, le navigateur de test a bloqué les requêtes de vidéo pour absence d’en-tête CORS. La lecture de ces vidéos reste à confirmer sur téléphone. Le bouton « Ouvrir YouTube » reste accessible.
+- Tests tactiles avec lecteurs simulés, y compris à 320 × 568 et 360 × 270. Correction du chevauchement en paysage et du risque de masquage des commandes après un appui rapide. Contrôles de navigation, des gestes et des changements de mode.
+- Compilation JDK 17 et outils Android 35, ressources natives de la 0.10.51 et bibliothèques AndroidX existantes. Vérification des 264 ressources web embarquées, de l’alignement, des signatures v2 et v3 et du maintien du certificat. Aucun essai sur téléphone physique.
+
 # Météo74 0.10.51
 
 27 décembre 2026 · Android 95

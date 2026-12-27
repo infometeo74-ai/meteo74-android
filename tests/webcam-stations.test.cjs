@@ -23,7 +23,7 @@ test('Les 114 fiches utilisent uniquement les rattachements explicites du catalo
 });
 
 test('Les caméras routières et les vues hors domaine restent dans la galerie générale',()=>{
-    const road=catalog.cameras.filter(c=>catalog.photo(c).includes('/live/inforoute/'));
+    const road=catalog.cameras.filter(c=>catalog.photo(c)?.includes('/live/inforoute/'));
     assert.equal(road.length,35);
     assert.ok(road.every(c=>!c.stationIds.length));
     assert.ok(road.some(c=>c.town==='Lullin'));
@@ -90,7 +90,7 @@ test('Les vues du secteur se filtrent indépendamment de la galerie générale e
     assert.equal($('cam-count').textContent,'1 webcam · 1 lieu');
     assert.doesNotMatch($('cam-grid').innerHTML,/Argentière/);
     $('cam-switch').onclick();
-    assert.match($('cam-count').textContent,/^662 webcams/);
+    assert.match($('cam-count').textContent,/^685 webcams/);
     assert.equal($('cam-area-label').hidden,false);
     $('cam-switch').onclick();
     assert.match($('cam-count').textContent,/^20 webcams/);
@@ -124,7 +124,7 @@ test('Une fiche sans webcam ne conserve ni vignette ni mention du domaine préc�
     assert.equal($('cam-empty').hidden,false);
     $('cam-reset').onclick();
     assert.equal($('cam-empty').hidden,true);
-    assert.match($('cam-count').textContent,/^662 webcams/);
+    assert.match($('cam-count').textContent,/^685 webcams/);
     assert.equal($('cam-back').hidden,false);
     gallery.enter();
     assert.equal($('cam-back').hidden,true);
@@ -133,7 +133,7 @@ test('Une fiche sans webcam ne conserve ni vignette ni mention du domaine préc�
 test('Les filtres départementaux couvrent le catalogue et les nouveaux raccourcis respectent les domaines',()=>{
     const {gallery,$}=setup();
     gallery.enter();
-    for(const [name,count] of [['Haute-Savoie',296],['Savoie',160],['Ain',23],['Jura',30],['Doubs',2],['Suisse',119],['Italie',32],['Val d’Arly',9]]){
+    for(const [name,count] of [['Haute-Savoie',298],['Savoie',164],['Ain',23],['Jura',30],['Doubs',7],['Suisse',129],['Italie',34],['Val d’Arly',9]]){
         $('cam-area').value=name;$('cam-area').onchange();
         assert.equal($('cam-count').textContent.split(' ')[0],String(count),name);
     }
@@ -190,7 +190,7 @@ test('Le filtre nordique reprend les vues directes, sans les panoramas voisins n
 test('Les images des nouveaux diffuseurs sont autorisées par la politique de la WebView',()=>{
     const html=fs.readFileSync(require.resolve('../app/src/main/assets/web/index.html'),'utf8');
     const policy=html.match(/connect-src [^;]+/)[0];
-    for(const cam of catalog.cameras.filter(c=>!c.imageOnly)){
+    for(const cam of catalog.cameras.filter(c=>c.image&&!c.imageOnly)){
         for(const large of [false,true]){
             const u=new URL(catalog.photo(cam,large));
             if(u.hostname==='appassets.androidplatform.net'){assert.match(u.pathname,/^\/live\/(?:naves|inforoute\/(?:74|39)\/[1-9]\d*)\.jpg$/);continue;}
@@ -200,4 +200,37 @@ test('Les images des nouveaux diffuseurs sont autorisées par la politique de la
             }else assert.ok(policy.includes(u.origin),u.origin);
         }
     }
+});
+
+test('Le filtre LIVE se combine avec le secteur et la recherche, sans fuite vers les fiches',()=>{
+    const {gallery,$}=setup();
+    function shown(){
+        return [...$('cam-grid').innerHTML.matchAll(/data-camera="(\d+)"/g)].map(m=>catalog.cameras[m[1]]);
+    }
+    gallery.enter();
+    assert.equal(($('cam-grid').innerHTML.match(/cam-live-badge/g)||[]).length,38);
+    assert.doesNotMatch($('cam-grid').innerHTML,/iframe|\.m3u8|<video/);
+    $('cam-live-filter').onclick();
+    assert.equal(shown().length,38);
+    assert.ok(shown().every(c=>c.live));
+    $('cam-area').value='Haute-Savoie';$('cam-area').onchange();
+    assert.equal(shown().length,7);
+    $('cam-search').value='Cordon';$('cam-search').oninput();
+    assert.equal(shown().length,1);
+    assert.deepEqual(shown()[0].stationIds,[]);
+    gallery.leave();gallery.enter(station('cordon'));
+    assert.equal(shown().length,4);
+    assert.equal($('cam-live-filter').hidden,true);
+    assert.doesNotMatch($('cam-grid').innerHTML,/cam-live-badge|Les Miaz/);
+    gallery.leave();gallery.enter();
+    assert.equal(shown().length,1);
+    assert.match(shown()[0].title,/Les Miaz/);
+    $('cam-reset').onclick();
+    $('cam-search').value='live les gets';$('cam-search').oninput();
+    assert.equal(shown().length,2);
+    assert.ok(shown().every(c=>c.live&&c.stationIds.includes('les-gets')));
+    gallery.leave();gallery.enter(station('les-arcs-bourg-st-maurice'));
+    $('cam-live-filter').onclick();
+    assert.equal(shown().length,3);
+    assert.ok(shown().every(c=>c.live&&c.stationIds.includes('les-arcs-bourg-st-maurice')));
 });
