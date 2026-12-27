@@ -3,7 +3,7 @@
 <head>
  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
  <meta name="theme-color" content="#F5F8FB">
- <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src https://upload.wikimedia.org https://raw.githubusercontent.com https://samservice.ch https://la-trelasse.ch https://www.mollendruz.meteoamikuze.com https://dev.ovronnaz.ch https://webcam.idelec.ch https://www.saint-bernard.ch https://terrettaz.ch https://www.lovevda.it https://live-image.panomax.com 'self' data: blob: https://webcams.valdabondance.com https://www.larochesurforon.fr https://ville-sciez.fr https://*.rainviewer.com; connect-src https://*.roundshot.com https://imgproxy.windy.com https://www.foyerplainejoux.fr https://wtvpano.feratel.com 'self' https://view.eumetsat.int https://vector.openstreetmap.org https://www.lescontamines.net https://api.skaping.com https://skaping.s3.gra.io.cloud.ovh.net https://www.trinum.com https://api.open-meteo.com https://archive-api.open-meteo.com https://seasonal-api.open-meteo.com https://geocoding-api.open-meteo.com https://geo.api.gouv.fr https://photon.komoot.io https://bepcgggpdtxwaifiyrah.supabase.co https://api.rainviewer.com https://*.rainviewer.com https://data.geo.admin.ch https://s3.amazonaws.com https://tiles.mapterhorn.com https://data.geopf.fr https://api3.geo.admin.ch; frame-src 'none'; worker-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'">
+ <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src https://www.vision-environnement.com https://nexusapi-eu1.camera.home.nest.com https://www.webcams-dir.centre-est.developpement-durable.gouv.fr https://d3j4rtbsd61e2v.cloudfront.net https://live.panoramica.it https://pila.it https://www.domainemontsaintjean.com https://camera.r-optique.fr https://flying38.net https://webcam.lesboisronds.fr https://ik.imagekit.io https://upload.wikimedia.org https://raw.githubusercontent.com https://samservice.ch https://la-trelasse.ch https://www.mollendruz.meteoamikuze.com https://dev.ovronnaz.ch https://webcam.idelec.ch https://www.saint-bernard.ch https://terrettaz.ch https://www.lovevda.it https://live-image.panomax.com 'self' data: blob: https://webcams.valdabondance.com https://www.larochesurforon.fr https://ville-sciez.fr https://*.rainviewer.com; connect-src https://broadcast.viewsurf.com https://films.viewsurf.com https://wtvpict.feratel.com https://www.compagniedumontblanc.fr https://*.roundshot.com https://imgproxy.windy.com https://www.foyerplainejoux.fr https://wtvpano.feratel.com 'self' https://view.eumetsat.int https://vector.openstreetmap.org https://www.lescontamines.net https://api.skaping.com https://skaping.s3.gra.io.cloud.ovh.net https://www.trinum.com https://api.open-meteo.com https://archive-api.open-meteo.com https://seasonal-api.open-meteo.com https://geocoding-api.open-meteo.com https://geo.api.gouv.fr https://photon.komoot.io https://bepcgggpdtxwaifiyrah.supabase.co https://api.rainviewer.com https://*.rainviewer.com https://data.geo.admin.ch https://s3.amazonaws.com https://tiles.mapterhorn.com https://data.geopf.fr https://api3.geo.admin.ch; frame-src 'none'; worker-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'">
  <title>Météo74</title>
  <link rel="stylesheet" href="vendor/leaflet.css"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="snow.css"><link rel="stylesheet" href="observations.css"><link rel="stylesheet" href="forecast-map.css">
  <link rel="stylesheet" href="theme.css"><link rel="stylesheet" href="home.css">
@@ -172,7 +172,6 @@
   <section id="view-webcams" class="view" hidden>
    <button id="cam-back" class="back-places text-button" hidden><span data-icon="chevron"></span><span id="cam-back-label"></span></button>
    <header class="obs-heading"><div><p id="cam-scope">Haute-Savoie et alentours</p><h1>Webcams</h1></div><button id="cam-switch" hidden></button></header>
-   <p id="cam-nearby" hidden>Webcams des environs · pistes parfois hors champ.</p>
    <div id="cam-map-card" hidden>
     <div class="obs-map-card">
      <div id="cam-map" role="region" aria-label="Carte interactive des webcams"></div>
@@ -204,7 +203,7 @@
    <div id="snow-detail" hidden>
     <div class="snow-actions">
      <button id="snow-back" class="back-places text-button"><span data-icon="chevron"></span><span id="snow-back-label">Stations</span></button>
-     <button id="snow-webcams" class="text-button"><span data-icon="camera"></span>Webcams</button>
+     <button id="snow-webcams" hidden class="text-button"><span data-icon="camera"></span>Webcams</button>
      <button class="snow-pin" id="snow-pin" aria-pressed="false"><span data-icon="star"></span><span id="snow-pin-label" hidden>Ajouter à l’accueil</span></button>
     </div>
     <header class="snow-heading">
@@ -232,7 +231,6 @@
     </section>
     <section id="snow-cameras" aria-labelledby="snow-camera-title" hidden>
      <header><h2 id="snow-camera-title">Webcams</h2><button class="text-button" id="snow-camera-map"><span data-icon="map"></span>Voir la carte</button></header>
-     <p id="snow-camera-nearby" class="snow-note" hidden>Webcams des environs.</p>
      <div class="cam-grid" id="snow-camera-grid"></div>
     </section>
    </div>
@@ -300,7 +298,7 @@
     <button id="cam-plus" aria-label="Zoomer">+</button>
    </div>
    <p id="cam-time" role="status"></p>
-   <div class="cam-actions"><a id="cam-credit" href="https://www.lac-annecy.com/webcams/">Webcam officielle</a><button id="cam-retry" class="text-button">Actualiser l’image</button></div>
+   <div class="cam-actions"><a id="cam-credit" href="https://www.lac-annecy.com/webcams/">Source de l’image</a><button id="cam-retry" class="text-button">Actualiser l’image</button></div>
   </div></dialog>
  <dialog id="about-dialog"><div class="dialog-heading"><h2>Paramètres</h2><button class="icon-button close-dialog" aria-label="Fermer" data-icon="close"></button></div><div class="about-body">
    <svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs>
@@ -316,7 +314,7 @@
      <label><input type="radio" name="app-theme" value="dark"><span>Sombre</span></label>
     </div>
    </fieldset>
-   <img src="assets/brand.webp" alt="Météo74" class="about-logo"><details id="photo-sources"><summary>Photographies des communes</summary><p>Wikimedia Commons · Photos d’illustration, dont une vue ancienne de Loisin. Recadrage, contraste et couleurs ajustés à l’affichage. Chaque adaptation conserve la licence indiquée.</p><div id="photo-credits"></div></details><p><strong>Votre météo en Haute-Savoie.</strong><br>Version Android 0.10.50</p><a id="app-update" class="update-button" href="meteo74://updates"><span data-icon="refresh"></span><span>Rechercher une mise à jour<small>Téléchargement dans l’application</small></span><span data-icon="chevron"></span></a><details id="artwork-collection" class="artwork-collection"><summary>Collection de pictogrammes</summary><div id="artwork-gallery" class="artwork-gallery"></div></details><section class="notice74"><h3>Estimations et responsabilité</h3>
+   <img src="assets/brand.webp" alt="Météo74" class="about-logo"><details id="photo-sources"><summary>Photographies des communes</summary><p>Wikimedia Commons · Photos d’illustration, dont une vue ancienne de Loisin. Recadrage, contraste et couleurs ajustés à l’affichage. Chaque adaptation conserve la licence indiquée.</p><div id="photo-credits"></div></details><p><strong>Votre météo en Haute-Savoie.</strong><br>Version Android 0.10.51</p><a id="app-update" class="update-button" href="meteo74://updates"><span data-icon="refresh"></span><span>Rechercher une mise à jour<small>Téléchargement dans l’application</small></span><span data-icon="chevron"></span></a><details id="artwork-collection" class="artwork-collection"><summary>Collection de pictogrammes</summary><div id="artwork-gallery" class="artwork-gallery"></div></details><section class="notice74"><h3>Estimations et responsabilité</h3>
     <p>Les stations fournissent des relevés ponctuels. Entre ces points, Météo74 estime les conditions météo et l’enneigement à partir des mesures, des modèles et du relief. Les altitudes et les données radar peuvent aussi être approximatives.</p>
     <p>Les données peuvent être incomplètes ou retardées. Pour votre sécurité, consultez les alertes officielles et les consignes locales.</p>
     <a href="https://vigilance.meteofrance.fr/fr/haute-savoie">Vigilance Météo-France ↗</a>

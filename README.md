@@ -1,6 +1,6 @@
 # Météo74 pour Android
 
-Version 0.10.50 · 27 décembre 2026 · `fr.meteo74.android`
+Version 0.10.51 · 27 décembre 2026 · `fr.meteo74.android`
 
 L’accueil résume les six prochaines heures. La fiche conserve le graphique horaire. L’alerte de précipitations à 30 minutes repose exclusivement sur les échos radar récents et leur déplacement. Le délai est affiché à la minute. La température locale et les données du modèle servent uniquement à estimer la forme des précipitations. Elle fonctionne au premier plan sur l’accueil et la fiche, sans notification système.
 
@@ -40,7 +40,7 @@ Les cartes d’observations utilisent une seule grille de 300 × 300 cellules, d
 
 ## Installation et mises à jour
 
-[Télécharger Météo74 0.10.50 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.50.apk)
+[Télécharger Météo74 0.10.51 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.51.apk)
 
 Pour une première installation sur Android 7 ou plus récent, ouvre le lien depuis le téléphone, puis ouvre le fichier APK téléchargé et confirme l’installation. Si tu utilises Météo74 0.3.3 ou une version antérieure, installe cet APK par-dessus l’application pour conserver tes favoris.
 
@@ -189,11 +189,15 @@ La rubrique **Neige au sol** affiche les relevés par altitude, leur date, la qu
 
 ## Webcams
 
-En bas des fiches de ski alpin et nordique, les vignettes se chargent au défilement et ouvrent le lecteur plein écran sans quitter la fiche. « Voir la carte » ouvre la sélection de la station. Les vues des environs sont indiquées séparément. La section reste masquée si aucune caméra n’est associée.
+En bas des fiches de ski alpin et nordique, les vignettes se chargent au défilement et ouvrent le lecteur plein écran sans quitter la fiche. « Voir la carte » ouvre la sélection de la station. Seules les webcams explicitement rattachées au domaine apparaissent sur sa fiche. En l’absence de vue dédiée, le bouton et la section restent masqués. Les autres vues restent accessibles depuis la galerie et sa carte.
 
 La carte au-dessus de la galerie suit la recherche et les filtres. Un chiffre rapproche la vue du groupe ou donne accès à ses webcams si elles sont trop proches. Une icône de caméra ouvre la vue en plein écran. Le bouton de recentrage cadre la sélection. Les positions sont indicatives, notamment quand le diffuseur ne fournit pas de coordonnées fiables. Repères de domaine issus des fiches de stations et des remontées [OpenSkiMap](https://openskimap.org/) © contributeurs OpenStreetMap.
 
-L’onglet **Webcams** présente 347 vues dans 146 lieux, dont 166 en Haute-Savoie, 72 en Savoie, 11 dans l’Ain, 15 dans le Jura, 2 dans le Doubs, 62 en Suisse et 19 en Italie. Le filtre **Ski de fond** regroupe 32 vues. Sur 114 fiches de ski, 93 proposent des vues associées au site et 21 montrent les environs. Les 36 fiches nordiques se répartissent entre 22 sites avec des vues associées et 14 avec des vues des environs. La recherche accepte le nom de la station associée. La date de l’image apparaît lorsque le diffuseur la fournit. [Thonon Léman Tourisme](https://www.thonon-leman-tourisme.com/organiser-son-sejour/informations-utiles/webcams/) · [Téléphérique du Salève](https://www.telepherique-du-saleve.com/webcam/) · [Cluses Arve & montagnes](https://www.cluses-montagnes-tourisme.com/nos-stations/webcams/)
+L’onglet **Webcams** présente 662 vues réparties sur 255 lieux, dont 296 vues en Haute-Savoie, 160 en Savoie, 23 dans l’Ain, 30 dans le Jura, 2 dans le Doubs, 119 en Suisse et 32 en Italie. Le filtre **Ski de fond** regroupe 35 vues. Sur 114 fiches de ski, 96 disposent de webcams du domaine, dont 22 des 36 fiches nordiques. La recherche accepte le nom de la station associée. La date de l’image apparaît lorsque le diffuseur la fournit. [Thonon Léman Tourisme](https://www.thonon-leman-tourisme.com/organiser-son-sejour/informations-utiles/webcams/) · [Téléphérique du Salève](https://www.telepherique-du-saleve.com/webcam/) · [Cluses Arve & montagnes](https://www.cluses-montagnes-tourisme.com/nos-stations/webcams/)
+
+Autres sources des images et panoramas
+
+[Inforoute 74](https://www.inforoute74.fr/) · [Inforoute Jura](https://www.inforoute39.fr/) · [Skaping](https://about.skaping.com/live/) · [Windy](https://www.windy.com/webcams) · [Les Contamines](https://www.lescontamines.net/webcam.html)
 
 [Neige et stations](artwork/neige-stations.png) · [Galerie des webcams](artwork/webcams.png)
 

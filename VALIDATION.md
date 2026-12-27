@@ -1,3 +1,13 @@
+# Météo74 0.10.51
+
+27 décembre 2026 · Android 95
+
+- 557 tests Node réussis. Les 347 vues précédentes sont conservées. Les 315 ajouts incluent 130 vues en Haute-Savoie. Les 662 vues ont des adresses distinctes et 398 sont liées à au moins un domaine.
+- Contrôle des 114 fiches de ski. Les 96 fiches avec caméras montrent les vues dédiées au domaine. Les 18 autres n’affichent ni bouton, ni section, ni suggestion de proximité.
+- Chromium mobile en mode clair et sombre avec réponses réseau simulées. À 360 px, contrôle des transitions entre Cordon, Lullin, Romme et Mont-Saxonnex. À 390 px, contrôle du zoom tactile, du déplacement et des huit filtres. Le regroupement optimisé conserve les mêmes groupes sur 63 cas de test.
+- Contrôle des images JPEG des 35 webcams Inforoute intégrées avec le code Java. La disponibilité des images dépend du diffuseur. Les repères sans coordonnées précises restent indicatifs.
+- Compilation avec le JDK 17 et les outils Android 35. Ressources natives de la 0.10.50 et bibliothèques AndroidX existantes. Vérification des 261 ressources web embarquées, de l’alignement, des signatures v2 et v3 et du maintien du certificat. Aucun essai sur téléphone physique.
+
 # Météo74 0.10.50
 
 27 décembre 2026 · Android 94

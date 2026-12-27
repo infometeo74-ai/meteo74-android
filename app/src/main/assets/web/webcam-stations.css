@@ -19,14 +19,8 @@
     color:var(--blue);
     background:var(--soft);
 }
-#cam-nearby {
-    color:var(--muted);
-    margin:-3px 0 12px;
-    font-size:13px;
-    line-height:1.45;
-}
 #cam-area-label select {min-width:0}
-#cam-back[hidden],#cam-switch[hidden],#cam-nearby[hidden],#cam-area-label[hidden] {display:none}
+#cam-back[hidden],#cam-switch[hidden],#cam-area-label[hidden] {display:none}
 
 #cam-map-card{margin:0 0 14px}
 #cam-map{height:clamp(300px,44dvh,500px);background:#e2eceb;isolation:isolate}
@@ -49,7 +43,6 @@
 #snow-camera-title{font-size:18px;line-height:1.2;margin:0}
 #snow-camera-map{display:flex;align-items:center;gap:5px;flex:none;font-size:13px;min-height:44px}
 #snow-camera-map .icon{width:18px;height:18px}
-#snow-camera-nearby{margin:0 0 10px}
 #snow-camera-grid .cam-card{display:flex;flex-direction:column}
 #snow-camera-grid .cam-text{width:100%}
 #snow-camera-grid .cam-text>span{order:-1;font-size:14px;font-weight:700;color:var(--ink)}

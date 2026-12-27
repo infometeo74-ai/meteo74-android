@@ -80,7 +80,22 @@ public class MainActivity extends Activity {
         WebViewAssetLoader assets = new WebViewAssetLoader.Builder().addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this)).build();
         web.setWebViewClient(new WebViewClient() {
             @Override public WebResourceResponse shouldInterceptRequest(WebView view,WebResourceRequest request) {
-                if ((ORIGIN + "/live/naves.jpg").equals(request.getUrl().toString())) {
+                String url = request.getUrl().toString();
+                if (url.startsWith(ORIGIN + "/live/inforoute/")) {
+                    if (!"GET".equals(request.getMethod()) || request.isForMainFrame())
+                        return new WebResourceResponse("text/plain", "utf-8", 403, "Forbidden", null, null);
+                    try {
+                        InforouteWebcam.Snapshot image = InforouteWebcam.snapshot(url.substring(ORIGIN.length()));
+                        java.util.Map<String, String> headers = new java.util.HashMap<>();
+                        headers.put("Cache-Control", "no-store");
+                        if (image.lastModified != null) headers.put("Last-Modified", image.lastModified);
+                        return new WebResourceResponse("image/jpeg", null, 200, "OK", headers,
+                            new java.io.ByteArrayInputStream(image.bytes));
+                    } catch (java.io.IOException e) {
+                        return new WebResourceResponse("text/plain", "utf-8", 503, "Unavailable", null, null);
+                    }
+                }
+                if ((ORIGIN + "/live/naves.jpg").equals(url)) {
                     try {
                         byte[] image = NavesWebcam.snapshot();
                         return new WebResourceResponse("image/jpeg", null, 200, "OK",

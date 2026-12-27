@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 94,
-  "versionName": "0.10.50",
-  "file": "Meteo74-0.10.50.apk",
-  "size": 12572068,
-  "sha256": "7128ec01a3bfac896aa0cc5b3daf266f8dcde843e12b5ecb67644bc1cc77978e",
-  "notes": "Météo74 compare automatiquement les nuages et la durée de soleil prévue par les modèles. Sous un ciel très nuageux, un petit soleil indique les éclaircies possibles lorsque plusieurs modèles les prévoient. Les mailles fines restent prioritaires à courte échéance.",
-  "sourceCommit": "31a0ebb087367d191c1f1969572dd330f3ff16ae"
+  "versionCode": 95,
+  "versionName": "0.10.51",
+  "file": "Meteo74-0.10.51.apk",
+  "size": 12285348,
+  "sha256": "d5d6d976488bc256d3fedf450b3b18b57351873dcb32de60c843357a7864dc18",
+  "notes": "315 nouvelles vues portent le catalogue à 662 webcams. Les fiches de ski affichent uniquement les vues rattachées au domaine. Les webcams des routes, des cols et des villages restent accessibles sur la carte et dans la galerie.",
+  "sourceCommit": "d8a26979969c7e8875bd44e913f4cea5ff9086d5"
 }

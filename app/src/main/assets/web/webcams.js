@@ -94,24 +94,39 @@ function viewer($,dialog){
 // Merge in projected pixels. Keep all members, including colocated cameras.
 function clusters(entries,project){
     const groups=entries.map(entry=>({...project(entry.camera),items:[entry]}));
-    // Merge the closest pair first so alphabetical order cannot sweep
-    // adjacent valleys into one large group as the centroid shifts.
-    while(groups.length>1){
-        let first,second,nearest=42*42;
-        for(let i=1;i<groups.length;i++){
-            const a=groups[i];
-            for(let j=0;j<i;j++){
-                const b=groups[j],dx=b.x-a.x,dy=b.y-a.y,d=dx*dx+dy*dy;
-                if(d<nearest){nearest=d;first=i;second=j;}
-            }
+    // Keep each group's nearest predecessor. Stable indices preserve the
+    // original tie order, including several cameras at the same location.
+    const limit=42*42;
+    const distance=new Float64Array(groups.length),neighbor=new Int32Array(groups.length);
+    function consider(i,j){
+        const a=groups[i],b=groups[j],dx=b.x-a.x,dy=b.y-a.y,d=dx*dx+dy*dy;
+        if(d<distance[i]||(d===distance[i]&&j<neighbor[i])){
+            distance[i]=d;neighbor[i]=j;
         }
-        if(first===undefined)break;
+    }
+    function nearest(i){
+        distance[i]=limit;neighbor[i]=-1;
+        for(let j=0;j<i;j++)if(groups[j])consider(i,j);
+    }
+    for(let i=0;i<groups.length;i++)nearest(i);
+    while(true){
+        let first=-1,best=limit;
+        for(let i=1;i<groups.length;i++)if(distance[i]<best){first=i;best=distance[i];}
+        if(first<0)break;
+        const second=neighbor[first];
         const a=groups[first],b=groups[second];
         const weight=a.items.length/(a.items.length+b.items.length);
         b.x+=(a.x-b.x)*weight;b.y+=(a.y-b.y)*weight;
-        b.items.push(...a.items);groups.splice(first,1);
+        b.items.push(...a.items);groups[first]=null;distance[first]=limit;
+        // Only the merged centroid moved. Unaffected pairs keep their distance.
+        nearest(second);
+        for(let i=second+1;i<groups.length;i++){
+            if(!groups[i])continue;
+            if(neighbor[i]===first||neighbor[i]===second)nearest(i);
+            else consider(i,second);
+        }
     }
-    return groups;
+    return groups.filter(Boolean);
 }
 
 function cameraMap($,icon,open){
@@ -194,12 +209,11 @@ function create({$,icon,escape,openDialog,catalog,normalize,backToStation}){
     const cmp=new Intl.Collator('fr',{sensitivity:'base',numeric:true});
     const groups=[...new Set(cameras.map(c=>c.area))].sort(cmp.compare);
     const searchText=text=>normalize(text).replace(/\bst\b/g,'saint').replace(/\bste\b/g,'sainte');
-    // Index explicit resort associations only. Nearby panoramas remain available
-    // on their station page without being presented as Nordic trail cameras.
+    // Only the operator's ski area views belong to the station search index.
     const stationsByCamera=new Map();
     for(const station of root.SnowStations?.stations||[]){
         const selection=catalog.forStation?.(station);
-        if(!selection||selection.nearby)continue;
+        if(!selection)continue;
         for(const view of selection.views){
             if(!stationsByCamera.has(view))stationsByCamera.set(view,[]);
             stationsByCamera.get(view).push(station);
@@ -408,10 +422,9 @@ function create({$,icon,escape,openDialog,catalog,normalize,backToStation}){
         if(origin){area.value='';search.value='';}
         $('cam-back').hidden=!origin||!backToStation;
         $('cam-back-label').textContent=origin?.name||'';
-        $('cam-scope').textContent=stationOnly?(origin.nearby?'Aux alentours':'Secteur de la station'):'Haute-Savoie et alentours';
+        $('cam-scope').textContent=stationOnly?'Webcams de la station':'Haute-Savoie et alentours';
         $('cam-switch').hidden=!origin;
-        $('cam-switch').textContent=stationOnly?'Toutes les webcams':'Vues du secteur';
-        $('cam-nearby').hidden=!stationOnly||!origin.nearby;
+        $('cam-switch').textContent=stationOnly?'Toutes les webcams':'Vues de la station';
         $('cam-area-label').hidden=stationOnly;
         search.placeholder=stationOnly?'Filtrer les points de vue':'Ville, station ou point de vue';
         render();
@@ -431,21 +444,20 @@ function create({$,icon,escape,openDialog,catalog,normalize,backToStation}){
         pending.clear();
     }
     return {
-        stationPreview({views=[],nearby=false}={}){
+        stationPreview({views=[]}={}){
             const section=$('snow-cameras');
             if(visible)this.leave();
             section.hidden=!views.length;
             if(!views.length)return;
             visible=true;suspended=false;
-            $('snow-camera-title').textContent=(nearby?'Webcams aux alentours':'Webcams')+' · '+views.length;
-            $('snow-camera-nearby').hidden=!nearby;
+            $('snow-camera-title').textContent=(views.length===1?'Webcam':'Webcams')+' · '+views.length;
             renderCards($('snow-camera-grid'),views.map(c=>byCamera.get(c)));
         },
         enter(station){
             clearOrigin();
             if(station&&catalog.forStation){
-                const {views,nearby}=catalog.forStation(station);
-                origin={name:station.name,nearby,entries:views.map(camera=>byCamera.get(camera)).filter(Boolean),
+                const {views}=catalog.forStation(station);
+                if(views.length)origin={name:station.name,entries:views.map(camera=>byCamera.get(camera)).filter(Boolean),
                     area:area.value,search:search.value};
             }
             visible=true;suspended=false;showGallery(!!origin);
