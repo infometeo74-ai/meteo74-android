@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 87,
-  "versionName": "0.10.43",
-  "file": "Meteo74-0.10.43.apk",
+  "versionCode": 88,
+  "versionName": "0.10.44",
+  "file": "Meteo74-0.10.44.apk",
   "size": 12563789,
-  "sha256": "23c928d3fa9d0c4a021b4938780e407d63fd917ae5d93b53829fcd5261431ecd",
-  "notes": "Accueil allégé avec résumé sur six heures. Alertes locales de pluie, neige ou risque de pluie verglaçante dans les 30 minutes sur l’accueil et la fiche météo. Touchez l’alerte pour ouvrir le radar.",
-  "sourceCommit": "a147a2aee05ff2e6d8754a13fc2a48a56689b138"
+  "sha256": "65e0078fae074d7e04ce1c9678c1c6f1ea1f7ddc85fa88adf28263149756bb1a",
+  "notes": "L’alerte de précipitations à 30 minutes utilise uniquement les échos radar récents et leur déplacement. Sans données radar valides, aucune alerte ne s’affiche.",
+  "sourceCommit": "2609c0531f8229a47611330dc4665a7f0b65e63b"
 }
