@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 88,
-  "versionName": "0.10.44",
-  "file": "Meteo74-0.10.44.apk",
+  "versionCode": 89,
+  "versionName": "0.10.45",
+  "file": "Meteo74-0.10.45.apk",
   "size": 12563789,
-  "sha256": "65e0078fae074d7e04ce1c9678c1c6f1ea1f7ddc85fa88adf28263149756bb1a",
-  "notes": "L’alerte de précipitations à 30 minutes utilise uniquement les échos radar récents et leur déplacement. Sans données radar valides, aucune alerte ne s’affiche.",
-  "sourceCommit": "2609c0531f8229a47611330dc4665a7f0b65e63b"
+  "sha256": "1ae1da9c4d4f0f336193f9d27140cb2a6fb7775ddf1d3aff69996bf02e04fc18",
+  "notes": "Nouveau bandeau orange avec délai à la minute et heure estimée par radar. La température locale et le modèle servent uniquement à distinguer pluie, neige, mélange ou risque de pluie verglaçante.",
+  "sourceCommit": "7713a5b278888d36dbb83f4a8232eec938aa6dc9"
 }

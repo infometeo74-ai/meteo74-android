@@ -124,7 +124,7 @@ test('Les échos périmés et les données manquantes ne provoquent pas d’aler
 test('Alerte à 30 minutes · délai calculé depuis le relevé radar seul',()=>{
  const now=10000;
  assert.equal(rain.outlook(null,now),null);
- assert.equal(rain.outlook({time:now-120,lead:720},now).detail,'Radar · dans 10 min');
+ assert.equal(rain.outlook({time:now-120,lead:720},now).detail.split(' · ')[1],'≈ 10 min');
  assert.equal(rain.outlook({time:now,lead:1800},now).title,'Précipitations imminentes');
  assert.equal(rain.outlook({time:now,lead:1801},now),null);
 });
@@ -142,4 +142,23 @@ test('Aucun appel de prévision, disparition du bandeau en cas de perte du radar
  worker.onmessage({data:null});
  assert.equal(shown,null);
  assert.equal(requests,0);
+});
+test('Délai radar à la minute, indépendant de la phase et de la météo',()=>{
+ const r={time:9900,lead:880};
+ for(const k of ['rain','snow','mix','ice',null]){
+  assert.match(rain.outlook(r,10000,()=>k).detail,/≈ 13 min/);
+  assert.match(rain.outlook(r,10060,()=>k).detail,/≈ 12 min/);
+  assert.equal(rain.outlook(null,10000,()=>k),null);
+ }
+ assert.match(rain.outlook({time:10700,lead:80},10760).detail,/moins de 1 min/);
+ assert.equal(rain.outlook({time:10000,lead:null},10000,()=> 'ice'),null);
+});
+test('Phase locale selon température et modèle, repli neutre si données périmées',()=>{
+ const f=(t,code,time=10000)=>rain.phase({current:{time},hourly:{time:[10800],weather_code:[code]}},t,10000,10700);
+ assert.equal(f(-2,71),'snow');
+ assert.equal(f(1.4,71),'mix');
+ assert.equal(f(7,71),'rain');
+ assert.equal(f(-1,67),'ice');
+ assert.equal(f(4,67),'rain');
+ assert.equal(f(4,61,8000),null);
 });

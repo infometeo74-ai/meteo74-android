@@ -1,4 +1,4 @@
-/* Météo74 · Android 0.10.44 · Interface embarquée, données publiques en ligne. */
+/* Météo74 · Android 0.10.45 · Interface embarquée, données publiques en ligne. */
 (()=>{'use strict';
 const C=window.MeteoCore,$=id=>document.getElementById(id);
 for(const id of ['station-credits','map-credits','model-credits','radar-credits']){
@@ -385,6 +385,7 @@ async function loadHome(force=false) {
             if(seq!==refreshSequence)return;
             const current=entries().find(x=>x.key===e.key);
             if(current)paintHomeEntry(current);
+            if(state.view==='now'&&current?.key===homeEntries()[0]?.key)nearby?.repaint();
         }
     }
     const temperatures=updateTemperatures(force);
@@ -409,6 +410,7 @@ function renderFocus(p,record){
     const node=$('detail-card').firstElementChild||makeCard(e.key,false);
     if(!node.parentElement)$('detail-card').append(node);
     paintCard(node,e,record);$('forecast-place').textContent=p.name+' ▾';
+    if(state.view==='detail')nearby?.repaint();
     if(record){
         const expanded=new Set([...$('daily-list').querySelectorAll('details[open]')].map(row=>row.dataset.time));
         renderWeather();
@@ -916,11 +918,18 @@ const forecastMap=MeteoForecastMap.create({$,C,fetchJSON,storage});
 const webcams=MeteoWebcams.create({$,icon,escape,openDialog,catalog:MeteoWebcamCatalog,normalize:C.normalizeSearch,backToStation:goBack});
 const winter=MeteoSnow.create({liveStations,$,C,storage,icon,weather,escape,fetchJSON,catalog:SnowStations,service:MeteoService,observations,isPinned:id=>state.stationIds.includes(id),pinStation,goHome:()=>switchView('now'),webcams,openWebcams:station=>switchView('webcams',null,{station})});
 const radar=MeteoRadar.create({liveStations,$,C,storage,icon,escape,fetchJSON,place:()=>activeEntry()?.place||null});
-const nearby=window.NearRain?.create({show(info){
+const nearby=window.NearRain?.create({classify(p,now,eta){
+    const data=cached(p)?.data;
+    if(!data?.current)return null;
+    const elevation=cardHeight(p)?.z??data.elevation;
+    const local=liveStations.temperature({...p,elevation},data.current);
+    return window.NearRain.phase(data,local.temperature,now,eta,window.RadarPhase?.wetBulb);
+},show(info){
     const el=$('near-alert');
     el.hidden=!info;
     if(!info){el.textContent='';return;}
-    const html=icon('drop')+'<span><b>'+escape(info.title)+'</b><small>'+escape(info.detail)+'</small></span><strong>Radar</strong>'+icon('chevron');
+    el.classList.toggle('ice',info.kind==='ice');
+    const html=icon(['snow','ice','mix'].includes(info.kind)?'snowflake':'drop')+'<span><b>'+escape(info.title)+'</b><small>'+escape(info.detail)+'</small></span><strong>Radar</strong>'+icon('chevron');
     if(el.innerHTML!==html)el.innerHTML=html;
 }});
 if(nearby)$('near-alert').onclick=()=>{

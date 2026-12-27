@@ -271,6 +271,6 @@ function assess(line,alt,wet,index,lon,lat,detail=false,alpine=false,peer=NaN,pe
     const kind=conflict||Math.abs(alt-line)<=width?'transition':snow?'snow':'rain';
     return detail?{kind,station:best?.station??null,wet:tw}:kind;
 }
-const api={stationIndex,assess,snowMix,modelShift,valleyCooling};
+const api={wetBulb,stationIndex,assess,snowMix,modelShift,valleyCooling};
 if(typeof module==='object'&&module.exports)module.exports=api;else root.RadarPhase=api;
 })(globalThis);

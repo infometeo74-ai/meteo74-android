@@ -263,9 +263,9 @@ body.brief-home #home-primary .hero-range{bottom:12px}
 #home-hourly b,#near-alert b{display:block;font-size:15px;line-height:1.4;margin:2px 0}
 #home-hourly strong,#near-alert strong{display:flex;align-items:center;color:var(--blue);font-size:14px}
 #home-hourly .icon,#near-alert .icon:last-child{width:16px;height:16px}
-#near-alert:not([hidden]){margin-top:12px;background:var(--soft);border:1px solid var(--blue);color:var(--ink)}
-#near-alert.ice:not([hidden]){background:#ffedcd;color:#642b06;border-color:#ea9624}
+#near-alert:not([hidden]){margin-top:12px;background:#ffb455;border:1px solid #e48a1c;color:#381b05}
+#near-alert.ice:not([hidden]){background:#a51d31;color:#fff;border-color:#ff8b93}
 #near-alert>span{flex:1}
 #near-alert>.icon{color:var(--blue);width:22px;height:22px}
-#near-alert.ice :is(small,strong,.icon){color:#803809}
+#near-alert:not([hidden]) :is(small,strong,.icon){color:inherit}
 @media(max-width:355px){#home-hourly,#near-alert:not([hidden]){padding:10px;gap:4px}#home-hourly b,#near-alert b{font-size:14px}#home-hourly small{font-size:11px}}
