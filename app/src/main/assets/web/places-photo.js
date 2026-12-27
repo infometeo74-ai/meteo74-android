@@ -97,7 +97,7 @@ function credit(){
 }
 if(typeof module==='object'&&module.exports)module.exports={match,photoURL,licenseURL,search};
 else{
- root.PlacePhoto={apply,search};
+ root.PlacePhoto={apply,search,match};
  document.getElementById('photo-sources').addEventListener('toggle',credit);
 }
 })(globalThis);

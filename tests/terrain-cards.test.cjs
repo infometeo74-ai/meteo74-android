@@ -28,9 +28,10 @@ function setup({favorites=[first,second],position,overview=false,hourly}={}){
             get firstElementChild(){return this.children[0];},
             addEventListener(){},getAttribute(k){return this[k];},setAttribute(k,v){this[k]=v;},removeAttribute(){},querySelectorAll:()=>[],
             append(...items){items.forEach(item=>{item.parentNode=item.parentElement=this;this.children.push(item);});},
-            replaceChildren(){this.children=[];},insertBefore(item){this.append(item);},
+            prepend(...items){this.children.unshift(...items);},replaceChildren(){this.children=[];},insertBefore(item){this.append(item);},
             querySelector(key){
                 if(key==='.card-hit')return this.children.find(e=>e.className==='card-hit');
+                if(key==='.nordic-link')return null;
                 if(!fields.has(key))fields.set(key,node());
                 return fields.get(key);
             }
@@ -45,6 +46,7 @@ function setup({favorites=[first,second],position,overview=false,hourly}={}){
         document:{getElementById:$,body:node(),createElement:node,querySelectorAll:()=>[],addEventListener(){}},
         localStorage:{getItem:k=>JSON.stringify(prefs[k.slice('meteo74.'.length)]),setItem(){}},
         addEventListener(){},scrollTo(){},setInterval(){},clearInterval(){},AbortController,
+        ResortPlaces:require('../app/src/main/assets/web/resort-places.js'),MeteoPhotos74:require('../app/src/main/assets/web/places-data.js'),
         MeteoService:{},MeteoForecastModel:require('../app/src/main/assets/web/forecast-model.js'),MeteoCore:C,MeteoHome:Home,SnowStations:{stations:[]},ForecastClouds:{},
         MeteoWeatherStore:{create:()=>store},MeteoObservations:module,MeteoRadar:module,MeteoSnow:module,
         MeteoWebcams:module,MeteoWebcamCatalog:{},MeteoStationsPanel:module,MeteoForecastMap:module,

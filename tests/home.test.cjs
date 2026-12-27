@@ -32,19 +32,44 @@ test('Aux deux extrémités, un déplacement impossible laisse les favoris en pl
     for(const [key,direction] of [[keys[0],'up'],[keys.at(-1),'down'],['missing','down'],[keys[1],'invalid']])
         assert.deepEqual(move(rows,key,direction),keys);
 });
-test('Le récapitulatif résume les six prochaines heures et ne reste pas visible pour une station',()=>{
-    const nodes={'home-outlook':{},'home-hourly':{dataset:{}},'home-forecast':{dataset:{}}};
-    const C={hours:d=>d.hours,date:String,fmt:String};
-    const home=create({$:k=>nodes[k],C,icon:()=>'',weather:()=>'',escape:String});
-    home.renderHourly(rows[1],{hours:Array.from({length:10},(_,time)=>({time,temperature:time+5,precip:1}))});
-    assert.equal(nodes['home-outlook'].hidden,false);
-    assert.match(nodes['home-hourly'].innerHTML,/5° à 10°/);
-    assert.match(nodes['home-hourly'].innerHTML,/6 mm/);
-    assert.doesNotMatch(nodes['home-hourly'].innerHTML,/class="home-hour"/);
-    assert.equal(nodes['home-forecast'].dataset.place,keys[1]);
-    home.renderHourly(rows[2]);
-    assert.equal(nodes['home-outlook'].hidden,true);
-    assert.equal(nodes['home-hourly'].innerHTML,'');
+test('Les tuiles conservent les prévisions détaillées hors de l’accueil',()=>{
+    const source=require('fs').readFileSync(require.resolve('../app/src/main/assets/web/index.html'),'utf8');
+    assert.doesNotMatch(source,/En bref|home-hourly|home-outlook|home-forecast/);
+    assert.match(source,/id="home-others"/);
+    assert.match(source,/id="hourly"/);
+    assert.match(source,/id="detail-resort"/);
+});
+test('Le lieu fixe réapparaît quand le téléphone quitte la commune',()=>{
+    const {visible}=require('../app/src/main/assets/web/home.js');
+    const C=require('../app/src/main/assets/web/core.js');
+    const m={name:'Megève',latitude:45.86,longitude:6.617};
+    const station={id:'megeve'},stored={key:C.placeKey(m),place:m,station};
+    const local={key:'location',place:{...m,latitude:45.858},station};
+    const other={key:'location',place:{name:'Annecy',latitude:45.899,longitude:6.13}};
+    const list=[local,stored,rows[3]];
+    assert.deepEqual(visible(list,C),[local,rows[3]]);
+    assert.equal(list.length,3);
+    assert.deepEqual(visible([other,stored],C),[other,stored]);
+    assert.deepEqual(visible([rows[0],stored],C),[rows[0],stored]);
+});
+test('Une ancienne étoile et plusieurs recherches de Megève convergent au premier rang choisi',()=>{
+    const C=require('../app/src/main/assets/web/core.js');
+    const catalog=require('../app/src/main/assets/web/snow-stations.js');
+    const photos=require('../app/src/main/assets/web/places-data.js');
+    const resorts=require('../app/src/main/assets/web/resort-places.js').create({C,catalog,photos});
+    const byId=new Map(catalog.stations.map(s=>[s.id,s]));
+    const towns=require('../app/src/main/assets/web/places-photo.js');
+    const m=towns.search('megeve')[0],a=towns.search('Annecy')[0],near=towns.search('megevette')[0];
+    const {reconcile}=require('../app/src/main/assets/web/home.js');
+    const initial={favorites:[a,{...m,name:'Megeve',latitude:m.latitude+.001},m,near],
+        stationIds:['megeve','megeve'],order:['ski:megeve',C.placeKey(a),C.placeKey(m)]};
+    const updated=reconcile(initial,C,resorts,byId);
+    assert.deepEqual(updated.order,[m,a,near].map(C.placeKey));
+    assert.deepEqual(updated.favorites,[a,m,near]);
+    assert.deepEqual(updated.stationIds,[]);
+    assert.deepEqual(updated,reconcile(updated,C,resorts,byId));
+    const legacy=reconcile({favorites:[],following:true,stationIds:['fond-megeve-la-livraz','megeve']},C,resorts,byId);
+    assert.deepEqual(legacy.order,['location','ski:fond-megeve-la-livraz',C.placeKey(m)]);
 });
 test('Le fond suit les conditions de la commune ou de la station, même sans couverture fournie',()=>{
     const {sky}=require('../app/src/main/assets/web/home.js');
@@ -161,4 +186,29 @@ test('Phase locale selon température et modèle, repli neutre si données péri
  assert.equal(f(-1,67),'ice');
  assert.equal(f(4,67),'rain');
  assert.equal(f(4,61,8000),null);
+});
+
+test('Le ski alpin et le fond de même nom conservent leurs deux accès sur une tuile',()=>{
+    const {visible}=require('../app/src/main/assets/web/home.js');
+    const C=require('../app/src/main/assets/web/core.js');
+    const catalog=require('../app/src/main/assets/web/snow-stations.js');
+    const station=id=>catalog.stations.find(s=>s.id===id);
+    const alpine={key:'town',station:station('les-gets')};
+    const nordic={key:'ski:fond-les-gets',station:station('fond-les-gets')};
+    const other={key:'ski:fond-megeve-la-livraz',station:station('fond-megeve-la-livraz')};
+    assert.deepEqual(visible([nordic,other,alpine],C),[{...alpine,nordic:nordic.station},other]);
+    assert.deepEqual(visible([nordic],C),[nordic]);
+    const homonym={...nordic,station:{...nordic.station,region:97}};
+    assert.deepEqual(visible([alpine,homonym],C),[alpine,homonym]);
+    assert.equal(alpine.nordic,undefined);
+});
+
+test('Les ajouts montagne affichent le niveau et les zéros publiés, sans inventer la neige manquante',()=>{
+    const home=create({escape:t=>t.replaceAll('<','&lt;'),icon:()=>''});
+    assert.equal(home.snowLine({}),"");
+    const html=home.snowLine({depth:'0 cm',where:'1 151 m',fresh:'0 cm',opening:'0/60 pistes'});
+    assert.match(html,/à 1 151 m/);
+    assert.match(html,/24 h/);
+    assert.match(html,/0\/60 pistes/);
+    assert.doesNotMatch(home.snowLine({depth:'1 cm',where:'<source>'}),/<source>|24 h/);
 });

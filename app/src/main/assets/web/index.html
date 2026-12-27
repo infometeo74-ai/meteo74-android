@@ -13,7 +13,7 @@
  <script src="theme.js" defer></script><script src="near-rain.js" defer></script><script src="home.js" defer></script><script src="radar-options.js" defer></script>
  <script src="vendor/leaflet.js" defer></script><script src="vendor/protomaps-leaflet.js" defer></script><script src="map-places.js" defer></script><script src="core.js" defer></script><script src="forecast-clouds.js" defer></script><script src="forecast-temperature.js" defer></script><script src="forecast-model.js" defer></script><script src="forecast-map.js" defer></script><script src="vendor/hdf5.js" defer></script><script src="vendor/proj4.js" defer></script><script src="terrain-height.js" defer></script><script src="terrain-grid.js" defer></script><script src="terrain-layer.js" defer></script><script src="swiss-radar.js" defer></script><script src="radar-colors.js" defer></script><script src="service.js" defer></script><script src="france-radar.js" defer></script><script src="europe-radar.js" defer></script><script src="valley-grid.js" defer></script><script src="observations-field.js" defer></script><script src="radar-phase.js" defer></script><script src="radar-render.js" defer></script><script src="radar-flow.js" defer></script><script src="radar-playback.js" defer></script><script src="radar-motion.js" defer></script><script src="radar-nowcast.js" defer></script><script src="radar-cloud-field.js" defer></script><script src="radar-clouds.js" defer></script><script src="radar-cloud-layer.js" defer></script><script src="radar-player.js" defer></script><script src="location.js" defer></script><script src="snow-stations.js" defer></script><script src="snow.js" defer></script><script src="snow-layer.js" defer></script><script src="observations.js" defer></script><script src="webcam-catalog.js" defer></script><script src="webcam-live.js" defer></script><script src="webcams.js" defer></script><script src="weather-store.js" defer></script>
  <script src="live-stations.js" defer></script><script src="romma-links.js" defer></script><script src="infoclimat-links.js" defer></script>
- <script src="stations-panel.js" defer></script><script src="climate.js" defer></script><script src="places-data.js" defer></script><script src="places-photo.js" defer></script><script src="app.js" defer></script>
+ <script src="stations-panel.js" defer></script><script src="climate.js" defer></script><script src="places-data.js" defer></script><script src="places-photo.js" defer></script><script src="resort-places.js" defer></script><script src="app.js" defer></script>
  <link rel="stylesheet" href="places-photo.css">
 </head>
 <body>
@@ -24,18 +24,14 @@
    <div id="home-empty" class="empty-home" hidden>
     <p>Choisissez un lieu pour voir la météo.</p>
     <button class="place-action primary" data-follow><span data-icon="locate"></span>Ma position</button>
-    <button class="place-action" data-add><span data-icon="plus"></span>Ajouter une ville</button>
-    <button class="place-action" data-stations><span data-icon="mountain"></span>Ajouter une station</button>
+    <button class="place-action" data-add><span data-icon="plus"></span>Rechercher un lieu</button>
+    <button class="place-action" data-stations><span data-icon="mountain"></span>Parcourir les stations</button>
    </div>
    <div id="home-cards" hidden>
     <div id="home-primary" class="place-cards"></div>
     <div id="near-status" role="status" aria-live="polite" aria-atomic="true"><button id="near-alert" hidden type="button"></button></div>
-    <section id="home-outlook" hidden aria-labelledby="outlook-title">
-     <div class="section-title"><h2 id="outlook-title">En bref</h2><button id="home-forecast" class="text-button">10 jours<span data-icon="chevron"></span></button></div>
-     <button id="home-hourly" type="button" ></button>
-    </section>
     <div id="home-tools" class="home-actions">
-     <h2>Mes favoris</h2><button id="manage-places" class="text-button">Gérer</button>
+     <h2>Mes favoris</h2><button id="manage-places" class="text-button"><span data-icon="edit"></span>Gérer</button>
      <button id="home-add" aria-label="Ajouter un lieu"><span data-icon="plus"></span></button>
     </div>
     <div id="home-others" class="place-cards"></div>
@@ -45,6 +41,7 @@
   <section id="view-detail" class="view" hidden>
    <button id="back-places" class="text-button back-places"><span data-icon="chevron"></span>Accueil</button>
    <div id="detail-card"></div><div id="detail-notice"></div>
+   <button id="detail-resort" hidden type="button"></button>
    <div id="temp-method">
     <details id="temp-explain" hidden><summary id="temp-title"></summary><div id="temp-support"></div></details>
     <button id="temp-near" class="stations-open" aria-haspopup="dialog"><span data-icon="thermometer"></span>Stations à proximité</button>
@@ -283,14 +280,14 @@
   <div class="dialog-heading"><h2 id="add-title">Ajouter à l’accueil</h2><button class="icon-button close-dialog" aria-label="Fermer" data-icon="close"></button></div>
   <div class="add-options">
    <button class="place-action" data-follow><span data-icon="locate"></span>Ma position</button>
-   <button class="place-action" data-add><span data-icon="pin"></span>Une commune</button>
-   <button class="place-action" data-stations><span data-icon="mountain"></span>Une station</button>
+   <button class="place-action" data-add><span data-icon="pin"></span>Rechercher un lieu</button>
+   <button class="place-action" data-stations><span data-icon="mountain"></span>Parcourir les stations</button>
   </div>
  </dialog>
  <dialog id="places-dialog" aria-labelledby="places-heading"><div class="dialog-heading"><h2 id="places-heading">Lieux sur l’accueil</h2><button class="icon-button close-dialog" aria-label="Fermer" data-icon="close"></button></div><label class="layout-switch"><input id="home-full" type="checkbox">Grandes cartes pour tous les favoris</label>
- <p class="order-note">Premier lieu en grand.</p>
+ <p class="order-note">Le premier lieu s’affiche en grand.</p>
  <div id="favorites-list"></div><button id="manage-add" class="place-action"><span data-icon="plus"></span>Ajouter un lieu</button></dialog>
- <dialog id="search-dialog"><div class="dialog-heading"><h2>Choisir une commune</h2><button class="icon-button close-dialog" aria-label="Fermer" data-icon="close"></button></div><div class="search-field"><span data-icon="search"></span><input id="search-input" type="search" placeholder="Commune ou code postal" autocomplete="off" aria-label="Rechercher une commune"></div><button class="search-result search-position" id="search-follow" data-follow><span data-icon="locate"></span><b>Ma position</b></button><div id="search-results" class="search-results" aria-live="polite"></div></dialog>
+ <dialog id="search-dialog"><div class="dialog-heading"><h2>Choisir un lieu</h2><button class="icon-button close-dialog" aria-label="Fermer" data-icon="close"></button></div><div class="search-field"><span data-icon="search"></span><input id="search-input" type="search" placeholder="Commune, station ou code postal" autocomplete="off" aria-label="Rechercher un lieu"></div><button class="search-result search-position" id="search-follow" data-follow><span data-icon="locate"></span><b>Ma position</b></button><div id="search-results" class="search-results" aria-live="polite"></div></dialog>
  <dialog id="cam-dialog" class="cam-dialog" aria-labelledby="cam-title"><div class="dialog-heading"><div><h2 id="cam-title"></h2><small id="cam-location"></small></div><button class="icon-button close-dialog" aria-label="Fermer" data-icon="close"></button></div>
   <div class="cam-full" id="cam-stage" tabindex="0" aria-label="Pincez pour zoomer, faites glisser pour explorer, touchez pour masquer les commandes">
    <img id="cam-large" alt="Vue de la webcam sélectionnée" draggable="false" hidden>
@@ -325,7 +322,7 @@
      <label><input type="radio" name="app-theme" value="dark"><span>Sombre</span></label>
     </div>
    </fieldset>
-   <img src="assets/brand.webp" alt="Météo74" class="about-logo"><details id="photo-sources"><summary>Photographies des communes</summary><p>Wikimedia Commons · Photos d’illustration, dont une vue ancienne de Loisin. Recadrage, contraste et couleurs ajustés à l’affichage. Chaque adaptation conserve la licence indiquée.</p><div id="photo-credits"></div></details><p><strong>Votre météo en Haute-Savoie.</strong><br>Version Android 0.10.55</p><a id="app-update" class="update-button" href="meteo74://updates"><span data-icon="refresh"></span><span>Rechercher une mise à jour<small>Téléchargement dans l’application</small></span><span data-icon="chevron"></span></a><details id="artwork-collection" class="artwork-collection"><summary>Collection de pictogrammes</summary><div id="artwork-gallery" class="artwork-gallery"></div></details><section class="notice74"><h3>Estimations et responsabilité</h3>
+   <img src="assets/brand.webp" alt="Météo74" class="about-logo"><details id="photo-sources"><summary>Photographies des communes</summary><p>Wikimedia Commons · Photos d’illustration, dont une vue ancienne de Loisin. Recadrage, contraste et couleurs ajustés à l’affichage. Chaque adaptation conserve la licence indiquée.</p><div id="photo-credits"></div></details><p><strong>Votre météo en Haute-Savoie.</strong><br>Version Android 0.10.56</p><a id="app-update" class="update-button" href="meteo74://updates"><span data-icon="refresh"></span><span>Rechercher une mise à jour<small>Téléchargement dans l’application</small></span><span data-icon="chevron"></span></a><details id="artwork-collection" class="artwork-collection"><summary>Collection de pictogrammes</summary><div id="artwork-gallery" class="artwork-gallery"></div></details><section class="notice74"><h3>Estimations et responsabilité</h3>
     <p>Les stations fournissent des relevés ponctuels. Entre ces points, Météo74 estime les conditions météo et l’enneigement à partir des mesures, des modèles et du relief. Les altitudes et les données radar peuvent aussi être approximatives.</p>
     <p>Les données peuvent être incomplètes ou retardées. Pour votre sécurité, consultez les alertes officielles et les consignes locales.</p>
     <a href="https://vigilance.meteofrance.fr/fr/haute-savoie">Vigilance Météo-France ↗</a>

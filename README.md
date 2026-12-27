@@ -1,8 +1,8 @@
 # Météo74 pour Android
 
-Version 0.10.55 · 27 décembre 2026 · `fr.meteo74.android`
+Version 0.10.56 · 27 décembre 2026 · `fr.meteo74.android`
 
-L’accueil résume les six prochaines heures. La fiche conserve le graphique horaire. L’alerte de précipitations à 30 minutes repose exclusivement sur les échos radar récents et leur déplacement. Le délai est affiché à la minute. La température locale et les données du modèle servent uniquement à estimer la forme des précipitations. Elle fonctionne au premier plan sur l’accueil et la fiche, sans notification système.
+L’accueil présente le lieu principal et les autres favoris en tuiles. La fiche conserve le résumé et le graphique horaires. L’alerte de précipitations à 30 minutes repose exclusivement sur les échos radar récents et leur déplacement. Le délai est affiché à la minute. La température locale et les données du modèle servent uniquement à estimer la forme des précipitations. Elle fonctionne au premier plan sur l’accueil et la fiche, sans notification système.
 
 Les 279 communes de Haute-Savoie ont chacune une photo réelle dans le catalogue. Une vue du bourg, un édifice ou un paysage local illustre chaque commune, indépendamment du temps actuel. Loisin présente une vue d’archive signalée. Les crédits et les licences individuelles sont disponibles dans les paramètres. Les clichés sont téléchargés à la demande. Les 245 ajouts utilisent Wikimedia Commons en secours. La recherche locale utilise les noms et coordonnées de mairie de l’API Découpage administratif (Etalab, Licence Ouverte 2.0, décembre 2026).
 
@@ -40,7 +40,7 @@ Les cartes d’observations utilisent une seule grille de 300 × 300 cellules, d
 
 ## Installation et mises à jour
 
-[Télécharger Météo74 0.10.55 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.55.apk)
+[Télécharger Météo74 0.10.56 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.56.apk)
 
 Pour une première installation sur Android 7 ou plus récent, ouvre le lien depuis le téléphone, puis ouvre le fichier APK téléchargé et confirme l’installation. Si tu utilises Météo74 0.3.3 ou une version antérieure, installe cet APK par-dessus l’application pour conserver tes favoris.
 
@@ -109,13 +109,17 @@ Source: MétéoSuisse · [SwissMetNet](https://opendatadocs.meteoswiss.ch/a-data
 
 ## Accueil et favoris
 
-La première carte présente le lieu principal. Pour une commune ou **Ma position**, elle est suivie des six prochaines heures disponibles. Toucher la carte ou les heures ouvre le détail. **10 jours** conduit directement aux prévisions du lieu. Une station ouvre sa fiche neige.
+La grande carte affiche le premier lieu avec sa photo lorsqu’elle est disponible. Les autres favoris se présentent sur deux colonnes sur téléphone. Les températures actuelles, minimales et maximales reprennent celles de la fiche. Toucher une tuile ouvre cette fiche, où restent les prochaines heures et les prévisions.
+
+La recherche d’une commune et l’étoile de la station associée agissent sur un seul favori. Lors de la mise à jour, les anciens doublons se regroupent à la première place qu’ils occupaient. Pour les 25 communes associées de Haute-Savoie, le point de référence reste celui de la commune. Pour 33 autres localités, le rapprochement exige un nom complet et un emplacement cohérent. Un favori existant conserve ses coordonnées hors des 25 communes. Une station isolée ou un secteur distinct garde son accès propre.
+
+Quand une station est associée, ses relevés complètent la météo. La hauteur au sol précise le lieu ou l’altitude du relevé quand le bulletin le permet. La neige fraîche concerne 24 h et les ouvertures correspondent au dernier bulletin valide. Une donnée absente ne devient pas un zéro. **Neige et pistes** ouvre le détail du domaine. Si le même lieu est épinglé pour le ski alpin et le ski de fond, la tuile propose aussi un accès **Ski de fond**.
 
 Le bouton **+** permet d’ajouter une commune, la position du téléphone ou une station. L’étoile d’une station fonctionne depuis la liste comme depuis la fiche. Dans **Gérer**, les flèches déplacent les favoris, y compris les stations de ski. Le premier de la liste devient le lieu principal. Cocher **Grandes cartes pour tous les favoris** pour retrouver la présentation détaillée. Les favoris et leur ordre sont conservés sur le téléphone.
 
 Dans **Paramètres → Apparence**, le choix par défaut **Système** suit le téléphone. **Clair** et **Sombre** permettent de choisir une apparence fixe. La météo de nuit reste identifiée par les pictogrammes et le ciel de la carte.
 
-**Ma position** figure également dans le sélecteur. Elle occupe une seule tuile. La localisation démarre sur demande, suit les déplacements pendant l’utilisation et reprend au retour dans l’application. Les communes précédemment enregistrées restent disponibles après la mise à jour. La source Open-Meteo est indiquée une fois pour la liste.
+**Ma position** figure également dans le sélecteur. Elle occupe une seule tuile. En arrivant dans une commune déjà enregistrée, le favori fixe est masqué temporairement puis réapparaît au départ. La localisation démarre sur demande, suit les déplacements pendant l’utilisation et reprend au retour dans l’application. Les communes précédemment enregistrées restent disponibles après la mise à jour. La source Open-Meteo est indiquée une fois pour la liste.
 
 Les pictogrammes des villes et des stations tiennent compte de la nébulosité. Un code d’averses peut ainsi s’afficher sous un ciel couvert. Une couverture inconnue produit un pictogramme de précipitations neutre. Les prévisions quotidiennes des villes utilisent la couverture moyenne des heures de jour.
 

@@ -28,6 +28,7 @@ const routeLabels={open:'Ouverte',closed:'Fermée',planned:'Prévue',delayed:'Re
 const difficulties={green:'Verte',blue:'Bleue',red:'Rouge',black:'Noire'};
 const labelFor=(labels,key)=>typeof key==='string'&&Object.hasOwn(labels,key)?labels[key]:'';
 const snowDate=r=>r?.snowDate||r?.date;
+const snowCheckedAt=r=>r?.snowCheckedAt??r?.checked_at;
 const snowKind=r=>r.snowDateKind||(!r.snowDate?r.dateKind:null);
 const snowPublishedAt=r=>r.snowPublishedAt||(!r.snowDate?r.publishedAt:null);
 function measurements(r){
@@ -158,9 +159,10 @@ function create({liveStations,$,C,storage,icon,weather,escape:esc,fetchJSON,cata
     function withSnow(main,other){
         if(!other||!main||!measurements(other).length)return main;
         if(measurements(main).length&&(snowDate(main)>snowDate(other)||snowDate(main)===snowDate(other)&&
-            !(Date.parse(other.checked_at)>Date.parse(main.checked_at))))return main;
+            !(Date.parse(snowCheckedAt(other))>Date.parse(snowCheckedAt(main)))))return main;
         const credits=[main.credits,other.credits].filter(Array.isArray).flat();
         return {...main,snow:other.snow,snowDate:snowDate(other),snowDateKind:snowKind(other),snowPublisher:other.snowPublisher??other.publisher??'',
+            snowCheckedAt:snowCheckedAt(other),snowStale:other.snowStale??!!other.stale,
             snowPublishedAt:snowPublishedAt(other),freshCm:other.freshCm,quality:other.quality,accumulation:other.accumulation,lastSnowDate:other.lastSnowDate,lastSnowCm:other.lastSnowCm,
             credits:[...new Map(credits.map(c=>[c?.url,c])).values()]};
     }
@@ -801,6 +803,36 @@ function create({liveStations,$,C,storage,icon,weather,escape:esc,fetchJSON,cata
         if(b.dataset.snowRetry==='weather'&&!loadingWeather)loadWeather(selected,lifetime.signal,true);
     };
     const homeWeatherErrors=new Set(),homeReportErrors=new Set();
+    // A town already has its own forecast. Read the mountain bulletin without
+    // substituting a ski lift's temperature, sky, forecast or elevation.
+    function homeInfo(s){
+        const base=s.areas[0].points[0],r=bestReport(s);
+        const snowCurrent=snowDate(r)===stampDay(Date.now())&&
+            !delayed({stale:r.snowStale??r.stale,checked_at:snowCheckedAt(r)});
+        const points=snowCurrent?measurements(r):[];
+        const distance=p=>Number.isFinite(p.altitude)?Math.abs(p.altitude-base[2]):Infinity;
+        const point=points.reduce((best,p)=>!best||distance(p)<distance(best)?p:best,null);
+        const estimated=point?null:estimate(getWeather(base)?.value?.current);
+        const depth=point?number(point.cm)+' cm':estimated!==null?'≈ '+number(estimated)+' cm':null;
+        const where=point?(Number.isFinite(point.altitude)?number(point.altitude)+' m':point.name||null):
+            estimated!==null?number(base[2])+' m':null;
+        // freshCm is the actual 24-hour amount. A last snowfall or an amount
+        // from another level is not a substitute for this point's reading.
+        const end=point?.freshEnd;
+        const timely=end==null||Number.isFinite(end)&&end<=Date.now()&&end>Date.now()-90*minute;
+        const cm=point?.freshCm??(points.some(p=>present(p.freshCm))?null:r?.freshCm);
+        const fresh=snowCurrent&&timely&&present(cm)?number(cm)+' cm':null;
+        let opening=null;
+        if(todayReport(r)){
+            const count=(stat,unit)=>openCount(stat).replace(' / ','/')+' '+unit+
+                (unit!=='km'&&Math.max(stat.open,stat.total||0)>1?'s':'');
+            if(present(r.trails?.open))opening=count(r.trails,'piste');
+            else if(present(r.km?.open))opening=count(r.km,'km');
+            else if(present(r.lifts?.open))opening=count(r.lifts,'remontée');
+            else opening=labelFor(stateLabels,r.areaStatus)||null;
+        }
+        return {depth,where,fresh,opening};
+    }
     function paintHome(node,s) {
         const field=k=>node.querySelector('[data-field="'+k+'"]');
         const base=s.areas[0].points[0], cur=getWeather(base)?.value?.current;
@@ -841,13 +873,17 @@ function create({liveStations,$,C,storage,icon,weather,escape:esc,fetchJSON,cata
             where:!present(depth)?'Neige':!measured?'Neige':snowDate(r)===stampDay(Date.now())?(place||depthLabel):depthLabel};
     }
     function stopHome(){homeRequest?.controller.abort();homeRequest=null;}
-    async function loadHome(rows,force,update){
-        const key=rows.map(s=>s.id).join(',');
+    function loadHomeReports(rows,force,update){
+        return loadHome([],force,update,rows);
+    }
+    async function loadHome(rows,force,update,reportOnlyRows=[]){
+        const reports=[...new Map([...rows,...reportOnlyRows].map(s=>[s.id,s])).values()];
+        const key=rows.map(s=>s.id).join(',')+'|'+reports.map(s=>s.id).join(',');
         if(homeRequest?.key===key&&(!force||homeRequest.force)){
             homeRequest.update=update;
             return homeRequest.task;
         }
-        stopHome();if(!rows.length)return;
+        stopHome();if(!reports.length)return;
         const request=homeRequest={controller:new AbortController(),key,force,update};
         const signal=request.controller.signal;
         const base=s=>s.areas[0].points[0];
@@ -863,19 +899,24 @@ function create({liveStations,$,C,storage,icon,weather,escape:esc,fetchJSON,cata
                     if(!before.has(id))continue;
                     if(before.get(id)===getWeather(p))homeWeatherErrors.add(s.id);
                     else homeWeatherErrors.delete(s.id);
-                    request.update(s);
+                    request.update?.(s);
                 }
             }
         }
         let at=0;
         async function counts(){
-            while(at<rows.length&&!signal.aborted){
-                const s=rows[at++];
+            while(at<reports.length&&!signal.aborted){
+                const s=reports[at++];
                 try{
-                    if(s.report)await bulletin(s,signal,force||homeReportErrors.has(s.id));
+                    const refresh=force||homeReportErrors.has(s.id);
+                    const listed=summary?.value?.[s.id];
+                    const covered=recent(summary,15*minute)&&todayReport(listed)&&
+                        (liveCounts(listed)||snowDate(listed)===stampDay(Date.now())&&measurements(listed).length);
+                    if(s.report&&(refresh||!covered))
+                        await bulletin(s,signal,refresh);
                     if(!signal.aborted)homeReportErrors.delete(s.id);
                 }catch{if(!signal.aborted)homeReportErrors.add(s.id);}
-                if(!signal.aborted)request.update(s);
+                if(!signal.aborted)request.update?.(s);
             }
         }
         request.task=Promise.all([temps(),counts(),counts()]);
@@ -905,7 +946,7 @@ function create({liveStations,$,C,storage,icon,weather,escape:esc,fetchJSON,cata
     }
     return {
         enter(id){active=true;if(byId.has(id)){detail(byId.get(id),true);return;}fromHome=false;directory();window.scrollTo(0,listY);},
-        paintHome,loadHome,stopHome,snapshot,restore,
+        paintHome,homeInfo,loadHome,loadHomeReports,stopHome,snapshot,restore,
         repaintTemperatures(){
             if(!active)return;
             if(selected)paintConditions();

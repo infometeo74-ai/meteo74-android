@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 99,
-  "versionName": "0.10.55",
-  "file": "Meteo74-0.10.55.apk",
-  "size": 12420746,
-  "sha256": "c4e854ed3ca9e780fc1dd95e102183a40faae24c6a5461287a7ecc7d80ada24f",
-  "notes": "La carte Neige fraîche 24 h croise les cumuls radar horaires avec les modèles météo et le relief pour mieux situer les chutes en altitude et en vallée.",
-  "sourceCommit": "916c025be5c821665fdf086e229de70200039d41"
+  "versionCode": 100,
+  "versionName": "0.10.56",
+  "file": "Meteo74-0.10.56.apk",
+  "size": 12502739,
+  "sha256": "82463992dac64aec7c97df69e9ca4f2ada803b4e9badb5b7e842d99dc82307dd",
+  "notes": "Le lieu principal reste en grand, les autres favoris s’affichent en tuiles. Une commune et sa station partagent désormais un seul favori, avec la météo du village, la neige et les pistes selon les données disponibles.",
+  "sourceCommit": "5ee88ca372816dad5a806390a45b9da5ecc53349"
 }

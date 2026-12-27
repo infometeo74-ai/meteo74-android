@@ -1,3 +1,13 @@
+# Météo74 0.10.56
+
+27 décembre 2026 · Android 100
+
+- 618 tests Node réussis. Vérification des correspondances entre les deux catalogues, des homonymes, de la conservation des favoris et du rang du premier doublon. Le rapprochement couvre 25 communes de Haute-Savoie et 33 autres localités avec contrôle du nom et de la proximité du départ.
+- Sept essais dans Chromium mobile simulé à 320, 360 et 390 px en modes clair et sombre. Essais de recherche avec et sans accent, d’étoile dans Montagne, de réouverture, de suppression, de réorganisation et de passage aux grandes cartes. Un doublon commune et station de Megève déclenche une requête de météo locale et un bulletin, sans requête météo supplémentaire au départ des remontées. Mégevette reste accessible séparément.
+- Contrôle de la photo principale, de la grille, de l’alerte radar simulée, du retour depuis le domaine, des accès au ski de fond et du maintien d’un site isolé. Aucune validation sur téléphone Android physique.
+- Essai avec cinq bulletins du 27 décembre consultés vers 19 h 03, heure de Paris, et des températures de test. Vérification du zéro de neige fraîche de Megève, de la mesure de 3 cm à 1 151 m et de la distinction entre les pistes prévues et réellement ouvertes. Les points des Contamines à des altitudes différentes restent distincts.
+- Compilation JDK 17 et SDK Android 35. Vérification des 265 ressources web, de l’alignement, des signatures Android v2 et v3 et du certificat identique à la version 0.10.55. Les 3 397 classes des dépendances natives sont conservées.
+
 # Météo74 0.10.55
 
 27 décembre 2026 · Android 99

@@ -29,10 +29,6 @@ html body .topbar .brand,html body .about-logo{mix-blend-mode:normal;filter:none
 .weather-page main{display:flex;flex-direction:column}
 .weather-page .view{min-width:0}
 .weather-page #status{order:1}
-@media(max-width:440px){
- #home-hourly .home-hour:last-child{display:none}
- #home-hourly .home-hour{width:20%}
-}
 #home-others .weather-hero:not(.compact,.ski-hero) .hero-stats{grid-template-columns:repeat(3,minmax(0,1fr))}
 #home-others .weather-hero:not(.compact,.ski-hero) .hero-stats>div:nth-child(3){display:flex}
 #home-others .weather-scene:has(.loaded){text-shadow:0 1px 5px #071b31}

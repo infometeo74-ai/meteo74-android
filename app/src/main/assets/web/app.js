@@ -1,4 +1,4 @@
-/* Météo74 · Android 0.10.55 · Interface embarquée, données publiques en ligne. */
+/* Météo74 · Android 0.10.56 · Interface embarquée, données publiques en ligne. */
 (()=>{'use strict';
 const C=window.MeteoCore,$=id=>document.getElementById(id);
 for(const id of ['station-credits','map-credits','model-credits','radar-credits']){
@@ -6,7 +6,7 @@ for(const id of ['station-credits','map-credits','model-credits','radar-credits'
 }
 const PRESETS=['Reignier-Ésery','Annecy','Annemasse','Thonon-les-Bains','Chamonix','Sallanches']
     .map(name=>window.PlacePhoto?.search(name)[0]).filter(C.validPlace);
-const storage={get(k,f){try{return JSON.parse(localStorage.getItem('meteo74.'+k))??f;}catch{return f;}},set(k,v){try{localStorage.setItem('meteo74.'+k,JSON.stringify(v));}catch{}},remove(k){try{localStorage.removeItem('meteo74.'+k);}catch{}}};
+const storage={get(k,f){try{return JSON.parse(localStorage.getItem('meteo74.'+k))??f;}catch{return f;}},set(k,v){try{localStorage.setItem('meteo74.'+k,JSON.stringify(v));return true;}catch{return false;}},remove(k){try{localStorage.removeItem('meteo74.'+k);}catch{}}};
 const saved=storage.get('place',null);
 const oldFavorites=storage.get('favorites',null);
 const oldGPS=p=>p?.name==='Ma position'||p?.admin2==='Position du téléphone';
@@ -14,13 +14,13 @@ const previous=Array.isArray(oldFavorites)?oldFavorites:(C.validPlace(saved)&&!o
 const lastPosition=storage.get('last-position',null);
 const following=storage.get('follow-position',false)===true;
 // An old saved GPS fix is a stationary favorite until the user selects live location.
-const favorites=previous.filter(C.validPlace).slice(0,12).map(p=>
+const favorites=previous.filter(C.validPlace).map(p=>
     oldGPS(p)?{...p,name:'Position enregistrée',admin2:''}:p);
 if(previous.some(oldGPS))storage.set('favorites',favorites);
 const state={place:C.validPlace(saved)?saved:null,favorites,following,position:C.validPlace(lastPosition)?lastPosition:null,
     selectedLocation:following&&storage.get('selected-location',oldGPS(saved)),view:'now',data:null,fetchedAt:0,
     searchController:null,searchTimer:null,searchSeq:0,geoMessage:'',geoDenied:false,homeScroll:0};
-const paths={snowflake:'<path d="M12 2v20M3.4 7l17.2 10M3.4 17L20.6 7M9 4l3 2 3-2M9 20l3-2 3 2M4 10l1-3 3-1M16 18l3-1 1-3M4 14l1 3 3 1M16 6l3 1 1 3"/>',tracks:'<path d="m4 18 6-12m-1 14 7-14m-2 14 6-12"/>',camera:'<rect x="3" y="7" width="18" height="13" rx="3"/><path d="m7 7 2-3h6l2 3"/><circle cx="12" cy="13" r="3"/>',map:'<path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2V5Z"/><path d="M9 3v16m6-14v16"/>',mountain:'<path d="m2 19 7.3-13L14 14l2.6-4.4L22 19H2Z"/><path d="m6.8 10.4 2.5 2.1 2.1-2.1"/>',settings:'<path d="M9 3h6l1 3 3 1 2 5-2 5-3 1-1 3H9l-1-3-3-1-2-5 2-5 3-1Z"/><circle cx="12" cy="12" r="3"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>',moon:'<path d="M20.8 14.5A9 9 0 0 1 9.5 3.2 9 9 0 1 0 20.8 14.5Z"/>',pin:'<path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2.2"/>',chevron:'<path d="m9 5 7 7-7 7"/>',star:'<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9Z"/>',refresh:'<path d="M20 7v5h-5M4 17v-5h5M5.6 7A7.5 7.5 0 0 1 19 8l1 4M4 12l1 4a7.5 7.5 0 0 0 13.4 1"/>',info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v.2"/>',wind:'<path d="M3 8h11a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h6a3 3 0 1 1-3 3"/>',drop:'<path d="M12 3S5 10 5 15a7 7 0 0 0 14 0c0-5-7-12-7-12Z"/>',thermometer:'<path d="M9 14V5a3 3 0 0 1 6 0v9a5 5 0 1 1-6 0Zm3-6v9"/>',radar:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12 18 5M12 3v2m9 7h-2m-7 7v2M3 12h2"/><circle cx="12" cy="12" r="1"/>',calendar:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v5m10-5v5M3 11h18m-13 5h1m6 0h1"/>',locate:'<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/>',play:'<path d="m8 5 11 7-11 7Z"/>',pause:'<path d="M9 5v14m6-14v14"/>',plus:'<path d="M12 5v14M5 12h14"/>',close:'<path d="m6 6 12 12M6 18 18 6"/>',search:'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/>',sunrise:'<path d="M3 17h18M1 21h22M7 17a5 5 0 0 1 10 0M12 3v5m-3-2 3-3 3 3M3 11l2 2m14 0 2-2"/>',pressure:'<circle cx="12" cy="12" r="9"/><path d="m12 12 4-5M5 12h1m12 0h1M12 5v1M7 18h10"/>',trash:'<path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/>'};
+const paths={edit:'<path d="M15 5l4 4M4 20l5-1L21 7a2.83 2.83 0 0 0-4-4L5 15Z"/>',snowflake:'<path d="M12 2v20M3.4 7l17.2 10M3.4 17L20.6 7M9 4l3 2 3-2M9 20l3-2 3 2M4 10l1-3 3-1M16 18l3-1 1-3M4 14l1 3 3 1M16 6l3 1 1 3"/>',tracks:'<path d="m4 18 6-12m-1 14 7-14m-2 14 6-12"/>',camera:'<rect x="3" y="7" width="18" height="13" rx="3"/><path d="m7 7 2-3h6l2 3"/><circle cx="12" cy="13" r="3"/>',map:'<path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2V5Z"/><path d="M9 3v16m6-14v16"/>',mountain:'<path d="m2 19 7.3-13L14 14l2.6-4.4L22 19H2Z"/><path d="m6.8 10.4 2.5 2.1 2.1-2.1"/>',settings:'<path d="M9 3h6l1 3 3 1 2 5-2 5-3 1-1 3H9l-1-3-3-1-2-5 2-5 3-1Z"/><circle cx="12" cy="12" r="3"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>',moon:'<path d="M20.8 14.5A9 9 0 0 1 9.5 3.2 9 9 0 1 0 20.8 14.5Z"/>',pin:'<path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2.2"/>',chevron:'<path d="m9 5 7 7-7 7"/>',star:'<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9Z"/>',refresh:'<path d="M20 7v5h-5M4 17v-5h5M5.6 7A7.5 7.5 0 0 1 19 8l1 4M4 12l1 4a7.5 7.5 0 0 0 13.4 1"/>',info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v.2"/>',wind:'<path d="M3 8h11a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h6a3 3 0 1 1-3 3"/>',drop:'<path d="M12 3S5 10 5 15a7 7 0 0 0 14 0c0-5-7-12-7-12Z"/>',thermometer:'<path d="M9 14V5a3 3 0 0 1 6 0v9a5 5 0 1 1-6 0Zm3-6v9"/>',radar:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12 18 5M12 3v2m9 7h-2m-7 7v2M3 12h2"/><circle cx="12" cy="12" r="1"/>',calendar:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v5m10-5v5M3 11h18m-13 5h1m6 0h1"/>',locate:'<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/>',play:'<path d="m8 5 11 7-11 7Z"/>',pause:'<path d="M9 5v14m6-14v14"/>',plus:'<path d="M12 5v14M5 12h14"/>',close:'<path d="m6 6 12 12M6 18 18 6"/>',search:'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/>',sunrise:'<path d="M3 17h18M1 21h22M7 17a5 5 0 0 1 10 0M12 3v5m-3-2 3-3 3 3M3 11l2 2m14 0 2-2"/>',pressure:'<circle cx="12" cy="12" r="9"/><path d="m12 12 4-5M5 12h1m12 0h1M12 5v1M7 18h10"/>',trash:'<path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/>'};
 const icon=name=>'<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">'+(paths[name]||paths.info)+'</svg>';
 function icons(root=document){root.querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon));}icons();
 function escape(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
@@ -62,24 +62,57 @@ document.querySelectorAll('dialog').forEach(d=>d.addEventListener('click',e=>{if
 $('about').onclick=()=>openDialog('about-dialog');
 $('app-update').onclick=e=>{if(!navigator.userAgent.includes('Meteo74Android/')){e.preventDefault();toast('La mise à jour est disponible dans l’application Android.');}};
 const equal=(a,b)=>C.validPlace(a)&&C.validPlace(b)&&C.placeKey(a)===C.placeKey(b);
-const entries=()=>[...(state.following?[{key:'location',place:state.position}]:[]),...state.favorites.map(p=>({key:C.placeKey(p),place:p}))];
 const stationsById=new Map(SnowStations.stations.map(s=>[s.id,s]));
+const resorts=ResortPlaces.create({C,catalog:SnowStations,photos:MeteoPhotos74});
+const home=MeteoHome.create({escape,icon});
 const savedStations=storage.get('snow.favorites',[]);
-state.stationIds=Array.isArray(savedStations)?[...new Set(savedStations.filter(id=>stationsById.has(id)))]:[];
-const home=MeteoHome.create({$,C,escape,icon,weather});
-state.order=storage.get('home.order',[]);
+Object.assign(state,MeteoHome.reconcile({
+    favorites,following,stationIds:Array.isArray(savedStations)?savedStations:[],order:storage.get('home.order',[])
+},C,resorts,stationsById));
 state.fullCards=storage.get('home.full',false)===true;
-const homeEntries=()=>MeteoHome.ordered([...entries(),...state.stationIds.map(id=>({key:'ski:'+id,station:stationsById.get(id)}))],state.order);
+function placeEntry(place,key=C.placeKey(place)){
+    return {key,place,station:resorts.stationFor(place),townCode:window.PlacePhoto?.match(place)?.code};
+}
+const entries=()=>[...(state.following?[placeEntry(state.position,'location')]:[]),
+    ...state.favorites.map(p=>placeEntry(p))];
+const allEntries=()=>MeteoHome.ordered([...entries(),...state.stationIds.map(id=>({key:'ski:'+id,station:stationsById.get(id)}))],state.order);
+const homeEntries=()=>MeteoHome.visible(allEntries(),C);
+const paired=id=>state.favorites.find(p=>resorts.stationFor(p)?.id===id);
+const isPinned=id=>state.stationIds.includes(id)||!!paired(id);
 function storeOrder(keys){
     state.order=keys;
-    storage.set('home.order',keys);
+    return storage.set('home.order',keys);
+}
+function savePlaces(){
+    // Never discard an old pin if a full WebView store rejected its new place.
+    if(!storage.set('favorites',state.favorites)||
+        !storeOrder(allEntries().map(e=>e.key))||
+        !storage.set('snow.favorites',state.stationIds)){
+        toast('Espace insuffisant pour enregistrer les favoris.');
+    }
+}
+if(!state.selectedLocation&&state.place){
+    const station=resorts.stationFor(state.place);
+    if(station&&paired(station.id))selectEntry(placeEntry(paired(station.id)));
+}
+savePlaces();
+function chooseRemaining(){
+    const next=activeEntry();
+    if(next)selectEntry(next);else{state.place=null;state.selectedLocation=false;storage.remove('place');storage.remove('selected-location');}
 }
 function pinStation(id){
-    if(!stationsById.has(id))return;
-    const remove=state.stationIds.includes(id);
-    state.stationIds=remove?state.stationIds.filter(k=>k!==id):[...state.stationIds,id];
-    storage.set('snow.favorites',state.stationIds);storeOrder(homeEntries().map(e=>e.key));renderPlaces();
-    toast(stationsById.get(id).name+(remove?' retiré de l’accueil':' ajouté à l’accueil'));
+    const station=stationsById.get(id);
+    if(!station)return;
+    const place=resorts.placeFor(station),remove=isPinned(id);
+    if(place){
+        if(remove)state.favorites=state.favorites.filter(p=>resorts.stationFor(p)?.id!==id);
+        else state.favorites.push(place);
+    }else state.stationIds=remove?state.stationIds.filter(k=>k!==id):[...state.stationIds,id];
+    savePlaces();
+    if(remove){chooseRemaining();radar.placeChanged();}
+    renderPlaces();
+    if(state.view==='now')loadHome();
+    toast(station.name+(remove?' retiré de l’accueil':' ajouté à l’accueil'));
 }
 const homeNodes=new Map();
 const terrain=globalThis.MeteoTerrain;
@@ -216,9 +249,12 @@ function makeCard(key,clickable) {
     if(clickable){
         const hit=document.createElement('button');
         hit.type='button';hit.className='card-hit';hit.dataset.key=key;
-        const panel=document.createElement('div');
-        panel.className='compact-panel';
-        node.append(panel,hit);
+        const meta=document.createElement('div'),strip=document.createElement('div');
+        meta.className='home-meta';strip.className='resort-strip';
+        node.querySelector('.card-heading').prepend(meta);
+        const heading=node.querySelector('.hero-main>div');
+        heading.append(node.querySelector('.hero-range'));
+        node.append(strip,hit);
     }
     return node;
 }
@@ -227,7 +263,7 @@ function paintCard(node,entry,record) {
     const field=n=>node.querySelector('[data-field="'+n+'"]');
     window.PlacePhoto?.apply(node,entry);
     const town=p?.name||'Ma position';
-    field('town').textContent=town;
+    field('town').textContent=node.classList.contains('compact')&&entry.station?MeteoHome.shortName(town):town;
     field('following').hidden=!following||town==='Ma position';
     const hit=node.querySelector('.card-hit');
     if(hit)hit.setAttribute('aria-label','Météo détaillée · '+(following&&town!=='Ma position'?'Ma position, ':'')+town);
@@ -238,7 +274,8 @@ function paintCard(node,entry,record) {
     node.dataset.sky=MeteoHome.sky(c);
     const bounds=field('bounds');
     bounds.hidden=di<0||!C.finite(a.temperature_2m_min[di])||!C.finite(a.temperature_2m_max[di]);
-    bounds.textContent=bounds.hidden?'':'Prév. ↓ '+C.fmt(a.temperature_2m_min[di])+'°  ↑ '+C.fmt(a.temperature_2m_max[di])+'°';
+    bounds.innerHTML=bounds.hidden?'':(hit?'':'Prév. ')+
+        '<span class="low">↓ '+C.fmt(a.temperature_2m_min[di])+'°</span>  <span class="high">↑ '+C.fmt(a.temperature_2m_max[di])+'°</span>';
     // Only the site comparison uses the ground height. Leave the station
     // metadata, forecast elevation and all model temperatures untouched.
     const height=cardHeight(p),elevation=height?.z??d?.elevation;
@@ -267,15 +304,33 @@ function paintCard(node,entry,record) {
 function paintHomeEntry(entry) {
     const node=homeNodes.get(entry.key);
     if(!node)return;
-    const record=entry.place&&cached(entry.place);
-    let status;
-    if(entry.station){
-        status=winter.paintHome(node,entry.station);
+    const s=entry.station;
+    if(s&&!entry.place){
+        const status=winter.paintHome(node,s);
         node.dataset.sky=MeteoHome.sky(status.current);
-    }else paintCard(node,entry,record);
-    if(node.classList.contains('compact'))home.compact(node,entry,status);
-    if(node.parentNode===$('home-primary'))home.renderHourly(entry,record?.data);
+        node.dataset.altitude=C.fmt(s.areas[0].points[0][2])+' m';
+    }else paintCard(node,entry,entry.place&&cached(entry.place));
+    home.decorate(node,entry,s&&winter.homeInfo(s));
 }
+function paintResort(station){
+    const button=$('detail-resort');
+    button.hidden=!station;
+    if(!station){button.replaceChildren();return;}
+    const summary=home.snowLine(winter.homeInfo(station),true);
+    button.innerHTML='<span>'+icon('mountain')+'Neige et pistes'+icon('chevron')+'</span>'+
+        (summary?'<span class="resort-strip">'+summary+'</span>':'');
+}
+function detailBulletin(entry,force){
+    paintResort(entry.station);
+    if(!entry.station){winter.stopHome();return;}
+    return winter.loadHomeReports([entry.station],force,s=>{
+        if(state.view==='detail'&&activeEntry()?.station?.id===s.id)paintResort(s);
+    });
+}
+$('detail-resort').onclick=()=>{
+    const station=activeEntry()?.station;
+    if(station)switchView('snow',station.id);
+};
 function renderPlaces() {
     const list=homeEntries(), live=new Set(list.map(e=>e.key));
     for(const [k,node] of homeNodes)if(!live.has(k)){node.remove();homeNodes.delete(k);}
@@ -284,8 +339,18 @@ function renderPlaces() {
         if(!node){node=makeCard(e.key,true);homeNodes.set(e.key,node);}
         const container=$(i?'home-others':'home-primary'),position=Math.max(0,i-1);
         node.classList.toggle('compact',i>0&&!state.fullCards);
-        node.classList.toggle('ski-hero',!!e.station);
+        node.classList.toggle('ski-hero',!!e.station&&!e.place);
         if(container.children[position]!==node)container.insertBefore(node,container.children[position]||null);
+        let nordic=node.querySelector('.nordic-link');
+        if(e.nordic){
+            if(!nordic){
+                nordic=document.createElement('button');nordic.className='nordic-link';
+                nordic.innerHTML=icon('tracks')+'Ski de fond'+icon('chevron');
+                node.append(nordic);
+            }
+            nordic.dataset.key='ski:'+e.nordic.id;
+            nordic.setAttribute('aria-label','Ski de fond · '+e.nordic.name);
+        }else nordic?.remove();
         paintHomeEntry(e);
     });
     if(state.view==='now')arrangeWeather(list[0]);
@@ -300,7 +365,7 @@ function renderPlaces() {
 }
 function arrangeWeather(first){
     const detail=state.view==='detail';
-    const local=detail||state.view==='now'&&first&&!first.station;
+    const local=detail||state.view==='now'&&first;
     document.body.classList.toggle('weather-page',!!local);
     document.body.classList.toggle('brief-home',!!local&&!detail);
     if(!nearby)return;
@@ -341,19 +406,20 @@ $('home-add').onclick=$('home-invite').onclick=$('manage-add').onclick=()=>{
 $('home-full').onchange=e=>{
     state.fullCards=e.target.checked;storage.set('home.full',state.fullCards);renderPlaces();
 };
-$('home-forecast').onclick=e=>{
-    const chosen=entries().find(item=>item.key===e.currentTarget.dataset.place);
-    if(!chosen?.place)return;
-    selectEntry(chosen);radar.placeChanged();
-    switchView('forecast');
-    $('forecast-local').scrollIntoView({block:'start'});
-};
 $('favorites-list').onclick=e=>{
     const b=e.target.closest('button');if(!b)return;
     if(b.dataset.open){closeDialog($('places-dialog'));openEntry(b.dataset.open);return;}
     if(b.dataset.move){
         const {id,move}=b.dataset;
-        storeOrder(MeteoHome.move(homeEntries(),id,move));
+        const visible=homeEntries(),byKey=new Map(visible.map(e=>[e.key,e]));
+        const moved=MeteoHome.move(visible,id,move).flatMap(k=>{
+            const nordic=byKey.get(k).nordic;
+            return nordic?[k,'ski:'+nordic.id]:[k];
+        });
+        // Preserve the saved slot of a village temporarily hidden by GPS.
+        const displayed=new Set(moved);
+        let cursor=0;
+        storeOrder(allEntries().map(e=>displayed.has(e.key)?moved[cursor++]:e.key));
         renderPlaces();
         const row=[...$('favorites-list').querySelectorAll('[data-move]')].find(el=>el.dataset.id===id&&el.dataset.move===move);
         const focus=row?.disabled?row.closest('.favorite-row').querySelector('[data-move]:not(:disabled)'):row;
@@ -362,22 +428,22 @@ $('favorites-list').onclick=e=>{
         return;
     }
     const key=b.dataset.delete;if(!key)return;
+    const nordic=homeEntries().find(e=>e.key===key)?.nordic;
+    if(nordic&&key!=='location')state.stationIds=state.stationIds.filter(id=>id!==nordic.id);
     if(key.startsWith('ski:')){pinStation(key.slice(4));if(!homeEntries().length)closeDialog($('places-dialog'));return;}
     if(key==='location'){
         locationWatch.stop();state.following=false;state.position=null;state.geoMessage='';state.geoDenied=false;
         storage.set('follow-position',false);storage.remove('last-position');
     }else state.favorites=state.favorites.filter(p=>C.placeKey(p)!==key);
-    storage.set('favorites',state.favorites);
-    storeOrder(homeEntries().map(e=>e.key));
-    const next=activeEntry();
-    if(next)selectEntry(next);else{state.place=null;state.selectedLocation=false;storage.remove('place');storage.remove('selected-location');}
+    savePlaces();chooseRemaining();
     renderPlaces();radar.placeChanged();
+    if(state.view==='now')loadHome();
     if(!homeEntries().length)closeDialog($('places-dialog'));
 };
 async function fetchJSON(url,signal,timeout=30000,headers){const ctl=new AbortController(),abort=()=>ctl.abort();if(signal?.aborted)ctl.abort();else signal?.addEventListener('abort',abort,{once:true});const timer=setTimeout(abort,timeout);try{const r=await fetch(url,{headers,cache:'no-store',signal:ctl.signal,credentials:'omit',referrerPolicy:'no-referrer'});if(!r.ok)throw Error(r.status===429?'Le service est très sollicité. Réessayez dans quelques instants.':'Le service météo ne répond pas.');const data=await r.json();if(data.error)throw Error('Données indisponibles pour cette commune.');return data;}finally{clearTimeout(timer);signal?.removeEventListener('abort',abort);}}
 async function loadHome(force=false) {
     updateHeight(force);
-    const seq=++refreshSequence,list=entries().filter(e=>e.place);
+    const seq=++refreshSequence,shown=homeEntries(),list=shown.filter(e=>e.place);
     if(state.view==='now')nearby?.update(homeEntries()[0]?.place,force);
     let i=0;
     async function next(){
@@ -390,9 +456,11 @@ async function loadHome(force=false) {
         }
     }
     const temperatures=updateTemperatures(force);
-    const snow= winter.loadHome(state.stationIds.map(id=>stationsById.get(id)),force,s=>{
-        if(seq===refreshSequence)paintHomeEntry({key:'ski:'+s.id,station:s});
-    });
+    const snow=winter.loadHome(shown.filter(e=>e.station&&!e.place).map(e=>e.station),force,s=>{
+        if(seq!==refreshSequence)return;
+        const entry=homeEntries().find(e=>e.station?.id===s.id);
+        if(entry)paintHomeEntry(entry);
+    },list.filter(e=>e.station).map(e=>e.station));
     await Promise.all([temperatures,snow,...Array.from({length:Math.min(list.length,3)},next)]);
     if(seq===refreshSequence){
         const failed=list.filter(e=>errors.has(C.placeKey(e.place)));
@@ -437,7 +505,7 @@ async function loadFocus(force=false) {
     }
     selectEntry(current);
     const p=current.place,seq=++refreshSequence;
-    if(state.view==='detail'){nearby?.update(p,force);loadHistory(p,force);window.MeteoClimate?.show(p,fetchJSON,storage);}
+    if(state.view==='detail'){detailBulletin(current,force);nearby?.update(p,force);loadHistory(p,force);window.MeteoClimate?.show(p,fetchJSON,storage);}
     renderFocus(p,cached(p));
     const temperatures=state.view==='detail'?updateTemperatures(force):null;
     const data=await ensureWeather(p,force);
@@ -896,6 +964,7 @@ function switchView(view,stationId,options={}){
     if(before==='webcams'&&view!=='webcams')webcams.leave();
     if(before==='forecast'&&view!=='forecast')forecastMap.leave();
     if(before==='map'&&view!=='map')observations.leave();
+    if(before==='detail'&&view!=='detail')winter.stopHome();
     if(before==='now'&&view!=='now'){state.homeScroll=window.scrollY;winter.stopHome();}
     state.view=view;++refreshSequence;notice('');finishManualRefresh();
     if(view!=='now')arrangeWeather();
@@ -917,6 +986,7 @@ function switchView(view,stationId,options={}){
         updateTemperatures();
         if(options.restore?.snapshot)winter.restore(options.restore.snapshot);
         else winter.enter(stationId);
+        if(stationId&&returnPoint?.view==='detail')$('snow-back-label').textContent='Fiche';
     }
     if(view==='webcams')webcams.enter(options.station);
 }
@@ -939,30 +1009,53 @@ document.addEventListener('click',e=>{
     if(e.target.closest('[data-add]'))openSearch();
     if(e.target.closest('[data-follow]'))startFollowing();
 });
+function atPlaceLimit(){
+    return entries().filter(e=>e.key==='location'||!e.station).length>=12;
+}
+function localResorts(text){
+    const query=C.normalizeSearch(text);
+    return query.length<2?[]:SnowStations.stations.map(resorts.placeFor)
+        .filter(p=>p&&C.normalizeSearch(p.name).startsWith(query));
+}
 function showResults(list){
-    $('search-results').innerHTML=list.length?list.map((p,i)=>'<button class="search-result" data-result="'+i+'"><span><b>'+escape(p.name)+'</b><small>'+escape([p.admin2,p.admin1,p.country].filter(Boolean).join(' · '))+'</small></span>'+icon('chevron')+'</button>').join(''):'<p class="empty-text">Aucune commune trouvée. Essayez un nom voisin ou un code postal.</p>';
+    list=list.concat(localResorts($('search-input').value));
+    const seen=new Set();
+    list=list.map(p=>{
+        const s=resorts.stationFor(p);
+        if(!s)return p;
+        return paired(s.id)||(resorts.isCommune(s)?resorts.placeFor(s):p);
+    }).filter(p=>{
+        const key=resorts.stationFor(p)?.id||C.placeKey(p);
+        if(seen.has(key))return false;
+        seen.add(key);return true;
+    });
+    $('search-results').innerHTML=list.length?list.map((p,i)=>{
+        const sub=[p.admin2,p.admin1,p.country].filter(Boolean).join(' · ');
+        return '<button class="search-result" data-result="'+i+'"><span><b>'+escape(p.name)+'</b><small>'+
+            (resorts.stationFor(p)?'Station de ski · ':'')+escape(sub)+'</small></span>'+icon('chevron')+'</button>';
+    }).join(''):'<p class="empty-text">Aucune commune trouvée. Essayez un nom voisin ou un code postal.</p>';
     $('search-results').querySelectorAll('button').forEach(b=>b.onclick=()=>{
         const p=list[+b.dataset.result];
         if(!state.favorites.some(f=>equal(f,p))){
-            if(entries().length>=12){toast('Limite de 12 favoris atteinte.');return;}
-            state.favorites.push(p);storage.set('favorites',state.favorites);storeOrder(homeEntries().map(e=>e.key));
+            if(atPlaceLimit()&&!resorts.stationFor(p)){toast('Limite de 12 favoris atteinte.');return;}
+            state.favorites.push(p);savePlaces();
         }
-        selectEntry({key:C.placeKey(p),place:p});
-        closeDialog($('search-dialog'));renderPlaces();radar.placeChanged();switchView(state.view==='forecast'?'forecast':'now');
-        if(state.view==='now')homeNodes.get(C.placeKey(p))?.scrollIntoView({block:'nearest'});
+        selectEntry(placeEntry(p));
+        closeDialog($('search-dialog'));radar.placeChanged();switchView(state.view==='forecast'?'forecast':'now');
+        if(state.view==='now')(homeNodes.get(C.placeKey(p))||homeNodes.get('location'))?.scrollIntoView({block:'nearest'});
     });
 }
 $('search-input').addEventListener('input',()=>{clearTimeout(state.searchTimer);state.searchController?.abort();const seq=++state.searchSeq,q=$('search-input').value.trim();if(q.length<2){showResults(suggestedPlaces());return;}$('search-results').innerHTML='<p class="empty-text">Recherche…</p>';state.searchTimer=setTimeout(async()=>{state.searchController=new AbortController();try{const d=await fetchJSON('https://geocoding-api.open-meteo.com/v1/search?'+new URLSearchParams({name:q,count:'15',language:'fr',format:'json',countryCode:'FR'}),state.searchController.signal,12000);if(seq!==state.searchSeq)return;const list=(d.results||[]).filter(C.validPlace).sort((a,b)=>Number(b.admin2==='Haute-Savoie')-Number(a.admin2==='Haute-Savoie'));showResults(window.PlacePhoto?.search(q,list)||list);}catch(e){
     if(seq!==state.searchSeq)return;
     const local=window.PlacePhoto?.search(q);
-    if(local?.length){showResults(local);return;}
+    if(local?.length||localResorts(q).length){showResults(local||[]);return;}
     $('search-results').innerHTML='<p class="empty-text">Recherche indisponible. Vérifiez la connexion ou choisissez une commune déjà enregistrée.</p>'; }},350);});
 const locationWatch=MeteoLocation.create({fetchJSON,onPosition(p){
     if(!state.following)return;
     const moved=!equal(p,state.position),renamed=p.name!==state.position?.name;
     const samePoint=groundKey(p)===groundKey(state.position);
     state.position=p;state.geoMessage='';state.geoDenied=false;storage.set('last-position',p);
-    if(samePoint&&!renamed){paintHomeEntry({key:'location',place:p});return;}
+    if(samePoint&&!renamed){paintHomeEntry(placeEntry(p,'location'));return;}
     if(state.selectedLocation){selectEntry({key:'location',place:p});if(moved)radar.placeChanged();}
     renderPlaces();
     if(state.view==='now')loadHome();
@@ -973,7 +1066,7 @@ const locationWatch=MeteoLocation.create({fetchJSON,onPosition(p){
     renderPlaces();if(denied||!state.position)toast(message);
 }});
 function startFollowing(){
-    if(!state.following&&entries().length>=12){toast('Limite de 12 favoris atteinte.');return;}
+    if(!state.following&&atPlaceLimit()){toast('Limite de 12 favoris atteinte.');return;}
     if($('search-dialog').open)closeDialog($('search-dialog'));
     if(!state.following)storeOrder(['location',...homeEntries().map(x=>x.key)]);
     state.following=true;state.geoDenied=false;state.geoMessage='';storage.set('follow-position',true);
@@ -983,7 +1076,11 @@ function startFollowing(){
 const observations=MeteoObservations.create({liveStations,$,icon,escape,fetchJSON,storage,service:MeteoService});
 const forecastMap=MeteoForecastMap.create({$,C,fetchJSON,storage,cardRecords,onPeriod:mapPeriod});
 const webcams=MeteoWebcams.create({$,icon,escape,openDialog,catalog:MeteoWebcamCatalog,normalize:C.normalizeSearch,backToStation:goBack});
-const winter=MeteoSnow.create({liveStations,$,C,storage,icon,weather,escape,fetchJSON,catalog:SnowStations,service:MeteoService,observations,isPinned:id=>state.stationIds.includes(id),pinStation,goHome:()=>switchView('now'),webcams,openWebcams:station=>switchView('webcams',null,{station})});
+const winter=MeteoSnow.create({liveStations,$,C,storage,icon,weather,escape,fetchJSON,catalog:SnowStations,service:MeteoService,observations,isPinned,pinStation,goHome:()=>{
+    if(returnPoint?.view==='detail'&&entries().some(e=>e.key===returnPoint.key)){
+        const point=returnPoint;switchView('detail');$('hourly').scrollLeft=point.left;window.scrollTo(0,point.y);
+    }else switchView('now');
+},webcams,openWebcams:station=>switchView('webcams',null,{station})});
 const radar=MeteoRadar.create({liveStations,$,C,storage,icon,escape,fetchJSON,place:()=>activeEntry()?.place||null});
 const nearby=window.NearRain?.create({classify(p,now,eta){
     const data=cached(p)?.data;
@@ -996,7 +1093,7 @@ const nearby=window.NearRain?.create({classify(p,now,eta){
     el.hidden=!info;
     if(!info){el.textContent='';return;}
     el.classList.toggle('ice',info.kind==='ice');
-    const html=icon(['snow','ice','mix'].includes(info.kind)?'snowflake':'drop')+'<span><b>'+escape(info.title)+'</b><small>'+escape(info.detail)+'</small></span><strong>Radar</strong>'+icon('chevron');
+    const html=icon(['snow','ice','mix'].includes(info.kind)?'snowflake':'radar')+'<span><b>'+escape(info.title)+'</b><small>'+escape(info.detail)+'</small></span><strong>Radar</strong>'+icon('chevron');
     if(el.innerHTML!==html)el.innerHTML=html;
 }});
 if(nearby)$('near-alert').onclick=()=>{
@@ -1053,7 +1150,7 @@ function tick(){
         const place=activeEntry()?.place;
         if(state.view==='detail')nearby?.update(place);
         if(place&&(!forecasts.fresh(cached(place))||errors.has(C.placeKey(place))))loadFocus();
-        else if(state.view==='detail')updateTemperatures();
+        else if(state.view==='detail'){updateTemperatures();detailBulletin(activeEntry(),false);}
     }
 }
 function pause(){
