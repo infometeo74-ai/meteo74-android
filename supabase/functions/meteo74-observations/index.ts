@@ -298,7 +298,7 @@ Deno.serve(async req=>{
             const raw=params.get("time"),time=raw===null?current:Number(raw);
             if(!Number.isSafeInteger(time)||time%hour!==0||time<current-48*hour||time>current)return reply({error:"Heure hors période"},400);
             const model=await memo("model-"+modelAttempt(now),180000,()=>regionalModel(now));
-            return reply(modelFrame(model,time),200,0);
+            return reply(modelFrame(model,time,params.get("fresh")==="1"),200,0);
         }
         if(mode==="daily"){
             const day=params.get("date")??await memo("latest-daily",1800000,networks.latestDaily);

@@ -1,6 +1,6 @@
 # Météo74 pour Android
 
-Version 0.10.54 · 27 décembre 2026 · `fr.meteo74.android`
+Version 0.10.55 · 27 décembre 2026 · `fr.meteo74.android`
 
 L’accueil résume les six prochaines heures. La fiche conserve le graphique horaire. L’alerte de précipitations à 30 minutes repose exclusivement sur les échos radar récents et leur déplacement. Le délai est affiché à la minute. La température locale et les données du modèle servent uniquement à estimer la forme des précipitations. Elle fonctionne au premier plan sur l’accueil et la fiche, sans notification système.
 
@@ -40,7 +40,7 @@ Les cartes d’observations utilisent une seule grille de 300 × 300 cellules, d
 
 ## Installation et mises à jour
 
-[Télécharger Météo74 0.10.54 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.54.apk)
+[Télécharger Météo74 0.10.55 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.55.apk)
 
 Pour une première installation sur Android 7 ou plus récent, ouvre le lien depuis le téléphone, puis ouvre le fichier APK téléchargé et confirme l’installation. Si tu utilises Météo74 0.3.3 ou une version antérieure, installe cet APK par-dessus l’application pour conserver tes favoris.
 
@@ -142,6 +142,12 @@ Dans **Montagne → Carte** et **Carte → Neige**, deux boutons permettent de c
 **Neige fraîche 24 h** estime le cumul des chutes pendant les 24 dernières heures complètes. Les deux dates sous la carte sont en heure de Paris. Les valeurs sont arrondies au dixième de centimètre et le dégradé atteint le noir à 60 cm. La neige tombée peut avoir fondu ou s’être tassée depuis.
 
 À chaque heure, Météo74 convertit l’équivalent en eau de la neige en centimètres à partir de la température et du vent de la maille ICON. La formule de densité vient de [Vionnet et al., 2012, équation 1](https://doi.org/10.5194/gmd-5-773-2012). Si l’équivalent en eau est absent ou incohérent, le calcul retrouve la part solide à partir du rapport de 0,7 cm par millimètre publié par [Open-Meteo](https://open-meteo.com/en/docs/meteoswiss-api). Si la température ou le vent manque, le calcul conserve les centimètres de neige fournis pour cette heure. Le cumul exige 24 valeurs de chutes valides. Une couverture insuffisante est signalée par des hachures ou un message.
+
+Pour déterminer où les chutes ont pu donner de la neige fraîche, Météo74 rapproche les températures ICON des températures, de l’humidité et des précipitations horaires de la grille [Météo-France](https://open-meteo.com/en/docs/meteofrance-api). Le calcul tient compte des altitudes de référence et de la température humide. Il utilise la limite pluie-neige du modèle pendant les heures de chute lorsqu’elle est disponible. La transition est progressive. Une averse qui descend plus bas que les autres n’entraîne plus tout le cumul de la journée avec elle. Faute de données horaires, l’influence d’une maille enneigée s’atténue en descendant sur le versant et cesse 250 m sous cette maille. Il n’y a pas de seuil fixe pour le département.
+
+La carte charge en arrière-plan les 24 cumuls horaires [CombiPrecip de MétéoSuisse](https://opendatadocs.meteoswiss.ch/d-radar-data/d1-precipitation-radar-products), qui associent radar et pluviomètres. Elle sélectionne une seule fenêtre de 60 minutes par heure entière et conserve les échantillons utiles sur le téléphone. Les heures manquantes gardent l’estimation du modèle. La mention **Radar 24/24 h** indique la disponibilité des fichiers de la période. La couverture peut varier localement.
+
+Pour une maille où le modèle signale des chutes et les conditions horaires sont exploitables, le calcul estime la fraction solide de chaque cumul d’eau. Le poids du radar passe progressivement de 60 % jusqu’à 1 500 m à 25 % au-dessus de 2 800 m, pour limiter l’effet des masques du relief. Ces réglages sont des hypothèses d’interpolation de Météo74. Les millimètres de pluie ne s’ajoutent jamais directement aux centimètres de neige. Quand une ancienne grille ne contient que le total des chutes, le calcul utilise la répartition des précipitations du modèle sur les mêmes 24 heures pour estimer leur répartition horaire.
 
 La carte donne plus de poids aux mailles proches à altitude comparable. Les balises géolocalisées des [Contamines](https://www.lescontamines.net/meteo.html) et les postes manuels [WSL/SLF](https://measurement-data.slf.ch/) peuvent corriger cette estimation quand ils publient un cumul de 24 h horodaté. La carte retient la mesure la plus proche de la fin de la période, avec moins d’une heure d’écart. La fiche du point indique l’heure et la valeur relevées à proximité. La correction diminue avec la distance, le dénivelé et les crêtes intermédiaires. Elle cesse à 4 km ou à 350 m d’écart d’altitude. Les hauteurs totales des bulletins de ski servent uniquement à la carte de neige au sol.
 

@@ -91,6 +91,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
  function selectSnow(next){
   if(!active||!inSnow()||fresh===next)return;
   fresh=next;storage.set('obs-snow-fresh',fresh);
+  if(!fresh)cancel('daily');
   stopWorker();map.closePopup();clearLayer();fieldKey='';
   return refresh();
  }
@@ -106,6 +107,26 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
   (refreshNames?.repaint??refreshNames)?.();
  };
  let frame=storage.get('obs-v3-model',null),freshFrame=Field.freshSnowFrame(frame);
+ let daily=null,dailyGrid='',dailyChecked=0,dailyHour=0,profileHour=0;
+ const dailyEnabled=()=>inFresh()&&!!root.SwissRadar?.dailyCPC;
+ const hasContext=f=>f?.fresh?.context?.time===f?.time&&Array.isArray(f?.fresh?.context?.rows);
+ function loadDaily(force){
+  if(!dailyEnabled()||!freshFrame||!hasContext(frame)||frame.time!==fieldTime())return;
+  const t=frame.time,points=Field.snowPoints(frame),gridKey=JSON.stringify(points);
+  if(dailyGrid!==gridKey||dailyHour!==t){
+   cancel('daily');daily=null;dailyGrid=gridKey;dailyHour=t;dailyChecked=0;
+  }
+  if(daily?.count===24||!force&&recent(dailyChecked,3*minute))return pending.daily?.done;
+  return load('daily',async signal=>{
+   render();
+   const next=await root.SwissRadar.dailyCPC(fetchJSON,signal,t,points,storage);
+   if(signal.aborted||!dailyEnabled()||next?.time!==fieldTime()||next.time!==frame.time||
+      JSON.stringify(Field.snowPoints(frame))!==gridKey)return;
+   dailyChecked=Date.now();
+   if(!next.count||next.count<=(daily?.count||0))return;
+   daily=next;freshFrame=Field.freshSnowFrame(frame,daily);fieldKey='';
+  });
+ }
  const R=Field.regional?.();
  let regionalBytes,regionalDem,regionalDistance,worker,workerTimer,layerMetric;
  function stopWorker(){
@@ -564,8 +585,8 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
   $('obs-caption').textContent=caption;
   const partialSnow=inSnow()&&(!model?.region||!complete(model));
   $('obs-method').textContent=inFresh()?
-   (model?(field?.stations?.length?' · Estimation avec relevés locaux':' · Cumul estimé')+
-    (partialSnow?' · Hachures = cumul inconnu':''):''):
+   (model?(model.radarHours?' · Radar '+model.radarHours+'/24 h':pending.daily?' · Analyse radar…':' · Cumul estimé')+
+    (field?.stations?.length?' · Relevés locaux':'')+(partialSnow?' · Hachures = cumul inconnu':''):''):
    (partialSnow?' · Hachures = hauteur inconnue':'');
   const warnings=[];
   if(model?.region===null||(model?.region&&R&&!R.hasModel(metric,model.region)))warnings.push('Couverture régionale partielle.');
@@ -599,7 +620,9 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
  }
  function loadField(force){
   const t=fieldTime();
-  if(pending.field&&modelHour!==t)cancel('field');
+  const detailed=dailyEnabled();
+  const needProfile=detailed&&!hasContext(frame)&&profileHour!==t;
+  if(pending.field&&(modelHour!==t||needProfile))cancel('field');
   if(!force){
    // Keep the old 54-point valley supplement visible during an upgrade,
    // but request the extra high-elevation samples even in the same hour.
@@ -607,12 +630,13 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
    const oldDensity=inFresh()&&(frame?.fresh?.schema!==2||frame?.region?.fresh?.schema!==2);
    const oldAirGrid=metric==='temp'&&frame&&!Array.isArray(frame.airPoints)&&modelHour!==t;
    const oldRegion=frame&&(!frame.region||frame.region.partial||(inFresh()&&!freshFrame?.region));
-   if(!oldRegion&&!oldDensity&&!oldSnowGrid&&!oldAirGrid&&complete(currentModel())&&!previousCycle(frame))return;
-   if(modelHour===t&&recent(lastModelAttempt,3*minute))return pending.field?.done;
+   if(!needProfile&&!oldRegion&&!oldDensity&&!oldSnowGrid&&!oldAirGrid&&complete(currentModel())&&!previousCycle(frame))return;
+   if(!needProfile&&modelHour===t&&recent(lastModelAttempt,3*minute))return pending.field?.done;
   }
   return load('field',async signal=>{
    modelHour=t;lastModelAttempt=Date.now();
-   const next=await fetchJSON(service.base+'meteo74-observations?mode=field&time='+t,signal,42000,service.headers);
+   if(detailed)profileHour=t;
+   const next=await fetchJSON(service.base+'meteo74-observations?mode=field&time='+t+(detailed?'&fresh=1':''),signal,42000,service.headers);
    if(signal.aborted)return;
    if(t!==fieldTime())return;
    if(next.mode!=='field'||next.time!==t||!filters.some(key=>Field.hasModel(key,next)))throw Error('Grille illisible');
@@ -621,7 +645,9 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
       (Number.isFinite(frame.cycle)&&next.cycle<frame.cycle)))throw Error('Grille incomplète');
    if(frame?.time===t&&frame.region?.time===t&&!next.region)next.region=frame.region;
    if(frame?.time===t&&JSON.stringify(frame)===JSON.stringify(next))return;
-   const nextFresh=Field.freshSnowFrame(next);
+   if(!detailed)profileHour=0;
+   const sameGrid=daily?.time===t&&dailyGrid===JSON.stringify(Field.snowPoints(next));
+   const nextFresh=Field.freshSnowFrame(next,sameGrid?daily:null);
    if(inFresh()&&frame?.time===t&&freshFrame&&!nextFresh)throw Error('Cumul absent');
    frame=next;freshFrame=nextFresh;storage.set('obs-v3-model',next);fieldKey='';
   });
@@ -717,6 +743,9 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
   if(inRain())jobs.push(loadRain(force));
   render();
   await Promise.all(jobs);
+  // Render the weather grid first. A slow or absent radar archive does
+  // not prevent using the map, moving it or selecting snow depth.
+  if(active&&!suspended&&!document.hidden&&started===fieldTime())await loadDaily(force);
   // All callers also wait for the new grid if the response crossed the hour.
   if(active&&modelHour!==null&&started!==fieldTime())await refresh();
  }
@@ -724,7 +753,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
   suspended=true;stopWorker();
   reliefLayer?.suspend();layer?.suspend?.();
   for(const key of Object.keys(pending))cancel(key);
-  modelHour=null;clearInterval(interval);
+  modelHour=null;profileHour=0;clearInterval(interval);
  }
  function schedule(){suspended=false;reliefLayer?.resume();layer?.resume?.();clearInterval(interval);interval=setInterval(()=>refresh(),minute);}
  function drawFlakes(){
@@ -780,7 +809,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
  $('obs-center').onclick=()=>{clearStation();map?.closePopup();fit();};
  $('obs-filters').onclick=e=>{
   const b=e.target.closest('[data-metric]');if(!b||b.dataset.metric===metric)return;
-  cancel('rain');clearStation();metric=b.dataset.metric;storage.set('obs-metric',metric);map.closePopup();
+  cancel('rain');cancel('daily');clearStation();metric=b.dataset.metric;storage.set('obs-metric',metric);map.closePopup();
   for(const item of $('obs-filters').children)item.setAttribute('aria-pressed',String(item===b));
   b.scrollIntoView({block:'nearest',inline:'nearest'});refresh();
  };

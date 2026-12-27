@@ -57,10 +57,19 @@ function hourlyFresh(p){
 }
 // Open-Meteo timestamps end the preceding hour. Sum (T-24h,T] in UTC,
 // independently of depth, melting and settling. Store only complete windows.
-function freshTotals(p){
+function freshSeries(p){
     const cm=hourlyFresh(p);
-    if(!cm)return null;
-    return Array.from({length:cm.length-lookback},(_,i)=>{
+    if(!cm)return {fresh:null,falls:null,weather:null};
+    // Keep only hours with actual snowfall. A dry hour's freezing level,
+    // a current reading or a daily minimum cannot date a past snowfall.
+    const z=p.hourly.snowfall_height,falls=[];
+    if(p.hourly_units?.snowfall_height==='m'&&Array.isArray(z)&&z.length===cm.length){
+        for(let i=0;i<cm.length;i++){
+            if(cm[i]>0&&Number.isFinite(cm[i])&&Number.isFinite(z[i])&&z[i]>=-3000&&z[i]<=8000)
+                falls.push([i,Math.round(z[i]),Math.round(cm[i]*10000)/10000]);
+        }
+    }
+    const fresh=Array.from({length:cm.length-lookback},(_,i)=>{
         let sum=0;
         for(let j=i;j<i+freshHours;j++){
             if(!Number.isFinite(cm[j])||cm[j]<0)return null;
@@ -68,12 +77,24 @@ function freshTotals(p){
         }
         return Math.round(sum*100)/100;
     });
+    const u=p.hourly_units,h=p.hourly;
+    const weather=u.temperature_2m==='°C'&&u.relative_humidity_2m==='%'&&u.precipitation==='mm'&&u.wind_speed_10m==='km/h'?
+        h.time.map((_,i)=>[h.temperature_2m?.[i],h.relative_humidity_2m?.[i],h.wind_speed_10m?.[i],h.precipitation?.[i]]):null;
+    return {fresh,falls:falls.length?falls:null,weather};
 }
 function freshFrame(sites,index,time,schema=1,valleys){
     const usable=index>=0&&time<=Date.now();
     const read=p=>usable&&Number.isFinite(p.fresh?.[index])?p.fresh[index]:null;
-    const fresh={schema,hours:freshHours,values:sites.map(read)};
-    if(valleys)fresh.valleys=valleys.map(p=>[p.lat,p.lon,p.z,read(p)]);
+    const levels=p=>{
+        if(!(read(p)>0)||!p.falls)return null;
+        const pairs=p.falls.filter(([i])=>i>=index&&i<index+freshHours).map(([,z,cm])=>[z,cm]);
+        return pairs.length?pairs:null;
+    };
+    const fresh={schema,hours:freshHours,values:sites.map(read),levels:sites.map(levels)};
+    if(valleys){
+        fresh.valleys=valleys.map(p=>[p.lat,p.lon,p.z,read(p)]);
+        fresh.valleyLevels=valleys.map(levels);
+    }
     return fresh;
 }
 // A local gap stays unknown. If an entire hour is missing, let the next
@@ -126,11 +147,11 @@ async function regionalMesh(cycle,json,model,grid=region){
             longitude:part.map(p=>p[1].toFixed(4)).join(','),elevation:part.map(()=>'nan').join(','),
             models:model,cell_selection:'nearest',hourly:names.join(','),
             start_hour:format(cycle),end_hour:format(cycle+5*hour),timezone:'GMT',wind_speed_unit:'kmh'});
-        async function read(offset,includeWater=true){
+        async function read(offset,includeWater=true,includeLevels=true){
             const params=new URLSearchParams(q);
             if(offset){
                 params.set('start_hour',format(cycle-offset*hour));
-                params.set('hourly',[...names,'snowfall',...(includeWater?['snowfall_water_equivalent']:[])].join(','));
+                params.set('hourly',[...names,'snowfall',...(includeWater?['snowfall_water_equivalent']:[]),...(includeLevels?['snowfall_height']:[])].join(','));
             }
             const data=await json('https://api.open-meteo.com/v1/forecast?'+params);
             if(data.length!==part.length)throw Error('Grille régionale incomplète');
@@ -145,11 +166,12 @@ async function regionalMesh(cycle,json,model,grid=region){
                        (key==='temperature_2m'&&unit!=='°C'))return Array(6).fill(null);
                     return h[key].slice(offset).map(x=>Number.isFinite(x)&&(key!=='snow_depth'||x>=0)?x:null);
                 });
-                return {z:p.elevation,v,fresh:offset?freshTotals(p):null};
+                return {z:p.elevation,v,...(offset?freshSeries(p):{fresh:null})};
             });
         }
         // The previous snowfall-only API and the live grid are fallbacks.
-        tasks.push(()=>read(lookback).catch(()=>read(lookback,false)).catch(()=>read(0)));
+        tasks.push(()=>read(lookback).catch(()=>read(lookback,true,false))
+            .catch(()=>read(lookback,false,false)).catch(()=>read(0)));
     }
     const chunks=[];
     for(let i=0;i<tasks.length;i+=4){
@@ -226,7 +248,8 @@ export async function loadModel(cycle,request,previous,extend=false) {
         // samples valid at the exact requested hour and retry on the next lease.
         if(previous?.cycle===cycle-3*hour&&previous.mesh&&!previous.carry){
             const shift=series=>series.slice(3).concat([null,null,null]);
-            const shifted=previous.mesh.map(p=>({z:p.z,v:p.v.map(shift),fresh:p.fresh?shift(p.fresh):null}));
+            const shifted=previous.mesh.map(p=>({z:p.z,v:p.v.map(shift),fresh:p.fresh?shift(p.fresh):null,
+                weather:p.weather?.slice(3)||null,falls:p.falls?.filter(([i])=>i>=3).map(([i,z,cm])=>[i-3,z,cm])||null}));
             if(previous.mesh.length===region.nx*region.ny&&shifted.every(p=>p.v.every(series=>series.slice(0,3).every(Number.isFinite))))
                 return {mesh:shifted,meshSource:previous.meshSource||'MétéoSuisse ICON-CH1',meshFreshSchema:oldSchema,carry:true,partialMesh:true};
             consider(shifted,previous.meshSource,true,oldSchema);
@@ -282,7 +305,9 @@ export async function loadModel(cycle,request,previous,extend=false) {
             const points=[...coords,...terrainLocations];
             // Same native cells for depth and fresh snow, with the original
             // request as fallback for models that reject the extra variable.
-            const snow=await series('forecast',['snow_depth','temperature_2m','snowfall','snowfall_water_equivalent','wind_speed_10m'],points,model)
+            const variables=['snow_depth','temperature_2m','snowfall','snowfall_water_equivalent','wind_speed_10m'];
+            const snow=await series('forecast',[...variables,'snowfall_height','relative_humidity_2m','precipitation'],points,model)
+                .catch(()=>series('forecast',variables,points,model))
                 .catch(()=>series('forecast',['snow_depth','temperature_2m','snowfall','wind_speed_10m'],points,model))
                 .catch(()=>series('forecast',['snow_depth','temperature_2m','snowfall'],points,model))
                 .catch(()=>series('forecast',['snow_depth','temperature_2m'],points,model))
@@ -299,8 +324,8 @@ export async function loadModel(cycle,request,previous,extend=false) {
         air=snow.filter(p=>p.hourly_units.temperature_2m==='°C'&&Array.isArray(p.hourly.temperature_2m)&&p.hourly.temperature_2m.length===times.length)
             .map(p=>({lat:p.latitude,lon:p.longitude,z:p.elevation,t:p.hourly.temperature_2m}));
         const depths=p=>p.hourly.snow_depth.map(m=>Number.isFinite(m)&&m>=0?Math.round(m*100):null);
-        sites.forEach((s,i)=>{s.sz=snow[i].elevation;s.snow=depths(snow[i]);s.fresh=freshTotals(snow[i]);});
-        valleys=snow.slice(count).map(p=>({lat:p.latitude,lon:p.longitude,z:p.elevation,cm:depths(p),fresh:freshTotals(p)}));
+        sites.forEach((s,i)=>{s.sz=snow[i].elevation;s.snow=depths(snow[i]);Object.assign(s,freshSeries(snow[i]));});
+        valleys=snow.slice(count).map(p=>({lat:p.latitude,lon:p.longitude,z:p.elevation,cm:depths(p),...freshSeries(p)}));
         snowSource=label;
     }else if(reuse){air=previous.air||[];snowSource=previous.snowSource||'';valleys=previous.valleys||[];}
     // On a failed migration, keep the same-hour native cells together
@@ -319,7 +344,94 @@ export async function loadModel(cycle,request,previous,extend=false) {
     return {schema:3,...regionResult,pressure:await pressure,airSchema:1,freshSchema,air,cycle,start,end,sites,snowSource,valleys};
 
 }
-export function modelFrame(model,time) {
+// Inputs for the 24 complete CombiPrecip hours. Only the fresh-snow view
+// asks for them. Reuse the two weather grids already cached on the server.
+const finite=Number.isFinite;
+const saturation=t=>6.112*Math.exp(17.67*t/(t+243.5));
+function wetBulb(t,rh,z){
+    if(rh===100)return t;
+    const pressure=1013.25*(1-2.25577e-5*z)**5.25588,vapour=saturation(t)*rh/100;
+    let lo=-80,hi=t;
+    for(let i=0;i<13;i++){
+        const w=(lo+hi)/2;
+        if(saturation(w)-.00066*pressure*(1+.00115*w)*(t-w)>vapour)hi=w;
+        else lo=w;
+    }
+    return (lo+hi)/2;
+}
+function snowContext(model,index,frame){
+    const first=index-lookback;
+    if(first<0||frame.time>Date.now()||!model.air?.length)return null;
+    const coords=(g,i)=>[g.south+Math.floor(i/g.nx)*(g.north-g.south)/(g.ny-1),
+        g.west+i%g.nx*(g.east-g.west)/(g.nx-1)];
+    const french=model.sites.map((s,i)=>{
+        const [lat,lon]=coords(frame,i);
+        const hours=Array.from({length:freshHours},(_,j)=>{
+            const k=first+j,[t,rh,mm,wind]=s.v.map(v=>v[k]);
+            if(![t,rh,mm,s.z].every(finite)||t< -60||t>50||rh<1||rh>100||mm<0||mm>350)return null;
+            return {tw:wetBulb(t,rh,s.z),mm,wind};
+        });
+        return {lat,lon,z:s.z,hours};
+    });
+    const native=model.air.filter(p=>[p.lat,p.lon,p.z].every(finite));
+    const distance=(p,lat,lon)=>((p.lat-lat)*111.2)**2+((p.lon-lon)*77.25)**2;
+    function context(p,lat,lon,z,regional){
+        if(![lat,lon,z].every(finite))return null;
+        const nearby=[];
+        for(const f of french){
+            const d2=distance(f,lat,lon),dz=Math.abs(z-f.z);
+            if(d2>144||dz>800)continue;
+            const weight=(1-d2/144)**2*(1-(dz/800)**2)/(1+d2+(dz/100)**2);
+            if(weight>0)nearby.push({f,weight});
+        }
+        nearby.sort((a,b)=>b.weight-a.weight);
+        nearby.length=Math.min(3,nearby.length);
+        // Match by coordinates and altitude. A missing native temperature
+        // must never shift the list of valley and summit samples by one.
+        let air=null,best=Infinity;
+        if(!p.weather)for(const a of native){
+            const d2=distance(a,lat,lon),dz=Math.abs(z-a.z),cost=d2+(dz/100)**2;
+            if(d2<=(regional?64:3)&&dz<=(regional?300:1)&&cost<best){best=cost;air=a;}
+        }
+        if(!p.weather&&!air)return null;
+        const from=regional?(frame.time-model.cycle)/hour:first;
+        const falls=new Map((p.falls||[]).map(([time,line,cm])=>[time,[line,cm]]));
+        const hours=Array.from({length:freshHours},(_,j)=>{
+            const k=from+j,obs=p.weather?.[k];
+            const t=obs?.[0]??(air&&finite(air.t[first+j])?air.t[first+j]+.006*(air.z-z):null);
+            if(!finite(t)||t< -60||t>50)return null;
+            let mass=0,wet=0,water=0,wind=0,windMass=0;
+            for(const {f,weight} of nearby){
+                const row=f.hours[j];
+                if(!row)continue;
+                mass+=weight;wet+=weight*(row.tw+.006*(f.z-z));water+=weight*row.mm;
+                if(finite(row.wind)&&row.wind>=0){wind+=weight*row.wind;windMass+=weight;}
+            }
+            const localWet=obs&&finite(obs[1])&&obs[1]>0&&obs[1]<=100?wetBulb(t,obs[1],z):null;
+            // Air temperature bounds wet bulb from above. Only an entirely
+            // cold column can stand on its own outside the French grid.
+            if(!mass&&!finite(localWet)&&t> -1)return null;
+            // Keep the fine native profile primary, limit inter-model
+            // disagreement, and allow colder enclosed valleys to persist.
+            const peer=mass?wet/mass:t;
+            const tw=finite(localWet)?localWet+(mass ? .35*Math.max(-2,Math.min(2,peer-localWet)):0):Math.min(t,peer);
+            const fall=falls.get(k);
+            const line=z+(tw-1)/.006;
+            // A snow line in a dry model hour is not evidence of snow.
+            const limit=fall?line+.55*Math.max(-250,Math.min(250,fall[0]-line)):line;
+            const speed=finite(obs?.[2])&&obs[2]>=0?obs[2]:windMass?wind/windMass:null;
+            const ratio=finite(speed)?100/Math.max(50,109+6*t+26*Math.sqrt(speed/3.6)):.7;
+            const mm=finite(obs?.[3])&&obs[3]>=0?obs[3]:mass?water/mass:null;
+            return [Math.round(limit),Math.round(ratio*1000)/1000,finite(mm)?Math.round(mm*100)/100:null,fall?.[1]??null];
+        });
+        return hours.some(Boolean)?hours:null;
+    }
+    const rows=model.sites.map((s,i)=>context(s,...coords(frame,i),s.sz,false));
+    for(const s of model.valleys||[])rows.push(context(s,s.lat,s.lon,s.z,false));
+    if(frame.region)model.mesh.forEach((s,i)=>rows.push(context(s,...coords(frame.region,i),s.z,true)));
+    return {time:frame.time,rows};
+}
+export function modelFrame(model,time,withSnowContext=false) {
     const index=(time-model.start)/hour;
     if(!Number.isInteger(index)||index<0||time>model.end||model.sites.length!==layout.nx*layout.ny)throw Error('Heure hors grille');
     const values={};
@@ -330,5 +442,7 @@ export function modelFrame(model,time) {
     const levels=(model.pressure||[]).map(p=>p[(time-model.cycle)/hour]).filter(p=>p?.length>=4);
     const region=regionalFrame(model,time);
     const fresh=freshFrame(model.sites,index-lookback,time,model.freshSchema,model.valleys||[]);
-    return {mode:'field',levels,region,fresh,airPoints,airSource:airPoints.length?model.snowSource:'',time,cycle:model.cycle,...layout,snowElevation:model.sites.map(s=>s.sz??null),elevation:model.sites.map(s=>s.z),values,source:'Météo-France via Open-Meteo',snowSource:model.snowSource||'',snowValleys:(model.valleys||[]).map(p=>[p.lat,p.lon,p.z,p.cm[index]])};
+    const frame={mode:'field',levels,region,fresh,airPoints,airSource:airPoints.length?model.snowSource:'',time,cycle:model.cycle,...layout,snowElevation:model.sites.map(s=>s.sz??null),elevation:model.sites.map(s=>s.z),values,source:'Météo-France via Open-Meteo',snowSource:model.snowSource||'',snowValleys:(model.valleys||[]).map(p=>[p.lat,p.lon,p.z,p.cm[index]])};
+    if(withSnowContext)fresh.context=snowContext(model,index,frame);
+    return frame;
 }

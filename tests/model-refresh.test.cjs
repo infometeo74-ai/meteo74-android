@@ -399,3 +399,91 @@ test('Un quota après Météo-France au changement de cycle garde les trois heur
     const retry=await loadModel(start,f.json,fallback,true);
     assert.equal(completeModel(retry,start),true);
 });
+
+test('La limite accompagne chaque chute des 24 h, y compris les points de relief, sans les heures sèches',async()=>{
+    const {loadModel,modelFrame}=await import(modulePath);
+    const f=service(new Set());
+    const m=await loadModel(cycle,async url=>{
+        const data=await f.json(url);
+        if(!data[0].hourly.snowfall)return data;
+        for(const [k,p] of data.entries()){
+            const h=p.hourly,i=h.time.length-6;
+            p.hourly_units.snowfall_height=k===1?'ft':'m';
+            h.snowfall.fill(0);h.snowfall_height.fill(150);
+            h.snowfall[i-23]=.28;h.snowfall_height[i-23]=820;
+            h.snowfall[i]=.7;h.snowfall_height[i]=1100;
+            h.snowfall[i+1]=1.4;h.snowfall_height[i+1]=1340;
+            if(k===2)h.snowfall_height[i]=null;
+            if(k===3)h.snowfall_height[i-23]=-9999;
+            if(k===4)h.snowfall[i]=null;
+            if(k===5)h.snowfall_height.pop();
+        }
+        return data;
+    },null,true);
+    const a=modelFrame(m,cycle),b=modelFrame(m,cycle+hour);
+    for(const g of [a,a.region]){
+        assert.equal(g.fresh.values[0],.98);
+        assert.equal(g.fresh.levels.length,g.nx*g.ny);
+        assert.deepEqual(g.fresh.levels.slice(0,6),[[[820,.28],[1100,.7]],null,[[820,.28]],[[1100,.7]],null,null]);
+    }
+    for(const g of [b,b.region])assert.deepEqual(g.fresh.levels[0],[[1100,.7],[1340,1.4]]);
+    assert.equal(a.fresh.valleyLevels.length,88);
+    assert.deepEqual(a.fresh.valleyLevels[0],a.fresh.levels[0]);
+    assert.deepEqual(b.fresh.valleyLevels[0],b.fresh.levels[0]);
+    assert.equal(f.calls.length,16);
+    const next=await loadModel(cycle+3*hour,url=>{
+        if(new URL(url).searchParams.get('start_hour')===new Date(cycle-45*hour).toISOString().slice(0,16))return f.json(url);
+        throw Error('Grille régionale indisponible');
+    },m,true);
+    assert.deepEqual(modelFrame(next,cycle+3*hour).region.fresh.levels[0],[[1100,.7],[1340,1.4]]);
+});
+
+test('Le refus de snowfall_height conserve les mêmes cumuls et les sept couches',async()=>{
+    const {loadModel,modelFrame,completeModel}=await import(modulePath);
+    const f=service(new Set());
+    const m=await loadModel(cycle,async url=>{
+        if(url.includes('snowfall_height'))throw Error('Niveau indisponible');
+        return f.json(url);
+    },null,true);
+    const a=modelFrame(m,cycle);
+    for(const g of [a,a.region]){
+        assert.ok(g.fresh.values.every(v=>v===1.68));
+        assert.ok(g.fresh.levels.every(v=>v===null));
+        assert.ok(g.values.snow.every(v=>v===64));
+        assert.equal(Object.keys(g.values).length,7);
+    }
+    assert.ok(completeModel(m,cycle));
+});
+
+test('Le contexte de phase associe humidité française, température ICON et vent aux mêmes 24 heures',async()=>{
+ const {loadModel,modelFrame}=await import(modulePath);
+ const f=service(new Set());
+ const m=await loadModel(cycle,async url=>{
+  const data=await f.json(url);
+  for(const p of data){
+   const h=p.hourly;
+   if(!h.temperature_2m)continue;
+   Object.assign(p.hourly_units,{relative_humidity_2m:'%',precipitation:'mm',wind_speed_10m:'km/h',snowfall_height:'m'});
+   h.temperature_2m.fill(h.snowfall?1:2);
+   h.relative_humidity_2m.fill(100);h.precipitation.fill(0);h.wind_speed_10m.fill(3.6);
+   const end=h.time.length-6;
+   h.precipitation[end]=2;
+   if(h.snowfall){h.snowfall.fill(0);h.snowfall[end]=1.4;h.snowfall_height.fill(850);}
+  }
+  return data;
+ },null,true);
+ assert.equal(modelFrame(m,cycle).fresh.context,undefined);
+ const a=modelFrame(m,cycle,true),next=modelFrame(m,cycle+hour,true);
+ assert.equal(a.fresh.context.time,cycle);
+ assert.equal(a.fresh.context.rows.length,526);
+ for(const i of [0,132,219,220,525]){
+  const h=a.fresh.context.rows[i];assert.equal(h.length,24);
+  assert.equal(h[23][2],2);assert.ok(h[23][3]>0);
+  assert.deepEqual(h[23],next.fresh.context.rows[i][22]);
+  assert.equal(next.fresh.context.rows[i][23][3],null);
+ }
+ const wet=a.fresh.context.rows[0][23][0];
+ for(const p of m.sites)p.v[1].fill(60);
+ assert.ok(modelFrame(m,cycle,true).fresh.context.rows[0][23][0]<wet);
+ assert.equal(f.calls.length,16);
+});

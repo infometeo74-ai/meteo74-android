@@ -779,3 +779,126 @@ test('À minuit à Paris, la carte retient la balise de 23 h 59 si elle est la p
   assert.equal(freshStations(stations,midnight+20*minute)[0].values.fresh,3.9);
  }
 });
+
+function uniformFall(z,cm,pairs){
+ const raw={...observationGrid(now,82),snowElevation:Array(4).fill(z),
+  fresh:{hours:24,values:Array(4).fill(cm),levels:Array(4).fill(pairs)}};
+ const field=F.analyze('snow',terrain,[],F.freshSnowFrame(raw),null,now);
+ return h=>field.at(place.lon,place.lat,h);
+}
+test('Une brève chute plus basse ne déplace pas les 24 h de neige vers le fond de vallée',()=>{
+ const at=uniformFall(1400,10,[[650,1],[1200,9]]);
+ assert.equal(at(500),0);
+ assert.equal(at(650),.5);
+ assert.equal(at(800),1);
+ assert.equal(at(1150),1);
+ assert.equal(at(1200),5.5);
+ assert.equal(at(1300),10);
+ assert.equal(at(1400),10);
+ assert.equal(at(2400),10);
+ const heavy=uniformFall(1400,35,[[900,11],[1400,24]]);
+ assert.equal(heavy(1250),11);
+ assert.equal(heavy(1400),35);
+ assert.equal(heavy(1550),35);
+ const cold=uniformFall(1700,2,[[-120,2]]);
+ assert.equal(cold(450),2);
+ const native=uniformFall(1131,1.51,[[1050,.403],[1060,1.1105]]);
+ assert.equal(native(900),0);
+ assert.ok(Math.abs(native(1131)-1.51)<1e-5);
+});
+test('Une grille sans limite horaire borne la descente depuis les mailles réellement enneigées',()=>{
+ for(const bad of [null,[],[[null,1]],[[600,15]],[[1200,-3]],[[8000,NaN]],[[-9999,3]]]){
+  const at=uniformFall(1200,3,bad);
+  assert.equal(at(750),0);
+  assert.equal(at(950),0);
+  assert.ok(at(1050)>0&&at(1050)<3);
+  assert.equal(at(1200),3);
+  assert.equal(at(1500),3);
+ }
+ const partial=uniformFall(1200,5,[[600,1]]);
+ assert.equal(partial(700),1);
+ assert.equal(partial(1200),5);
+ const low=uniformFall(650,3,null);
+ assert.equal(low(650),3);
+});
+test('Les limites des points de relief et de la région suivent leur propre cumul dans le worker',()=>{
+ const R=F.regional(),buffer=fs.readFileSync(path.join(web,'assets/forecast/altitudes.bin'));
+ const bytes=buffer.buffer.slice(buffer.byteOffset,buffer.byteOffset+buffer.length);
+ const grid={...observationGrid(now,78),snowElevation:Array(4).fill(1500),
+  fresh:{hours:24,values:Array(4).fill(3),levels:Array(4).fill([[1350,3]])}};
+ const local={...grid,fresh:{...grid.fresh,valleys:[[],[place.lat,place.lon,1200,5]],
+  valleyLevels:[[[1200,5]],[[550,2],[1150,3]]]}};
+ const model=F.freshSnowFrame({...local,region:grid});
+ assert.deepEqual(model.valleyLevels,[[[550,2],[1150,3]]]);
+ const args=[bytes,model,[],now,null,()=>1];
+ const data=R.regionalSnow(...args,{prepare:true});
+ const final=R.regionalSnow(...args,{queryOnly:true,prepared:structuredClone(data)});
+ assert.equal(final.at(place.lon,place.lat,400),0);
+ assert.ok(final.at(place.lon,place.lat,700)>1.95);
+ assert.ok(final.at(place.lon,place.lat,700)<=2);
+ assert.ok(final.at(place.lon,place.lat,1200)>4.95);
+});
+
+test('Une seule trace sur un versant ne fait pas descendre le cumul de tout le massif',()=>{
+ const values=Array(132).fill(5),snowElevation=Array(132).fill(1200);
+ const index=3*12+6;
+ values[index]=.07;snowElevation[index]=1000;
+ const model=F.freshSnowFrame({time:now,nx:12,ny:11,west:5.77,east:7.09,south:45.65,north:46.45,
+  snowElevation,fresh:{hours:24,values}});
+ const field=F.analyze('snow',terrain,[],model,null,now);
+ assert.ok(field.at(6.37,45.89,900)<=.07);
+});
+
+function phaseGrid(time){
+ const hours=Array.from({length:24},()=>[900,1,0,null]);
+ hours[0]=[900,1,1,1];hours[2]=[1800,1,8,null];
+ const context={time,rows:Array(4).fill(hours)};
+ return {...observationGrid(time,88),snowElevation:Array(4).fill(1200),
+  fresh:{hours:24,values:[1,1,1,1],context}};
+}
+test('Le CPC corrige les heures froides sans convertir la pluie ni combler les données manquantes',()=>{
+ const grid=phaseGrid(now),hours=Array.from({length:24},()=>Array(4).fill(0));
+ hours[0]=[2,0,null,1];hours[2]=[18,12,8,7];
+ const input={time:now,hours};
+ const f=F.freshSnowFrame(grid,input);
+ assert.deepEqual(f.values.snow,[1.6,.4,1,1]);
+ assert.equal(f.radarHours,24);
+ assert.deepEqual(grid.fresh.values,[1,1,1,1]);
+ assert.deepEqual(grid.values.snow,[88,88,88,88]);
+ assert.deepEqual(F.freshSnowFrame(grid,{time:now-hour,hours}).values.snow,[1,1,1,1]);
+ assert.deepEqual(F.freshSnowFrame(grid,{time:now,hours:hours.slice(1)}).values.snow,[1,1,1,1]);
+ const absent=phaseGrid(now);
+ absent.fresh.values=[null,0,1,1];absent.fresh.context.rows[0][0]=null;
+ assert.deepEqual(F.freshSnowFrame(absent,input).values.snow,[null,0,1,1]);
+});
+test('Les températures des heures de précipitations corrigent aussi les anciennes grilles, sans multiplier une averse',()=>{
+ const grid=phaseGrid(now),hours=Array.from({length:24},()=>[0,0,0,0]);
+ grid.fresh.context.rows[0][0]=[1550,.8,1,null];
+ hours[0]=[14,10,6,2];
+ assert.deepEqual(F.freshSnowFrame(grid,{time:now,hours}).values.snow,[0,0,0,0]);
+ grid.fresh.context.rows[0][0]=[700,1,1,null];
+ const corrected=F.freshSnowFrame(grid,{time:now,hours}).values.snow;
+ assert.ok(corrected[0]<=3);
+ assert.ok(corrected[3]>1&&corrected[3]<2);
+ grid.fresh.context.time=now-hour;
+ assert.deepEqual(F.freshSnowFrame(grid,{time:now,hours}).values.snow,[1,1,1,1]);
+});
+test('La carte charge ses 24 heures radar uniquement pour le cumul et ignore un résultat après fermeture',async()=>{
+ let fetches=0,release,aborted=false;
+ const session=mapSession('snow',({mode,time,now:t})=>mode==='field'?phaseGrid(time):{mode,retrievedAt:t,stations:[]},
+  null,null,{SwissRadar:{dailyCPC:async(_,signal,end,points)=>{
+   fetches++;assert.equal(end,now);assert.equal(points.length,4);
+   signal.addEventListener('abort',()=>{aborted=true;});
+   return new Promise(resolve=>{release=()=>resolve({time:end,hours:Array(24).fill([0,0,0,0]),count:24});});
+  }}});
+ const {controller,$}=session;
+ controller.enter();await controller.refresh();
+ assert.equal(fetches,0);
+ const active=$('obs-snow-fresh').onclick();
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(fetches,1);
+ await $('obs-snow-depth').onclick();assert.ok(aborted);
+ release();await active;
+ assert.doesNotMatch($('obs-method').textContent,/Radar/);
+ controller.leave();
+});

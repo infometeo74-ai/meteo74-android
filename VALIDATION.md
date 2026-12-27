@@ -1,3 +1,14 @@
+# Météo74 0.10.55
+
+27 décembre 2026 · Android 99
+
+- 602 tests Node réussis. Vérification des transitions horaires, du relief, des chutes fortes et des cas de pluie, de neige ou de données manquantes. Contrôle du changement de cycle, des limites d’altitude et de la séparation des cartes au sol et sur 24 h.
+- Relecture des 24 fichiers CombiPrecip aux heures entières du 26 décembre à 14 h UTC au 27 décembre à 13 h UTC inclus. Les 12 624 échantillons radar des 526 positions sont exploitables. Vérification des dates internes, des deux jours UTC, de l’absence de double comptage et de la réutilisation de 23 fichiers au changement d’heure.
+- Pour la période terminée à 14 h à Paris, Open-Meteo limitait encore le renouvellement des données. Le service a pu fournir le contexte horaire de la grille en cache aux 220 points départementaux et à 59 points de la grille environnante. Les autres points conservent le calcul de repli. Essai séparé avec les séries ICON enregistrées de 19 sites. Les 59 couples horaires de hauteur de limite et de quantité concordent avec le recalcul indépendant.
+- Avec les données de cette période, l’estimation passe de 0,42 à 0 cm au point de relief de 864 m près des Villards-sur-Thônes et de 0,51 à 0 cm au point de 712 m près de Morillon. Le cumul de Chamonix à 1 035 m passe de 1,33 à 0,35 cm. Il s’agit d’estimations locales. Les balises des Contamines conservent 3,9 cm à L’Étape et 4,8 cm au Signal.
+- Essais en Chromium mobile simulé à 320 et 390 px, en clair et sombre, sur les réponses de production et les fichiers radar enregistrés. Vérification des 24 téléchargements distincts, du retour à la carte, des fiches de points et du passage par Montagne. Aucun téléphone Android physique utilisé.
+- Compilation JDK 17 et outils Android 35. Conservation des ressources natives et des 3 397 classes de bibliothèques de la version 0.10.54. Contrôle des 264 ressources web, de l’alignement, des signatures Android v2 et v3 et du maintien du certificat.
+
 # Météo74 0.10.54
 
 27 décembre 2026 · Android 98

@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 98,
-  "versionName": "0.10.54",
-  "file": "Meteo74-0.10.54.apk",
-  "size": 12416650,
-  "sha256": "748e1a7d79cb32e1ca6a26e2120340399442b41eaa3fff1edcb207b02b59671e",
-  "notes": "La carte Neige fraîche 24 h tient compte de la température et du vent pendant les chutes. Les relevés horodatés des balises disponibles corrigent le cumul à proximité.",
-  "sourceCommit": "869aa8ba023cd13cf416e1eb579942e258d545e9"
+  "versionCode": 99,
+  "versionName": "0.10.55",
+  "file": "Meteo74-0.10.55.apk",
+  "size": 12420746,
+  "sha256": "c4e854ed3ca9e780fc1dd95e102183a40faae24c6a5461287a7ecc7d80ada24f",
+  "notes": "La carte Neige fraîche 24 h croise les cumuls radar horaires avec les modèles météo et le relief pour mieux situer les chutes en altitude et en vallée.",
+  "sourceCommit": "916c025be5c821665fdf086e229de70200039d41"
 }
