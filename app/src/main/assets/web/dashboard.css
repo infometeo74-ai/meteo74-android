@@ -1,7 +1,6 @@
 /* Dashboard follows the photo header and the system light / dark theme. */
 body.brief-home.board-plain .topbar{background:linear-gradient(120deg,#102f50,#386990 68%,#5f91b2);border-radius:0 0 24px 24px}
 body.brief-home.board-plain #view-now{padding-top:clamp(100px,28vw,122px)}
-body.brief-home.board-has-alert #near-status{display:none}
 #home-cards #home-others.board-grid{display:block;position:relative;overflow-anchor:none}
 #home-cards #home-tools{margin:6px 0}
 #board-more{background:transparent;color:var(--blue);font-size:17px;font-weight:700;width:38px}

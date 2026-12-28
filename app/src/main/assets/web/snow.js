@@ -947,6 +947,7 @@ function create({liveStations,$,C,storage,icon,weather,escape:esc,fetchJSON,cata
     return {
         enter(id){active=true;if(byId.has(id)){detail(byId.get(id),true);return;}fromHome=false;directory();window.scrollTo(0,listY);},
         paintHome,homeInfo,loadHome,loadHomeReports,stopHome,snapshot,restore,
+        baseWeather:point=>getWeather(point)?.value,
         repaintTemperatures(){
             if(!active)return;
             if(selected)paintConditions();

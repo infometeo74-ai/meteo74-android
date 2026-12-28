@@ -86,42 +86,90 @@ function outlook(radar,now,classify){
  const clock=new Date(eta*1000).toLocaleTimeString('fr-FR',{timeZone:'Europe/Paris',hour:'2-digit',minute:'2-digit'});
  const delay=!radar.lead?'écho à proximité':remaining<=0?'arrivée estimée maintenant':
   (remaining<60?'moins de 1 min':'≈ '+minutes+' min')+' · vers '+clock;
- return {title,kind,detail:'Radar · '+delay};
+ const what=kind==='mix'?'Pluie et neige':label||'Précipitations';
+ const when=!radar.lead?' à proximité':remaining<=0?' maintenant':
+  remaining<60?' dans moins de 1 min':' dans '+minutes+' min';
+ return {title,kind,detail:'Radar · '+delay,short:what+when,minutes:radar.lead?minutes:null};
 }
-function create({show,classify}){
- let key='',worker=null,at=0,radar=null,timer=null,place=null,clock=null;
- function paint(){
-  clearTimeout(clock);
-  const now=Date.now()/1000;
+function locationId(p){
+ if(!valid(p?.latitude)||!valid(p.longitude)||p.longitude<4.7||p.longitude>11||
+    p.latitude<45||p.latitude>48.3)return null;
+ return p.latitude.toFixed(3)+','+p.longitude.toFixed(3);
+}
+function create({show,showPlace,classify}){
+ // Keep radar data by coordinates, never by tile position. Even two places in
+ // one radar cell need independent classification (altitude, observations).
+ const readings=new Map();
+ let rows=[],points=new Map(),many=false,worker=null,at=0,timer=null,clock=null;
+ function emit(row,now){
+  const {key,place,id}=row,radar=readings.get(id);
   const info=outlook(radar,now,(time,eta)=>classify?.(place,time,eta));
-  show(info,valid(radar?.time)&&radar.time<=now+60&&now-radar.time<=720?{time:radar.time,available:radar.covered!==false}:null);
-  if(info||valid(radar?.lead)&&radar.time+radar.lead>now+1800&&now-radar.time<=720)
-   clock=setTimeout(paint,10000);
+  const status=valid(radar?.time)&&radar.time<=now+60&&now-radar.time<=720?
+   {time:radar.time,available:radar.covered!==false}:null;
+  if(many)showPlace?.(key,info,status,place);
+  if(row===rows[0])show?.(info,status);
+  if(!status)return Infinity;
+  const expiry=radar.time+721-now;
+  return info||valid(radar.lead)&&radar.time+radar.lead>now+1800?Math.min(10,expiry):expiry;
+ }
+ function paint(key){
+  const now=Date.now()/1000;
+  if(many&&key!==undefined){
+   const row=rows.find(r=>r.key===key);
+   if(row)emit(row,now);
+   return;
+  }
+  clearTimeout(clock);
+  let delay=Infinity;
+  for(const row of rows)delay=Math.min(delay,emit(row,now));
+  if(valid(delay))clock=setTimeout(paint,delay*1000);
  }
  function stop(){
-  clearTimeout(clock);place=null;clearTimeout(timer);timer=null;worker?.terminate();worker=null;key='';at=0;radar=null;show(null);
+  clearTimeout(clock);clearTimeout(timer);timer=null;worker?.terminate();worker=null;at=0;
+  if(many)for(const {key,place} of rows)showPlace?.(key,null,null,place);
+  rows=[];points.clear();readings.clear();show?.(null,null);
  }
- function update(p,force=false){
-  if(root.navigator?.onLine===false||!root.Worker||!valid(p?.latitude)||!valid(p.longitude)||
-     p.longitude<4.7||p.longitude>11||p.latitude<45||p.latitude>48.3){stop();return;}
-  const id=p.latitude.toFixed(3)+','+p.longitude.toFixed(3);
-  if(id!==key){stop();key=id;}
-  place=p;paint();
-  if(timer!==null||(!force&&Date.now()-at<300000))return;
+ function refresh(force){
+  if(timer!==null)return;
+  const ids=[...points.keys()],batch=many;
+  if(!force&&Date.now()-at<300000&&ids.every(id=>readings.has(id)))return;
   at=Date.now();
   try{
    const w=worker||(worker=new Worker('near-worker.js'));
-   const fail=()=>{if(worker===w)stop();};
+   const fail=()=>{if(worker===w&&w.onerror===fail)stop();};
    timer=setTimeout(fail,25000);
-   w.onmessage=e=>{
-    if(worker!==w)return;
-    clearTimeout(timer);timer=null;radar=e.data;paint();
+   w.onmessage=function receive(e){
+    if(worker!==w||w.onmessage!==receive||timer===null)return;
+    clearTimeout(timer);timer=null;
+    const results=batch?e.data:[e.data];
+    ids.forEach((id,i)=>{if(points.has(id))readings.set(id,results?.[i]??null);});
+    paint();
+    // A GPS change or tile addition during loading may need a second pass.
+    // Reuse the worker's decoded scans rather than starting competing loads.
+    if([...points.keys()].some(id=>!readings.has(id)))refresh(false);
    };
    w.onerror=fail;
-   w.postMessage({longitude:p.longitude,latitude:p.latitude});
+   const wanted=[...points.values()];
+   w.postMessage(batch?wanted:wanted[0]);
   }catch{stop();}
  }
- return {update,stop,repaint:paint};
+ function watch(entries,batch,force){
+  if(many){
+   const keep=new Set(batch?entries.map(e=>e.key):[]);
+   for(const {key,place} of rows)if(!keep.has(key))showPlace?.(key,null,null,place);
+  }
+  many=batch;
+  rows=entries.map(({key,place})=>({key,place,id:locationId(place)}));
+  points=new Map();
+  for(const {id,place} of rows)if(id)points.set(id,{longitude:place.longitude,latitude:place.latitude});
+  if(root.navigator?.onLine===false||!root.Worker||!points.size){stop();return;}
+  for(const id of readings.keys())if(!points.has(id))readings.delete(id);
+  paint();
+  refresh(force);
+ }
+ function update(place,force=false){watch([{place}],false,force);}
+ function updateMany(entries,force=false){watch(entries,true,force);}
+ return {update,updateMany,stop,repaint:paint};
 }
 const api={track,outlook,phase,create};
 if(typeof module==='object'&&module.exports)module.exports=api;else root.NearRain=api;

@@ -212,3 +212,46 @@ test('Les ajouts montagne affichent le niveau et les zéros publiés, sans inven
     assert.match(html,/0\/60 pistes/);
     assert.doesNotMatch(home.snowLine({depth:'1 cm',where:'<source>'}),/<source>|24 h/);
 });
+
+test('Le suivi des tuiles ignore les favoris masqués, sauf pour la tuile Alerte explicite',()=>{
+    const {radarEntries}=require('../app/src/main/assets/web/home.js');
+    const gps=rows[0],primary=rows[1],other={key:'other',place:{name:'La Roche-sur-Foron'}};
+    assert.deepEqual(radarEntries([gps,other],primary,false),[gps,other]);
+    assert.deepEqual(radarEntries([gps,other],primary,true),[primary,gps,other]);
+    assert.deepEqual(radarEntries([other,primary],primary,true),[primary,other]);
+    assert.deepEqual(radarEntries([],primary,false),[]);
+});
+
+test('Radar de station · coordonnées de la commune si associée, sinon départ des pistes',()=>{
+    const {radarEntries}=require('../app/src/main/assets/web/home.js');
+    const base=[45.9,6.6,1120],station={name:'Station',areas:[{points:[base,[46,6.65,2120]]}]};
+    const [paired,ski]=radarEntries([{...rows[1],station},{key:'ski:seul',station}]);
+    assert.equal(paired.place,rows[1].place);
+    assert.deepEqual(ski.place,{latitude:45.9,longitude:6.6,elevation:1120,name:'Station',base});
+});
+
+test('Le bouton d’alerte garde son propre lieu, change de phase et disparaît sans écho',()=>{
+    const {showAlert}=create({escape:t=>t,icon:t=>'<svg>'+t+'</svg>'});
+    const button={dataset:{},setAttribute(k,v){this[k]=v;},removeAttribute(k){delete this[k];}};
+    const node={querySelector:s=>s==='.place-alert'?button:null};
+    const info={short:'Pluie dans 12 min',title:'Pluie probable',detail:'Radar · ≈ 12 min',kind:'rain'};
+    let selected;
+    const open=place=>selected=place;
+    const a=rows[1].place,b={name:'Pers-Jussy'};
+    showAlert(node,info,a,open);
+    assert.equal(button.hidden,false);
+    assert.match(button['aria-label'],/Reignier-Ésery, Pluie probable, Radar/);
+    assert.match(button.innerHTML,/<span class="delay">12 min<\/span>/);
+    button.onclick();assert.equal(selected,a);
+    showAlert(node,info,b,open);
+    button.onclick();assert.equal(selected,b);
+    showAlert(node,{...info,kind:'snow',short:'Neige à proximité'},b,open);
+    assert.match(button.innerHTML,/snowflake/);
+    assert.doesNotMatch(button.innerHTML,/Pluie/);
+    showAlert(node,null,b,open);
+    assert.equal(button.hidden,true);
+    assert.equal(button.onclick,null);
+    assert.equal(button['aria-label'],undefined);
+    assert.equal(button.dataset.label,undefined);
+    assert.doesNotThrow(()=>showAlert(undefined,info,b,open));
+});

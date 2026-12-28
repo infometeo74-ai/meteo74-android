@@ -1,8 +1,10 @@
 # Météo74 pour Android
 
-Version 0.10.60 · 27 décembre 2026 · `fr.meteo74.android`
+Version 0.10.61 · 28 décembre 2026 · `fr.meteo74.android`
 
 Le logo est centré entre les boutons d’actualisation et de réglages. Par défaut, l’accueil présente une grande carte pour le lieu principal, les autres favoris en tuiles puis le radar local. La fiche conserve le résumé et le graphique horaires. L’alerte de précipitations à 30 minutes repose exclusivement sur les échos radar récents et leur déplacement. Le délai est affiché à la minute. La température locale et les données du modèle servent uniquement à estimer la forme des précipitations. Elle fonctionne au premier plan sur l’accueil et la fiche, sans notification système.
+
+Dans les tuiles de localité, le nom, la température, le pictogramme et les extrêmes sont regroupés à gauche sur un fond assombri. Le flou se fond progressivement dans la photo nette à droite. Chaque lieu couvert par le radar peut afficher sa propre alerte de précipitations sous les températures. Touchez cette ligne pour ouvrir le radar centré sur le lieu ou le reste de la tuile pour ouvrir sa fiche. Quand le radar est indisponible ou trop ancien, la ligne disparaît. Son absence ne garantit donc pas un temps sec.
 
 ## Personnaliser l’accueil
 
@@ -10,7 +12,7 @@ Un appui long sur une tuile ou le bouton **Modifier** ouvre l’éditeur. Le bou
 
 Faites glisser une tuile pour la déplacer. La poignée bleue ajuste sa hauteur verticalement et sa largeur horizontalement. Un toucher permet de choisir **Gauche**, **Droite** ou **Toute la largeur**, puis de régler la hauteur et la répartition des deux colonnes de l’accueil. Les dimensions minimales dépendent de la largeur de l’écran et du contenu. Deux petites tuiles peuvent ainsi tenir à côté d’une grande. La flèche de retour dans la barre d’édition annule la dernière modification. Les modifications sont enregistrées sur l’appareil à chaque changement. **Terminé** revient à la consultation.
 
-Le bouton **−** retire seulement la tuile. Dans le menu **•••**, **Lieux favoris** permet de modifier la liste des lieux et de choisir le premier lieu utilisé par le radar et les alertes. **Rétablir l’accueil par défaut** conserve les favoris. Sans lieu, le radar est centré sur la Haute-Savoie.
+Le bouton **−** retire seulement la tuile. Dans le menu **•••**, **Lieux favoris** permet de modifier la liste des lieux et de choisir le premier lieu utilisé par le radar local et la tuile facultative **Alerte précipitations**. Les alertes intégrées à chaque commune restent indépendantes de ce choix. **Rétablir l’accueil par défaut** conserve les favoris. Sans lieu, le radar est centré sur la Haute-Savoie.
 
 ## Photos et prévisions
 
@@ -52,7 +54,7 @@ Les cartes d’observations utilisent une seule grille de 300 × 300 cellules, d
 
 ## Installation et mises à jour
 
-[Télécharger Météo74 0.10.60 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.60.apk)
+[Télécharger Météo74 0.10.61 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.61.apk)
 
 Pour une première installation sur Android 7 ou plus récent, ouvre le lien depuis le téléphone, puis ouvre le fichier APK téléchargé et confirme l’installation. Si tu utilises Météo74 0.3.3 ou une version antérieure, installe cet APK par-dessus l’application pour conserver tes favoris.
 
@@ -372,5 +374,6 @@ La fonction Supabase `meteo74-updates` du projet `bepcgggpdtxwaifiyrah` sert le 
 1. Déposer l’APK signé sur la branche `telechargements` sous le nom `Meteo74-VERSION.apk`, avec le numéro de version à la place de VERSION.
 2. Exécuter `python3 release/prepare.py --source-commit SHA --notes "Description de la version"` avec le SHA complet du commit qui contient cet APK. Vérifier la présence de `sourceCommit` dans le manifeste avant le déploiement.
 3. Déployer avec `supabase functions deploy meteo74-updates --project-ref bepcgggpdtxwaifiyrah`.
+4. Exécuter `python3 release/verify.py` en indiquant le chemin de l’APK si le fichier se trouve ailleurs que dans le dossier de compilation par défaut.
 
-Le téléphone peut reprendre un téléchargement interrompu grâce aux requêtes HTTP Range. Pour contrôler la publication, comparer le manifeste servi et le SHA-256 de l’APK téléchargé avec les valeurs locales.
+Le contrôle utilise l’adresse configurée dans l’application. Il compare le manifeste en ligne au manifeste local, vérifie le téléchargement octet par octet et teste la reprise d’un téléchargement interrompu avec une requête HTTP Range.

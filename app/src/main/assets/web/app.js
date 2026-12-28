@@ -1,4 +1,4 @@
-/* Météo74 · Android 0.10.60 · Interface embarquée, données publiques en ligne. */
+/* Météo74 · Android 0.10.61 · Interface embarquée, données publiques en ligne. */
 (()=>{'use strict';
 const C=window.MeteoCore,$=id=>document.getElementById(id);
 for(const id of ['station-credits','map-credits','model-credits','radar-credits']){
@@ -143,6 +143,7 @@ function repaintHeight(entry){
         const node=$('detail-card').firstElementChild;
         if(node)paintCard(node,entry,cached(entry.place));
     }
+    if(state.view==='now'||state.view==='detail')nearby?.repaint(entry.key);
 }
 function prepareOverview(){
     if(overview||!terrain?.load||!entries().some(e=>localHeight(e.place)))return;
@@ -235,6 +236,7 @@ function updateTemperatures(force=false){
             const e=activeEntry(),node=$('detail-card').firstElementChild;
             if(e?.place&&node)paintCard(node,e,cached(e.place));
         }
+        if(view==='now'||view==='detail')nearby?.repaint();
     };
     // Local terrain is bundled with the APK. Make the last verified observations
     // usable on a cold start, including when a network request stalls.
@@ -255,8 +257,17 @@ function makeCard(key,clickable) {
         const meta=document.createElement('div'),strip=document.createElement('div');
         meta.className='home-meta';strip.className='resort-strip';
         node.querySelector('.card-heading').prepend(meta);
-        const heading=node.querySelector('.hero-main>div');
-        heading.append(node.querySelector('.hero-range'));
+        // Only home tiles group the symbol with the temperature. Keep the
+        // original field nodes so ski and town cards use the same painters.
+        const scene=node.querySelector('.weather-scene'),panel=document.createElement('div');
+        const reading=document.createElement('div'),alert=document.createElement('button');
+        panel.className='place-panel';reading.className='place-reading';
+        alert.type='button';alert.className='place-alert';alert.hidden=true;
+        const field=name=>node.querySelector('[data-field="'+name+'"]');
+        reading.append(field('temperature'),field('symbol'));
+        panel.append(node.querySelector('.hero-top'),reading,field('condition'),
+            field('feels'),field('bounds'),alert);
+        scene.replaceChildren(panel);
         node.append(strip,hit);
     }
     return node;
@@ -377,12 +388,9 @@ function arrangeWeather(first){
     document.body.classList.toggle('brief-home',!!local&&!detail);
     if(!local||detail)homeRadar?.stop();
     if(!nearby)return;
-    const slot=detail?$('detail-notice'):$('home-primary');
-    const status=$('near-status');
     if(!local){nearby.stop();return;}
-    if(slot.nextElementSibling!==status)slot.after(status);
     if(!detail&&!paused){
-        nearby.update(first?.place);
+        updateTileAlerts(first,cardEntries());
         updateHomeRadar(first);
     }
 }
@@ -460,7 +468,7 @@ async function loadHome(force=false) {
     const wanted=allEntries().filter(e=>e.place&&refs.has(e.key));
     const list=[...new Map(wanted.map(e=>[C.placeKey(e.place),e])).values()];
     if(state.view==='now'){
-        nearby?.update(primary?.place,force);
+        updateTileAlerts(primary,shown,force);
         updateHomeRadar(primary,force);
         dashboard?.refresh(force);
     }
@@ -473,7 +481,7 @@ async function loadHome(force=false) {
                 if(C.placeKey(current.place)!==C.placeKey(e.place))continue;
                 paintHomeEntry(current);
                 dashboard?.repaint(current.key);
-                if(state.view==='now'&&current.key===primary?.key)nearby?.repaint();
+                if(state.view==='now')nearby?.repaint(current.key);
             }
         }
     }
@@ -481,7 +489,7 @@ async function loadHome(force=false) {
     const snow=winter.loadHome(shown.filter(e=>e.station&&!e.place).map(e=>e.station),force,s=>{
         if(seq!==refreshSequence)return;
         const entry=cardEntries().find(e=>e.station?.id===s.id);
-        if(entry)paintHomeEntry(entry);
+        if(entry){paintHomeEntry(entry);nearby?.repaint(entry.key);}
         dashboard?.repaint(s.id);
     },[...list.filter(e=>e.station).map(e=>e.station),...(dashboard?.stations()||[])]);
     await Promise.all([temperatures,snow,...Array.from({length:Math.min(list.length,3)},next)]);
@@ -1115,14 +1123,22 @@ const radar=MeteoRadar.create({liveStations,$,C,storage,icon,escape,fetchJSON,pl
 const homeRadar=window.MeteoHomeRadar?.create({$,icon,storage,radar,open(place){
     switchView('radar',null,{radarPlace:place});
 }});
+function updateTileAlerts(primary,shown,force=false){
+    nearby?.updateMany(MeteoHome.radarEntries(shown,primary,dashboard?.hasAlert()),force);
+}
 const nearby=window.NearRain?.create({classify(p,now,eta){
-    const data=cached(p)?.data;
+    const data=p.base?winter.baseWeather(p.base):cached(p)?.data;
     if(!data?.current)return null;
-    const elevation=cardHeight(p)?.z??data.elevation;
+    const elevation=p.base?p.elevation:cardHeight(p)?.z??data.elevation;
     const local=liveStations.temperature({...p,elevation},data.current);
     return window.NearRain.phase(data,local.temperature,now,eta,window.RadarPhase?.wetBulb);
+},showPlace(key,info,status,place){
+    home.showAlert(homeNodes.get(key),info,place,target=>switchView('radar',null,{radarPlace:target}));
 },show(info,status){
-    dashboard?.alert(info,status);
+    if(state.view==='now'){
+        if(dashboard?.hasAlert())dashboard.alert(info,status);
+        return;
+    }
     const el=$('near-alert');
     el.hidden=!info;
     if(!info){el.textContent='';return;}
@@ -1131,10 +1147,8 @@ const nearby=window.NearRain?.create({classify(p,now,eta){
     if(el.innerHTML!==html)el.innerHTML=html;
 }});
 if(nearby)$('near-alert').onclick=()=>{
-    const entry=state.view==='now'?homeEntries()[0]:activeEntry();
-    if(!entry?.place)return;
-    selectEntry(entry);radar.placeChanged();switchView('radar');
-    $('radar-swiss').click();$('recenter').click();
+    const place=activeEntry()?.place;
+    if(place)switchView('radar',null,{radarPlace:place});
 };
 const stationsPanel=MeteoStationsPanel.create({$,C,escape,icon,liveStations,openDialog,locate(station){
     if(state.view!=='map')switchView('map');

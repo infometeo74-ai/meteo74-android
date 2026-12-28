@@ -76,7 +76,42 @@ function shortName(name){
     return ({'Chamonix-Mont-Blanc':'Chamonix','Les Contamines-Montjoie':'Les Contamines',
         'Saint-Gervais-les-Bains':'Saint-Gervais'})[name]||name;
 }
+// A hidden favourite is monitored only if the optional, standalone radar
+// status tile still needs it. Never substitute a different town for that tile.
+function radarEntries(shown,primary,monitorPrimary){
+    const list=monitorPrimary&&primary?[primary,...shown.filter(e=>e.key!==primary.key)]:shown;
+    return list.map(({key,place,station})=>{
+        if(place||!station)return {key,place};
+        const base=station.areas?.[0]?.points?.[0];
+        if(!base)return {key};
+        const [latitude,longitude,elevation]=base;
+        return {key,place:{name:station.name,latitude,longitude,elevation,base}};
+    });
+}
 function create({escape:esc,icon}){
+    function showAlert(node,info,place,open){
+        const button=node?.querySelector('.place-alert');
+        if(!button)return;
+        button.hidden=!info;
+        if(!info){
+            button.onclick=null;
+            button.removeAttribute('aria-label');
+            button.textContent='';
+            delete button.dataset.kind;
+            delete button.dataset.label;
+            return;
+        }
+        const kind=info.kind||'unknown';
+        const symbol=kind==='snow'||kind==='mix'?'snowflake':'drop';
+        if(button.dataset.kind!==kind||button.dataset.label!==info.short){
+            button.dataset.kind=kind;
+            button.dataset.label=info.short;
+            const label=esc(info.short).replace(/(\d+ min)$/,'<span class="delay">$1</span>');
+            button.innerHTML=icon(symbol)+'<span>'+label+'</span>';
+        }
+        button.setAttribute('aria-label',[place.name,info.title,info.detail,'Ouvrir le radar'].join(', '));
+        button.onclick=()=>open(place);
+    }
     function snowLine(snow,expanded=false){
         if(!snow)return '';
         const cells=[];
@@ -117,8 +152,8 @@ function create({escape:esc,icon}){
             (length>1?arrow('up','Monter',!i)+arrow('down','Descendre',i===length-1):'')+
             '<button class="icon-button" data-delete="'+key+'" aria-label="Retirer '+label+'">'+icon('trash')+'</button></div>';
     }
-    return {decorate,snowLine,controls};
+    return {decorate,snowLine,controls,showAlert};
 }
-const api={ordered,move,sky,reconcile,visible,shortName,create};
+const api={ordered,move,sky,reconcile,visible,shortName,radarEntries,create};
 if(typeof module==='object'&&module.exports)module.exports=api;else root.MeteoHome=api;
 })(globalThis);

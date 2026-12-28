@@ -291,7 +291,6 @@ function create(ctx){
         main.hidden=!!layout&&!cover;
         body.classList.toggle('board-plain',main.hidden);
         body.classList.toggle('board-editing',editing);
-        body.classList.toggle('board-has-alert',!!has('alert'));
         $('board-credits').hidden=!layout||!layout.tiles.some(t=>t.kind==='map');
         $('board-title').textContent=editing?'Mes tuiles':layout?'Mon accueil':'Mes favoris';
         $('board-more').hidden=!layout;
@@ -300,7 +299,7 @@ function create(ctx){
         $('manage-places').innerHTML=editing?'Terminé':icon('edit')+' Modifier';
         $('places-heading').textContent=layout?'Lieux favoris':'Lieux sur l’accueil';
         $('places-dialog').querySelector('.layout-switch').hidden=!!layout;
-        $('places-dialog').querySelector('.order-note').textContent=layout?'Le premier lieu pilote le radar et les alertes.':'Le premier lieu s’affiche en grand.';
+        $('places-dialog').querySelector('.order-note').textContent=layout?'Chaque lieu affiche ses propres alertes. Le premier pilote le radar local et la tuile Alerte.':'Le premier lieu s’affiche en grand.';
         if(!has('radar')&&radar.parentNode!==$('view-now'))$('view-now').append(radar,attribution);
         const wanted=new Set(rows.map(t=>t.id));
         for(const [id,u] of units)if(!wanted.has(id)){
@@ -601,7 +600,7 @@ function create(ctx){
     return {
         hiddenPlace:ref=>!!layout?.hidden.includes(ref),
         weatherRefs:()=>visible.filter(t=>local.includes(t.kind)&&t.kind!=='place').map(t=>t.ref),
-        prepare,edit,picker,restorePlace,repaint,custom:()=>!!layout,hasRadar:()=>has('radar'),
+        prepare,edit,picker,restorePlace,repaint,custom:()=>!!layout,hasRadar:()=>has('radar'),hasAlert:()=>has('alert'),
         back(){if(!editing)return false;edit();return true;},
         stations:()=>visible.filter(t=>t.kind==='snow').map(t=>ctx.stationsById.get(t.ref)).filter(Boolean),
         alert(info,status){weather.alert(info,status);repaint(null,'alert');},

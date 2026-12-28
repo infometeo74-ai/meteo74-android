@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 104,
-  "versionName": "0.10.60",
-  "file": "Meteo74-0.10.60.apk",
-  "size": 12487088,
-  "sha256": "c08ebdd74e01ff7bbfc062d800a0a4f9e602cef0c704dc2871536710dba218b9",
-  "notes": "Réglez la hauteur et la largeur de vos tuiles avec la poignée bleue ou en les touchant dans Modifier. Sur l’accueil, le radar s’anime et les webcams en direct démarrent sans son lorsque le diffuseur le permet. La lecture se suspend hors écran.",
-  "sourceCommit": "bc4e828460d24afa6d8189d4fe1b083726c44831"
+  "versionCode": 105,
+  "versionName": "0.10.61",
+  "file": "Meteo74-0.10.61.apk",
+  "size": 12491255,
+  "sha256": "66b50140042874b358285f184372e87ad49315db36ae0845dbff11a7b747b5f7",
+  "notes": "Sur l’accueil, l’icône et la température sont réunies sur un fond flouté qui se fond dans la photo. Chaque lieu peut afficher sa propre alerte de précipitations. Touchez l’alerte pour ouvrir le radar centré sur ce lieu.",
+  "sourceCommit": "3471152ebddc5351bc2ec387bd107eec48af0c1e"
 }

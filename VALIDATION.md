@@ -1,3 +1,12 @@
+# Météo74 0.10.61
+
+28 décembre 2026 · Android 105
+
+- 671 tests Node réussis. Les tests de suivi par coordonnées couvrent la mutualisation des grilles radar, les lieux masqués, les déplacements GPS, les changements de fiche, les réponses tardives, les délais et la suppression des alertes périmées.
+- Contrôle du panneau de gauche sur les ressources de l’APK signé dans Chromium mobile simulé à 320, 390, 430 et 768 px. Photos locales de Reignier-Ésery, Pers-Jussy et La Roche-sur-Foron. Essais de températures négatives, noms longs, icônes de ciel couvert et de nuages bas, alertes simulées différentes et absence d’alerte. Vérification du centrage du radar sur les coordonnées du lieu touché.
+- Dix scénarios tactiles sur les deux petits formats, en thèmes sombre et clair. Favoris, édition et redimensionnement, stockage, retour à la fiche, zones tactiles et tuile de surveillance indépendante. Relecture de grilles OPERA enregistrées, photo et flux HLS de test. Pas d’essai sur téléphone physique ni de validation météorologique en temps réel.
+- 276 ressources embarquées contrôlées, alignement, signatures Android v2 et v3 et certificat identique à la version 0.10.60 vérifiés.
+
 # Météo74 0.10.60
 
 27 décembre 2026 · Android 104
