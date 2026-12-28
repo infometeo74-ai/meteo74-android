@@ -26,7 +26,7 @@
 .local-marker:before{content:"";display:block;width:9px;height:9px;border-radius:50%;margin:0 auto 5px;
  background:#139afd;border:2px solid #fff;box-shadow:0 0 0 6px #35abff55,0 1px 6px #08233a}
 #local-name{display:block;color:white;text-shadow:0 1px 4px #041422;-webkit-text-stroke:3px #0e2238ba;paint-order:stroke fill;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
-#local-time{position:absolute;bottom:13px;left:13px;background:#061930d9;font-size:14px;padding:6px 11px;
+#local-time{position:absolute;bottom:18px;left:13px;background:#061930d9;font-size:14px;padding:6px 11px;
  border-radius:20px;font-variant-numeric:tabular-nums;font-weight:650;z-index:2;pointer-events:none;max-width:calc(100% - 78px)}
 #local-play,#local-retry{position:absolute;z-index:3;bottom:10px;right:11px;width:44px;height:44px;display:grid;place-items:center;
  border:1px solid #d5eeff88;border-radius:50%;background:#081e36db;color:white}
@@ -38,10 +38,11 @@
 #local-play[aria-busy=true]{animation:local-busy 1s linear infinite}
 @keyframes local-busy{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){#local-play[aria-busy=true]{animation:none}}
-.local-attribution{font-size:10px;text-align:right;margin:4px 3px 0;color:var(--muted)}
-.local-attribution a{color:inherit;text-decoration:none}
+#local-radar .local-attribution{
+ position:absolute;bottom:4px;left:11px;z-index:3;font-size:10px;line-height:13px;
+ color:white;text-shadow:0 1px 3px #041422,0 0 2px #041422;text-decoration:none
+}
 
 @media(max-height:760px){
  #local-radar{height:184px;margin-top:12px}
- body.brief-home #weather-credits{margin-top:8px}
 }

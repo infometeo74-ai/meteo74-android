@@ -24,3 +24,15 @@ test('France decodes georeferenced reflectivity and distinguishes dry from missi
     assert.equal(at(0,1),65); // 20 dBZ yields 0.65 mm/h before interpolation.
     assert.throws(()=>radar.decode(b.slice(0,19),proj4));
 });
+
+test('Le cadrage contrôle les bords réels de la grille OPERA avec une marge de retour',()=>{
+    const bounds=(w,s,e,n)=>({getWest:()=>w,getSouth:()=>s,getEast:()=>e,getNorth:()=>n});
+    assert.ok(radar.covers(bounds(5,45,7,47),proj4));
+    assert.ok(radar.covers(bounds(-1,43,9,50),proj4));
+    assert.equal(radar.covers(bounds(-12,32,28,58),proj4),false);
+    assert.equal(radar.covers(bounds(11,41,13.3,43),proj4),false);
+    // The projected southern edge can leave the grid between its two corners.
+    const edge=bounds(4,40.6,11,45);
+    assert.ok(radar.covers(edge,proj4));
+    assert.equal(radar.covers(edge,proj4,10000),false);
+});

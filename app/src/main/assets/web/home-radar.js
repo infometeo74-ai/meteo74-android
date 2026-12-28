@@ -1,4 +1,4 @@
-/* Autoplay the most recent 30 minutes from Suisse & Alpes while on screen.
+/* Autoplay the most recent 30 minutes of local radar while on screen.
    The latest scan is always painted before fetching the preceding ones. */
 (function(root){
 'use strict';
@@ -218,7 +218,6 @@ function create({$,icon,storage,radar,open}){
             loading:new Set(),common,blend};
         label.textContent='Chargement…';button.hidden=false;retry.hidden=true;controls();
         try{
-            $('local-source').textContent=r.common?'Météo-France · OPERA':'MétéoSuisse';
             if(navigator.onLine===false){offline();return;}
             // A new dashboard can settle its columns while the catalogue is
             // in flight. Measure the final tile before requesting any pixels.
@@ -258,7 +257,7 @@ function create({$,icon,storage,radar,open}){
     function stop(){
         if(!place&&!run)return;
         release();key='';place=null;checked=0;wants=true;
-        card.hidden=$('local-attribution').hidden=true;
+        card.hidden=true;
         painter?.clear();
     }
     function offline(){if(place)unavailable('Radar hors connexion');}
@@ -282,7 +281,7 @@ function create({$,icon,storage,radar,open}){
             label.textContent='Chargement…';
             title.textContent=p.name;
             expand.setAttribute('aria-label','Agrandir le radar local · '+p.name);
-            card.hidden=$('local-attribution').hidden=false;
+            card.hidden=false;
         }
         refresh(force);
     }

@@ -1,3 +1,12 @@
+# Météo74 0.10.64
+
+28 décembre 2026 · Android 108
+
+- 682 tests Node réussis. Vérification du changement de couverture radar en fonction de la zone visible, de la réception d’une image satellite et de la mise à jour des crédits dans les paramètres.
+- Contrôles sur les ressources de l’APK signé dans Chromium mobile simulé à 320 et 390 px. Déplacement des autres tuiles avant relâchement, retour à l’origine et annulation sans écriture, permutation, alignement des bords et des hauteurs, déplacement d’une grande tuile sans séparer la paire voisine, annulation et rechargement de la disposition enregistrée.
+- Radar et sources vérifiés aux largeurs de 320, 390, 430 et 768 px, en thèmes clair et sombre. Zoom à deux doigts à 320 et 390 px, déplacement à zoom constant, maintien de la pause et du relevé sélectionné, recentrage, lecture et commandes des couches neige et nuages. Utilisation de relevés OPERA enregistrés et d’un catalogue RainViewer simulé. Aucun essai sur appareil physique ni validation des flux en direct.
+- 276 ressources embarquées, alignement, signatures Android v2 et v3 et certificat identique à la version 0.10.63 vérifiés.
+
 # Météo74 0.10.63
 
 28 décembre 2026 · Android 107

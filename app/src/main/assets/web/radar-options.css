@@ -1,6 +1,7 @@
 /* Keep the precipitation layer at the same size while editing the options.
    The native dialog sits above the app without changing the map's layout. */
 .radar-active main{padding-top:0}
+.radar-active .topbar .brand{margin-block:-14px}
 #view-radar .radar-bar{
     display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:10px
 }
@@ -15,27 +16,19 @@ html[data-theme=dark] #view-radar .snow-control svg{color:#d8afff}
     background:var(--soft);color:var(--blue)
 }
 #radar-settings:active{box-shadow:inset 0 0 0 1px var(--blue)}
-#view-radar .radar-providers{
-    margin:0 0 10px;padding:4px;gap:3px;border-radius:15px;background:var(--soft)
-}
-#view-radar .radar-providers button{min-height:44px;padding:7px 3px;color:var(--ink);line-height:1.25}
-#view-radar .radar-providers button:first-child{flex-grow:1.36}
-#view-radar .radar-providers button.active,
 #view-radar .play-button{background:#1167a8;color:white}
-html[data-theme=dark] #view-radar .radar-providers button.active,
 html[data-theme=dark] #view-radar .play-button{background:var(--blue);color:var(--paper)}
 #view-radar .map-card{border-color:var(--line)}
 #view-radar #recenter{
     position:absolute;z-index:902;top:10px;right:10px;width:44px;height:44px;
     background:var(--surface);color:var(--blue);box-shadow:0 2px 9px #102f4828
 }
-/* Reserve vertical space for the two header rows, timeline, three scales
-   and bottom tabs. Use the same height when switching radar provider. */
-.radar-active #view-radar .map-card #map,
-.radar-active #view-radar[data-zone="france"] .map-card #map{
+/* Keep one map height through all zoom levels and return the former
+   selector's space to the map. */
+.radar-active #view-radar .map-card #map{
     min-height:250px;max-height:680px;
-    height:clamp(250px,calc(100vh - 406px),680px);
-    height:clamp(250px,calc(100dvh - 406px),680px)
+    height:clamp(250px,calc(100vh - 348px),680px);
+    height:clamp(250px,calc(100dvh - 348px),680px)
 }
 #view-radar .map-badge,#view-radar .map-retry{background:var(--surface);color:var(--ink)}
 #view-radar .radar-controls{margin-top:11px;gap:14px}
@@ -47,7 +40,6 @@ html[data-theme=dark] #view-radar .play-button{background:var(--blue);color:var(
 #view-radar .scale-caption{margin-left:calc(var(--legend-width) + 6px)}
 #view-radar .scale-caption span,#view-radar .scale-row b{color:var(--muted)}
 #view-radar #radar-message{margin:8px 0;color:var(--muted);line-height:1.45}
-#view-radar #radar-source{font-size:12px;margin:6px 0}
 #radar-panel{
     position:fixed;inset:auto 0 0;margin:0 auto;width:100%;max-width:560px;
     padding:16px 21px calc(17px + env(safe-area-inset-bottom,0px));
@@ -74,7 +66,6 @@ html[data-theme=dark] #view-radar .play-button{background:var(--blue);color:var(
     #view-radar .radar-bar{gap:7px}
     #view-radar .snow-control,#radar-settings{font-size:13px;gap:5px}
     #radar-settings{padding:7px 8px}
-    #view-radar .radar-providers button{font-size:12px}
     #radar-panel{padding-inline:16px}
 }
 @media(max-width:380px){
@@ -129,9 +120,6 @@ html[data-theme=dark] #map.has-clouds.cloud-contrast .leaflet-base-pane{filter:b
     background:linear-gradient(90deg,transparent,#fff 52%,#5a6674),#b0c2d1;box-shadow:0 0 0 1px #6b819b40}
 #radar-cloud-status{left:auto;right:10px;font-variant-numeric:tabular-nums}
 #view-radar.with-clouds .map-badge{max-width:46%;font-size:11px;padding:6px 8px;line-height:1.2}
-#view-radar #radar-cloud-message{margin:16px 0 0;color:var(--muted);line-height:1.45}
-.cloud-key{display:inline-block;width:25px;height:10px;margin-right:6px;border-radius:4px;
-    border:1px solid #8797ac99;background:linear-gradient(90deg,transparent,#fff 52%,#5a6674),#b0c2d1}
 @media(max-width:495px){
     #view-radar .radar-bar{gap:9px;flex-wrap:nowrap}
     #radar-settings{justify-content:center;min-width:44px;width:44px;padding:0}
@@ -150,8 +138,7 @@ html[data-theme=dark] #map.has-clouds.cloud-contrast .leaflet-base-pane{filter:b
 #radar-panel .cloud-product select{min-width:0;max-width:100%;font-size:14px;padding:7px 8px}
 #view-radar #radar-last{font:inherit;color:inherit;padding:5px 0 5px 8px;margin:-5px 0;background:none}
 #view-radar.with-clouds #radar-last{color:var(--blue);text-decoration:underline;text-underline-offset:3px}
-#view-radar #radar-cloud-message:has(#radar-cloud-window:not([hidden])){margin-top:5px}
-#radar-cloud-window:not([hidden]){display:block;color:var(--ink);font-size:12px;line-height:1.2;font-weight:600;margin-bottom:10px}
+#radar-cloud-window:not([hidden]){display:block;color:var(--ink);font-size:12px;line-height:1.2;font-weight:600;margin:6px 0}
 @media(max-width:389px){
     #radar-cloud-window:not([hidden]){font-size:11px}
     #view-radar.with-clouds .radar-controls{margin-top:6px}

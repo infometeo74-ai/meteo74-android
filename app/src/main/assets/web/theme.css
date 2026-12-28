@@ -29,14 +29,14 @@ html[data-theme=dark] :is(dialog,.bottom-nav,.artwork-gallery figure,.favorite-r
  background:var(--surface);border-color:var(--line);color:var(--ink)
 }
 html[data-theme=dark] dialog::backdrop{background:#010a17a8}
-html[data-theme=dark] :is(.artwork-collection,.weather-source,.range-track,.cam-image,.cam-full){background:var(--paper)}
+html[data-theme=dark] :is(.artwork-collection,.range-track,.cam-image,.cam-full){background:var(--paper)}
 html[data-theme=dark] :is(.search-field,.location-button,.place-action.primary,.radar-teaser,.daily-extra,.hour-card:first-child,.cam-tools select,.speed-control select,.favorite-row .icon-button,.map-card){
  background:var(--soft);border-color:var(--line);color:var(--ink)
 }
 html[data-theme=dark] .icon-button{background-color:var(--soft)}
 html[data-theme=dark] .top-actions .icon-button{background:transparent}
 html[data-theme=dark] :is(.icon-button:active,.bottom-nav .active>span:first-child){background:var(--accent-soft)}
-html[data-theme=dark] :is(.bottom-nav button,.weather-source a,.search-field .icon,.radar-teaser small,.footer-note,.daily-extra-grid,.hero-top,.feels,.hero-stats small,.data-caption,.weather-unavailable,.scale-row b,.scale-caption span,.obs-ticks,.obs-caption p,.obs-key-head span,.cam-tools small,.cam-dialog p,.cam-dialog small,.cam-image,.cam-full,.cam-text>span,.cam-text time,.fm-fill,.fm-ticks,.fm-uncertainty),
+html[data-theme=dark] :is(.bottom-nav button,.search-field .icon,.radar-teaser small,.footer-note,.daily-extra-grid,.hero-top,.feels,.hero-stats small,.data-caption,.weather-unavailable,.scale-row b,.scale-caption span,.obs-ticks,.obs-caption p,.obs-key-head span,.cam-tools small,.cam-dialog p,.cam-dialog small,.cam-image,.cam-full,.cam-text>span,.cam-text time,.fm-fill,.fm-ticks,.fm-uncertainty),
 html[data-theme=dark] #fm-status{color:var(--muted)}
 html[data-theme=dark] :is(.bottom-nav .active,.rain-prob,.hero-stats .icon,.detail-label .icon,.radar-ring,.favorite-choose>span:first-child,.obs-heading p,.fm-heading p){color:var(--blue)}
 html[data-theme=dark] :is(.search-result,.daily-row+.daily-row,.hero-stats,.radar-ring){border-color:var(--line)}
@@ -51,9 +51,9 @@ html[data-theme=dark] .temp-chart :is(path,circle){stroke:var(--blue)}
 html[data-theme=dark] .temp-chart circle{fill:var(--surface)}
 
 /* Maps keep their own labeled color scale. Controls and popups use the app theme. */
-html[data-theme=dark] :is(.radar-providers,.fm-bands,.fm-view-tabs){background:var(--surface)}
-html[data-theme=dark] :is(.radar-providers,.fm-bands,.fm-view-tabs) button{color:var(--muted)}
-html[data-theme=dark] :is(.radar-providers,.fm-bands,.fm-view-tabs) button:is(.active,[aria-pressed=true]),
+html[data-theme=dark] :is(.fm-bands,.fm-view-tabs){background:var(--surface)}
+html[data-theme=dark] :is(.fm-bands,.fm-view-tabs) button{color:var(--muted)}
+html[data-theme=dark] :is(.fm-bands,.fm-view-tabs) button:is(.active,[aria-pressed=true]),
 html[data-theme=dark] :is(.obs-filters,.fm-periods) button[aria-pressed=true]{background:var(--primary);border-color:var(--primary);color:white}
 html[data-theme=dark] :is(.obs-caption strong,.cam-text>b,.snow-control,.speed-control){color:var(--ink)}
 html[data-theme=dark] #obs-alert{color:var(--warning)}

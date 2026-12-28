@@ -17,10 +17,6 @@ main{padding:0 16px}
 .bottom-nav button>span:first-child{width:min(44px,100%);height:29px;transition:background .16s ease,color .16s ease;border-radius:20px}
 .bottom-nav button.active{color:var(--blue)}
 .bottom-nav button.active>span:first-child{background:var(--soft)}
-.weather-source{position:static;float:right;background:none;font-size:12px;padding:0}
-#weather-credits{display:flow-root}
-#weather-credits summary{max-width:calc(100% - 88px);line-height:16px}
-.weather-source a{color:var(--muted)}
 .view{animation:open-panel .19s ease-out}
 @keyframes open-panel{from{opacity:.55;transform:translateY(4px)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){.view{animation:none}.bottom-nav button>span:first-child{transition:none}}
@@ -107,12 +103,12 @@ html[data-theme=dark] .is-night .weather-scene{--sky-left:#172a46;--sky-right:#0
  .weather-scene .hero-range{bottom:18px;right:25px}
 }
 
-/* Crédits communs aux cartes et aux paramètres */
-.weather-credits details,.about-body .credits74{border-top:1px solid var(--line);margin-top:8px;color:var(--muted);font-size:13px;line-height:1.55;text-align:left}
-.weather-credits details>summary,.about-body .credits74>summary{cursor:pointer;display:flex;align-items:center;gap:8px;min-height:44px;font-weight:650;color:var(--ink);list-style:none}
-:is(.weather-credits,.credits74) summary::-webkit-details-marker{display:none}
-:is(.weather-credits details,.credits74)>summary:after{content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg)}
-:is(.weather-credits details,.credits74)[open]>summary:after{transform:translateY(2px) rotate(225deg)}
+/* Crédits et licences, dans les paramètres */
+.about-body .credits74{border-top:1px solid var(--line);margin-top:8px;color:var(--muted);font-size:13px;line-height:1.55;text-align:left}
+.about-body .credits74>summary{cursor:pointer;display:flex;align-items:center;gap:8px;min-height:44px;font-weight:650;color:var(--ink);list-style:none}
+.credits74>summary::-webkit-details-marker{display:none}
+.credits74>summary:after{content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg)}
+.credits74[open]>summary:after{transform:translateY(2px) rotate(225deg)}
 .credit-row{padding:9px 0;overflow-wrap:anywhere}
 .credit-row+.credit-row{border-top:1px solid var(--line)}
 .credit-row b{display:block;color:var(--ink);margin-bottom:3px}

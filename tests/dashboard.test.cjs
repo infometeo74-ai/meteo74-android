@@ -118,3 +118,54 @@ test('La présence des poignées ne change pas la colonne lors de la validation'
     const display=pack(rows,358,50);
     assert.deepEqual(edit.slots.map(r=>r.side),display.slots.map(r=>r.side));
 });
+
+const {dropAt,project,snapHeight}=require('../app/src/main/assets/web/dashboard');
+function footprints(rows,split=50){
+    const cards=rows.map(t=>({...t,actual:(t.height||150)+36}));
+    return pack(cards,358,split,36).slots.map((s,i)=>({...s,id:cards[i].id,height:cards[i].actual}));
+}
+test('Aperçu horizontal réversible entre deux colonnes de largeurs différentes',()=>{
+    const rows=[{...place('a'),side:'left',height:220},{...place('b'),side:'right'}];
+    const slots=footprints(rows,60),snapshot=JSON.stringify(rows);
+    const change=dropAt(slots,rows[0].id,295,75,214);
+    const result=project(rows,slots,rows[0].id,change);
+    assert.deepEqual(result,[{...rows[1],side:'left'},{...rows[0],side:'right'}]);
+    assert.deepEqual(footprints(result,60).map(s=>s.x),[0,220]);
+    assert.equal(JSON.stringify(rows),snapshot);
+    const back=dropAt(slots,rows[0].id,100,75,214);
+    assert.strictEqual(project(rows,slots,rows[0].id,back),rows);
+});
+test('En descendant, les autres tuiles de la colonne remontent et les favoris masqués restent en place',()=>{
+    const rows=['a','b','c','d','e','f'].map(s=>place(s));
+    const slots=footprints(rows),saved=[...rows.slice(0,2),place('hidden'),...rows.slice(2)];
+    const drop=dropAt(slots,rows[0].id,72,480,179);
+    const next=project(saved,slots,rows[0].id,drop);
+    assert.deepEqual(next.map(t=>t.ref),['c','b','hidden','e','d','a','f']);
+    assert.deepEqual(project(rows,slots,rows[0].id,drop).map(t=>t.ref),next.filter(t=>t.ref!=='hidden').map(t=>t.ref));
+    assert.deepEqual(rows.map(t=>t.ref),['a','b','c','d','e','f']);
+    assert.deepEqual(restore({tiles:next}).tiles,next);
+});
+test('Une tuile large qui survole une paire ne coupe pas la rangée en deux',()=>{
+    const rows=[place('a','m'),place('b'),place('c')],slots=footprints(rows);
+    for(const x of [30,200]){
+        const toBottom=project(rows,slots,rows[0].id,dropAt(slots,rows[0].id,x,265,179));
+        assert.deepEqual(toBottom,[rows[1],rows[2],rows[0]]);
+        const after=footprints(toBottom);
+        assert.deepEqual(project(toBottom,after,rows[0].id,dropAt(after,rows[0].id,x,80,179)),rows);
+    }
+});
+test('La demi-tuile peut viser le côté vide en face, sans déplacer une autre ligne',()=>{
+    const rows=[place('a'),place('b','m')],slots=footprints(rows);
+    const drop=dropAt(slots,rows[0].id,302,159,179);
+    assert.deepEqual(project(rows,slots,rows[0].id,drop),[{...rows[0],side:'right'},rows[1]]);
+});
+test('L’aide à l’alignement cale les bords proches sur les hauteurs mesurées de la colonne voisine',()=>{
+    const slots=footprints([{...place('a'),height:344},{...place('b'),height:182},place('c')]);
+    const shape=dimensions(true,175,'left');
+    assert.equal(snapHeight(shape,slots[0],slots,36).height,182);
+    assert.equal(snapHeight(dimensions(true,373),slots[0],slots,36).height,380);
+    const far=dimensions(true,240);
+    assert.strictEqual(snapHeight(far,slots[0],slots,36),far);
+    const wide=dimensions(false,175);
+    assert.strictEqual(snapHeight(wide,slots[0],slots,36),wide);
+});

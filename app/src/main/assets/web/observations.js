@@ -595,9 +595,9 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
   $('obs-caption').textContent=caption;
   const partialSnow=inSnow()&&(!model?.region||!complete(model));
   $('obs-method').textContent=inFresh()?
-   (model?(model.radarHours?' · Radar '+model.radarHours+'/24 h':pending.daily?' · Analyse radar…':' · Cumul estimé')+
+   (model?(model.radarHours?'Radar '+model.radarHours+'/24 h':pending.daily?'Analyse radar…':'Cumul estimé')+
     (field?.stations?.length?' · Relevés locaux':'')+(partialSnow?' · Hachures = cumul inconnu':''):''):
-   (partialSnow?' · Hachures = hauteur inconnue':'');
+   (partialSnow?'Hachures = hauteur inconnue':'');
   const warnings=[];
   if(model?.region===null||(model?.region&&R&&!R.hasModel(metric,model.region)))warnings.push('Couverture régionale partielle.');
   if(geometryError)warnings.push('Fond départemental indisponible.');

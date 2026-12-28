@@ -4,8 +4,7 @@
 'use strict';
 function create({$,storage,map,node,position,clock,current,visible,schedule}){
     const toggle=$('radar-clouds'),slider=$('radar-cloud-opacity'),status=$('radar-cloud-status');
-    const note=$('radar-cloud-message'),detail=$('radar-cloud-detail'),source=$('radar-cloud-source');
-    const select=$('radar-cloud-product'),link=$('radar-cloud-link'),windowInfo=$('radar-cloud-window');
+    const select=$('radar-cloud-product'),windowInfo=$('radar-cloud-window'),source=$('satellite-credit');
     const names={clouds:'Nuages',rgb_geocolour:'GeoColour',ir105_hrfi:'Infrarouge HD',vis06_hrfi:'Visible HD',clm:'Masque nuageux'};
     // Earlier versions stored a photograph preference under cloud-product.
     // Always return to the cartographic overlay on the first new launch.
@@ -36,7 +35,7 @@ function create({$,storage,map,node,position,clock,current,visible,schedule}){
     }
     function announce(text,description){
         if(status.textContent!==text)status.textContent=text;
-        if(lastStatus!==description){detail.textContent=description;lastStatus=description;}
+        if(lastStatus!==description){status.setAttribute('aria-description',description);lastStatus=description;}
     }
     function showLayer(on){
         if(active===on)return;
@@ -46,10 +45,7 @@ function create({$,storage,map,node,position,clock,current,visible,schedule}){
         select.value=product;
         $('map').classList.toggle('cloud-contrast',contrast.checked);
         $('radar-cloud-scale').hidden=product!=='clouds';
-        link.href='https://view.eumetsat.int/productviewer/productDetails/'+(product==='clm'?'msg_fes':'mtg_fd')+'%3A'+(product==='clouds'?'rgb_cloudtype':product);
-        link.textContent=product==='rgb_geocolour'?'EUMETSAT et NASA':'EUMETSAT';
-        source.textContent='Meteosat';
-        toggle.checked=enabled;status.hidden=!enabled;note.hidden=!enabled;
+        toggle.checked=enabled;status.hidden=!enabled;
         $('view-radar').classList.toggle('with-clouds',enabled);
         updateOpacity();
     }

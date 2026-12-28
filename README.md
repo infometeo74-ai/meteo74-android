@@ -1,6 +1,6 @@
 # Météo74 pour Android
 
-Version 0.10.63 · 28 décembre 2026 · `fr.meteo74.android`
+Version 0.10.64 · 28 décembre 2026 · `fr.meteo74.android`
 
 Le logo est centré entre les boutons d’actualisation et de réglages. Par défaut, l’accueil présente une grande carte pour le lieu principal, les autres favoris en tuiles puis le radar local. La fiche conserve le résumé et le graphique horaires. L’alerte de précipitations à 30 minutes repose exclusivement sur les échos radar récents et leur déplacement. Le délai est affiché à la minute. La température locale et les données du modèle servent uniquement à estimer la forme des précipitations. Elle fonctionne au premier plan sur l’accueil et la fiche, sans notification système.
 
@@ -10,7 +10,7 @@ Sur les petites et grandes tuiles de localité, l’icône météo apparaît sou
 
 Un appui long sur une tuile ou le bouton **Modifier** ouvre l’éditeur. Le bouton **+** affiche les communes et stations, la position du téléphone, le radar local, les huit cartes, les webcams, les prévisions par heure et par jour, les mesures des stations météo, la neige et les pistes, les alertes et les heures de soleil. Les webcams avec photo affichent leur dernière vue disponible. Dans les tuiles visibles, le lecteur des webcams en direct démarre automatiquement sans son si le diffuseur le permet. Le toucher ouvre le lecteur agrandi. Les vidéos s’arrêtent hors écran, pendant la modification, à l’ouverture d’une boîte de dialogue et en arrière-plan. En cas d’échec, la photo de la caméra reste visible si elle existe.
 
-Faites glisser une tuile pour la déplacer. La poignée bleue ajuste sa hauteur verticalement et sa largeur horizontalement. Un toucher permet de choisir **Gauche**, **Droite** ou **Toute la largeur**, puis de régler la hauteur et la répartition des deux colonnes de l’accueil. Les dimensions minimales dépendent de la largeur de l’écran et du contenu. Deux petites tuiles peuvent ainsi tenir à côté d’une grande. La flèche de retour dans la barre d’édition annule la dernière modification. Les modifications sont enregistrées sur l’appareil à chaque changement. **Terminé** revient à la consultation.
+Faites glisser une tuile. Le cadre en pointillés indique sa future place et les autres tuiles se déplacent sous vos yeux. Relâchez pour enregistrer. Revenir au point de départ avant de relâcher conserve la disposition initiale. La poignée bleue ajuste sa hauteur verticalement et sa largeur horizontalement. Un toucher permet de choisir **Gauche**, **Droite** ou **Toute la largeur**, puis de régler la hauteur et la répartition des deux colonnes de l’accueil. Lorsque deux bords sont proches, la poignée cale la hauteur sur la tuile voisine. Un trait bleu marque l’alignement. Pour deux tuiles côte à côte de hauteurs différentes, **Aligner les hauteurs** étend la plus courte. Les dimensions minimales dépendent de la largeur de l’écran et du contenu. Deux petites tuiles peuvent ainsi tenir à côté d’une grande. La flèche de retour dans la barre d’édition annule la dernière modification. Les modifications sont enregistrées sur l’appareil à chaque changement. **Terminé** revient à la consultation.
 
 Le bouton **−** retire seulement la tuile. Dans le menu **•••**, **Lieux favoris** permet de modifier la liste des lieux et de choisir le premier lieu utilisé par le radar local et la tuile facultative **Alerte précipitations**. Les alertes intégrées à chaque commune restent indépendantes de ce choix. **Rétablir l’accueil par défaut** conserve les favoris. Sans lieu, le radar est centré sur la Haute-Savoie.
 
@@ -42,7 +42,7 @@ ICON-CH1 reçoit au départ 80 % du poids suisse lorsque les deux grilles répon
 
 Un modèle isolé a une influence limitée sur le ciel, les couches de nuages, l’ensoleillement et la température. Par temps sec, le résumé quotidien privilégie les heures de jour. Pour confirmer une pluie face à un ciel initialement sec, le calcul demande au moins deux familles de modèles et au moins 55 % du poids disponible. Le cumul et la phase proviennent d’un seul scénario complet. Une pluie peu confirmée peut rester signalée comme possible. L’heure de l’alerte imminente dépend exclusivement du radar.
 
-Les paramètres expliquent comment les valeurs sont estimées. Les crédits sont regroupés par thème sous « Sources ». Les paramètres donnent accès à la vigilance officielle et aux limites de responsabilité.
+Les paramètres expliquent comment les valeurs sont estimées. Les crédits sont regroupés par thème dans **Paramètres → Sources et licences**. Les paramètres donnent accès à la vigilance officielle et aux limites de responsabilité.
 
 Les webcams s’ouvrent en plein écran. La pastille **LIVE** signale un direct vidéo. Pour les photos, pincez pour zoomer, glissez pour déplacer la vue et touchez une fois pour masquer ou retrouver les commandes. « Vue entière » affiche le panorama complet.
 
@@ -54,7 +54,7 @@ Les cartes d’observations utilisent une seule grille de 300 × 300 cellules, d
 
 ## Installation et mises à jour
 
-[Télécharger Météo74 0.10.63 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.63.apk)
+[Télécharger Météo74 0.10.64 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.64.apk)
 
 Pour une première installation sur Android 7 ou plus récent, ouvre le lien depuis le téléphone, puis ouvre le fichier APK téléchargé et confirme l’installation. Si tu utilises Météo74 0.3.3 ou une version antérieure, installe cet APK par-dessus l’application pour conserver tes favoris.
 
@@ -129,7 +129,7 @@ Source: MétéoSuisse · [SwissMetNet](https://opendatadocs.meteoswiss.ch/a-data
 
 ## Accueil et favoris
 
-Le radar local est centré sur le premier lieu, y compris le départ d’un site de ski isolé. Il reprend la source de l’onglet Radar pour la vue Suisse & Alpes, OPERA par défaut ou MétéoSuisse selon le réglage. Il affiche l’intensité des précipitations. La phase pluie ou neige et les autres couches se consultent sur le radar complet. L’alerte conserve son analyse indépendante des échos de MétéoSuisse.
+Le radar local est centré sur le premier lieu, y compris le départ d’un site de ski isolé. Il utilise OPERA par défaut ou MétéoSuisse selon le réglage. Il affiche l’intensité des précipitations. La phase pluie ou neige et les autres couches se consultent sur le radar complet. L’alerte conserve son analyse indépendante des échos de MétéoSuisse.
 
 Dès que la tuile devient visible, le radar affiche le dernier relevé puis anime automatiquement jusqu’à sept balayages sur les trente dernières minutes disponibles. La commande de pause reste accessible. La lecture reprend après défilement sauf en cas de pause manuelle. Si une seule image est disponible, elle reste fixe. Les lacunes sont conservées sans interpolation entre des images distantes de plus de cinq minutes. La lecture se suspend quand on quitte l’écran. « Agrandir » ouvre le grand radar au même endroit. En l’absence de couverture au point central ou si le dernier balayage date de plus de trente minutes, un message remplace la lecture.
 
@@ -265,7 +265,7 @@ En Europe, chaque tuile manquante est traitée séparément. Si disponible, la m
 
 ### Superposer les nuages
 
-Activez **Nuages** en haut de la carte. Dans **Suisse & Alpes**, **France** et **Europe**, Météo74 dessine les nuages sur le fond habituel, sous les précipitations et les noms des villes. La première ouverture après la mise à jour sélectionne **Épaisseur des nuages**, y compris si une photo était mémorisée dans la version précédente. Une installation neuve laisse l’interrupteur Nuages désactivé jusqu’au premier usage.
+Activez **Nuages** en haut de la carte. À tous les niveaux de zoom, Météo74 dessine les nuages sur le fond habituel, sous les précipitations et les noms des villes. La première ouverture après la mise à jour sélectionne **Épaisseur des nuages**, y compris si une photo était mémorisée dans la version précédente. Une installation neuve laisse l’interrupteur Nuages désactivé jusqu’au premier usage.
 
 Le ciel dégagé laisse la carte visible. Un voile est presque transparent. Quand l’épaisseur estimée augmente, les nuages passent au blanc puis au gris. Le gris indique l’épaisseur estimée du nuage. Les couleurs du radar donnent l’intensité de la pluie ou de la neige.
 
@@ -291,33 +291,33 @@ Dans les Alpes, le sol enneigé et les nuages peuvent tous deux apparaître clai
 
 ### Comparer les précipitations
 
-Par défaut, **Suisse & Alpes**, **France** et **Europe** utilisent le même composite OPERA dans la zone qu’il couvre. La vue France conserve toujours cette source. L’application n’ajoute aucune pondération entre les intensités OPERA et MétéoSuisse. Les résultats des [comparaisons avec les pluviomètres](VALIDATION.md) dépendent du lieu et de l’intensité de la pluie.
+Le radar affiche une seule carte. Pincez ou écartez deux doigts pour ajuster le zoom. Quand le cadrage déborde de la grille OPERA, RainViewer complète la couverture en périphérie. L’application n’ajoute aucune pondération entre les intensités OPERA et MétéoSuisse. Les résultats des [comparaisons avec les pluviomètres](VALIDATION.md) dépendent du lieu et de l’intensité de la pluie.
 
-Touchez la carte pour arrêter la lecture sur le relevé le plus proche. Météo74 projette les coordonnées du toucher dans la grille d’origine et interpole les intensités en mm/h. En pause, le point et sa fiche restent visibles quand vous changez de carte. Avec les réglages par défaut, le chiffre et la couleur du point restent les mêmes pour des coordonnées, un horaire et des données identiques. En vue d’ensemble un pixel peut représenter plusieurs kilomètres. Le fond de précipitations autour du point dépend donc du zoom.
+Touchez la carte pour arrêter la lecture sur le relevé le plus proche. Météo74 projette les coordonnées du toucher dans la grille d’origine et interpole les intensités en mm/h. En pause, la mesure reste associée à l’heure et aux coordonnées choisies. Avec les réglages par défaut, le chiffre et la couleur du point restent les mêmes pour des coordonnées, un horaire et des données identiques. En vue d’ensemble un pixel peut représenter plusieurs kilomètres. Le fond de précipitations autour du point dépend donc du zoom.
 
-Pendant la lecture, le passage à une autre vue recadre la carte et reprend au relevé le plus proche. Le bouton de recentrage retrouve la vue d’ensemble. Le symbole ≈ désigne un instant estimé. Une image manquante interrompt le mouvement et une courte pause marque le retour en début de boucle.
+En changeant d’échelle, la carte conserve le cadrage choisi et reprend au relevé le plus proche. Le bouton de recentrage revient au lieu sélectionné. Le symbole ≈ désigne un instant estimé. Une image manquante interrompt le mouvement et une courte pause marque le retour en début de boucle.
 
 Les choix suivants sont mémorisés dans **Réglages du radar**.
 
 - **Fondu du radar** rend les couleurs progressives entre les neuf repères de la légende, pour la pluie comme pour la neige. Les faibles intensités sont plus transparentes. L’animation utilise toute la durée entre deux images, à vitesse constante. Par défaut, les relevés se fondent à leurs coordonnées réelles, sans déplacement artificiel. Le réglage expérimental **Déplacement estimé** réactive le suivi local des échos si WebGL et le traitement en arrière-plan sont disponibles. En pause, seule une image datée reste visible. Décochez pour retrouver les aplats et le fondu court.
-- **OPERA sur les trois cartes** est activé par défaut. Décochez pour utiliser MétéoSuisse sur Suisse & Alpes et RainViewer sur Europe. Un choix de sources locales déjà enregistré reste valable.
+- La **Priorité à OPERA** est activée par défaut. Décochez pour basculer automatiquement de MétéoSuisse à OPERA, puis à RainViewer selon la zone affichée. Un choix de sources locales déjà enregistré reste valable.
 - **Comparer au toucher** est désactivé par défaut. Activez cette option puis touchez la zone de recouvrement pour consulter aussi l’intensité MétéoSuisse au même endroit et au même horaire. La carte et son animation restent inchangées. Un horaire décalé, une panne ou un point sans mesure donnent la mention « indisponible ». L’ancien réglage de croisement est ignoré.
 
 Le catalogue OPERA fixe les heures communes, à cinq minutes d’intervalle sur les deux dernières heures disponibles. Le fichier nommé historiquement `.fusion.bin` contient uniquement la réflectivité maximale OPERA et son indice qualité, sur 1 440 × 1 300 cellules de 1 km. Si ce fichier manque, l’application essaie le recadrage national `.bin` du même relevé, sans indice qualité. Une case sans observation reste indisponible. Un indice qualité à zéro sur un écho visible déclenche un avertissement au toucher.
 
 Depuis la version 0.10.1, le radar conserve les petits échos OPERA. Des traces faibles et isolées peuvent donc rester visibles. La lecture réutilise le déplacement déjà calculé pour deux observations identiques et les textures de même taille. Sur le fond du radar, les étangs trop petits pour que leur forme soit reconnaissable à l’échelle affichée passent au gris bleuté. Ils retrouvent leur couleur habituelle en zoomant.
 
-RainViewer complète la vue Europe en dehors de la grille OPERA. Dans ce secteur, la valeur à mi-chemin entre deux mosaïques espacées de dix minutes est estimée en mm/h et identifiée au toucher. Si la mosaïque suivante manque, la dernière disponible garde son heure et peut être affichée pendant dix minutes.
+RainViewer complète la carte en dehors de la grille OPERA. Dans ce secteur, la valeur à mi-chemin entre deux mosaïques espacées de dix minutes est estimée en mm/h et identifiée au toucher. Si la mosaïque suivante manque, la dernière disponible garde son heure et peut être affichée pendant dix minutes.
 
-Avec l’option **OPERA sur les trois cartes** désactivée, les sources sont les suivantes.
+Quand **Priorité à OPERA** est désactivée, la couverture de la carte détermine les données affichées.
 
-| Vue | Observations d’origine | Pas de temps |
+| Étendue visible | Observations d’origine | Pas de temps |
 | --- | --- | --- |
-| Suisse & Alpes | MétéoSuisse PRECIP, grille de 1 km, intensité estimée au sol | 5 min |
-| France | Météo-France et EUMETNET OPERA, réflectivité maximale à 1 km, recadrée sur la métropole et la Corse par le service Météo74 | 5 min |
-| Europe | RainViewer, réflectivité décodée sur les tuiles d’origine. L’heure de la mosaïque peut différer des heures de mesure des radars | 10 min |
+| Dans la grille suisse | MétéoSuisse PRECIP, grille de 1 km, intensité estimée au sol | 5 min |
+| Dans la grille OPERA | Météo-France et EUMETNET OPERA, réflectivité maximale à 1 km, recadrée sur la métropole et la Corse par le service Météo74 | 5 min |
+| Au-delà de la grille OPERA | RainViewer, réflectivité décodée sur les tuiles d’origine. L’heure de la mosaïque peut différer des heures de mesure des radars | 10 min |
 
-La réflectivité est convertie en intensité par la relation de Marshall–Palmer. Les sources peuvent observer des intensités différentes. Les hachures des grilles suisse et française indiquent l’absence de mesure. Le contour suit le tracé IGN et le fond extérieur au département est légèrement assombri. Les neuf repères ont des seuils fixes, avec une transparence réglable commune aux trois vues. **Carte → Précipitations sur 1 h** reprend les mêmes couleurs pour le cumul en mm. Le radar indique une intensité instantanée en mm/h.
+La réflectivité est convertie en intensité par la relation de Marshall–Palmer. Les sources peuvent observer des intensités différentes. Les hachures des grilles suisse et française indiquent l’absence de mesure. Le contour suit le tracé IGN et le fond extérieur au département est légèrement assombri. Les neuf repères ont des seuils fixes, avec une transparence réglable commune à toutes les échelles. **Carte → Précipitations sur 1 h** reprend les mêmes couleurs pour le cumul en mm. Le radar indique une intensité instantanée en mm/h.
 
 ### Pluie, neige et précipitations mêlées
 
@@ -329,7 +329,7 @@ Durant l’animation WebGL, le déplacement s’applique uniquement à l’inten
 
 #### Calcul de la limite locale
 
-Les trois vues utilisent la même méthode sur le secteur alpin (5,75° à 7,125° E et 45,625° à 46,5° N).
+Le radar utilise la même méthode à toutes les échelles sur le secteur alpin (5,75° à 7,125° E et 45,625° à 46,5° N).
 
 - Le calcul interroge 175 points de modèles, dont 96 sur grille, 55 dans les vallées et stations de ski et 24 aux cols. Ce décompte est indépendant du nombre de thermomètres. La grille de terrain commune sert à repérer les vallées et les crêtes. Jusqu’à trois points ciblés participent progressivement au calcul autour d’une position, dans un rayon de 7 km et une tranche de terrain de 450 m de part et d’autre. La couche d’altitude fine reste disponible pour chaque pixel.
 - La [limite pluie-neige](https://meteofrance.com/meteo-a-z/la-limite-pluie-neige) et la température humide proviennent des champs horaires d’[ICON-CH1](https://open-meteo.com/en/docs/meteoswiss-api) et ICON-EU via Open-Meteo. Pour chaque point de modèle, un niveau thermique indicatif à 1,3 °C de température humide est calculé avec un gradient de 0,6 °C par 100 m. Sa correction dépend du dénivelé entre le point du modèle et la limite brute et des indications du second modèle. Elle se réduit progressivement à zéro entre 250 et 550 m d’écart. La température humide du modèle affichée au toucher reste limitée aux terrains représentatifs.
@@ -340,7 +340,7 @@ Les trois vues utilisent la même méthode sur le secteur alpin (5,75° à 7,125
 
 La limite ainsi estimée est interpolée sur une grille fixe de 221 × 176 nœuds, avec atténuation des variations brusques entre voisins. Le calcul compare ensuite ce niveau au terrain détaillé. Le fondu suit une courbe continue entre 140 m en dessous et 140 m au-dessus de la limite locale, indépendamment du réglage de lissage des intensités. Ces paramètres sont des choix de calcul et d’affichage, sans garantie de précision météorologique. L’altitude du terrain est arrondie au mètre, la limite à 50 m. En cas de panne des modèles, le diagnostic exige un appui thermique et un masque cohérents, sans afficher de limite chiffrée.
 
-Hors du secteur, les produits de référence restent ICON-EU pour la France, les modèles ICON pour la vue suisse et la phase RainViewer pour la mosaïque européenne hors couverture commune.
+Hors du secteur, les produits de référence restent ICON-EU pour la France, les modèles ICON pour la grille suisse et la phase RainViewer pour la mosaïque européenne hors couverture commune.
 
 ## Météo locale
 
@@ -355,7 +355,7 @@ Les 113 pictogrammes proviennent des PNG transparents individuels du catalogue M
 - [EUMETNET OPERA](https://www.eumetnet.eu/observations/weather-radar-network/) et Météo-France pour le composite de réflectivité DBZH, recadré, quantifié et colorisé sous [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Les [points de distribution](https://eumetnet.github.io/openradardata-documentation/2-ORD-API-discovering-and-accessing-data/) publient les observations.
 - [Contours administratifs IGN / Etalab](https://etalab-datasets.geo.data.gouv.fr/contours-administratifs/2025/geojson/departements-100m.geojson), édition 2025 à 100 m, pour la limite de la Haute-Savoie, sous [Licence Ouverte](https://www.etalab.gouv.fr/licence-ouverte-open-licence/). Le nom de la commune actuelle provient de l’[API Découpage administratif](https://geo.api.gouv.fr/decoupage-administratif/communes) ou de [Photon](https://photon.komoot.io/) et OpenStreetMap.
 - [Relation réflectivité–intensité de Marshall–Palmer](https://www.weather.gov/tae/research-zrpaper) pour la conversion de la réflectivité en mm/h. [ICON-EU / Open-Meteo](https://open-meteo.com/en/docs/dwd-api) pour la limite pluie-neige en France.
-- [RainViewer](https://www.rainviewer.com/api/weather-maps-api.html) et sa [table d’encodage RGBA](https://www.rainviewer.com/api/color-schemes.html) pour le radar Europe et [OpenStreetMap](https://www.openstreetmap.org/copyright) pour la cartographie.
+- [RainViewer](https://www.rainviewer.com/api/weather-maps-api.html) et sa [table d’encodage RGBA](https://www.rainviewer.com/api/color-schemes.html) pour la mosaïque européenne et [OpenStreetMap](https://www.openstreetmap.org/copyright) pour la cartographie.
 - [Leaflet](https://leafletjs.com/), [Proj4js](https://github.com/proj4js/proj4js) et [jsfive](https://github.com/usnistgov/jsfive) sont embarqués avec leurs licences dans `app/src/main/assets/web/vendor/`.
 
 La collection actuelle se régénère avec Python et Pillow depuis le pack validé, avec la commande `python3 artwork/prepare-icons.py Meteo74_113_icones_transparentes.zip`. Chaque PNG est vérifié et redimensionné en entier. Les fichiers embarqués suffisent pour compiler l’application.

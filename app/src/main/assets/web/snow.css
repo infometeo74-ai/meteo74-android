@@ -52,8 +52,6 @@
 .snow-day>span:first-child{display:flex;align-items:center;gap:4px}
 .snow-day b{font-size:12px;font-weight:600}
 .snow-day .weather-icon{width:31px;height:31px;object-fit:contain}
-.snow-credits{margin-top:22px}
-#snow-directory:not([hidden]):has(#snow-map-host:not([hidden]) #obs-panel)~.snow-credits>a{display:none}
 @media(min-width:580px){.snow-group summary,.snow-row{padding-left:19px;padding-right:19px}.snow-metrics{grid-template-columns:repeat(auto-fit,minmax(145px,1fr))}}
 @media(max-width:345px){.snow-panel,.snow-conditions{padding:10px}.snow-day{font-size:12px}.snow-context{align-items:start;flex-direction:column;gap:2px}}
 

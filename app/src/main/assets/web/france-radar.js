@@ -9,6 +9,22 @@ const rateTable=new Uint16Array(256);
 for(let code=1;code<255;code++)rateTable[code]=colors.reflectivityRate(dbz(code));
 const headers=backend.headers;
 const projection='+proj=laea +lat_0=55 +lon_0=10 +x_0=1950000 +y_0=-2100000 +units=m +ellps=WGS84';
+// Match the fixed kilometre crop delivered by meteo74-radar-france.
+// Test the actual viewport, not a zoom threshold (tablet and phone differ).
+// The southern edge is lowest on the central meridian of the projection.
+let gridProjection;
+function covers(bounds,proj4,margin=0){
+    const west=bounds.getWest(),east=bounds.getEast(),north=bounds.getNorth(),south=bounds.getSouth();
+    if(west< -10||east>15||south<39||north>54)return false;
+    gridProjection??=proj4('EPSG:4326',projection);
+    for(const lon of [west,east,Math.max(west,Math.min(east,10))]){
+        for(const lat of [south,north]){
+            const [x,y]=gridProjection.forward([lon,lat]);
+            if(x<740000+margin||x>2180000-margin||y< -3700000+margin||y> -2400000-margin)return false;
+        }
+    }
+    return true;
+}
 async function loadFrames(fetchJSON,signal){
     const {times,qualityFusion}=await fetchJSON(service+'/frames',signal,22000,headers);
     const now=Date.now()/1000;
@@ -27,6 +43,6 @@ function decode(buffer,proj4){
         key:['fr',col,row,width,height].join('/'),projection:proj4('EPSG:4326',projection),
         values:new Uint8Array(buffer,16,width*height),quality:hasQuality?new Uint8Array(buffer,16+width*height):null};
 }
-root.FranceRadar={loadFrames,decode,dbz,headers};
+root.FranceRadar={covers,loadFrames,decode,dbz,headers};
 if(typeof module==='object'&&module.exports)module.exports=root.FranceRadar;
 })(typeof globalThis!=='undefined'?globalThis:this);

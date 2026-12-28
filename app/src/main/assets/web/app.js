@@ -1,9 +1,6 @@
-/* Météo74 · Android 0.10.63 · Interface embarquée, données publiques en ligne. */
+/* Météo74 · Android 0.10.64 · Interface embarquée, données publiques en ligne. */
 (()=>{'use strict';
 const C=window.MeteoCore,$=id=>document.getElementById(id);
-for(const id of ['station-credits','map-credits','model-credits','radar-credits']){
-    document.querySelectorAll('[data-'+id+']').forEach(slot=>slot.replaceWith($(id).content.cloneNode(true)));
-}
 const PRESETS=['Reignier-Ésery','Annecy','Annemasse','Thonon-les-Bains','Chamonix','Sallanches']
     .map(name=>window.PlacePhoto?.search(name)[0]).filter(C.validPlace);
 const storage={get(k,f){try{return JSON.parse(localStorage.getItem('meteo74.'+k))??f;}catch{return f;}},set(k,v){try{localStorage.setItem('meteo74.'+k,JSON.stringify(v));return true;}catch{return false;}},remove(k){try{localStorage.removeItem('meteo74.'+k);}catch{}}};
@@ -386,7 +383,6 @@ function renderPlaces() {
     $('home-full').checked=state.fullCards;
     $('favorites-list').innerHTML=favorites.map((e,i)=>home.controls(e,i,favorites.length)).join('');
     if(state.view==='now')updateHeight();
-    updateCredits();
 }
 function arrangeWeather(first){
     const detail=state.view==='detail';
@@ -400,10 +396,6 @@ function arrangeWeather(first){
         updateTileAlerts(first,cardEntries());
         updateHomeRadar(first);
     }
-}
-function updateCredits(){
-    const show=state.view==='now'?(dashboard?.custom()||state.stationIds.length>0||entries().some(e=>e.place&&cached(e.place))):['detail','forecast'].includes(state.view)&&!!state.data;
-    $('weather-source').hidden=!show;$('weather-credits').hidden=!show;
 }
 function selectEntry(e){
     if(!e)return;
@@ -504,7 +496,6 @@ async function loadHome(force=false) {
         const failed=list.filter(e=>errors.has(C.placeKey(e.place)));
         notice(!failed.length?'':!navigator.onLine?'Sans réseau · dernières prévisions enregistrées.':
             failed.some(e=>cached(e.place))?'Actualisation incomplète · dernières données disponibles.':'Météo indisponible. Touchez Actualiser pour réessayer.');
-        updateCredits();
     }
 }
 function renderFocus(p,record){
@@ -530,7 +521,6 @@ function renderFocus(p,record){
         $('detail-periods').hidden=true;
     }
     if(state.view==='forecast')forecastMap.sync();
-    updateCredits();
 }
 async function loadFocus(force=false) {
     if(state.view==='detail')updateHeight(force);
@@ -540,7 +530,7 @@ async function loadFocus(force=false) {
         nearby?.stop();
         state.data=null;$('forecast-place').textContent='Choisir un lieu';$('fm-place').hidden=true;
         $('daily-list').innerHTML='<div class="forecast-empty"><button class="place-action primary" data-follow>Ma position</button><button class="place-action" data-add>Ajouter une ville</button></div>';
-        updateCredits();return;
+        return;
     }
     selectEntry(current);
     const p=current.place,seq=++refreshSequence;
@@ -1019,7 +1009,6 @@ function switchView(view,stationId,options={}){
     if(view==='map')observations.enter();
     if(view==='forecast')forecastMap.enter();
     if(view==='now'){renderPlaces();loadHome();}else if(view==='detail'||view==='forecast')loadFocus();
-    updateCredits();
     window.scrollTo(0,view==='now'&&before!=='now'?state.homeScroll:0);
     if(view==='snow'){
         updateTemperatures();

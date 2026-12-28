@@ -25,7 +25,7 @@ function setup(withSatellite=false,withMotion=false,estimate=withMotion){
     const map={
         setView(){return this;},createPane:node,getPane:node,on(events,fn){for(const e of events.split(" "))handlers.set(e,fn);},closePopup(){},invalidateSize(){},
         attributionControl:{setPrefix(){},addAttribution(){}},
-        getSize:()=>({x:320,y:480}),getPixelBounds:()=>({min:{x:0,y:0}}),getZoom:()=>zoom,unproject:([x,y])=>({x,y}),latLngToLayerPoint:p=>p
+        getBounds:()=>({}),getSize:()=>({x:320,y:480}),getPixelBounds:()=>({min:{x:0,y:0}}),getZoom:()=>zoom,unproject:([x,y])=>({x,y}),latLngToLayerPoint:p=>p
     };
     const ctx={
         URL,AbortController,document:{createElement:node},Date:class extends Date{static now(){return s.now;}},
@@ -35,7 +35,7 @@ function setup(withSatellite=false,withMotion=false,estimate=withMotion){
         setTimeout(fn){timeouts.set(++sequence,fn);return sequence;},clearTimeout:id=>timeouts.delete(id),
         requestAnimationFrame(fn){raf.set(++sequence,fn);return sequence;},cancelAnimationFrame:id=>raf.delete(id),
         SwissRadar:{loadFrames:async()=>{s.swissCalls++;return s.times.map(time=>({url:'ch-'+time,time}));}},
-        FranceRadar:{loadFrames:async()=>{
+        FranceRadar:{covers:()=>true,loadFrames:async()=>{
             if(s.hold)await s.hold;
             return s.times.map(time=>({url:national(time),operaUrl:s.quality.has(time)?extended(time):undefined,time}));
         }},

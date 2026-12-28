@@ -39,6 +39,19 @@ test('Les tuiles conservent les prévisions détaillées hors de l’accueil',()
     assert.match(source,/id="hourly"/);
     assert.match(source,/id="detail-resort"/);
 });
+test('Les sources communes sont regroupées dans les paramètres et le mini-radar garde son attribution',()=>{
+    const html=require('fs').readFileSync(require.resolve('../app/src/main/assets/web/index.html'),'utf8');
+    const main=html.match(/<main>([\s\S]*?)<\/main>/)[1];
+    const settings=html.match(/<dialog id="about-dialog"[^>]*>([\s\S]*?)<\/dialog>/)[1];
+    assert.doesNotMatch(main,/weather-credits|<summary>Sources<\/summary>|id="weather-source"/);
+    assert.equal((html.match(/<summary>Sources et licences<\/summary>/g)||[]).length,1);
+    for(const text of ['Sources et licences','Open-Meteo','MétéoSuisse','OPERA','EUMETSAT','RainViewer',
+        'Mapterhorn','OpenStreetMap','LiftRadar','summit-credit','photo-credits']){
+        assert.ok(settings.includes(text),text);
+    }
+    const local=main.match(/<section id="local-radar"[^>]*>([\s\S]*?)<\/section>/)[1];
+    assert.match(local,/href="https:\/\/www\.openstreetmap\.org\/copyright">© OpenStreetMap/);
+});
 test('Le lieu fixe réapparaît quand le téléphone quitte la commune',()=>{
     const {visible}=require('../app/src/main/assets/web/home.js');
     const C=require('../app/src/main/assets/web/core.js');

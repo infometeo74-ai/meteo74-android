@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 107,
-  "versionName": "0.10.63",
-  "file": "Meteo74-0.10.63.apk",
+  "versionCode": 108,
+  "versionName": "0.10.64",
+  "file": "Meteo74-0.10.64.apk",
   "size": 12495351,
-  "sha256": "df65638446b5c40f5256977930f2bdd8ac82ba4caeaf924bf46d5301942eb374",
-  "notes": "Météo74 vous préviendra des prochaines mises à jour. Autorisez les notifications à l’ouverture pour les recevoir. Un petit 1 rouge restera sur la roue des paramètres jusqu’à l’installation de la nouvelle version.",
-  "sourceCommit": "cc9528bad50f68ed5542fdfe21987d7db3292207"
+  "sha256": "b7f11fccfc749ccf9e7cdd80ee8cd21f07ed8e32d584ecf6f89cb50627efbc27",
+  "notes": "Le radar s’adapte au zoom sur une seule carte. Sur l’accueil, les tuiles se déplacent en direct sous le doigt. Des repères et la commande « Aligner les hauteurs » facilitent la mise en page. Les sources sont regroupées dans les paramètres.",
+  "sourceCommit": "e3d621e9ba42e16b37e403b3d92b7082eac33d09"
 }
