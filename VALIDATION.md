@@ -1,3 +1,12 @@
+# Météo74 0.10.65
+
+28 décembre 2026 · Android 109
+
+- 691 tests Node réussis. Vérification des créneaux UTC, du changement d’heure, du relief, des données manquantes, de la limitation des appels lorsque la grille est périmée, des réponses 429 et de la reprise du service partagé après temporisation.
+- Panne de grille reproduite avec la 0.10.64 sans mise à jour. Contrôle du passage aux ressources signées de la 0.10.65 avec le même stockage, des favoris et de la disposition des tuiles. Essais Chromium mobile simulé à 320, 390 et 430 px en thèmes clair et sombre, sans téléphone physique.
+- Huit couches et tuiles S, M et L contrôlées. Simulation de délais, erreurs 503 et 429, heures incohérentes, relance, expiration, récupération automatique et actualisation manuelle. Réponse réelle Open-Meteo de 42 points sur douze tranches, rejouée avec des stations simulées. Les zones sans données restent inconnues si toutes les sources échouent et que le cache a expiré.
+- 277 ressources embarquées, alignement, manifeste, signatures Android v2 et v3 et certificat identique à la version 0.10.64 vérifiés.
+
 # Météo74 0.10.64
 
 28 décembre 2026 · Android 108

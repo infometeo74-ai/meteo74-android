@@ -190,9 +190,10 @@ function create({observations,switchView,primary}){
      const detail=key==='fresh'?'24 h':key==='rain'?'1 h':'';
      const caption=[detail,stamp(data.time)].filter(Boolean).join(' · ');
      const note=key==='rain'&&data.radar?'Radar':key==='fresh'&&data.model?.radarHours?
-      'Radar '+data.model.radarHours+'/24 h':!data.model?'Relevés':snow(key)?'Estimation':'';
+      'Radar '+data.model.radarHours+'/24 h':!data.model?'Relevés':data.model.reserve?'Secours':snow(key)?'Estimation':'';
      const description=[note,caption].filter(Boolean).join(' · ');
-     receive(key,{image,caption,description,outline:data.outline,signature:task.signature,at:data.now});
+     const compact=note==='Secours'?'Secours · '+stamp(data.time):caption;
+     receive(key,{image,caption:compact,description,outline:data.outline,signature:task.signature,at:data.now});
     }else receive(key,null);
     pump();
    };
@@ -201,7 +202,7 @@ function create({observations,switchView,primary}){
  }
  function enqueue(key,data){
   if(!data){queue.delete(key);if(busy?.key===key)stopWorker();receive(key,null);pump();return;}
-  const signature=[key,data.time,data.modelVersion,data.model?.time,data.model?.cycle,data.model?.partial,
+  const signature=[key,data.time,data.modelVersion,data.model?.time,data.model?.reserve,data.model?.cycle,data.model?.partial,
    data.model?.region?.partial,data.model?.radarHours,data.radar?.time,
    data.records.map(s=>s.id+':'+s.time+':'+s.values[key]).join('/'),Math.floor(data.now/300000)].join('|');
   if(frames.get(key)?.signature===signature||busy?.signature===signature||queue.get(key)?.signature===signature)return;

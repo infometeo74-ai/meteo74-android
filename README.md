@@ -1,6 +1,6 @@
 # Météo74 pour Android
 
-Version 0.10.64 · 28 décembre 2026 · `fr.meteo74.android`
+Version 0.10.65 · 28 décembre 2026 · `fr.meteo74.android`
 
 Le logo est centré entre les boutons d’actualisation et de réglages. Par défaut, l’accueil présente une grande carte pour le lieu principal, les autres favoris en tuiles puis le radar local. La fiche conserve le résumé et le graphique horaires. L’alerte de précipitations à 30 minutes repose exclusivement sur les échos radar récents et leur déplacement. Le délai est affiché à la minute. La température locale et les données du modèle servent uniquement à estimer la forme des précipitations. Elle fonctionne au premier plan sur l’accueil et la fiche, sans notification système.
 
@@ -54,7 +54,7 @@ Les cartes d’observations utilisent une seule grille de 300 × 300 cellules, d
 
 ## Installation et mises à jour
 
-[Télécharger Météo74 0.10.64 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.64.apk)
+[Télécharger Météo74 0.10.65 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.65.apk)
 
 Pour une première installation sur Android 7 ou plus récent, ouvre le lien depuis le téléphone, puis ouvre le fichier APK téléchargé et confirme l’installation. Si tu utilises Météo74 0.3.3 ou une version antérieure, installe cet APK par-dessus l’application pour conserver tes favoris.
 
@@ -166,6 +166,10 @@ Dans **Carte**, deux stations de référence proches peuvent préciser la tempé
 Dans **Carte**, choisir la température, la pluie sur une heure, le vent moyen, les rafales, l’humidité, la pression ou la neige. La neige au sol utilise un seul calcul continu sur le relief, enrichi des points de vallée et des relevés des deux côtés de la limite. Les autres couches conservent leur grille centrale détaillée. Les sept couches et le fond des prévisions se prolongent sur environ 50 km au-delà du contour, puis disparaissent progressivement sur 10 km. Le fondu se termine un peu plus tôt à l’extrême est, à la limite du relief embarqué. La grille périphérique comprend 306 points ICON-CH1. Les prévisions utilisent 33 points supplémentaires. Les radars de plus grande étendue conservent leur couverture. Toucher un endroit affiche la valeur locale estimée. Le modèle Météo-France fourni par Open-Meteo est échantillonné en 132 points, puis interpolé sur le relief embarqué. Des gradients locaux corrigent l’effet de l’altitude sur la température. Les écarts entre les mesures et le modèle ajustent automatiquement la surface à proximité des stations, avec une influence qui diminue selon la distance, l’écart d’altitude et le décalage horaire.
 
 La carte utilise les mesures récentes des réseaux décrits ci-dessus. Chaque variable dispose de son propre filtrage. La grille des températures part du modèle horaire Météo-France alors que les villes utilisent la prévision ponctuelle Open-Meteo au quart d’heure. Les estimations peuvent donc différer. Un marqueur de station affiche la mesure publiée. Le radar et les pluviomètres de MétéoSuisse donnent le cumul sur une heure, complété par la grille si nécessaire. Les pluviomètres de Haute-Savoie ajustent ce cumul lorsque dix mesures consécutives de six minutes sont disponibles. La carte indique son heure de validité, ses sources et le nombre de stations utilisées. Les services récupèrent une seule grille partagée pour les variables du département et la conservent sur trois heures. [Modèle Météo-France via Open-Meteo](https://open-meteo.com/en/docs/meteofrance-api) · [Phénoclim](https://spot.creamontblanc.org/programmes/phenoclim)
+
+**Continuité des cartes.** La carte, les tuiles d’accueil et la carte de montagne partagent les mêmes données horaires. Le serveur conserve jusqu’à 12 heures de météo centrale et 6 heures de maillage régional et de neige par cycle. Il transmet à l’application jusqu’à cinq tranches régionales à venir, hors cumul de neige fraîche. En cas de refus pour excès de requêtes, le serveur espace les nouvelles tentatives d’au moins dix minutes. Le délai s’applique à tous les téléphones.
+
+Si la grille de l’heure manque et que le serveur échoue ou tarde plus de trois secondes, l’application peut demander à Open-Meteo une grille ICON-CH1 de 42 points fixes avec les altitudes natives, sans transmettre la position du téléphone. Cette requête fournit douze heures de données dont l’heure courante et les 23 heures précédentes pour le calcul de la neige fraîche. Le maillage de secours est moins dense. Le relief et les relevés récents restent pris en compte. Les tranches conservées sont affichées uniquement à leur heure de validité, y compris après un redémarrage ou une mise à jour. La mention **Grille de secours** disparaît dès le retour du modèle principal. Si aucune tranche valide ne reste disponible, les secteurs sans données demeurent inconnus.
 
 Dans **Montagne → Carte** et **Carte → Neige**, deux boutons permettent de changer de quantité sans déplacer la carte. Météo74 mémorise le dernier choix.
 

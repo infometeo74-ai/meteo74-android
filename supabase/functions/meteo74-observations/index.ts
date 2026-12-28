@@ -9,7 +9,7 @@ import { sharedInfoclimat } from "./infoclimat.mjs";
 import { stationForecasts, attachModel } from "./station-model.mjs";
 import { currentStations, mergeSites } from "./live-quality.mjs";
 import { sharedCache } from "./shared-cache.ts";
-import { loadModel, modelCycle, modelAttempt, completeModel, modelFrame } from "./model.mjs";
+import { loadModel, modelCycle, modelAttempt, completeModel, modelFrame, upcomingFrames } from "./model.mjs";
 import { createNetworks } from "./networks.mjs";
 import { sharedWeatherLink } from "./weatherlink.mjs";
 
@@ -186,11 +186,16 @@ async function hourly(){
     return {mode:"hourly",retrievedAt:Date.now(),time,stations,missing};
 }
 async function regionalModel(now:number){
-    const cycle=modelCycle(now);
-    return sharedCache("model",modelAttempt(now),previous=>loadModel(cycle,async (url:string)=>{
-        const res=await fetch(url,{headers:author,signal:AbortSignal.timeout(20000)});
+    const cycle=modelCycle(now),deadline=Date.now()+55000;
+    // Keep twelve hours of central weather in the same three requests. The
+    // native snow grid and the regional mesh retain their six-hour horizon.
+    return sharedCache("model",modelAttempt(now),(previous,rateLimited)=>loadModel(cycle,async (url:string)=>{
+        const remaining=deadline-Date.now();
+        if(remaining<=0)throw Error("Délai de calcul dépassé");
+        const res=await fetch(url,{headers:author,signal:AbortSignal.timeout(Math.min(20000,remaining))});
         if(!res.ok){
             if(res.status===429){
+                rateLimited(res.headers.get("Retry-After"));
                 const detail=await res.json().catch(()=>({}));
                 const span=/daily|hourly|minutely|minute|hour|day/i.exec(String(detail?.reason))?.[0]||"unknown";
                 console.warn("Open-Meteo quota",span,res.headers.get("Retry-After")||"");
@@ -198,7 +203,7 @@ async function regionalModel(now:number){
             throw Object.assign(Error("Open-Meteo HTTP "+res.status),{status:res.status});
         }
         return res.json();
-    },previous,true),m=>m?.schema===3&&m.end>=cycle&&m.sites?.length>0,m=>completeModel(m,cycle)&&!!m.mesh&&!!m.meshSource&&!m.carry&&!m.partialMesh);
+    },previous,true,12),m=>m?.schema===3&&(m.weatherEnd??m.end)>=cycle&&m.sites?.length===132,m=>completeModel(m,cycle)&&!!m.mesh&&!!m.meshSource&&!m.carry&&!m.partialMesh);
 }
 const parisDay=(t:number)=>new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Paris",year:"numeric",month:"2-digit",day:"2-digit"}).format(t);
 async function storedDepths(from:string,to:string,forFresh=false){
@@ -298,7 +303,8 @@ Deno.serve(async req=>{
             const raw=params.get("time"),time=raw===null?current:Number(raw);
             if(!Number.isSafeInteger(time)||time%hour!==0||time<current-48*hour||time>current)return reply({error:"Heure hors période"},400);
             const model=await memo("model-"+modelAttempt(now),180000,()=>regionalModel(now));
-            return reply(modelFrame(model,time,params.get("fresh")==="1"),200,0);
+            const frame=modelFrame(model,time,params.get("fresh")==="1");
+            return reply(params.get("next")==="1"?{...frame,upcoming:upcomingFrames(model,current)}:frame,200,0);
         }
         if(mode==="daily"){
             const day=params.get("date")??await memo("latest-daily",1800000,networks.latestDaily);
