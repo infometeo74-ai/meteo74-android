@@ -68,7 +68,7 @@ html[data-theme=dark] :is(#forecast-map,#obs-map,#map){background-color:#223545;
 html[data-theme=dark] :is(.leaflet-tile-pane,.leaflet-base-pane){filter:brightness(.7) saturate(.75)}
 html[data-theme=dark] .leaflet-forecastTerrain-pane{filter:brightness(.76)}
 html[data-theme=dark] :is(.leaflet-popup-content-wrapper,.leaflet-popup-tip,.leaflet-control-attribution,.leaflet-control-zoom a){color:var(--ink);background:var(--surface);border-color:var(--line)}
-html[data-theme=dark] :is(#forecast-map,#obs-map) :is(.leaflet-control-zoom a,.leaflet-control-attribution){color:var(--ink)}
+html[data-theme=dark] :is(#forecast-map,#obs-map,#cam-map) :is(.leaflet-control-zoom a,.leaflet-control-attribution){color:var(--ink)}
 html[data-theme=dark] :is(.fm-tip-cloud,.fm-tip-period){color:var(--muted)}
 html[data-theme=dark] .resort-choices button{color:var(--blue)}
 

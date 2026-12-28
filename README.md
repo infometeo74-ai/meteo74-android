@@ -1,6 +1,6 @@
 # Météo74 pour Android
 
-Version 0.10.70 · 28 décembre 2026 · `fr.meteo74.android`
+Version 0.10.71 · 28 décembre 2026 · `fr.meteo74.android`
 
 Le logo est centré entre les boutons d’actualisation et de réglages. Par défaut, l’accueil présente une grande carte pour le lieu principal, les autres favoris en tuiles puis le radar local. La fiche conserve le résumé et le graphique horaires. L’alerte de précipitations à 30 minutes repose exclusivement sur les échos radar récents et leur déplacement. Le délai est affiché à la minute. La température locale et les données du modèle servent uniquement à estimer la forme des précipitations. Elle fonctionne au premier plan sur l’accueil et la fiche, sans notification système.
 
@@ -54,7 +54,7 @@ Les cartes d’observations utilisent une seule grille de 300 × 300 cellules, d
 
 ## Installation et mises à jour
 
-[Télécharger Météo74 0.10.70 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.70.apk)
+[Télécharger Météo74 0.10.71 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.71.apk)
 
 Pour une première installation sur Android 7 ou plus récent, ouvre le lien depuis le téléphone, puis ouvre le fichier APK téléchargé et confirme l’installation. Si tu utilises Météo74 0.3.3 ou une version antérieure, installe cet APK par-dessus l’application pour conserver tes favoris.
 
@@ -151,7 +151,7 @@ Les pictogrammes des villes et des stations tiennent compte de la nébulosité. 
 
 ## Cartes météo
 
-Sur les radars, les cartes d’observations et la carte des stations de ski, les noms des villes se superposent aux données météo. Un point indique leur emplacement. Le fond dessine les routes, les lacs et les frontières sans texte. Les noms des communes sont espacés selon la taille de la carte. Les villes principales sont prioritaires et les villages apparaissent en zoomant. Les noms sont embarqués dans l’application.
+Sur les cartes météo, le radar, les prévisions, la montagne, les webcams et les aperçus de l’accueil, les noms des communes sont noirs en mode clair et blancs en mode sombre. Les sommets et les cols sont en italique et passent au beige en mode sombre. L’application espace les noms selon le zoom et la taille de la carte. Les villes principales sont prioritaires et les villages apparaissent en zoomant. Les pictogrammes de prévision restent accessibles même si leur nom est masqué. Les noms sont embarqués dans l’application.
 
 Le fond vectoriel provient d’[OpenStreetMap](https://www.openstreetmap.org/copyright). Les communes françaises sont géolocalisées en priorité à leur mairie avec l’[API Découpage administratif](https://geo.api.gouv.fr/). Les autres localités proviennent de [GeoNames](https://www.geonames.org/) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), avec les noms français de [Natural Earth](https://www.naturalearthdata.com/) lorsqu’ils sont disponibles. Le script `artwork/prepare-map-places.py` reconstruit l’index des noms.
 

@@ -126,9 +126,14 @@ function draw(entry,frame,place,g){
    pin(x,y,4,'#007ce0');occupied.push([x-7,y-7,x+7,y+7]);
   }
  }
- const size=w<220?10.5:12;
- ctx.font='650 '+size+'px system-ui, sans-serif';ctx.textBaseline='middle';
+ const dark=document.documentElement.dataset.theme==='dark';
+ const ink=dark?'#fff':'#000',halo=dark?'#061523':'#fff';
+ const size=w<220?10:10.5,limit=Math.max(1,Math.ceil(w*h/23500));
+ ctx.font='400 '+size+'px system-ui, sans-serif';ctx.textBaseline='middle';
+ ctx.shadowColor=halo;ctx.shadowBlur=2*scale;
+ let count=0;
  for(const [name,lon,lat] of towns){
+  if(count>=limit)break;
   const [x,y]=v.point(lon,lat),width=ctx.measureText(name).width;
   if(x<6||x>w-6||y<31||y>h-25)continue;
   const offsets=x>w/2?[-width-5,5]:[5,-width-5];
@@ -136,9 +141,10 @@ function draw(entry,frame,place,g){
    const b=[Math.min(x-4,x+off-2),y-size*.8,Math.max(x+4,x+off+width+2),y+size*.8];
    if(b[0]<5||b[1]<27||b[2]>w-5||b[3]>h-23||occupied.some(a=>
     b[0]<a[2]&&b[1]<a[3]&&b[2]>a[0]&&b[3]>a[1]))continue;
-   occupied.push(b);pin(x,y,1.8,'#14344a');
-   ctx.lineWidth=3;ctx.strokeStyle='#072037c4';ctx.strokeText(name,x+off,y);
-   ctx.fillStyle='#fff';ctx.fillText(name,x+off,y);
+   occupied.push(b);count++;
+   ctx.fillStyle=ink;ctx.beginPath();ctx.arc(x,y,1.6,0,2*Math.PI);ctx.fill();
+   ctx.lineWidth=.85;ctx.strokeStyle=halo;ctx.strokeText(name,x+off,y);
+   ctx.fillText(name,x+off,y);
    break;
   }
  }
@@ -246,6 +252,11 @@ function create({observations,switchView,primary}){
   clearTimeout(timer);timer=null;queue.clear();stopWorker();
   observations.stopPreviews();
  }
+ // Canvas labels cannot inherit a changed theme. Repaint cached images
+ // without restarting the weather worker or the network requests.
+ if(root.MutationObserver)new root.MutationObserver(()=>{
+  for(const entry of entries.values())if(frames.has(entry.key))repaint(entry);
+ }).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
  function remove(node){
   const e=entries.get(node);
   if(!e)return;

@@ -1,3 +1,20 @@
+# Météo74 0.10.71
+
+28 décembre 2026 · Android 115
+
+## Noms sur les cartes
+
+Sur le Salève à l’échelle de 3 km, la vue Montagne de 412 px passe de 15 à 6 repères. Genève, Annemasse, Collonges-sous-Salève, Reignier-Ésery, La Roche-sur-Foron et le Grand Piton du Salève restent visibles. Le nombre de noms dépend du zoom et de la surface disponible. Le changement de thème conserve leurs positions. Les calculs de neige et de météo sont inchangés.
+
+## Contrôles de la version signée
+
+- 736 tests Node réussis. Les deux nouveaux tests vérifient la densité, les tailles de texte, le cadrage du Salève et la protection des points près des commandes de zoom.
+- Montagne, 48 vues sur des écrans simulés de 320, 390 et 412 px, dont les zooms 9 à 14 en clair et sombre. Vérification des chiffres de neige et des appuis sur commune, sommet et hauteur. Aucun nom coupé ou masqué par un contrôle dans les vues vérifiées.
+- Cartes météo, radar, webcams et prévisions, 32 vues et 4 vignettes à 390 px. Les 190 libellés contrôlés sont noirs en mode clair et blancs en mode sombre, avec les sommets en beige italique en mode sombre. Sur le cadrage local à 18 symboles de prévision, les 18 restent affichés avec 6 noms.
+- Sur l’accueil, les noms suivent le changement de thème à chaud sur les aperçus du vent, de la température et du radar local.
+- Essais sous Chromium en émulation mobile avec les fichiers extraits de l’APK. Les données neige du 28 décembre à 17 h ont été rejouées hors ligne. Une partie des autres données météo et des fonds de carte a été simulée. Aucun essai sur téléphone physique.
+- Alignement et signatures APK v2 et v3 vérifiés. Le certificat correspond à celui de la version 0.10.70. Les 279 ressources Web du paquet ont été contrôlées.
+
 # Météo74 0.10.70
 
 28 décembre 2026 · Android 114

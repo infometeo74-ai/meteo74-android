@@ -376,7 +376,7 @@
             paint();pump();
         }
         function layoutSymbols(sites) {
-            const size=map.getSize(),unit=Math.min(size.x/860,size.y/803),detailed=map.getZoom()-overviewZoom>=.48;
+            const size=map.getSize(),detailed=map.getZoom()-overviewZoom>=.48;
             const stacked=size.x<520, numberSize=size.x<350?12:size.x<520?13:15;
             for(const site of sites){
                 const bounds=art[site.icon];
@@ -438,11 +438,9 @@
             for(const site of sites){
                 const {town,p,wrap}=site;
                 wrap.querySelector('.fm-name')?.remove();
-                const prominent=town.level<=7,weight=town.level<=9?700:400;
-                const name=town.caption || (detailed?town.name:'');
-                const label=prominent?name.toLocaleUpperCase('fr'):name;
+                const label=town.caption || (detailed?town.name:'');
                 if(label) {
-                    const font=Math.max(size.x<330?9:10,Math.min(13,Math.round(19*unit))), height=font+3;
+                    const {size:font,weight}=root.MeteoMapPlaces.lettering(town.level,size.x),height=font+3;
                     measure.font=weight+' '+font+'px system-ui,sans-serif';
                     const w=Math.ceil(measure.measureText(label).width);
                     const gapX=site.drawWidth/2+2,gapY=site.drawHeight/2+2;
@@ -474,13 +472,17 @@
                         if(rect[0]>=1&&rect[1]>=1&&rect[2]<=size.x-1&&rect[3]<=size.y-1&&!boxes.some(box=>overlap(box,rect)))
                             positions.push({dx,dy,rect});
                     }
-                    if(positions.length||!detailed)labels.push({wrap,label,font,weight,height,positions,p,w});
+                    if(positions.length||!detailed)labels.push({wrap,label,font,weight,height,positions,p,w,level:town.level});
                 }
             }
-            // On the overview, reserve space for the names with the fewest workable positions first.
-            if(!detailed)labels.sort((a,b)=>a.positions.length-b.positions.length);
-            const occupied=[];
+            // Thin the captions independently of the weather symbols. Every
+            // forecast station stays visible and can still open its popup.
+            labels.sort((a,b)=>a.level-b.level || a.positions.length-b.positions.length);
+            const {minDistance,maxLabels}=root.MeteoMapPlaces.labelLimits(size,map.getZoom());
+            const occupied=[],anchors=[];
             for(const {wrap,label,font,weight,height,positions,p,w} of labels){
+                if(anchors.length>=maxLabels)break;
+                if(anchors.some(anchor=>p.distanceTo(anchor)<minDistance))continue;
                 let best=positions.find(pos=>!occupied.some(box=>overlap(box,pos.rect)));
                 if(!best&&!detailed){
                     // Tight phone layouts can leave exactly one text-width between two markers.
@@ -501,7 +503,7 @@
                 if(!best)continue;
                 const caption=document.createElement('span');caption.className='fm-name';caption.textContent=label;
                 Object.assign(caption.style,{left:best.dx+'px',top:best.dy+'px',fontSize:font+'px',fontWeight:String(weight),lineHeight:height+'px'});
-                wrap.append(caption);occupied.push(best.rect);
+                wrap.append(caption);occupied.push(best.rect);anchors.push(p);
             }
         }
         function fresh(row,store,now){

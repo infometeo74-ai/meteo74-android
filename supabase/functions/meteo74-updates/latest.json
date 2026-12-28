@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 114,
-  "versionName": "0.10.70",
-  "file": "Meteo74-0.10.70.apk",
-  "size": 12516043,
-  "sha256": "e8e5fdbb4f4bf3b9ff4f62c8bfc776cdd98e2a6eaa213230e94e14b5a5f002fd",
-  "notes": "La carte de neige au sol suit mieux le relief près des stations. Les fiches et la carte partagent le même calcul à chaque altitude. Les relevés locaux restent prioritaires.",
-  "sourceCommit": "e3b1036ebb509b6d3df6b678078b9ef2daa5ca6b"
+  "versionCode": 115,
+  "versionName": "0.10.71",
+  "file": "Meteo74-0.10.71.apk",
+  "size": 12520139,
+  "sha256": "0987588ba86fb6fc4ea87402a57b316028dda5dc7021bbe4a1c2f84654cd60ec",
+  "notes": "Des noms plus fins et mieux espacés sur les cartes. Les villages apparaissent en zoomant. Les noms sont noirs en mode clair et blancs en mode sombre, avec les sommets en beige.",
+  "sourceCommit": "af63ad509731e98abc464bb0c7d4b5ec7efc8eba"
 }

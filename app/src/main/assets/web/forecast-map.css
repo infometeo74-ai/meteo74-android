@@ -10,7 +10,6 @@
 .fm-glyph{display:grid;place-items:center;position:absolute;left:0;top:0;transform:translate(-50%,-50%);overflow:hidden;pointer-events:none}
 .fm-glyph img{max-width:none!important;max-height:none!important;position:absolute;display:block}
 .fm-missing{min-width:8px;height:8px;background:#6f8891;border:1.5px solid #fff;border-radius:50%;font-size:0}
-.fm-name{position:absolute;white-space:nowrap;pointer-events:none;font-family:system-ui,sans-serif;font-weight:600;color:#203e42;text-shadow:0 1px 2px #fff,1px 0 2px #fff,-1px 0 2px #fff,0 -1px 2px #fff}
 .fm-tip-period{color:#55717f;font-size:11px;margin:2px 0 5px}
 .fm-tip-cloud{color:#425e6c;font-size:12px;line-height:1.5;margin-top:6px}
 .fm-bands{display:flex;gap:3px;background:#e4edf1;border-radius:12px;padding:3px;margin:10px 0 6px}

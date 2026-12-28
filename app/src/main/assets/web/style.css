@@ -57,6 +57,16 @@
 
 
 
+:root{
+ --map-ink:#000;--map-peak:var(--map-ink);
+ --map-halo:0 0 2px #fff,0 0 3px #ffffffed,0 1px 2px #ffffffd9;
+ --map-dot-shadow:0 0 2px #fff,0 0 1px #fff
+}
+html[data-theme=dark]{
+ --map-ink:#fff;--map-peak:#ffe2ae;
+ --map-halo:0 1px 2px #051423,0 0 2px #061828,0 0 4px #041422cf;
+ --map-dot-shadow:0 0 2px #061828,0 0 1px #061828
+}
 .meteo-town,.meteo-town span{pointer-events:none}
-.meteo-town::before{content:"";position:absolute;left:-2.5px;top:-2.5px;width:5px;height:5px;border-radius:50%;background:#173342;box-shadow:0 0 0 1.4px white}
-.meteo-town span{position:absolute;white-space:nowrap;color:#122b39;font-family:system-ui,sans-serif;-webkit-text-stroke:3.4px #fff;paint-order:stroke fill;text-shadow:0 1px 2px #fff,0 -1px 2px #fff}
+.meteo-town::before{content:"";position:absolute;left:-2px;top:-2px;width:4px;height:4px;border-radius:50%;background:var(--map-ink);box-shadow:var(--map-dot-shadow)}
+.meteo-town span,.fm-name{position:absolute;white-space:nowrap;color:var(--map-ink);font:400 10px/1.3 system-ui,sans-serif;text-shadow:var(--map-halo)}

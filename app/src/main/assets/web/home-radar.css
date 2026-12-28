@@ -8,11 +8,10 @@
  background:linear-gradient(#071c32cc,transparent 31%,transparent 73%,#081d3299)
 }
 #local-map{position:absolute;inset:0;z-index:0;background:#233e51;pointer-events:none}
-#local-map .leaflet-base-pane{filter:none}
-#local-map .meteo-town span{
- -webkit-text-stroke:3px #102431ba;color:#f6fafc;text-shadow:0 1px 3px #051427;font-size:12px!important
-}
-#local-map .meteo-town::before{background:white;box-shadow:0 0 2px #142c40}
+/* Only lighten the vector backdrop. The animated radar colours stay intact. */
+html[data-theme=light] #local-map{background:#dce7e2}
+html[data-theme=light] #local-map .leaflet-base-pane{filter:invert(1) hue-rotate(180deg) brightness(1.1)}
+html[data-theme=dark] #local-map .leaflet-base-pane{filter:none}
 #local-map .leaflet-control-container{display:none}
 .local-layer{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #local-open{
@@ -25,7 +24,7 @@
 .local-marker{pointer-events:none;position:absolute;top:50%;left:50%;z-index:2;transform:translate(-50%,-6px);text-align:center;max-width:70%}
 .local-marker:before{content:"";display:block;width:9px;height:9px;border-radius:50%;margin:0 auto 5px;
  background:#139afd;border:2px solid #fff;box-shadow:0 0 0 6px #35abff55,0 1px 6px #08233a}
-#local-name{display:block;color:white;text-shadow:0 1px 4px #041422;-webkit-text-stroke:3px #0e2238ba;paint-order:stroke fill;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
+#local-name{display:block;color:var(--map-ink);text-shadow:var(--map-halo);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:450 11px/1.3 system-ui,sans-serif}
 #local-time{position:absolute;bottom:18px;left:13px;background:#061930d9;font-size:14px;padding:6px 11px;
  border-radius:20px;font-variant-numeric:tabular-nums;font-weight:650;z-index:2;pointer-events:none;max-width:calc(100% - 78px)}
 #local-play,#local-retry{position:absolute;z-index:3;bottom:10px;right:11px;width:44px;height:44px;display:grid;place-items:center;

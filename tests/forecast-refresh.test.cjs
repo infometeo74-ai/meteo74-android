@@ -23,9 +23,11 @@ async function fixture(start='2026-12-20T08:00:00Z',extra=[],terrain,options={})
         setTimeout:f=>layout=f,clearTimeout:noop,setInterval:f=>tick=f,clearInterval:noop,requestAnimationFrame:noop,cancelAnimationFrame:noop,
         L:{map:()=>map,latLngBounds:()=>({pad:noop}),control:{zoom:layer},imageOverlay:layer,geoJSON:layer,layerGroup:layer,marker:layer,divIcon:noop,
             popup:()=>({setLatLng(){return this;},setContent(node){this.node=node;return this;},openOn(map){map.closePopup();popup=this;return this;},update:noop})},
-        MeteoTerrain:terrain,MeteoForecastModel:{...F,localNow:()=>F.localNow(new Clock())},MeteoMapPlaces:{basemap:noop},ForecastTemperature:{prepare:()=>({}),withTerrain:plan=>plan},
+        MeteoTerrain:terrain,MeteoForecastModel:{...F,localNow:()=>F.localNow(new Clock())},ForecastTemperature:{prepare:()=>({}),withTerrain:plan=>plan},
         ForecastClouds:{compare:()=>new Map(),check:noop,...options.clouds},ObservationField:{metrics:{temp:{colors:[]}}},
         fetch:async()=>({ok:true,arrayBuffer:noop})};
+    vm.runInNewContext(fs.readFileSync(base+'map-places.js','utf8'),context);
+    context.MeteoMapPlaces.basemap=noop;
     vm.runInNewContext(fs.readFileSync(base+'forecast-map.js','utf8'),context);
     function fetchJSON(url,signal) {
         if(url.endsWith('thermal-points.json'))return extra;

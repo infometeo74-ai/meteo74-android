@@ -26,7 +26,7 @@ body.board-editing #manage-places{font-weight:750}
 .bd-unit[data-size=s] #local-open{padding:6px 10px}
 .bd-unit[data-size=s] #local-open strong{font-size:15px}
 .bd-unit[data-size=s] #local-open span{display:none}
-.bd-unit[data-size=s] #local-name{font-size:11px}
+.bd-unit[data-size=s] #local-name{font-size:10px}
 .bd-unit[data-size=s] .local-marker{top:43%}
 .bd-unit[data-size=s] #local-time{left:6px;font-size:11px;padding:4px 7px;max-width:calc(100% - 51px)}
 .bd-unit[data-size=s] :is(#local-play,#local-retry){bottom:3px;right:4px;width:36px;height:36px}

@@ -63,12 +63,12 @@
 .terrain-weather{border-top:1px solid #d6e3ea;margin-top:7px;padding-top:7px;line-height:1.35}
 #obs-map .leaflet-control-attribution,#map .leaflet-control-attribution{line-height:1.35;max-width:70vw}
 #obs-map .leaflet-control-scale-line{border-width:0 1px 2px;background:#ffffffc9;font:600 10px system-ui;color:#234c60;border-color:#234c60}
-.meteo-sommet::before,.meteo-col::before{width:12px;height:11px;left:-6px;top:-6px;box-shadow:none;background:#fff;border-radius:0;clip-path:polygon(0 100%,50% 0,100% 100%)}
-.meteo-sommet::after,.meteo-col::after{content:"";position:absolute;left:-4px;top:-4px;width:8px;height:8px;background:#5c4138;clip-path:polygon(0 100%,50% 0,100% 100%)}
-.meteo-col::before,.meteo-col::after{clip-path:polygon(0 0,50% 34%,100% 0,100% 100%,50% 66%,0 100%)}
-.meteo-lac::before{background:#1b6389}
-.meteo-town.meteo-sommet span,.meteo-town.meteo-col span{color:#52392c}
-.meteo-town.meteo-lac span{font-style:italic;color:#075173}
+.meteo-sommet::before,.meteo-col::before{width:8px;height:7px;left:-4px;top:-4px;box-shadow:none;background:var(--map-peak);border-radius:0;clip-path:polygon(0 100%,50% 0,100% 100%)}
+.meteo-col::before{clip-path:polygon(0 0,50% 34%,100% 0,100% 100%,50% 66%,0 100%)}
+.meteo-town:is(.meteo-sommet,.meteo-col) span{color:var(--map-peak);font-style:italic}
+.meteo-town.meteo-lac span{font-style:italic}
+/* Keep a finger target around the finer label without changing the map anchor. */
+.meteo-town.leaflet-interactive span::before{content:"";position:absolute;inset:-5px -5px}
 .meteo-town.leaflet-interactive span,.meteo-town.leaflet-interactive::before,.meteo-town.leaflet-interactive::after{pointer-events:auto;cursor:pointer}
 .meteo-town.leaflet-interactive:focus-visible span{outline:2px solid #16476c;outline-offset:3px}
 
@@ -87,7 +87,7 @@ html[data-theme=dark] .depth-map .obs-scale{outline:1px solid #fff4}
 .depth-map .obs-ticks{display:block;position:relative;height:16px;font-size:12px;line-height:16px;font-weight:650}
 .depth-map .obs-ticks span{position:absolute;transform:translateX(-50%)}
 .depth-value{display:grid;cursor:pointer}
-.depth-value b{display:grid;place-items:center;color:#0b3251;font:800 14px/1 system-ui;font-variant-numeric:tabular-nums;-webkit-text-stroke:3px white;paint-order:stroke fill;text-shadow:0 1px 3px #15345155}
+.depth-value b{display:grid;place-items:center;color:var(--map-ink);font:550 12px/1 system-ui;font-variant-numeric:tabular-nums;text-shadow:var(--map-halo)}
 .depth-value:focus-visible b{outline:2px solid #ef9c10}
 .depth-reading{color:var(--ink);line-height:1.4;font-variant-numeric:tabular-nums}
 .depth-reading>strong{display:block;font-size:14px}

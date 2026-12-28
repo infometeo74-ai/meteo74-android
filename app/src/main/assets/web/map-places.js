@@ -2,9 +2,19 @@
 (function (root) {
     'use strict';
     const files = new Map();
-    const fonts = [
-        { size: 14.5, weight: 700 }, { size: 13, weight: 650 }, { size: 12, weight: 600 }
-    ];
+    // Work in CSS pixels. A denser screen should not produce more names.
+    // Level is the first zoom at which the gazetteer admits this place.
+    function lettering(level, width) {
+        const size = level <= 6 ? 11 : level <= 9 ? 10.5 : 10;
+        return {size:size + (width >= 600 ? 1 : 0), weight:400};
+    }
+    function labelLimits(size, zoom) {
+        const detail = Math.min(1, Math.max(0, (zoom - 11) / 3));
+        return {
+            minDistance:92 - 40 * detail,
+            maxLabels:Math.max(1, Math.ceil(size.x * size.y / (23500 - 12500 * detail)))
+        };
+    }
 
     function loadFile(key) {
         if (!files.has(key)) {
@@ -173,9 +183,7 @@
             labels.clearLayers();
             const anchors = [], nameBoxes = [];
             // Keep open space for the weather field. Higher zooms admit smaller, closer towns.
-            const detail = Math.min(1, Math.max(0, (zoom - 6) / 6));
-            const minDistance = 50 - 10 * detail;
-            const maxLabels = Math.max(1, Math.floor(size.x * size.y / (11200 - 2700 * detail)));
+            const {minDistance,maxLabels} = labelLimits(size,zoom);
             // Reserve station readings first, then the main landmarks.
             // Less important labels share the space left by the grid.
             const values = addValues?.(labels, occupied, touches);
@@ -186,21 +194,24 @@
                 const [name, y, x, level] = row, lng = x / 10000;
                 const coord = [y / 10000, lng + 360 * Math.round((center - lng) / 360)];
                 const point = map.latLngToContainerPoint(coord), px = point.x, py = point.y;
+                if (px<4 || py<4 || px>size.x-4 || py>size.y-4) continue;
                 if (anchors.some(anchor => point.distanceTo(anchor) < minDistance)) continue;
                 const pin = [px-4,py-4,px+4,py+4];
                 // Omit the town dot under a reading or a resort shortcut.
                 // Only the name can move. Both markers keep their coordinates.
                 const atValue = !row[5] && values && (values.boxes.find(box => touches(box,pin)) ||
                     resortBoxes.find(box => touches(box,pin)));
-                if (nameBoxes.some(box => touches(box,pin)) || (!atValue && values && occupied.some(box => touches(box,pin)))) continue;
-                const tier = level <= 6 ? 0 : level <= 9 ? 1 : 2;
-                const {size:fontSize, weight} = fonts[tier];
-                measure.font = weight + ' ' + fontSize + 'px system-ui, sans-serif';
+                if (nameBoxes.some(box => touches(box,pin))) continue;
+                // Without readings the small dot can sit right next to a control, never underneath.
+                if (!atValue && occupied.some(box => values ? touches(box,pin) :
+                    px>box[0] && px<box[2] && py>box[1] && py<box[3])) continue;
+                const {size:fontSize, weight} = lettering(level,size.x);
+                measure.font = (row[5] ? 'italic ' : '') + weight + ' ' + fontSize + 'px system-ui, sans-serif';
                 const reading = !row[5] && townReading?.(coord);
                 const line = fontSize + 3;
                 const w = Math.max(reading ? 50 : 0, Math.ceil(measure.measureText(name).width));
                 const h = line + (reading ? 23 : 0);
-                const offsets = [[8,-h/2],[-8-w,-h/2],[-w/2,-h-7],[-w/2,7],[15,-h/2],[-15-w,-h/2]];
+                const offsets = [[7,-h/2],[-7-w,-h/2],[-w/2,-h-6],[-w/2,6],[15,-h/2],[-15-w,-h/2]];
                 if (atValue) {
                     const [left,top,right,bottom] = atValue;
                     offsets.push([right-px+7,-h/2],[left-px-w-7,-h/2],[-w/2,bottom-py+5],[-w/2,top-py-h-5]);
@@ -269,5 +280,5 @@
         map.whenReady(schedule);
         return schedule;
     }
-    root.MeteoMapPlaces = {attach, basemap, placesIn};
+    root.MeteoMapPlaces = {attach, basemap, placesIn, lettering, labelLimits};
 })(globalThis);

@@ -95,6 +95,64 @@ test('Le fond reste sans texte et les communes très proches sont espacées sur 
     assert.ok(points[0].x+parseFloat(points[0].style.left)>0);
 });
 
+test('La densité des noms augmente avec le zoom et la surface, sans grossir le texte', () => {
+    const context = {};
+    vm.runInNewContext(fs.readFileSync(path.join(directory, '../../map-places.js'), 'utf8'), context);
+    const {lettering, labelLimits} = context.MeteoMapPlaces;
+    const phone = {x:378,y:367};
+    let rule = labelLimits(phone, 11);
+    assert.equal(rule.maxLabels, 6);
+    assert.ok(labelLimits({x:280,y:240}, 11).maxLabels < rule.maxLabels);
+    assert.ok(labelLimits({x:740,y:570}, 11).maxLabels > rule.maxLabels);
+    for (const z of [12, 13, 14]) {
+        const next = labelLimits(phone, z);
+        assert.ok(next.maxLabels > rule.maxLabels);
+        assert.ok(next.minDistance < rule.minDistance);
+        rule = next;
+    }
+    for (const level of [5, 9, 10, 12, 14]) {
+        const font = lettering(level, phone.x);
+        assert.equal(font.weight, 400);
+        assert.ok(font.size >= 10 && font.size <= 11);
+    }
+});
+
+test('Sur le Salève à 3 km d’échelle, les six repères principaux restent visibles et les points évitent le zoom', async () => {
+    const size = {x:378,y:367}, scale = 256 * 2**11, lat = 46.1215, lon = 6.22236;
+    const northing = y => Math.asinh(Math.tan(y * Math.PI / 180)) * scale / (2 * Math.PI);
+    function project([y,x]) {
+        const px = Math.round(size.x/2 + (x-lon) * scale / 360);
+        const py = Math.round(size.y/2 + northing(lat) - northing(y));
+        return {x:px,y:py,distanceTo:p=>Math.hypot(px-p.x,py-p.y)};
+    }
+    const markers = [], controls = [];
+    const container = {id:'obs-map',clientWidth:size.x,getBoundingClientRect:()=>({left:0,top:0}),
+        querySelectorAll:sel=>sel==='.leaflet-control'?controls:[]};
+    container.parentElement = container;
+    const map = {createPane:()=>({style:{}}),attributionControl:{addAttribution(){}},on(){},whenReady:fn=>fn(),
+        getZoom:()=>11,getSize:()=>size,getCenter:()=>({lng:lon}),getContainer:()=>container,
+        latLngToContainerPoint:project,getBounds:()=>({getSouth:()=>46,getNorth:()=>46.24,getWest:()=>6.09,getEast:()=>6.36})};
+    const context = {
+        protomapsL:{PolygonSymbolizer:class{},LineSymbolizer:class{},leafletLayer:()=>({addTo(){}})},
+        L:{layerGroup:()=>({addTo:()=>({clearLayers(){markers.length=0;}})}),divIcon:opts=>opts,
+            marker:(coord,{icon})=>({addTo(){markers.push({point:project(coord),name:icon.html.textContent});return this;},on(){}})},
+        document:{createElement:()=>({style:{},getContext:()=>({measureText:s=>({width:s.length*5.7})})})},
+        requestAnimationFrame:fn=>{queueMicrotask(fn);return 1;},
+        fetch:async url=>({ok:true,json:()=>JSON.parse(fs.readFileSync(path.join(directory,'../..',url),'utf8'))})
+    };
+    vm.runInNewContext(fs.readFileSync(path.join(directory,'../../map-places.js'),'utf8'),context);
+    const refresh = context.MeteoMapPlaces.attach(map);
+    await nextTurn();
+    assert.deepEqual(markers.map(m=>m.name).sort(), ['Genève','Annemasse','Collonges-sous-Salève',
+        'Grand Piton du Salève','Reignier-Ésery','La Roche-sur-Foron'].sort());
+    const {x,y} = markers.find(m=>m.name==='Genève').point;
+    controls.push({getBoundingClientRect:()=>({left:x-12,top:y-12,right:x+12,bottom:y+12})});
+    refresh();
+    await nextTurn();
+    assert.ok(markers.length > 0 && markers.every(m=>m.name!=='Genève'));
+    assert.ok(markers.every(({point:p})=>p.x>=4 && p.x<=size.x-4 && p.y>=4 && p.y<=size.y-4));
+});
+
 test('Le chiffre du village garde sa position entre les flocons et les noms, avant le remplissage de la grille',async()=>{
     const village=read(54)['45,6'].find(row=>row[0]==='Les Contamines-Montjoie');
     let flakeY=228,enabled=false;
