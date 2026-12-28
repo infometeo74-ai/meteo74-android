@@ -1,3 +1,34 @@
+# Météo74 0.10.70
+
+28 décembre 2026 · Android 114
+
+## Hauteurs sur le Salève et les autres versants
+
+Dans la 0.10.69, des valeurs arrondies issues de la même maille pouvaient imposer la même hauteur de neige à plusieurs altitudes de pistes. Sur le Salève, le point haut et le départ recevaient 1 cm. La 0.10.70 incorpore les compléments à leurs coordonnées et altitudes de modèle avant correction par les postes. Pour les 53 positions demandées, le rejeu contient 47 mailles ICON-D2 et 50 ICON-CH1 distinctes. Les prévisions ponctuelles des anciennes fiches ne fixent plus les quantités sur la carte.
+
+- Sur le Salève à 17 h, 1 cm à 1 170 m et 7 cm à 1 290 m. Estimations issues du calcul de l’application. Sur 15 149 points reliés par le relief au-dessus de 1 040 m, comparaison des médianes dans sept tranches de 25 m représentées à la fois à moins de 300 m et entre 2,1 et 2,4 km des deux points du domaine. L’écart médian entre la zone éloignée et la zone proche passe de 7,71 à 1,26 cm.
+- Au Bouchet, une estimation de limite de neige plus haute pouvait effacer le raccord au-dessus d'un poste enneigé à 925 m. La correction préserve le profil en amont d’un poste récent en tenant compte du chemin de vallée. Dans le contrôle local de 17 h, 177 points suspects avant cette seconde correction, 3 après.
+- À Morzine, une variation proche du seuil de 1,25 cm dépend des mesures locales et du secteur de Joux Plane. La hauteur observée de 15 cm à 1 200 m aux Gets est conservée. Le relief et les relevés permettent des écarts entre vallées.
+
+## Contrôle régional
+
+Rejeu des données du 28 décembre sur une zone de 100 km sur 100 km, au pas de 50 m. Même méthode que pour la 0.10.69. Au seuil de 0,5 cm, le contour oblique cumule les segments déviant de plus de 20° de la courbe de niveau sur une pente de plus de 12 %. Les interruptions comptent les points secs entre deux points enneigés sur des profils monotones présentant au moins 20 m de dénivelé, sur 1 à 12 points secs. Les paires comparent les versions 0.10.69 et 0.10.70.
+
+| Heure locale | Contour oblique | Points secs encadrés | Relevés reproduits | Positions des fiches conformes |
+| --- | ---: | ---: | ---: | ---: |
+| 15 h | 36,72 → 28,40 km | 141 → 76 | 121/121 | 201/201 |
+| 16 h | 31,15 → 28,66 km | 98 → 75 | 121/121 | 201/201 |
+| 17 h | 37,41 → 28,40 km | 168 → 79 | 118/118 | 201/201 |
+
+Il reste des irrégularités locales. Ces indicateurs décrivent le tracé et la cohérence interne. Les mesures réutilisées pour le calcul ne permettent pas de valider la hauteur réelle entre les postes.
+
+## Vérification de l’application
+
+- 734 tests Node réussis. Vérification du dédoublonnage des mailles, des unités, du changement d’heure, de l’annulation de requêtes, de la séparation de la neige fraîche et du maintien des relevés.
+- Comparaison des ressources extraites des APK signés dans Chromium mobile simulé. Le cadrage du Salève au zoom 11,75 reprend l’échelle de 2 km avec le relief de contrôle IGN LiDAR HD et un complément Copernicus pour les lacunes frontalières. Contrôles supplémentaires aux zooms 13,25 et 14. Aucun essai sur téléphone physique.
+- Migration depuis la 0.10.69, démarrage sans carte ni cache depuis un favori ou la liste, passage à l’heure suivante, perte et retour du réseau, quota, mesure nulle, tuiles manquantes et bascule neige fraîche vérifiés. Au Salève à 17 h, le départ et le sommet donnent 4 et 10 cm avec le seul complément ICON-D2, 1 et 8 cm avec le seul complément ICON-CH1, 1 et 7 cm avec les deux. Les écarts dépendent de la disponibilité des modèles.
+- 279 ressources web conformes aux sources. Manifeste, alignement, signatures Android v2 et v3 et certificat identique à la 0.10.69 contrôlés. Les octets de l’APK signé ont été vérifiés au commit de téléchargement.
+
 # Météo74 0.10.69
 
 28 décembre 2026 · Android 113

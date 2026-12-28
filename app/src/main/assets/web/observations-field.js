@@ -662,13 +662,26 @@ function fallProfile(z,cm,pairs){
 function snowProfiles(frame,elevation){
  const {nx,ny,west,east,south,north}=frame;
  const dx=(east-west)/(nx-1),dy=(north-south)/(ny-1),sites=[];
- function add(lat,lon,z,cm,levels){
+ function add(lat,lon,z,cm,levels,quality=1){
   if([lat,lon,z,cm].every(Number.isFinite)&&z>=0&&z<=5000&&cm>=0&&cm<=1000)
-   sites.push({lat,lon,z:z/step,cm,...(frame.fresh24&&cm>=.05?fallProfile(z,cm,levels):{})});
+   sites.push({lat,lon,z:z/step,cm,quality,...(frame.fresh24&&cm>=.05?fallProfile(z,cm,levels):{})});
  }
  frame.values.snow.forEach((v,i)=>add(south+Math.floor(i/nx)*dy,west+i%nx*dx,frame.snowElevation[i],v,frame.levels?.[i]));
  const partial=sites.length<nx*ny;
  (frame.snowValleys||[]).forEach((p,i)=>{if(Array.isArray(p)&&p.length===4)add(...p,frame.valleyLevels?.[i]);});
+ // Blend additional cells into the local altitude profile before any
+ // gauge calibration. A repeated grid point must not count once per lift.
+ if(!frame.fresh24&&frame.nativeSnow?.length){
+  const cell=(lat,lon)=>lat.toFixed(5)+','+lon.toFixed(5);
+  const seen=new Set(sites.map(p=>cell(p.lat,p.lon)));
+  for(const {lat,lon,alt,values,nativeModel} of frame.nativeSnow){
+   if(!Number.isFinite(lat)||!Number.isFinite(lon)||seen.has(cell(lat,lon)))continue;
+   const quality=nativeModel==='meteoswiss_icon_ch1'?2/3:nativeModel==='icon_d2'?1/3:0;
+   if(!quality)continue;
+   add(lat,lon,alt,values?.snow,null,quality);
+   seen.add(cell(lat,lon));
+  }
+ }
  const diagonal=Math.hypot(dx*77.25,dy*111.2),range=Math.max(30,diagonal),r=Math.exp(-step/100);
  const table=new Float32Array(sx*sy*nz).fill(NaN);
  // Two points at the same elevation may lie on opposite sides of a
@@ -722,7 +735,7 @@ function snowProfiles(frame,elevation){
    // nearby cells more weight for this event than for the whole snowpack.
    const distanceWeight=frame.fresh24?2+d2:Math.sqrt(2+d2);
    const mask=land?connection(x*2,y*2,p,d2):1;
-   const w=mask*(1-d2/(range*range))**2/distanceWeight,i=Math.min(nz-2,Math.floor(p.z)),b=w*(p.z-i),a=w-b;
+   const w=p.quality*mask*(1-d2/(range*range))**2/distanceWeight,i=Math.min(nz-2,Math.floor(p.z)),b=w*(p.z-i),a=w-b;
    total[i]+=a;total[i+1]+=b;
    if(p.cm<(frame.fresh24 ? .05 : .5))continue;
    wet[i]+=a;wet[i+1]+=b;
@@ -1395,6 +1408,16 @@ function slopeAt({height,level,edge,mass},bins){
   for(const s of near){
    const d2=((lon-s.lon)*77.25)**2+((lat-s.lat)*111.2)**2+((h-s.alt)/230)**2;
    openness=Math.min(openness,ease(d2/(s.cm===0?1:.16)));
+   // A negative snowline adjustment cannot erase an existing, connected
+   // uphill profile above a recently observed snowy valley floor.
+   if(gain<0&&s.paths&&s.cm>=.5&&s.freshness>.55&&!s.approx&&h>s.alt-60&&h<s.alt+350){
+    const dx=(lon-s.lon)*77.25,dy=(lat-s.lat)*111.2,range=dx*dx+dy*dy;
+    if(range<4){
+     const path=pathDistance(s.paths,dx,dy,range);
+     const support=ease((2-path)/.85)*ease((h-s.alt+60)/60)*ease((s.alt+350-h)/130)*ease((s.freshness-.55)/.2);
+     openness=Math.min(openness,1-support);
+    }
+   }
   }
   return Math.max(0,cm+gain*openness);
  };
@@ -1772,6 +1795,10 @@ function snowField(dem,records,frame,now,outline,sample,options){
  const inside=snowBoundary(dem,outline);
  // Always use the same bundled terrain level, regardless of zoom or network.
  const elevation=(lon,lat)=>sample?.(lat,lon,9)?.z??snowTerrain(dem,lon,lat);
+ if(!options?.prepared&&!frame?.fresh24&&hasModel('snow',frame)){
+  const nativeSnow=records.filter(s=>s.modelDepth&&s.nativeModel&&Math.floor(s.time/3600000)===Math.floor(now/3600000));
+  if(nativeSnow.length)frame={...frame,nativeSnow};
+ }
  const state=options?.prepared||snowSupport(records.filter(s=>!s.modelDepth),frame,now,inside,elevation,sample);
  const {table,stations,bins,links,routes,calibration}=state;
  const base=table&&snowProfileAt(table,frame),bias=state.bias&&snowBiasAt(state.bias);
@@ -1933,7 +1960,7 @@ function snowField(dem,records,frame,now,outline,sample,options){
   return slope&&Number.isFinite(cm)?slope(lon,lat,h,cm):cm;
  }
  if(!options?.prepared&&!frame?.fresh24)
-  state.references=depthReferences(records,stations,inside,elevation,original,now);
+  state.references=depthReferences(records.filter(s=>!s.nativeModel&&!s.gridForecast),stations,inside,elevation,original,now);
  if(options?.prepare)return state;
  function at(lon,lat,h){
   const cm=original(lon,lat,h);
@@ -1942,6 +1969,7 @@ function snowField(dem,records,frame,now,outline,sample,options){
  }
  const result={at,inside,used:stations.length,stations,resorts:stations.filter(s=>s.bulletinDay).length,model:!!base,radar:false};
  if(!frame?.fresh24){
+  result.terrainProfile=!!base;
   result.supported=(lon,lat,alt)=>modelConfidence({lon,lat,alt,start:elevation(lon,lat)},stations,elevation,now)<.001;
   result.connected=(s,x,y,d)=>connectedTerrain(elevation,{lon:s.lon,lat:s.lat,start:elevation(s.lon,s.lat)},x,y,d*d)>.25;
  }

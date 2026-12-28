@@ -386,6 +386,13 @@ function create({liveStations,$,C,storage,icon,weather,escape:esc,fetchJSON,cata
         };
         watchVisible();
     }
+    function updateDepths(){
+        if(!active||!selected&&mapMode||selected&&measurements(bestReport(selected)).length)return;
+        observations.cardDepths?.(lifetime.signal,()=>{
+            if(selected)paintConditions();
+            else visible.forEach(b=>{if(b.isConnected)paintPreview(b);});
+        });
+    }
     function directory() {
         if(selected)webcams?.leave();
         selected=null;
@@ -397,7 +404,7 @@ function create({liveStations,$,C,storage,icon,weather,escape:esc,fetchJSON,cata
         $('snow-open').setAttribute('aria-pressed',String(filters.open));
         $('snow-region').setAttribute('data-filtered',String($('snow-region').value!==''));
         loadSummaries();
-        showResults(true);
+        showResults(true);updateDepths();
     }
     const metric=(title,value)=>'<div><small>'+esc(title)+'</small><strong>'+esc(value)+'</strong></div>';
     let panel='summary',showWeather=false;
@@ -752,7 +759,7 @@ function create({liveStations,$,C,storage,icon,weather,escape:esc,fetchJSON,cata
         loadingReport=false;loadingWeather=false;weatherError=false;reportError=false;
         showPanel(saved?.panel);
         $('snow-days').replaceChildren();$('snow-report').replaceChildren();paintConditions();
-        loadWeather(s,lifetime.signal,false);loadReport(s,lifetime.signal,false);
+        loadWeather(s,lifetime.signal,false);loadReport(s,lifetime.signal,false);updateDepths();
         if(saved){
             listY=saved.listY;
             const report=$('snow-report');
@@ -935,6 +942,8 @@ function create({liveStations,$,C,storage,icon,weather,escape:esc,fetchJSON,cata
                 if(!signal.aborted)request.update?.(s);
             }
         }
+        if(rows.some(s=>!measurements(bestReport(s)).length))
+            observations?.cardDepths?.(signal,()=>rows.forEach(s=>request.update?.(s)));
         request.task=Promise.all([temps(),counts(),counts()]);
         try{await request.task;}finally{if(homeRequest===request)homeRequest=null;}
     }
@@ -975,6 +984,7 @@ function create({liveStations,$,C,storage,icon,weather,escape:esc,fetchJSON,cata
         async refresh(force=false){
             if(!active)return;
             if(lifetime.signal.aborted)lifetime=new AbortController();
+            updateDepths();
             if(!selected){
                 // Keep search, expanded groups, scroll position and map state during periodic refresh.
                 attempted.clear();

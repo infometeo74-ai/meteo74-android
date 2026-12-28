@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 113,
-  "versionName": "0.10.69",
-  "file": "Meteo74-0.10.69.apk",
+  "versionCode": 114,
+  "versionName": "0.10.70",
+  "file": "Meteo74-0.10.70.apk",
   "size": 12516043,
-  "sha256": "3faa4f57d45ddafd17a2be99618203294cf1a10833ef9bf4955c135a11d9669b",
-  "notes": "La limite de neige au sol suit mieux les creux et les crêtes. Les estimations près des stations tiennent compte de la pente. La carte conserve le relief détaillé quand les données manquent sur une partie de la zone.",
-  "sourceCommit": "a1a07e247a5d36d19d3d335f837ce53087814cfd"
+  "sha256": "e8e5fdbb4f4bf3b9ff4f62c8bfc776cdd98e2a6eaa213230e94e14b5a5f002fd",
+  "notes": "La carte de neige au sol suit mieux le relief près des stations. Les fiches et la carte partagent le même calcul à chaque altitude. Les relevés locaux restent prioritaires.",
+  "sourceCommit": "e3b1036ebb509b6d3df6b678078b9ef2daa5ca6b"
 }

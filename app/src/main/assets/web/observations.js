@@ -135,13 +135,17 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
  function stopWorker(){
   if(worker){clearTimeout(workerTimer);worker.terminate();worker=null;fieldKey='';}
  }
- function compute(payload,done){
+ function compute(payload,done,cardSignal){
   let job;
   try{job=worker=new Worker('observations-region-worker.js');}catch{done(null);return;}
+  const cancelCard=()=>{if(worker===job)stopWorker();};
+  cardSignal?.addEventListener('abort',cancelCard,{once:true});
   const finish=data=>{
+   cardSignal?.removeEventListener('abort',cancelCard);
    if(worker!==job)return;
    clearTimeout(workerTimer);job.terminate();worker=null;
-   if(active&&!suspended){done(data);render();}
+   if(cardSignal){if(!active&&!cardSignal.aborted)done(data);}
+   else if(active&&!suspended){done(data);render();}
   };
   workerTimer=setTimeout(()=>finish(null),30000);
   job.onmessage=({data})=>finish(data?.error?null:data);
@@ -726,9 +730,41 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
    storage.set('obs-fresh-gauges',gauges);
   });
  }
+ function snowRelief(){
+  // Share the relief layer's local overview. If its decoder fails, the
+  // snow analysis still works on the smaller observations terrain grid.
+  const t=root.MeteoTerrain;
+  if(t?.load&&t.sample&&!snowSample){
+   loadingSnowRelief??=t.load().then(ok=>{
+    if(ok)snowSample=t.sample;
+   }).catch(()=>{}).finally(()=>{
+    loadingSnowRelief=null;
+    if(active&&inSnow())render();
+   });
+   return loadingSnowRelief;
+  }
+ }
+ // A user may open a station directly from a favourite or the list.
+ // Run the same worker once for all cards without mounting a hidden map.
+ async function cardDepths(signal,updated){
+  const start=fieldTime();
+  const valid=()=>!active&&!signal.aborted&&!document.hidden&&start===fieldTime();
+  if(!depths||!valid()||depths.mappedNow()||worker)return;
+  await Promise.all([geometry(),snowRelief(),loadField(false,['snow']),loadStations(false,true),loadLevels()]);
+  const model=currentModel('snow'),now=Date.now();
+  if(!valid()||!regionalBytes||!model||worker||depths.mappedNow())return;
+  const records=visibleRecords('snow'),sample=snowSample;
+  compute({metric:'snow',bytes:regionalBytes,model,records,now,prepareSnow:true,fine:!!sample},data=>{
+   if(!data?.snow||!valid()||currentModel('snow')!==model)return;
+   const args=[regionalBytes,model,records,now,sample,root.ForecastTemperature.fade,
+    {queryOnly:true,prepared:data.snow}];
+   const next=R.regionalSnow(...args)||R.localSnow(...args);
+   if(next?.terrainProfile){depths.capture(next,now);updated();}
+  },signal);
+ }
  function loadLevels(){
   if(!depths||navigator.onLine===false)return;
-  return load('levels',signal=>depths.refresh(signal));
+  return load('levels',signal=>depths.refreshTerrain(signal));
  }
  function loadStations(force,snow=inSnow()){
   const key=snow?'snow':'live';
@@ -852,18 +888,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
   const jobs=[geometry(),loadField(force)];
   jobs.push(inFresh()?loadGauges(force):loadStations(force));
   if(inSnow()&&!inFresh())jobs.push(loadLevels());else cancel('levels');
-  // Share the relief layer's local overview. If its decoder fails, the
-  // snow analysis still works on the smaller observations terrain grid.
-  const t=root.MeteoTerrain;
-  if(inSnow()&&t?.load&&t.sample&&!snowSample){
-   loadingSnowRelief??=t.load().then(ok=>{
-    if(ok)snowSample=t.sample;
-   }).catch(()=>{}).finally(()=>{
-    loadingSnowRelief=null;
-    if(active&&inSnow())render();
-   });
-   jobs.push(loadingSnowRelief);
-  }
+  if(inSnow())jobs.push(snowRelief());
   if(inRain())jobs.push(loadRain(force));
   render();
   await Promise.all(jobs);
@@ -904,6 +929,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
   }
  }
  function mount(target){
+  if(!active)stopWorker();
   const moved=lastPanel!==target;
   $(target).appendChild($('obs-panel'));active=true;initMap();map.invalidateSize({pan:false});
   if(moved){
@@ -950,7 +976,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
   for(const item of $('obs-filters').children)item.setAttribute('aria-pressed',String(item===b));
   b.scrollIntoView({block:'nearest',inline:'nearest'});refresh();
  };
- return {depths,enter,resorts,focusStation,leave,previews,stopPreviews,selectMap,suspend:stop,refresh(force=false){if(active)schedule();return refresh(force);}};
+ return {depths,cardDepths,enter,resorts,focusStation,leave,previews,stopPreviews,selectMap,suspend:stop,refresh(force=false){if(active)schedule();return refresh(force);}};
 }
 root.MeteoObservations={create};
 })(globalThis);

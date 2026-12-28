@@ -39,6 +39,34 @@ function decode(points,result,now){
  }
  return out;
 }
+// Request the *model* orography. Passing the lift height instead makes
+// several lifts in the same model cell look like independent measurements.
+const models=['meteoswiss_icon_ch1','icon_d2'];
+const location=p=>p[0]+','+p[1];
+function terrainURL(points,models){
+ const q=new URLSearchParams({timezone:'Europe/Paris',timeformat:'unixtime',forecast_hours:'6',
+  hourly:'snow_depth',latitude:points.map(p=>p[0]).join(','),longitude:points.map(p=>p[1]).join(','),
+  elevation:points.map(()=>'nan').join(','),models,cell_selection:'nearest'});
+ return 'https://api.open-meteo.com/v1/forecast?'+q;
+}
+function cellAt(p,row,now){
+ const i=(slot(now)-row?.start)/hour;
+ if(!Number.isInteger(i)||i<0||i>=6||!valid(row.values?.[i])||
+  ![row.lat,row.lon,row.alt].every(Number.isFinite)||row.alt<0||row.alt>5000||distance(p,row)>3)return null;
+ return row.values[i];
+}
+function decodeTerrain(points,result,now){
+ const rows=Array.isArray(result)?result:[result],out={};
+ for(const [j,row] of rows.entries()){
+  const i=row?.location_id??j,p=points[i],h=row?.hourly;
+  if(!p||!Number.isInteger(i)||out[location(p)]||(!Number.isInteger(row?.location_id)&&rows.length!==points.length)||
+   row?.hourly_units?.snow_depth!=='m'||!Array.isArray(h?.time)||!Array.isArray(h.snow_depth))continue;
+  const values=Array.from({length:6},(_,n)=>convert(h.snow_depth[h.time.indexOf((slot(now)+n*hour)/1000)]));
+  const cell={lat:row.latitude,lon:row.longitude,alt:row.elevation,start:slot(now),values};
+  if(cellAt(p,cell,now)!==null)out[location(p)]=cell;
+ }
+ return out;
+}
 // Only locate a bulletin at an identified snow post of the right height.
 // "Top of slopes" with no altitude is not the top of a particular lift.
 function locate(s,reading,posts){
@@ -69,10 +97,12 @@ function create({catalog,posts,storage,fetchJSON,Field}){
   if(!coLocated.has(k))coLocated.set(k,[]);
   coLocated.get(k).push({s,post});
  }
- const batchKey='snow.levels.v1',mappedKey='snow.mapped.v1';
+ const batchKey='snow.levels.v1',mappedKey='snow.mapped.v2',nativeKey='snow.native.v1';
+ const saved=storage.get(nativeKey,null),native={...saved},nextTry={};
  let cache=storage.get(batchKey,{})||{},mapped=storage.get(mappedKey,null);
  let provider,revision=0,retry=0;
  const connect=value=>{provider=value;};
+ const mappedNow=(now=Date.now())=>mapped?.terrain&&mapped.hour===slot(now)&&mapped.at<=now&&now-mapped.at<ttl;
  function point(p,now){
   const k=key(p),row=cache[k],i=(slot(now)-row?.start)/hour;
   const cur=provider?.getWeather(p)?.value?.current,cm=convert(cur?.snow_depth),time=cur?.time*1000;
@@ -85,15 +115,15 @@ function create({catalog,posts,storage,fetchJSON,Field}){
  // that value back to the interpolation or overwrite the forecast cache.
  function estimate(p,now=Date.now()){
   const sample=point(p,now),entry=mapped?.points?.[key(p)];
-  if(mapped?.hour===slot(now)&&mapped.at<=now&&valid(entry?.cm)&&
-   (!sample||entry.supported||sample.cm===entry.input))
-   return {cm:entry.cm,time:mapped.hour/1000,source:'Carte Météo74'};
   for(const {s,post} of coLocated.get(key(p))||[]){
    const report=provider?.bestReport(s);
    if(Field.bulletinAge(date(report),now)!==0||!Array.isArray(report?.snow))continue;
    const reading=report.snow.find(r=>r?.altitude===p[2]&&locate(s,r,posts)===post);
    if(reading)return {cm:reading.cm,time:Math.min(now,Date.parse(report.snowCheckedAt??report.checked_at)||now)/1000,source:'Bulletin du domaine'};
   }
+  if(mapped?.hour===slot(now)&&mapped.at<=now&&valid(entry?.cm)&&
+   (mapped.terrain||!sample||entry.supported||sample.cm===entry.input))
+   return {cm:entry.cm,time:mapped.hour/1000,source:'Carte Météo74'};
   return sample?{cm:sample.cm,time:sample.time/1000,source:'Open-Meteo'}:null;
  }
  function capture(field,now=Date.now()){
@@ -104,7 +134,7 @@ function create({catalog,posts,storage,fetchJSON,Field}){
    if(valid(cm))rows[k]={cm:Math.round(cm),input:point(p,now)?.cm,supported:field.supported?.(p[1],p[0],p[2])};
   }
   if(Object.keys(rows).length){
-   mapped={hour:slot(now),at:now,points:rows};storage.set(mappedKey,mapped);
+   mapped={hour:slot(now),at:now,terrain:!!field.terrainProfile,points:rows};storage.set(mappedKey,mapped);
   }
  }
  // One named instrument may be repeated in a neighbouring bulletin.
@@ -158,12 +188,56 @@ function create({catalog,posts,storage,fetchJSON,Field}){
  }
  function records(input,now=Date.now(),retrievedAt){
   const {real,needed}=references(input,now,retrievedAt);
-  const out=real.slice();
+  const out=real.slice(),cells=new Set();
+  for(const model of models)for(const p of needed.values()){
+   const cell=native[model]?.[location(p)],snow=cellAt(p,cell,now);
+   if(snow===null)continue;
+   const {lat,lon,alt}=cell,id='cell-'+model+'-'+lat+','+lon;
+   if(cells.has(id))continue;
+   cells.add(id);
+   out.push({id,lat,lon,alt,time:slot(now),modelDepth:true,nativeModel:model,values:{snow}});
+  }
+  // Retain legacy fallback metadata for cached point forecasts only.
+  // A station height supplied by the caller is not a model elevation.
   for(const [id,p] of needed){
    const row=point(p,now);
-   if(row)out.push({id:'model-'+id,lat:p[0],lon:p[1],alt:p[2],time:row.time,modelDepth:true,values:{snow:row.cm}});
+   if(row)out.push({id:'model-'+id,lat:p[0],lon:p[1],alt:p[2],time:row.time,modelDepth:true,gridForecast:true,values:{snow:row.cm}});
   }
   return out;
+ }
+ async function refreshTerrain(signal,now=Date.now()){
+  const active=()=>!signal.aborted&&slot(now)===slot(Date.now());
+  if(!provider||!active())return;
+  await provider.summary();
+  if(!active())return;
+  const {needed}=references([],now),sites=new Map();
+  for(const p of needed.values())sites.set(location(p),p);
+  const updates={};
+  await Promise.all(models.map(async model=>{
+   if(nextTry[model]>now)return;
+   const previous=native[model],cells={};
+   const missing=[];
+   for(const [k,p] of sites){
+    if(cellAt(p,previous?.[k],now)!==null)cells[k]=previous[k];
+    else missing.push(p);
+   }
+   for(let offset=0;offset<missing.length;offset+=42){
+    const part=missing.slice(offset,offset+42);
+    try{
+     const response=await fetchJSON(terrainURL(part,model),signal,12000);
+     if(!active())return;
+     const entries=decodeTerrain(part,response,now);
+     if(Object.keys(entries).length<part.length)nextTry[model]=now+ttl;
+     Object.assign(cells,entries);
+    }catch{if(active())nextTry[model]=now+ttl;break;}
+   }
+   if(active()&&missing.length&&Object.keys(cells).length>sites.size-missing.length){
+    updates[model]=cells;
+   }
+  }));
+  if(active()&&Object.keys(updates).length){
+   Object.assign(native,updates);storage.set(nativeKey,native);revision++;
+  }
  }
  async function refresh(signal,now=Date.now()){
   if(signal.aborted||retry>now||!provider)return;
@@ -188,7 +262,7 @@ function create({catalog,posts,storage,fetchJSON,Field}){
    storage.set(batchKey,cache);revision++;
   }
  }
- return {connect,estimate,records,refresh,capture,shared,changed(){revision++;},get revision(){return revision;}};
+ return {connect,estimate,records,refresh,refreshTerrain,mappedNow,capture,shared,changed(){revision++;},get revision(){return revision;}};
 }
 return {create,decode,locate,pointURL};
 });
