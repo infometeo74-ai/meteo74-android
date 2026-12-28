@@ -3,6 +3,7 @@ package fr.meteo74.android;
 import android.Manifest;
 import android.app.Activity;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.res.Configuration;
 import android.content.pm.PackageManager;
 import android.net.Uri;
@@ -35,6 +36,19 @@ public class MainActivity extends Activity {
     private GeolocationPermissions.Callback pendingGeo;
     private String pendingOrigin;
     private AppUpdater updater;
+    private static final int REQUEST_NOTIFICATIONS=76;
+    private boolean locationRequestActive,notificationRequestActive,resumed;
+    private final SharedPreferences.OnSharedPreferenceChangeListener updateListener=(prefs,key)->{
+        if(UpdateAlerts.AVAILABLE.equals(key))showUpdateBadge();
+    };
+    private final Runnable askNotifications=this::requestUpdateNotifications;
+    private final Runnable checkForUpdates=new Runnable(){
+        @Override public void run(){
+            if(!resumed)return;
+            UpdateCheckService.foreground(MainActivity.this);
+            web.postDelayed(this,UpdateCheckService.FOREGROUND_INTERVAL);
+        }
+    };
 
     @Override public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -67,6 +81,8 @@ public class MainActivity extends Activity {
                 });
         }
         updater=new AppUpdater(this);
+        UpdateAlerts.prefs(this).registerOnSharedPreferenceChangeListener(updateListener);
+        UpdateCheckService.schedule(this);
         WebSettings settings = web.getSettings();
         settings.setUserAgentString(settings.getUserAgentString() + " Meteo74/" + UpdateConfig.VERSION_NAME + " (fr.meteo74.android)");
         settings.setJavaScriptEnabled(true);
@@ -81,6 +97,9 @@ public class MainActivity extends Activity {
         settings.setUserAgentString(settings.getUserAgentString() + " Meteo74Android/"+UpdateConfig.VERSION_NAME);
         WebViewAssetLoader assets = new WebViewAssetLoader.Builder().addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this)).build();
         web.setWebViewClient(new WebViewClient() {
+            @Override public void onPageFinished(WebView view,String url) {
+                if((ORIGIN+"/assets/web/index.html").equals(url))showUpdateBadge();
+            }
             @Override public WebResourceResponse shouldInterceptRequest(WebView view,WebResourceRequest request) {
                 String url = request.getUrl().toString();
                 if (url.startsWith(ORIGIN + "/live/inforoute/")) {
@@ -137,12 +156,56 @@ public class MainActivity extends Activity {
                     callback.invoke(origin,true,false);
                 } else {
                     pendingOrigin=origin; pendingGeo=callback;
-                    requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION},74);
+                    requestLocationIfPending();
                 }
             }
             @Override public void onGeolocationPermissionsHidePrompt() { pendingGeo=null; pendingOrigin=null; }
         });
         web.loadUrl(ORIGIN+"/assets/web/index.html");
+        openUpdateNotification(getIntent());
+    }
+
+    private void showUpdateBadge(){
+        if(isDestroyed()||web==null)return;
+        web.evaluateJavascript("window.meteoApp && window.meteoApp.setUpdateAvailable("
+            +UpdateAlerts.available(this)+")",null);
+    }
+
+    private void openUpdateNotification(Intent intent){
+        if(intent==null||!UpdateAlerts.OPEN.equals(intent.getAction()))return;
+        intent.setAction(null);
+        if(UpdateAlerts.available(this))updater.check();
+    }
+
+    @Override protected void onNewIntent(Intent intent){
+        super.onNewIntent(intent);
+        openUpdateNotification(intent);
+    }
+
+    private void requestLocationIfPending(){
+        if(pendingGeo==null||locationRequestActive||notificationRequestActive)return;
+        locationRequestActive=true;
+        requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION},74);
+    }
+
+    // Let the first location prompt finish before Android asks about updates.
+    private void requestUpdateNotifications(){
+        if(Build.VERSION.SDK_INT<33||!resumed||isFinishing()||locationRequestActive
+                ||notificationRequestActive||!hasWindowFocus())return;
+        SharedPreferences prefs=UpdateAlerts.prefs(this);
+        if(prefs.getBoolean("asked",false)
+                ||checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED)return;
+        prefs.edit().putBoolean("asked",true).apply();
+        notificationRequestActive=true;
+        requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},REQUEST_NOTIFICATIONS);
+    }
+
+    @Override public void onWindowFocusChanged(boolean focused){
+        super.onWindowFocusChanged(focused);
+        if(web!=null&&focused&&resumed){
+            web.removeCallbacks(askNotifications);
+            web.postDelayed(askNotifications,1500);
+        }
     }
     private boolean applyAppearance(FrameLayout safeArea,String choice) {
         boolean night=(getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;
@@ -162,6 +225,12 @@ public class MainActivity extends Activity {
     }
     @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] results) {
         super.onRequestPermissionsResult(code,permissions,results);
+        if(code==REQUEST_NOTIFICATIONS){
+            notificationRequestActive=false;
+            UpdateAlerts.refresh(this);
+            requestLocationIfPending();
+        }
+        if(code==74)locationRequestActive=false;
         if(code==74 && pendingGeo!=null) {
             boolean granted=checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION)==PackageManager.PERMISSION_GRANTED || checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED;
             pendingGeo.invoke(pendingOrigin,granted,false);pendingGeo=null;pendingOrigin=null;
@@ -170,8 +239,30 @@ public class MainActivity extends Activity {
     @Override public void onBackPressed() {
         web.evaluateJavascript("window.meteoApp && window.meteoApp.back()", result -> { if(!"true".equals(result)) finish(); });
     }
-    @Override protected void onPause() { super.onPause(); web.evaluateJavascript("window.meteoApp && window.meteoApp.pause()",null);web.onPause(); }
-    @Override protected void onResume() { super.onResume(); if(web!=null){web.onResume();web.evaluateJavascript("window.meteoApp && window.meteoApp.resume()",null);} }
+    @Override protected void onPause() {
+        resumed=false;
+        web.removeCallbacks(checkForUpdates);
+        web.removeCallbacks(askNotifications);
+        super.onPause();
+        web.evaluateJavascript("window.meteoApp && window.meteoApp.pause()",null);
+        web.onPause();
+    }
+    @Override protected void onResume() {
+        super.onResume();
+        resumed=true;
+        web.onResume();
+        web.evaluateJavascript("window.meteoApp && window.meteoApp.resume()",null);
+        UpdateAlerts.refresh(this);
+        showUpdateBadge();
+        checkForUpdates.run();
+        web.postDelayed(askNotifications,1500);
+    }
     @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){super.onActivityResult(requestCode,resultCode,data);if(requestCode==AppUpdater.INSTALL_PERMISSION_REQUEST)updater.resumeInstallation();}
-    @Override protected void onDestroy(){ if(pendingGeo!=null)pendingGeo.invoke(pendingOrigin,false,false);if(updater!=null)updater.close();web.destroy();super.onDestroy(); }
+    @Override protected void onDestroy(){
+        UpdateAlerts.prefs(this).unregisterOnSharedPreferenceChangeListener(updateListener);
+        if(pendingGeo!=null)pendingGeo.invoke(pendingOrigin,false,false);
+        if(updater!=null)updater.close();
+        web.destroy();
+        super.onDestroy();
+    }
 }

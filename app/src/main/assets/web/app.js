@@ -1,4 +1,4 @@
-/* Météo74 · Android 0.10.62 · Interface embarquée, données publiques en ligne. */
+/* Météo74 · Android 0.10.63 · Interface embarquée, données publiques en ligne. */
 (()=>{'use strict';
 const C=window.MeteoCore,$=id=>document.getElementById(id);
 for(const id of ['station-credits','map-credits','model-credits','radar-credits']){
@@ -61,6 +61,14 @@ document.querySelectorAll('.close-dialog').forEach(b=>b.addEventListener('click'
 document.querySelectorAll('dialog').forEach(d=>d.addEventListener('click',e=>{if(e.target===d){const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeDialog(d);}}));
 $('about').onclick=()=>openDialog('about-dialog');
 $('app-update').onclick=e=>{if(!navigator.userAgent.includes('Meteo74Android/')){e.preventDefault();toast('La mise à jour est disponible dans l’application Android.');}};
+// Android owns update checks. Opening settings must not clear a pending update.
+function setUpdateAvailable(available){
+    const pending=available===true;
+    $('update-badge').hidden=!pending;
+    $('about').setAttribute('aria-label',pending?'Paramètres, une mise à jour disponible':'Paramètres et mises à jour');
+    $('update-idle').hidden=pending;
+    $('update-ready').hidden=!pending;
+}
 const equal=(a,b)=>C.validPlace(a)&&C.validPlace(b)&&C.placeKey(a)===C.placeKey(b);
 const stationsById=new Map(SnowStations.stations.map(s=>[s.id,s]));
 const resorts=ResortPlaces.create({C,catalog:SnowStations,photos:MeteoPhotos74});
@@ -1231,7 +1239,7 @@ function resume(){
 window.meteoApp={back(){
     const d=document.querySelector('dialog[open]');if(d){closeDialog(d);return true;}
     return goBack();
-},pause,resume};
+},pause,resume,setUpdateAvailable};
 document.addEventListener('visibilitychange',()=>document.hidden?pause():resume());
 window.addEventListener('offline',()=>{homeRadar?.offline();nearby?.stop();if(state.view!=='map'&&homeEntries().length)notice('Sans réseau · dernières prévisions enregistrées.');});
 window.addEventListener('online',()=>refresh(true));

@@ -1,6 +1,6 @@
 # Météo74 pour Android
 
-Version 0.10.62 · 28 décembre 2026 · `fr.meteo74.android`
+Version 0.10.63 · 28 décembre 2026 · `fr.meteo74.android`
 
 Le logo est centré entre les boutons d’actualisation et de réglages. Par défaut, l’accueil présente une grande carte pour le lieu principal, les autres favoris en tuiles puis le radar local. La fiche conserve le résumé et le graphique horaires. L’alerte de précipitations à 30 minutes repose exclusivement sur les échos radar récents et leur déplacement. Le délai est affiché à la minute. La température locale et les données du modèle servent uniquement à estimer la forme des précipitations. Elle fonctionne au premier plan sur l’accueil et la fiche, sans notification système.
 
@@ -54,11 +54,17 @@ Les cartes d’observations utilisent une seule grille de 300 × 300 cellules, d
 
 ## Installation et mises à jour
 
-[Télécharger Météo74 0.10.62 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.62.apk)
+[Télécharger Météo74 0.10.63 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.63.apk)
 
 Pour une première installation sur Android 7 ou plus récent, ouvre le lien depuis le téléphone, puis ouvre le fichier APK téléchargé et confirme l’installation. Si tu utilises Météo74 0.3.3 ou une version antérieure, installe cet APK par-dessus l’application pour conserver tes favoris.
 
 À partir de Météo74 0.3.4, ouvre **Paramètres → Rechercher une mise à jour**, puis **Télécharger**. La première fois, Android peut te demander l’autorisation d’installer la mise à jour. Le téléchargement fonctionne en Wi-Fi ou sur données mobiles et peut reprendre après une interruption. L’application vérifie le fichier et la signature de Météo74 avant d’ouvrir l’installateur Android.
+
+### Être prévenu des prochaines versions
+
+À partir de la version 0.10.63, Météo74 vérifie les mises à jour à l’ouverture puis toutes les 15 minutes quand l’application reste affichée. En arrière-plan, une vérification est programmée toutes les deux heures avec une connexion réseau. Android peut la décaler pour économiser la batterie. Seule la description de la version est consultée automatiquement.
+
+Si les notifications sont autorisées, une notification signale chaque nouvelle version détectée. Touchez-la pour consulter les nouveautés et choisir **Télécharger** ou **Plus tard**. Le petit **1** sur la roue des paramètres reste visible jusqu’à l’installation, même si vous fermez la notification ou refusez cette autorisation. Dans les paramètres, **Mise à jour disponible** donne accès au même écran. Si le réseau est indisponible, le dernier état connu est conservé.
 
 ## Relief et altitudes dans les Alpes
 

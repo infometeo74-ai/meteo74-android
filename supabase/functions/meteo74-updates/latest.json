@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 106,
-  "versionName": "0.10.62",
-  "file": "Meteo74-0.10.62.apk",
-  "size": 12491255,
-  "sha256": "2dc17c1bea5289f24520dd5ac7b9dc970aa0d0be35ed9d111b60e6d46abe03fc",
-  "notes": "Sur l’accueil, le fondu s’étend davantage vers la gauche en gardant la même limite à droite. L’icône météo apparaît sous les mini et maxi des petites et grandes tuiles de localité.",
-  "sourceCommit": "86a6a1cdf850b21506c0e1404b3f3e84afdf44d3"
+  "versionCode": 107,
+  "versionName": "0.10.63",
+  "file": "Meteo74-0.10.63.apk",
+  "size": 12495351,
+  "sha256": "df65638446b5c40f5256977930f2bdd8ac82ba4caeaf924bf46d5301942eb374",
+  "notes": "Météo74 vous préviendra des prochaines mises à jour. Autorisez les notifications à l’ouverture pour les recevoir. Un petit 1 rouge restera sur la roue des paramètres jusqu’à l’installation de la nouvelle version.",
+  "sourceCommit": "cc9528bad50f68ed5542fdfe21987d7db3292207"
 }

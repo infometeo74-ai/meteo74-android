@@ -68,6 +68,28 @@ function setup({favorites=[first,second],position,overview=false,hourly}={}){
     };
 }
 
+test('Une seule pastille de mise à jour reste visible après ouverture des paramètres',()=>{
+    const {app,$}=setup();
+    const settings=$('about'),dialog=$('about-dialog'),update=$('app-update');
+    const check=update.onclick;
+    dialog.showModal=()=>{dialog.open=true;};
+    app.setUpdateAvailable(true);
+    app.setUpdateAvailable(true);
+    settings.onclick();
+    assert.ok(dialog.open);
+    assert.equal($('update-badge').hidden,false);
+    assert.equal($('update-ready').hidden,false);
+    assert.equal($('update-idle').hidden,true);
+    assert.match(settings.getAttribute('aria-label'),/une mise à jour disponible/);
+    assert.equal(update.onclick,check);
+    app.setUpdateAvailable(false);
+    assert.equal($('update-badge').hidden,true);
+    assert.equal($('update-ready').hidden,true);
+    assert.equal($('update-idle').hidden,false);
+    assert.equal(settings.getAttribute('aria-label'),'Paramètres et mises à jour');
+    assert.equal(update.onclick,check);
+});
+
 test('Sur chaque tuile de localité, l’icône suit les températures et précède l’alerte',async()=>{
     const s=setup();
     await flush();

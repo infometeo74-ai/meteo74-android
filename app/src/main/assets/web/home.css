@@ -4,6 +4,13 @@ main{padding:0 16px}
 .topbar{grid-template-columns:1fr auto;padding:4px 10px 4px 16px;margin-bottom:12px;background:var(--surface);min-height:62px}
 .topbar .brand{width:85px;grid-column:1}
 .topbar .top-actions{grid-column:2;gap:2px}
+#about{position:relative;overflow:visible}
+#about [data-icon]{display:grid}
+#update-badge{
+ position:absolute;top:-4px;right:-4px;display:grid;place-items:center;
+ width:19px;height:19px;border-radius:50%;background:#c71938;color:white;
+ font-size:12px;line-height:1;font-weight:750;box-shadow:0 0 0 1.5px white,0 2px 6px #04182a65;
+}
 .bottom-nav{padding:6px 0 7px;background:var(--surface);justify-content:space-evenly}
 .bottom-nav button{min-width:0;flex:1;padding:2px 0;letter-spacing:-.15px;color:var(--muted);font-size:clamp(9.4px,2.77vw,12px);min-height:51px;justify-content:center}
 .bottom-nav button:nth-of-type(4){flex-grow:1.13}

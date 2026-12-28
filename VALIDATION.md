@@ -1,3 +1,12 @@
+# Météo74 0.10.63
+
+28 décembre 2026 · Android 107
+
+- 673 tests Node réussis. Vérification du maintien de la pastille lors de l’ouverture des paramètres, du libellé accessible et du retour à l’état normal.
+- 30 scénarios Java avec Android et réseau simulés. Versions Android simulées de l’API 24 à 35, notification unique, autorisation refusée, canal désactivé, géolocalisation, mise à jour installée hors connexion, contrôle périodique, annulation et réponses tardives. Vérification de l’ouverture du dialogue depuis la notification avec application ouverte ou arrêtée. Aucune installation automatique.
+- Contrôle tactile des ressources de l’APK signé dans Chromium mobile simulé à 320, 390, 430 et 768 px. Thèmes clair et sombre, état initial, pastille visible et masquée, appui sur la pastille et affichage du bouton dans les paramètres. Aucun essai sur téléphone physique.
+- 276 ressources web vérifiées. Manifeste du paquet, service, récepteur de remplacement, autorisations, alignement, signatures Android v2 et v3 et certificat identique à la version 0.10.62 contrôlés.
+
 # Météo74 0.10.62
 
 28 décembre 2026 · Android 106
