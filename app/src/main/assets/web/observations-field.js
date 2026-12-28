@@ -61,6 +61,9 @@ function rgb(metric,v){
 // underlying map towards the opaque black end of the colour scale.
 function snowAlpha(cm,fresh=false){
  if(!Number.isFinite(cm)||cm<(fresh ? .05 : .5))return 0;
+ // Fade the thinnest ground cover using the unrounded depth. Keep
+ // bare ground transparent and preserve the separate 24 h scale.
+ if(!fresh&&cm<1.25)return Math.round(225*ease((cm-.4)/.85));
  // Fresh snow reaches opaque black at 60 cm, ground depth at 300 cm.
  if(fresh)cm*=5;
  return 225+Math.round(30*Math.max(0,Math.min(1,(cm-250)/50)));
@@ -1553,8 +1556,8 @@ function depthReferences(rows,stations,inside,elevation,read,now){
     if(cm!==p.cm||dz<25||dz>185||d2>1.44||Math.min(site.confidence,p.confidence)<.99||
        Math.abs(start-alt)>60||Math.abs(p.start-p.alt)>60||connectedTerrain(elevation,site,p.lon,p.lat,d2)<.95)continue;
     const a=alt>p.alt?p:site,b=a===p?site:p;
-    a.high=Math.max(a.high??a.alt,b.alt);
-    b.low=Math.min(b.low??b.alt,a.alt);
+    if(b.alt>(a.high??a.alt)){a.high=b.alt;a.highRef=b.reference;}
+    if(a.alt<(b.low??b.alt)){b.low=a.alt;b.lowRef=a.reference;}
    }
    models.push(site);
   }
@@ -1573,33 +1576,69 @@ function depthReferences(rows,stations,inside,elevation,read,now){
  for(const s of rows)if(s.modelDepth)add(s,'model');
  return cells;
 }
+// Blend the model samples independently of measured posts. A gauge must
+// progressively take priority as we approach it, including a measured zero.
 function depthAtReferences(cells,elevation,lon,lat,h,base){
  const sites=cells.get(Math.floor(gy(lat))*sx+Math.floor(gx(lon)));
  if(!sites||!Number.isFinite(h))return base;
- let value=0,weight=0,influence=0,observed=false;
+ const known=Number.isFinite(base);
+ let value=0,weight=0,influence=0,observed=0,measured=0,mass=0,hold=0;
  for(const s of sites){
   const dx=(s.lon-lon)*77.25,dy=(s.lat-lat)*111.2,dz=Math.abs(h-s.alt),d2=dx*dx+dy*dy;
-  const heightLimit=s.model?185:65;
-  if(d2>=s.reach*s.reach||dz>=heightLimit||s.model&&observed)continue;
-  if(d2<1e-10&&dz<.01&&s.confidence===1)return s.cm;
+  if(d2>=s.reach*s.reach||!s.model&&dz>=65)continue;
+  if(d2<1e-10&&dz<.01&&s.confidence===1&&(!s.model||!observed))return s.cm;
   const d=Math.sqrt(d2);
-  const gap=h>s.alt?h-(s.high??s.alt):(s.low??s.alt)-h;
-  const vertical=dz-(dz-Math.max(0,gap))*ease((1.2-d)/.6)*ease((heightLimit-dz)/40);
-  let strength=s.confidence*ease((s.reach-d)/(s.reach-(s.model ? .4 : .035)))*
-   ease((heightLimit-vertical)/(heightLimit-(s.model?12:3)));
-  strength*=localConnection(elevation,s,dx,dy,d2);
-  if(!(strength>0))continue;
-  if(!s.model&&!observed){value=weight=influence=0;observed=true;}
-  // Follow the surrounding vertical profile outside the small uncertainty
-  // of the point elevation. Do not copy a summit figure down the piste.
-  const limit=Math.max(0,vertical-(s.model?12:3))*.12;
-  const trend=Number.isFinite(base)&&Number.isFinite(s.reference)?Math.min(limit,Math.max(-limit,base-s.reference)):0;
-  const w=strength/(.000001+d2+(dz/110)**2);
-  value+=Math.max(0,s.cm+trend)*w;weight+=w;influence=Math.max(influence,strength);
+  const local=s.confidence*ease((s.reach-d)/(s.reach-(s.model ? .4 : .035)))*localConnection(elevation,s,dx,dy,d2);
+  if(!local)continue;
+  const r2=.000001+d2+(dz/110)**2;
+  if(!s.model){
+   const strength=local*ease((65-dz)/62),w=strength/r2;
+   measured+=w*s.cm;mass+=w;
+   observed=Math.max(observed,strength);
+   // A bare gauge already sets the snow line in the underlying field.
+   // Include it in a blend with another gauge, but never subtract twice.
+   if(s.cm>0)hold=Math.max(hold,strength);
+   continue;
+  }
+  const lower=s.low??s.alt,upper=s.high??s.alt;
+  const down=Math.max(0,lower-h-12),up=Math.max(0,h-upper-12);
+  const ref=Number.isFinite(s.lowRef)?s.lowRef:s.reference;
+  // No point sample may override a distant elevation range. A taper
+  // is needed only if the background has not already met the profile.
+  let target=s.cm,strength=local*ease((500-Math.max(down,up))/250);
+  if(!known||!Number.isFinite(ref)||!Number.isFinite(s.reference)){
+   strength*=ease((185-dz)/173);
+  }else if(s.cm===0){
+   // A bare point moves the local snow line up. Keep any additional
+   // snow supported on adjacent, wetter terrain at the same elevation.
+   const high=Number.isFinite(s.highRef)?Math.max(s.highRef,s.reference):s.reference;
+   target=Math.max(0,base-high);
+   strength*=ease(1-up/130);
+  }else if(down){
+   // Below a drier reference reduce the regional profile proportionally.
+   // Fading an additive deficit in both directions created a bare strip
+   // with another band of snow lower on the very same slope.
+   if(s.cm<ref){
+    // Do not cut into the lowest part of a thinning snowpack.
+    const floor=Math.min(5,.4*s.cm);
+    const limited=Math.min(base,s.cm,floor+(s.cm-floor)*(base-floor)/(ref-floor));
+    target+=(limited-target)*ease(down/25);
+   }else{
+    strength*=ease(1-down/Math.min(173,45+2*s.cm));
+   }
+  }else if(up&&s.cm<=base){
+   strength*=ease(1-up/173);
+  }
+  // With no regional snow support keep a lone positive model
+  // value close to its location, especially over a dry valley.
+  if(s.cm>ref)strength*=1-ease(1-ref/2)*ease((d-.18)/.77);
+  if(!strength)continue;
+  const w=strength/r2;
+  value+=target*w;weight+=w;influence=Math.max(influence,strength);
  }
- if(!weight)return base;
- if(!Number.isFinite(base))return influence>=.98?value/weight:NaN;
- return base+(value/weight-base)*influence;
+ if(!known)return observed>=.98?measured/mass:influence>=.98?value/weight:NaN;
+ const blended=weight?Math.max(0,base+(value/weight-base)*influence*(1-observed)):base;
+ return hold?blended+(measured/mass-blended)*hold:blended;
 }
 function snowField(dem,records,frame,now,outline,sample,options){
  const inside=snowBoundary(dem,outline);
@@ -1681,8 +1720,9 @@ function snowField(dem,records,frame,now,outline,sample,options){
    const influence=s.freshness*(1-norm)**2*(dr&&!paths?1-Math.min(1,dr*4)*barrier(lon,lat,h,s):1);
    if(influence<=0)continue;
    // Inverse distance pins a fresh reading at its own coordinates, even
-   // beside another gauge. Keep the 100 m smoothing for older readings.
-   const offset=s.freshness===1?0:.01,dist=d2+(dz/70)**2;
+   // beside another gauge. Give approximate locations a 350 m uncertainty
+   // so a generic resort coordinate cannot overpower a nearby instrument.
+   const offset=s.approx ? .35**2 : s.freshness===1?0:.01,dist=d2+(dz/70)**2;
    if(!dist&&!offset)return s.cm;
    const w=influence**2/(offset+dist);
    let estimate=s.cm;

@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 110,
-  "versionName": "0.10.66",
-  "file": "Meteo74-0.10.66.apk",
+  "versionCode": 111,
+  "versionName": "0.10.67",
+  "file": "Meteo74-0.10.67.apk",
   "size": 12511947,
-  "sha256": "58e0e16fb39d5f97df6e10eb77e3ff92a757dae059fde90f798259d1d148abb4",
-  "notes": "La carte et les fiches partagent les mêmes hauteurs de neige au sol. Le calcul tient compte des altitudes et des crêtes entre vallées. De nouveaux relevés complètent la carte.",
-  "sourceCommit": "931b71542f9a0c1e690f72ee21165abee4e74791"
+  "sha256": "d0500072952834d8b8a0d5d422b50167f6ca9b69d1f99951af20ce0b4b8436a7",
+  "notes": "La carte de neige au sol suit mieux les pentes. Les bandes sèches artificielles sont corrigées et le passage entre les relevés des stations et les estimations est progressif.",
+  "sourceCommit": "c67b657e90639ae84f729f9b9220c40ce8a939a7"
 }

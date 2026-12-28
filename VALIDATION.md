@@ -1,3 +1,14 @@
+# Météo74 0.10.67
+
+28 décembre 2026 · Android 111
+
+- 718 tests Node réussis. Nouveaux contrôles des profils sur pente, des relevés à zéro, des niveaux voisins, des crêtes, du poids des positions approximatives et du rendu des faibles épaisseurs.
+- Rejeu du champ de 15 h et des observations récupérées à 15 h 32, heure de Paris. Concordance après arrondi des 201 positions distinctes avec les fiches et des 73 postes de bulletin du jour à leur niveau publié. Le calcul conserve les écarts entre versants et les mesures locales qui contredisent la tendance du modèle.
+- Au Salève, contrôle à coordonnées fixes en descendant de 1 170 à 1 140 puis 1 090 m. Les estimations passent de 1,00 / 0,16 / 0,72 cm à 1,00 / 0,88 / 0,56 cm. La Croisette et le point à 1 174 m affichent 1 cm estimé. Aux deux zooms étudiés, les coupures sur les 41 lignes centrales de la vue du col disparaissent.
+- Contrôle sur le relief embarqué dans 36 directions autour de chacune des 53 estimations, tous les 20 m jusqu’à 1,4 km ou reprise de la montée. Les retours de neige à au moins 0,65 cm après une coupure et une descente supplémentaire de plus de 10 m passent de 60 profils autour de 4 points à zéro. D’autres coupes à Lullin et Plaine-Joux présentent encore de faibles fluctuations autour du seuil de 0,5 cm. Ces contrôles évaluent la cohérence du calcul sur une situation donnée, sans valider la hauteur réelle partout.
+- Chromium mobile simulé à 320 et 390 px avec les ressources signées. Démarrage, migration depuis la 0.10.66, heure suivante, données anciennes, mode hors connexion, limite de stockage, capteur à zéro et retour des données vérifiés. Aucun essai sur téléphone physique. Les tuiles externes de relief au zoom 14 ont renvoyé une erreur 403 lors des essais.
+- Les 279 ressources web du paquet correspondent aux sources. Manifeste, alignement, signatures Android v2 et v3 et certificat identique à la 0.10.66 vérifiés.
+
 # Météo74 0.10.66
 
 28 décembre 2026 · Android 110

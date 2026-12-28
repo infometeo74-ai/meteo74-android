@@ -91,3 +91,17 @@ test('La neige fraîche montre les dixièmes, conserve les zéros transparents e
         else assert.deepEqual(color,[...F.rgb('fresh',cm),225]);
     }
 });
+test('La limite de neige au sol suit la hauteur avant arrondi, sans modifier la neige fraîche',async()=>{
+    let last=-1;
+    for(const cm of [0,.49,.5,.61,.8,1,1.25,2]){
+        const {calls}=setup({...site,at:()=>cm},()=>low);
+        await tick();
+        const alpha=calls.at(-1).data[3];
+        assert.equal(alpha,F.snowAlpha(cm));
+        if(cm>=.5&&cm<=1.25)assert.ok(alpha>last);
+        if(cm<.5)assert.equal(alpha,0);
+        if(cm>=1.25)assert.equal(alpha,225);
+        last=alpha;
+    }
+    assert.equal(F.snowAlpha(.6,true),225);
+});
