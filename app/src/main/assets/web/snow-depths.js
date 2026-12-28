@@ -1,0 +1,194 @@
+// One set of ground-depth references for the ski directory, the maps and
+// their previews. Model samples are never gauges or 24-hour accumulations.
+(function(root,factory){
+ const api=factory();
+ if(typeof module==='object'&&module.exports)module.exports=api;
+ else root.MeteoSnowDepths=api;
+})(globalThis,function(){
+'use strict';
+const hour=3600000,ttl=10*60000;
+const slot=t=>Math.floor(t/hour)*hour;
+const key=p=>p.join(',');
+const normalized=s=>String(s||'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+const valid=cm=>Number.isFinite(cm)&&cm>=0&&cm<=1000;
+const convert=v=>Number.isFinite(v)&&v>=0&&v<=10?Math.round(v*100):null;
+const distance=(p,s)=>Math.hypot((p[0]-s.lat)*111.2,(p[1]-s.lon)*77.25);
+const date=r=>r?.snowDate||r?.date;
+function pointURL(points){
+ const q=new URLSearchParams({timezone:'Europe/Paris',timeformat:'unixtime',forecast_hours:'6',
+  current:'snow_depth',hourly:'snow_depth',latitude:points.map(p=>p[0]).join(','),
+  longitude:points.map(p=>p[1]).join(','),elevation:points.map(p=>p[2]).join(',')});
+ return 'https://api.open-meteo.com/v1/forecast?'+q;
+}
+function decode(points,result,now){
+ const rows=Array.isArray(result)?result:[result],out={};
+ for(const [j,row] of rows.entries()){
+  const i=row?.location_id??j,p=points[i],c=row?.current,h=row?.hourly;
+  if(!row||!Number.isInteger(i)||!p||out[key(p)]||(!Number.isInteger(row.location_id)&&rows.length!==points.length)||
+   ![row.latitude,row.longitude,row.elevation].every(Number.isFinite)||distance(p,{lat:row.latitude,lon:row.longitude})>8||
+   Math.abs(row.elevation-p[2])>1||row.current_units?.snow_depth!=='m'||!Number.isFinite(c?.time)||
+   c.time*1000>now+900000||slot(c.time*1000)!==slot(now))continue;
+  const values=[convert(c.snow_depth)];
+  if(row.hourly_units?.snow_depth==='m'&&Array.isArray(h?.time)&&Array.isArray(h.snow_depth)){
+   for(let n=1;n<6;n++){
+    const ix=h.time.indexOf((slot(now)+n*hour)/1000);
+    values.push(ix<0?null:convert(h.snow_depth[ix]));
+   }
+  }
+  if(values.some(valid))out[key(p)]={start:slot(now),time:c.time*1000,values};
+ }
+ return out;
+}
+// Only locate a bulletin at an identified snow post of the right height.
+// "Top of slopes" with no altitude is not the top of a particular lift.
+function locate(s,reading,posts){
+ const name=normalized(reading?.name),height=reading?.altitude;
+ if(!name||!Number.isFinite(height)||!valid(reading.cm))return null;
+ const found=posts[s.id]?.find(([label,z,,,meta])=>Math.abs(z-height)<=25&&
+  (normalized(label)===name||meta?.aliases?.some(a=>normalized(a)===name)));
+ if(found)return found;
+ // Some bulletins identify the actual landmark in the station catalogue.
+ // Never infer a position from the height alone or from a generic label.
+ const matches=[];
+ for(const a of s.areas)for(const [i,p] of a.points.entries()){
+  const label=i?a.summit:a.landmark;
+  if(Math.abs(p[2]-height)<=25&&normalized(label)===name&&!/^(station|sommet|bas|haut|depart|arrivee|village)\b/.test(name))
+   matches.push([label,p[2],p[0],p[1]]);
+ }
+ return matches.length===1?matches[0]:null;
+}
+function create({catalog,posts,storage,fetchJSON,Field}){
+ const points=new Map();
+ for(const s of catalog.stations)for(const a of s.areas)for(const p of a.points)points.set(key(p),p);
+ // An alpine and a Nordic site may share a summit. Look up only exact
+ // post coordinates and published altitude, even on a cold directory view.
+ const coLocated=new Map();
+ for(const s of catalog.stations)for(const post of posts[s.id]||[]){
+  const [label,z,lat,lon,meta]=post,k=key([lat,lon,z]);
+  if(!points.has(k)||typeof meta==='string'||meta?.regional&&['haut des pistes','bas des pistes'].includes(normalized(label)))continue;
+  if(!coLocated.has(k))coLocated.set(k,[]);
+  coLocated.get(k).push({s,post});
+ }
+ const batchKey='snow.levels.v1',mappedKey='snow.mapped.v1';
+ let cache=storage.get(batchKey,{})||{},mapped=storage.get(mappedKey,null);
+ let provider,revision=0,retry=0;
+ const connect=value=>{provider=value;};
+ function point(p,now){
+  const k=key(p),row=cache[k],i=(slot(now)-row?.start)/hour;
+  const cur=provider?.getWeather(p)?.value?.current,cm=convert(cur?.snow_depth),time=cur?.time*1000;
+  const batch=Number.isInteger(i)&&i>=0&&i<6&&valid(row.values?.[i])&&Number.isFinite(row.time)&&
+   row.time<=now+900000&&slot(row.time)===row.start?{cm:row.values[i],time:i?slot(now):row.time}:null;
+  if(valid(cm)&&slot(time)===slot(now)&&time<=now+900000&&(!batch||batch.time<=time))return {cm,time};
+  return batch;
+ }
+ // Reuse the final, terrain-corrected map value on the card. Do not feed
+ // that value back to the interpolation or overwrite the forecast cache.
+ function estimate(p,now=Date.now()){
+  const sample=point(p,now),entry=mapped?.points?.[key(p)];
+  if(mapped?.hour===slot(now)&&mapped.at<=now&&valid(entry?.cm)&&
+   (!sample||entry.supported||sample.cm===entry.input))
+   return {cm:entry.cm,time:mapped.hour/1000,source:'Carte Météo74'};
+  for(const {s,post} of coLocated.get(key(p))||[]){
+   const report=provider?.bestReport(s);
+   if(Field.bulletinAge(date(report),now)!==0||!Array.isArray(report?.snow))continue;
+   const reading=report.snow.find(r=>r?.altitude===p[2]&&locate(s,r,posts)===post);
+   if(reading)return {cm:reading.cm,time:Math.min(now,Date.parse(report.snowCheckedAt??report.checked_at)||now)/1000,source:'Bulletin du domaine'};
+  }
+  return sample?{cm:sample.cm,time:sample.time/1000,source:'Open-Meteo'}:null;
+ }
+ function capture(field,now=Date.now()){
+  if(!field?.at)return;
+  const rows={};
+  for(const [k,p] of points){
+   const cm=field.at(p[1],p[0],p[2]);
+   if(valid(cm))rows[k]={cm:Math.round(cm),input:point(p,now)?.cm,supported:field.supported?.(p[1],p[0],p[2])};
+  }
+  if(Object.keys(rows).length){
+   mapped={hour:slot(now),at:now,points:rows};storage.set(mappedKey,mapped);
+  }
+ }
+ // One named instrument may be repeated in a neighbouring bulletin.
+ // Use the owning resort on both screens for that same day and level.
+ function shared(s,report,lookup){
+  if(!report?.snow?.length||!posts[s.id]?.some(p=>typeof p[4]==='string'))return report;
+  const snow=report.snow.map(reading=>{
+   const site=locate(s,reading,posts);
+   if(typeof site?.[4]!=='string')return reading;
+   const owner=lookup(site[4]);
+   if(!owner||!date(owner)||date(owner)!==date(report))return reading;
+   const gauge=owner.snow?.find(p=>valid(p?.cm)&&p.altitude===reading.altitude&&normalized(p.name)===normalized(site[0]));
+   return gauge?{...reading,cm:gauge.cm}:reading;
+  });
+  return {...report,snow};
+ }
+ function references(records,now,retrievedAt=0){
+  const sites=new Map(records.map(r=>[r.id,r])),priority=new Map(),needed=new Map();
+  for(const s of catalog.stations){
+   const report=provider?.bestReport(s),day=date(report),age=Field.bulletinAge(day,now);
+   const readings=(age===0||age===1)&&Array.isArray(report?.snow)?report.snow.filter(r=>valid(r?.cm)):[];
+   for(const reading of readings){
+    const place=locate(s,reading,posts);
+    if(!place)continue;
+    const [label,,lat,lon,meta]=place,owner=typeof meta==='string'?meta:s.id;
+    const id='ski-'+owner+'-'+normalized(label).replaceAll(' ','-'),old=sites.get(id);
+    const rank=(owner===s.id?2:0)+(normalized(label)===normalized(reading.name)?1:0);
+    if(old&&(old.bulletinDay>day||old.bulletinDay===day&&
+      (priority.has(id)?priority.get(id)>=rank:owner!==s.id||!(Date.parse(report.snowCheckedAt??report.checked_at)>retrievedAt))))continue;
+    priority.set(id,rank);
+    const approxLevel=!!meta?.regional&&['haut des pistes','bas des pistes'].includes(normalized(label));
+    sites.set(id,{id,lat,lon,alt:reading.altitude,resortId:owner,bulletinDay:day,approxLevel,
+     name:meta?.display||reading.name,source:meta?.estimated?'Estimation du domaine skiable':'Bulletin du domaine skiable',
+     values:{snow:reading.cm}});
+   }
+   // Published heights remain attached to their own points. Only forecast
+   // levels actually used as fallback by a card are candidates for the map.
+   if(!readings.length)for(const a of s.areas)for(const p of a.points)needed.set(key(p),p);
+  }
+  const all=[...sites.values()];
+  // A generic top/bottom entry can describe the very same post as a
+  // named report on the other side of a shared ski area. Count it once.
+  const real=all.filter(s=>!s.approxLevel||!all.some(p=>{
+   if(p.approxLevel||p.indicative||Math.abs(p.alt-s.alt)>40)return false;
+   const d=distance([p.lat,p.lon],s);
+   if(p.resortId===s.resortId&&p.bulletinDay>=s.bulletinDay&&d<.35)return true;
+   const day=p.bulletinDay||(Number.isFinite(p.time)&&Field.parisDay(p.time));
+   return d<.05&&Math.abs(p.alt-s.alt)<=20&&day===s.bulletinDay&&p.values?.snow===s.values.snow;
+  }));
+  return {real,needed};
+ }
+ function records(input,now=Date.now(),retrievedAt){
+  const {real,needed}=references(input,now,retrievedAt);
+  const out=real.slice();
+  for(const [id,p] of needed){
+   const row=point(p,now);
+   if(row)out.push({id:'model-'+id,lat:p[0],lon:p[1],alt:p[2],time:row.time,modelDepth:true,values:{snow:row.cm}});
+  }
+  return out;
+ }
+ async function refresh(signal,now=Date.now()){
+  if(signal.aborted||retry>now||!provider)return;
+  await provider.summary();
+  if(signal.aborted||slot(now)!==slot(Date.now()))return;
+  const {needed}=references([],now);
+  const missing=[...needed.values()].filter(p=>!point(p,now));
+  let changed=false;
+  for(let offset=0;offset<missing.length;offset+=42){
+   const part=missing.slice(offset,offset+42);
+   try{
+    const response=await fetchJSON(pointURL(part),signal,12000);
+    if(signal.aborted||slot(now)!==slot(Date.now()))break;
+    const entries=decode(part,response,now);
+    if(!Object.keys(entries).length)throw Error('Points de neige indisponibles');
+    if(Object.keys(entries).length<part.length)retry=now+ttl;
+    Object.assign(cache,entries);changed=true;
+   }catch{if(!signal.aborted)retry=now+ttl;break;}
+  }
+  if(changed){
+   cache=Object.fromEntries(Object.entries(cache).filter(([id,row])=>points.has(id)&&now-row?.start<6*hour));
+   storage.set(batchKey,cache);revision++;
+  }
+ }
+ return {connect,estimate,records,refresh,capture,shared,changed(){revision++;},get revision(){return revision;}};
+}
+return {create,decode,locate,pointURL};
+});

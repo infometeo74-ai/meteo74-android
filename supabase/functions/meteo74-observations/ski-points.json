@@ -27,9 +27,11 @@
   "fond-haut-giffre": [["Secteur Joux Plane",1700,46.132845,6.7111264]],
   "fond-megeve-la-livraz": [["Station",1383,45.83604,6.64158,{"display":"La Livraz"}]],
   "fond-plateau-des-glieres": [["Station",1450,45.97656,6.34946]],
-  "fond-bellevaux-les-mouilles": [["Station BELLEVAUX",1100,46.2478,6.51538]],
+  "fond-bellevaux-les-mouilles": [["Station BELLEVAUX",1100,46.2478,6.51538,{"aliases":["Station Bellevaux les Mouilles"],"display":"Bellevaux · Les Mouilles"}]],
+  "bellevaux-hirmentaz": [["Station Sommet Station",1610,46.22988,6.49489,{"estimated":true,"display":"Hirmentaz · Sommet"}]],
   "praz-sur-arly": [["Praz sur Arly",1035,45.83330,6.57087,{"display":"Praz-sur-Arly","aliases":["Station"]}],["Sommet",1983,45.80273,6.58302,{"display":"Praz-sur-Arly · Ban Rouge","estimated":true}]],
   "les-contamines-montjoie": [
+    ["Ruelle",1600,45.77763,6.65324,{"regional":true,"estimated":true,"display":"Hauteluce · La Ruelle"}],
     ["Village",1160,45.8225,6.7267,{"display":"Les Contamines · Village","estimated":true}],
     ["Étape",1450,45.80284,6.71399,{"display":"Les Contamines · L’Étape"}],
     ["Signal",1870,45.7872969,6.69449092,{"display":"Les Contamines · Signal"}],

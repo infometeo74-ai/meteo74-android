@@ -59,7 +59,7 @@ function readings(text,sites,now){
     return [...latest.values()];
 }
 
-export async function swissStations(area,memo,{fetcher=fetch,now=Date.now,hourlyRain=false}={}){
+export async function swissStations(area,memo,{fetcher=fetch,now=Date.now,hourlyRain=false,snow}={}){
     async function read(url){
         const r=await fetcher(url,{signal:AbortSignal.timeout(8500),redirect:'error'});
         if(!r.ok){await r.body?.cancel();throw Error('SwissMetNet indisponible');}
@@ -76,8 +76,8 @@ export async function swissStations(area,memo,{fetcher=fetch,now=Date.now,hourly
         return readings(text,sites,now());
     });
     const time=now();
-    const sites=snapshot.filter(s=>recent(s.time,time));
-    if(hourlyRain)await appendRain(sites,read);
+    const sites=snapshot.filter(s=>recent(s.time,time)).map(s=>({...s,values:{...s.values}}));
+    if(hourlyRain)await appendIntervals(sites,read,snow);
     return sites;
 }
 
@@ -99,7 +99,41 @@ export function swissHour(csv,code,time){
     const total=[...data.values()].reduce((a,b)=>a+b,0);
     return data.size===6&&total<=400?Math.round(total*10)/10:null;
 }
-async function appendRain(sites,read){
+// MeteoSwiss htoauts0 is instantaneous total depth (cm), not fresh snow.
+// The automatic channel is not manually validated. Require four distinct
+// consecutive samples, a stable signal and no ambiguity around zero.
+export function swissDepth(csv,code,time){
+    if(!Number.isFinite(time)||time%600000!==0)return null;
+    const samples=new Map();
+    for(const row of rows(csv,['station_abbr','reference_timestamp'])){
+        if(row.station_abbr!==code)continue;
+        const parts=/^(\d\d)\.(\d\d)\.(\d{4}) (\d\d):(\d\d)$/.exec(row.reference_timestamp);
+        if(!parts)continue;
+        const stamp=parts[3]+'-'+parts[2]+'-'+parts[1]+'T'+parts[4]+':'+parts[5]+':00Z';
+        const t=Date.parse(stamp),i=(time-t)/600000;
+        if(!Number.isInteger(i)||i<0||i>3||new Date(t).toISOString().slice(0,16)!==stamp.slice(0,16))continue;
+        const cm=decimal(row.htoauts0);
+        if(!Number.isInteger(cm)||cm<0||cm>1000||cm===1||samples.has(i)&&samples.get(i)!==cm)return null;
+        samples.set(i,cm);
+    }
+    if(samples.size!==4)return null;
+    const low=Math.min(...samples.values()),high=Math.max(...samples.values());
+    if(high-low>2||low===0&&high!==0)return null;
+    return samples.get(0);
+}
+// Only supplement missing sites, never displace a co-located manual plot.
+// The regional cache may be considerably older than the last ten-minute CSV.
+export function supplementSnow(stations,automatic,now){
+    const out=stations.slice();
+    for(const s of automatic){
+        if(!s.indicative||![s.lat,s.lon,s.alt,s.time,s.values?.snow].every(Number.isFinite)||
+           s.time>now||now-s.time>=45*60000||s.alt<0||s.alt>5000||s.values.snow<0||s.values.snow>1000)continue;
+        if(out.some(p=>p.id===s.id||Math.abs(p.alt-s.alt)<35&&Math.hypot((s.lat-p.lat)*111.2,(s.lon-p.lon)*77.25)<.2))continue;
+        out.push(s);
+    }
+    return out;
+}
+async function appendIntervals(sites,read,snow){
     let pos=0;
     const deadline=Date.now()+10000;
     async function worker(){
@@ -107,6 +141,10 @@ async function appendRain(sites,read){
             const site=sites[pos++],code=site.id.slice(4),key=code.toLowerCase();
             try{
                 const csv=await read('https://data.geo.admin.ch/ch.meteoschweiz.ogd-smn/'+key+'/ogd-smn_'+key+'_t_now.csv');
+                if(snow){
+                    const cm=swissDepth(csv,code,site.time);
+                    if(cm!==null)snow.push({...site,source:'MétéoSuisse · neige automatique indicative',indicative:true,values:{snow:cm}});
+                }
                 const mm=swissHour(csv,code,site.time);
                 if(mm!==null)site.values.rain=mm;
             }catch{/* Leave the hour absent without losing the weather station. */}

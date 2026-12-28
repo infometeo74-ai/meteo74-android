@@ -94,7 +94,9 @@ function create({liveStations,$,C,storage,icon,weather,escape:esc,fetchJSON,cata
         const t=Date.parse(r?.checked_at);
         return Number.isFinite(t)?'Dernière vérification le '+C.date(t/1000,zone,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+'.':'';
     }
-    const {stations,regions}=catalog;
+    const {stations,regions}=catalog,depths=observations?.depths;
+    const depthAt=(p,cur)=>depths?depths.estimate(p):
+        estimate(cur)===null?null:{cm:estimate(cur),time:cur.time,source:'Open-Meteo'};
     const byId=new Map(stations.map(s=>[s.id,s]));
     const expanded={alpin:new Set([0]),fond:new Set([0])};
     const regionOrder=regions.map((_,i)=>i);
@@ -113,7 +115,7 @@ function create({liveStations,$,C,storage,icon,weather,escape:esc,fetchJSON,cata
     };
     function save(map,prefix,key,value) {
         const entry={at:Date.now(),value};
-        map.set(key,entry); storage.set('snow.'+prefix+'.'+key,entry);
+        map.set(key,entry);depths?.changed(); storage.set('snow.'+prefix+'.'+key,entry);
         return entry;
     }
     const getWeather=point=>getCache(weatherCache,'point',pointKey(point));
@@ -167,19 +169,27 @@ function create({liveStations,$,C,storage,icon,weather,escape:esc,fetchJSON,cata
             credits:[...new Map(credits.map(c=>[c?.url,c])).values()]};
     }
     function bestReport(station){
+        const report=stationReport(station);
+        return depths?depths.shared(station,report,id=>byId.has(id)&&stationReport(byId.get(id))):report;
+    }
+    function stationReport(station){
         const list=summary?.value?.[station.id],local=getReport(station)?.value;
         return newerReport(list,local)?withSnow(list,local):withSnow(local,list);
     }
-    async function loadSummaries(force=false){
-        if(summaryRequest||(!force&&recent(summary,15*minute)))return;
+    function loadSummaries(force=false){
+        if(summaryRequest)return summaryRequest.task;
+        if(!force&&recent(summary,15*minute))return;
         const ctl=new AbortController();summaryRequest=ctl;
+        return ctl.task=readSummaries(ctl);
+    }
+    async function readSummaries(ctl){
         try{
             const data=await fetchJSON(service.base+'meteo74-neige?mode=directory',ctl.signal,15000,service.headers);
             if(ctl.signal.aborted)return;
             const rows=data.reports?.filter(r=>byId.has(r?.station_id));
             if(!rows?.length)throw Error('Bulletins indisponibles');
             summary={at:Date.now(),value:Object.fromEntries(rows.map(r=>[r.station_id,r]))};
-            storage.set('snow.directory.v1',summary);
+            storage.set('snow.directory.v1',summary);depths?.changed();
             summaryError=false;
         }catch{if(!ctl.signal.aborted)summaryError=true;}
         finally{if(summaryRequest===ctl){
@@ -201,13 +211,13 @@ function create({liveStations,$,C,storage,icon,weather,escape:esc,fetchJSON,cata
     function compactDepth(r,cur,s){
         const points=measurements(r);
         const point=upperReading(points);
-        const estimated=!point&&estimate(cur)!==null;
+        const estimated=!point&&depthAt(s.areas[0].points[0],cur);
         if(!point&&!estimated)return '<span class="ski-depth ski-empty">—</span>';
         const label=p=>number(p.cm)+' cm'+(Number.isFinite(p.altitude)?' à '+number(p.altitude)+' m':p.name?' · '+p.name:'');
-        const cm=estimated?estimate(cur):point.cm;
+        const cm=estimated?estimated.cm:point.cm;
         const place=estimated?number(s.areas[0].points[0][2])+' m':
             Number.isFinite(point.altitude)?number(point.altitude)+' m':point.name;
-        const info=estimated?number(cm)+' cm à '+place:points.map(label).join(', ');
+        const info=estimated?'Estimation · '+number(cm)+' cm à '+place:points.map(label).join(', ');
         const old=point&&snowDate(r)!==stampDay(Date.now());
         return '<span class="ski-depth'+(estimated?' ski-estimate':'')+'" role="img" aria-label="'+
             esc(info+(old?' · '+formatDate(snowDate(r)):''))+'"><strong>'+number(cm)+'</strong>'+
@@ -265,6 +275,12 @@ function create({liveStations,$,C,storage,icon,weather,escape:esc,fetchJSON,cata
             const i=row?.location_id??index;
             if(!Number.isInteger(i)||!points[i]||received.has(i)||!currentValid(row?.current))return;
             if(row.location_id==null && rows.length!==points.length)return;
+            // Reject a swapped summit/base response before it reaches either view.
+            const [lat,lon,z]=points[i];
+            if(row.elevation!=null&&(!Number.isFinite(row.elevation)||Math.abs(row.elevation-z)>1))return;
+            if((row.latitude!=null||row.longitude!=null)&&(!Number.isFinite(row.latitude)||!Number.isFinite(row.longitude)||
+                Math.hypot((lat-row.latitude)*111.2,(lon-row.longitude)*77.25)>8))return;
+            if(row.current_units?.snow_depth!=null&&row.current_units.snow_depth!=='m')return;
             const key=pointKey(points[i]);
             const old=getWeather(points[i]);
             if(currentValid(old?.value?.current)&&old.value.current.time>row.current.time)return;
@@ -474,8 +490,8 @@ function create({liveStations,$,C,storage,icon,weather,escape:esc,fetchJSON,cata
             return extras?'<details data-day="'+t+'"'+(expandedDays.has(String(t))?' open':'')+'><summary class="snow-day">'+line+'</summary>'+extras+'</details>':'<div class="snow-day">'+line+'</div>';
         }).join('')+err:'<p class="snow-note">'+(loadingWeather?'Chargement des prévisions…':weatherError?'Prévisions indisponibles. '+retry:'Aucune prévision récente pour ce point.')+'</p>';
         // Estimates always refer to the currently selected forecast point.
-        const depth=estimate(cur);
-        detailData=depth!==null?{cm:depth,alt:p[2],time:cur.time}:null;
+        const depth=depthAt(p,cur);
+        detailData=depth?{...depth,alt:p[2]}:null;
         paintReport();
     }
     const note=text=>text?'<p class="snow-note">'+esc(text)+'</p>':'';
@@ -583,7 +599,7 @@ function create({liveStations,$,C,storage,icon,weather,escape:esc,fetchJSON,cata
         if(!data.length&&detailData){
             html+='<div class="snow-depths snow-model"><div><span>Neige à '+number(detailData.alt)+' m</span><strong>'+
                 number(detailData.cm)+' cm</strong></div></div>'+
-                note('Open-Meteo · '+C.date(detailData.time,zone,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}));
+                note('Estimation · '+detailData.source+' · '+C.date(detailData.time,zone,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}));
         }else if(!data.length&&!fall.length)html+=note(loadingWeather||loadingReport?'Recherche de la hauteur…':'Hauteur non communiquée.');
         return html;
     }
@@ -812,7 +828,7 @@ function create({liveStations,$,C,storage,icon,weather,escape:esc,fetchJSON,cata
         const points=snowCurrent?measurements(r):[];
         const distance=p=>Number.isFinite(p.altitude)?Math.abs(p.altitude-base[2]):Infinity;
         const point=points.reduce((best,p)=>!best||distance(p)<distance(best)?p:best,null);
-        const estimated=point?null:estimate(getWeather(base)?.value?.current);
+        const estimated=point?null:depthAt(base,getWeather(base)?.value?.current)?.cm??null;
         const depth=point?number(point.cm)+' cm':estimated!==null?'≈ '+number(estimated)+' cm':null;
         const where=point?(Number.isFinite(point.altitude)?number(point.altitude)+' m':point.name||null):
             estimated!==null?number(base[2])+' m':null;
@@ -854,7 +870,7 @@ function create({liveStations,$,C,storage,icon,weather,escape:esc,fetchJSON,cata
         field('symbol').innerHTML=cur?weather(cur.weather_code,cur.is_day===1,cur.cloud_cover,cur.precipitation,cur):'';
         node.classList.toggle('is-night',cur?.is_day===0);
         const stat=(key,label,val,symbol)=>{const b=field(key);b.textContent=val;b.nextElementSibling.textContent=label;const i=b.parentElement.previousElementSibling;if(i.dataset.icon!==symbol){i.dataset.icon=symbol;i.innerHTML=icon(symbol);}};
-        const depth=measured?.cm??estimate(cur);
+        const depth=measured?.cm??depthAt(base,cur)?.cm;
         const depthLabel=!measured?'Neige':snowDate(r)===stampDay(Date.now())?'Neige relevée':'Neige du '+snowDate(r).slice(5).split('-').reverse().join('/');
         stat('wind',depthLabel,Number.isFinite(depth)?number(depth)+' cm':'—','drop');
         const current=today&&openings(r).find(x=>x.value);
@@ -944,6 +960,7 @@ function create({liveStations,$,C,storage,icon,weather,escape:esc,fetchJSON,cata
         lifetime?.abort();clearTimeout(timer);
         loadingReport=false;loadingWeather=false;
     }
+    depths?.connect({getWeather,bestReport,summary:loadSummaries});
     return {
         enter(id){active=true;if(byId.has(id)){detail(byId.get(id),true);return;}fromHome=false;directory();window.scrollTo(0,listY);},
         paintHome,homeInfo,loadHome,loadHomeReports,stopHome,snapshot,restore,

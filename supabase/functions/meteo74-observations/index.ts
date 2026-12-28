@@ -4,7 +4,7 @@ import skiPoints from "./ski-points.json" with { type: "json" };
 import { ffvl, sensors, aviation, nearbySnow, meteoFrance, validDay, hourlyGauge, resortDepths, resortGauges, freshStations } from "./normalize.mjs";
 
 import { frenchRegionalSites, frenchRegionalLive } from "./france-extra.mjs";
-import { swissStations } from "./swiss.mjs";
+import { swissStations, supplementSnow } from "./swiss.mjs";
 import { sharedInfoclimat } from "./infoclimat.mjs";
 import { stationForecasts, attachModel } from "./station-model.mjs";
 import { currentStations, mergeSites } from "./live-quality.mjs";
@@ -102,10 +102,11 @@ async function regionalStations(){
     return sharedCache("stations",cycle,async previous=>{
         const prior=previous?.schema>=3?previous:null;
         const eligible=!!(staticKey&&staticSites);
+        const swissSnow:any[]=[];
         const [extra,fr,ch,ic]=await Promise.allSettled([
             alpineNetworks(territory,memo,prior?.alps,now),
             fetchFrench(prior),
-            swissStations(territory,memo,{hourlyRain:true}),
+            swissStations(territory,memo,{hourlyRain:true,snow:swissSnow}),
             eligible&&(!prior?.staticAt||now-prior.staticAt>=15*60000)?
                 sharedInfoclimat({token:staticKey,sites:staticSites,nonCommercial:Deno.env.get("INFOCLIMAT_NON_COMMERCIAL")==="true",area:territory,signal:AbortSignal.timeout(11500)}):null
         ]);
@@ -124,7 +125,7 @@ async function regionalStations(){
         const forecast=fr.status==="fulfilled"?fr.value.forecast:prior?.forecast;
         const stations=mergeSites(old,rows,Date.now()).map(s=>attachModel(s,forecast));
         if(!stations.length)throw Error("Aucun réseau disponible");
-        return {schema:4,retrievedAt:Date.now(),stations,missing,forecast,alps:{...alps,live:[]},
+        return {schema:4,retrievedAt:Date.now(),stations,missing,forecast,swissSnow,alps:{...alps,live:[]},
             retry:fr.status==="fulfilled"?fr.value.retry:{},staticAt:eligible&&(ic.status==="rejected"||ic.value)?now:prior?.staticAt};
     },v=>v?.schema===4&&Number.isFinite(v?.retrievedAt)&&v.retrievedAt>Date.now()-80*60000);
 }
@@ -260,19 +261,25 @@ async function departmentDepths(dept:string){
 }
 async function snowSurface(){
     const now=Date.now(),today=parisDay(now),yesterday=new Date(Date.parse(today)-86400000).toISOString().slice(0,10);
+    const departments=["74","73","01","39"];
+    const labels=["Bulletins ski","Réseau nivo","Réseau nivo","Météo-France horaire","Météo-France Savoie","Météo-France Ain","Météo-France Jura","Réseaux alpins"];
     const sources=await Promise.allSettled([storedDepths(yesterday,today),networks.mountainDay(today),networks.mountainDay(yesterday),
-        ...["74","73","01"].map(departmentDepths),
+        ...departments.map(departmentDepths),
         memo("regional-live",150000,regionalStations).then(result=>({
             // LiveStation six-minute snowDepth can be zero even at snowy sites.
             // Use verified hourly NEIGETOT for French snow, including real zeros.
             stations:result.alps?.snow||[],
+            automatic:result.swissSnow||[],
             missing:result.alps?.missing||[]
         }))]);
-    const stations=new Map(),missing:string[]=[];
+    const stations=new Map(),missing:string[]=[],automatic:any[]=[];
     sources.forEach((r,i)=>{
-        if(r.status==="rejected"){missing.push(["Bulletins ski","Réseau nivo","Réseau nivo","Météo-France horaire","Météo-France Savoie","Météo-France Ain","Réseaux alpins"][i]);return;}
-        if(r.value.partial)missing.push(i===3?"Météo-France horaire":i===4?"Météo-France Savoie":"Météo-France Ain");
-        if(i===6)missing.push(...(r.value.missing||[]));
+        if(r.status==="rejected"){missing.push(labels[i]);return;}
+        if(r.value.partial)missing.push(labels[i]);
+        if(i===sources.length-1){
+            missing.push(...(r.value.missing||[]));
+            automatic.push(...r.value.automatic);
+        }
         const rows=i>=3?r.value.stations:r.value;
         for(const s of rows){
             if((s.windowEnd&&now-s.windowEnd>=30*60000)||!Number.isFinite(s.values.snow)||!Number.isFinite(s.alt)||(!s.bulletinDay&&(!Number.isFinite(s.time)||s.time<now-36*3600000||s.time>now+60000)))continue;
@@ -286,7 +293,7 @@ async function snowSurface(){
         if(!s.bulletinDay&&unique.some(p=>!p.bulletinDay&&Math.abs(p.alt-s.alt)<35&&Math.hypot((s.lat-p.lat)*111.2,(s.lon-p.lon)*77.25)<.2))continue;
         unique.push(s);
     }
-    return {mode:"snow",retrievedAt:now,stations:unique,missing:[...new Set(missing)]};
+    return {mode:"snow",retrievedAt:now,stations:supplementSnow(unique,automatic,now),missing:[...new Set(missing)]};
 }
 Deno.serve(async req=>{
     if(req.method==="OPTIONS")return new Response(null,{status:204,headers:cors});

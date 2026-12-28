@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 109,
-  "versionName": "0.10.65",
-  "file": "Meteo74-0.10.65.apk",
-  "size": 12499518,
-  "sha256": "cef5cb5c1c242c3c3432f6f83d0ab2e6c55a1a13397189d03ddd3e6db62ed52b",
-  "notes": "Les cartes et les tuiles conservent les prochaines heures disponibles. En cas de panne, une grille de secours prend le relais. Le retour à la grille détaillée est automatique.",
-  "sourceCommit": "59929082cfac1eb25375edc26e0a35cfcbf27107"
+  "versionCode": 110,
+  "versionName": "0.10.66",
+  "file": "Meteo74-0.10.66.apk",
+  "size": 12511947,
+  "sha256": "58e0e16fb39d5f97df6e10eb77e3ff92a757dae059fde90f798259d1d148abb4",
+  "notes": "La carte et les fiches partagent les mêmes hauteurs de neige au sol. Le calcul tient compte des altitudes et des crêtes entre vallées. De nouveaux relevés complètent la carte.",
+  "sourceCommit": "931b71542f9a0c1e690f72ee21165abee4e74791"
 }

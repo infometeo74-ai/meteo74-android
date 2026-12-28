@@ -1,6 +1,6 @@
 # Météo74 pour Android
 
-Version 0.10.65 · 28 décembre 2026 · `fr.meteo74.android`
+Version 0.10.66 · 28 décembre 2026 · `fr.meteo74.android`
 
 Le logo est centré entre les boutons d’actualisation et de réglages. Par défaut, l’accueil présente une grande carte pour le lieu principal, les autres favoris en tuiles puis le radar local. La fiche conserve le résumé et le graphique horaires. L’alerte de précipitations à 30 minutes repose exclusivement sur les échos radar récents et leur déplacement. Le délai est affiché à la minute. La température locale et les données du modèle servent uniquement à estimer la forme des précipitations. Elle fonctionne au premier plan sur l’accueil et la fiche, sans notification système.
 
@@ -54,7 +54,7 @@ Les cartes d’observations utilisent une seule grille de 300 × 300 cellules, d
 
 ## Installation et mises à jour
 
-[Télécharger Météo74 0.10.65 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.65.apk)
+[Télécharger Météo74 0.10.66 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.66.apk)
 
 Pour une première installation sur Android 7 ou plus récent, ouvre le lien depuis le téléphone, puis ouvre le fichier APK téléchargé et confirme l’installation. Si tu utilises Météo74 0.3.3 ou une version antérieure, installe cet APK par-dessus l’application pour conserver tes favoris.
 
@@ -172,6 +172,10 @@ La carte utilise les mesures récentes des réseaux décrits ci-dessus. Chaque v
 Si la grille de l’heure manque et que le serveur échoue ou tarde plus de trois secondes, l’application peut demander à Open-Meteo une grille ICON-CH1 de 42 points fixes avec les altitudes natives, sans transmettre la position du téléphone. Cette requête fournit douze heures de données dont l’heure courante et les 23 heures précédentes pour le calcul de la neige fraîche. Le maillage de secours est moins dense. Le relief et les relevés récents restent pris en compte. Les tranches conservées sont affichées uniquement à leur heure de validité, y compris après un redémarrage ou une mise à jour. La mention **Grille de secours** disparaît dès le retour du modèle principal. Si aucune tranche valide ne reste disponible, les secteurs sans données demeurent inconnus.
 
 Dans **Montagne → Carte** et **Carte → Neige**, deux boutons permettent de changer de quantité sans déplacer la carte. Météo74 mémorise le dernier choix.
+
+**Neige au sol** utilise les postes nommés du bulletin de chaque domaine à l’altitude publiée. Un poste partagé entre deux domaines compte une seule fois. Une hauteur sans altitude reste sur la fiche. Une position de secteur approximative reste identifiée comme telle. Pour les stations sans bulletin, les fiches et les cartes partagent les mêmes estimations horaires aux coordonnées du départ ou du sommet. Les valeurs sont mises en cache par lieu, altitude et heure. Les estimations n’entrent jamais dans la liste des mesures. Une mesure récente à altitude comparable dans la même vallée est prioritaire, y compris si elle indique zéro. Le relief intermédiaire limite les transferts entre versants.
+
+Les hauteurs horaires de Météo-France incluent le Jura. Les sondes automatiques de MétéoSuisse complètent les postes manuels après contrôle de quatre valeurs consécutives sur trente minutes. Les données automatiques restent indicatives et expirent au bout de 45 minutes. Elles ne servent ni à calibrer les autres vallées ni à calculer la neige fraîche. Les bulletins des Mouilles, du sommet d’Hirmentaz et de La Ruelle sont rattachés à leurs sites respectifs. Les deux derniers sont localisés au niveau du site, la position exacte du capteur étant inconnue.
 
 **Neige fraîche 24 h** estime le cumul des chutes pendant les 24 dernières heures complètes. Les deux dates sous la carte sont en heure de Paris. Les valeurs sont arrondies au dixième de centimètre et le dégradé atteint le noir à 60 cm. La neige tombée peut avoir fondu ou s’être tassée depuis.
 

@@ -1,3 +1,15 @@
+# Météo74 0.10.66
+
+28 décembre 2026 · Android 110
+
+- 711 tests Node réussis. Vérification des altitudes, unités, changements d’heure, zéros, doublons, partages de postes, crêtes, creux et transitions sur la pente. Contrôle du refus des hauteurs non datées ou sans altitude pour le placement sur la carte.
+- Données rejouées du 28 décembre pour 114 fiches et 201 positions distinctes avec altitude. Les valeurs de repli des fiches et la carte concordent après arrondi. Les 73 points de bulletin du jour identifiés hors niveaux génériques concordent à leur altitude publiée. Un bulletin plus ancien conserve sa date sur la fiche et pèse moins sur la carte.
+- La Croisette à 1 170 m et le point à 1 174 m passent de 7 à 1 cm estimé. La réponse ponctuelle Open-Meteo a été vérifiée. Aucune mesure locale à cette altitude ne permet de confirmer cette quantité.
+- Validation exploratoire du changement de profil régional seul sur 70 relevés masqués un à un le 28 décembre. L’erreur absolue moyenne après correction locale passe de 21,28 à 21,00 cm, de 12,24 à 10,95 cm pour les couches de 5 cm au plus, et de 22,09 à 22,44 cm à partir de 50 cm. Cette comparaison sur une seule situation ne permet pas de généraliser la précision à toute la saison.
+- Service d’observations vérifié à 15 h 32, heure de Paris. Les 263 entrées comprennent huit sondes automatiques suisses indicatives, deux postes horaires du Jura et trois hauteurs de bulletin nouvellement rattachées. L’emplacement exact des instruments est incertain à Hirmentaz et à La Ruelle. Le nombre de points varie selon l’heure. Les 53 estimations ponctuelles utilisées à défaut de bulletin restent séparées.
+- Huit scénarios réussis en Chromium mobile simulé à 320 et 390 px avec les ressources signées, sans téléphone physique. Vérifications de la migration depuis la 0.10.65, du changement d’heure, du réseau indisponible ou limité et du retour des données avec ou sans capteur local à zéro. La neige fraîche reste inchangée sur les 15 points comparés.
+- 279 ressources embarquées contrôlées. Alignement, manifeste, signatures Android v2 et v3 et certificat identique à la 0.10.65 vérifiés.
+
 # Météo74 0.10.65
 
 28 décembre 2026 · Android 109

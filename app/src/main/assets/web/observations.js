@@ -106,6 +106,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
   depthToggle.setAttribute('aria-pressed',String(showDepth));
   (refreshNames?.repaint??refreshNames)?.();
  };
+ const depths=root.MeteoSnowDepths?.create({catalog:root.SnowStations,posts:root.MeteoSnowPosts,storage,fetchJSON,Field});
  const reserve=root.MeteoMapReserve?.create({storage,fetchJSON,Field});
  let previewUpdate,backupHour;
  let frame=storage.get('obs-v3-model',null),freshFrame=Field.freshSnowFrame(frame);
@@ -214,6 +215,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
    if(fieldKey!==signature||!active||suspended)return;
    clearLayer();layerMetric=metric;field=next;
    savedSnow={signature,model,field};
+   if(!inFresh()&&(!model||model.time===fieldTime())&&depths&&field)depths.capture(field);
    layer=root.MeteoSnowLayer.attach(map,{pane:'obsField',field,fresh:inFresh(),dem:field.dem,onDraw:refreshNames?.repaint??refreshNames});
    refreshNames?.();
    if(reading&&popup?.isOpen())popup.setContent(pointContent());
@@ -299,7 +301,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
   for(const s of [...field.stations].sort((a,b)=>String(a.id).localeCompare(String(b.id)))){
    if(s.approxLevel)continue;
    const pos=L.latLng(s.lat,s.lon),p=map.project(pos);
-   if(p.x>min.x+20&&p.x<max.x-20&&p.y>min.y+16&&p.y<max.y-16)candidate(pos,s.bulletinDay?1:0,inFresh()?s.alt:undefined);
+   if(p.x>min.x+20&&p.x<max.x-20&&p.y>min.y+16&&p.y<max.y-16)candidate(pos,s.bulletinDay?1:0,s.alt);
   }
   // Sample more possible locations between ski markers. Keep the same
   // spacing and collision checks for the numbers that actually get drawn.
@@ -418,7 +420,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
    const h=altitude??((field.dem||terrain)[k]&32767);
    // Compare like elevations. Stations almost sharing coordinates can
    // also have different observation days, notably at a resort base.
-   const nearby=Field.nearbySnow(field.stations,lng,lat,h,place,Date.now());
+   const nearby=Field.nearbySnow(field.stations,lng,lat,h,place,Date.now(),field.connected);
    if(!nearby)return Number.isFinite(v)?label+'<small>Aucun relevé proche à cette altitude</small>':label;
    const {s,d}=nearby,source=s.bulletinDay?
     (s.source==='Estimation du domaine skiable'?'Domaine skiable · ':'Domaine skiable · bulletin du ')+dayLabel(s.bulletinDay):escape(s.source||'Météo-France')+' · '+readingTime(s);
@@ -550,18 +552,19 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
   if(key==='fresh')return currentModel(key)?(gauges?.stations||[]).filter(s=>
    Number.isFinite(s?.values?.fresh)&&Number.isFinite(s.time)&&s.time<=Date.now()&&Math.abs(s.time-fieldTime())<hour):[];
   const snow=key==='snow',input=(snow?snowSnapshot:snapshot)?.stations||[];
-  return input.filter(s=>{
+  const rows=input.filter(s=>{
    if(!Number.isFinite(s?.values?.[key])||!Number.isFinite(s.lat)||!Number.isFinite(s.lon))return false;
    if(snow&&s.bulletinDay)return [0,1].includes(Field.bulletinAge(s.bulletinDay,Date.now()));
-   return recent(s.time,snow?36*hour:90*minute);
+   return recent(s.time,snow?(s.indicative?45*minute:36*hour):90*minute);
   });
+  return snow&&depths?depths.records(rows,Date.now(),snowSnapshot?.retrievedAt):rows;
  }
  function render(){
   if(!active||suspended||!map)return;
   const records=visibleRecords();
   const model=currentModel(),acc=inRain()?currentRain():null;
   const now=Date.now();
-  const signature=[displayMetric(),inSnow()?0:snapshot?.retrievedAt,inSnow()&&!inFresh()?snowSnapshot?.retrievedAt:0,records.map(s=>inFresh()?[s.id,s.time,s.values.fresh].join(':'):s.id).join('.'),model?.time,model?.reserve,model?.region?.source,model?.region?.partial,acc?.time,!!acc?.values,!!terrain,!!regionalBytes,inSnow()&&!!snowSample,metric==='temp'?Math.floor(now/minute):0].join('/');
+  const signature=[displayMetric(),inSnow()&&!inFresh()?depths?.revision:0,inSnow()?0:snapshot?.retrievedAt,inSnow()&&!inFresh()?snowSnapshot?.retrievedAt:0,records.map(s=>inFresh()?[s.id,s.time,s.values.fresh].join(':'):s.id).join('.'),model?.time,model?.reserve,model?.region?.source,model?.region?.partial,acc?.time,!!acc?.values,!!terrain,!!regionalBytes,inSnow()&&!!snowSample,metric==='temp'?Math.floor(now/minute):0].join('/');
   updateStation();
   if(terrain&&signature!==fieldKey){
    stopWorker();
@@ -712,6 +715,10 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
    storage.set('obs-fresh-gauges',gauges);
   });
  }
+ function loadLevels(){
+  if(!depths||navigator.onLine===false)return;
+  return load('levels',signal=>depths.refresh(signal));
+ }
  function loadStations(force,snow=inSnow()){
   const key=snow?'snow':'live';
   if(!snow&&liveStations){
@@ -779,12 +786,12 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
   const id=++previewRun,start=fieldTime(),current=()=>id===previewRun&&!active&&!document.hidden;
   if(!keys.includes('fresh')){cancel('fresh');cancel('daily');}
   if(!keys.includes('rain'))cancel('rain');
-  if(!keys.includes('snow'))cancel('snow');
+  if(!keys.includes('snow')){cancel('snow');cancel('levels');}
   const geometryReady=geometry();
   const base=Promise.all([geometryReady,loadField(force,keys)]);
   const jobs={};
   if(keys.some(k=>k!=='snow'&&k!=='fresh'))jobs.live=loadStations(force,false);
-  if(keys.includes('snow'))jobs.snow=loadStations(force,true);
+  if(keys.includes('snow')){jobs.snow=loadStations(force,true);jobs.levels=loadLevels();}
   if(keys.includes('fresh'))jobs.fresh=loadGauges(force);
   if(keys.includes('rain'))jobs.rain=loadRain(force);
   const sent={};
@@ -799,8 +806,8 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
    }
    const stations=key==='snow'?snowSnapshot:key==='fresh'?gauges:snapshot;
    const prior=sent[key];
-   if(prior&&prior.model===model&&prior.stations===stations&&prior.radar===radar)return;
-   sent[key]={model,stations,radar};
+   if(prior&&prior.model===model&&prior.stations===stations&&prior.radar===radar&&prior.revision===depths?.revision)return;
+   sent[key]={model,stations,radar,revision:depths?.revision};
    const last=Math.max(0,...records.map(s=>s.time||0));
    const time=radar?.time??(key==='temp'&&last?last:model?.time??last);
    emit(key,{bytes:regionalBytes,outline,model:source,records,radar,time,now,modelVersion});
@@ -816,7 +823,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
    };
    await geometryReady;
    preview();
-   const tasks=[base,jobs[dependency],key==='rain'&&jobs.rain].filter(Boolean);
+   const tasks=[base,jobs[dependency],key==='snow'&&jobs.levels,key==='rain'&&jobs.rain].filter(Boolean);
    await Promise.all(tasks.map(task=>task.then(preview)));
    publish(key);
    if(key==='fresh'&&current()&&root.SwissRadar?.dailyCPC){
@@ -833,6 +840,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
   const started=fieldTime();
   const jobs=[geometry(),loadField(force)];
   jobs.push(inFresh()?loadGauges(force):loadStations(force));
+  if(inSnow()&&!inFresh())jobs.push(loadLevels());else cancel('levels');
   // Share the relief layer's local overview. If its decoder fails, the
   // snow analysis still works on the smaller observations terrain grid.
   const t=root.MeteoTerrain;
@@ -931,7 +939,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
   for(const item of $('obs-filters').children)item.setAttribute('aria-pressed',String(item===b));
   b.scrollIntoView({block:'nearest',inline:'nearest'});refresh();
  };
- return {enter,resorts,focusStation,leave,previews,stopPreviews,selectMap,suspend:stop,refresh(force=false){if(active)schedule();return refresh(force);}};
+ return {depths,enter,resorts,focusStation,leave,previews,stopPreviews,selectMap,suspend:stop,refresh(force=false){if(active)schedule();return refresh(force);}};
 }
 root.MeteoObservations={create};
 })(globalThis);

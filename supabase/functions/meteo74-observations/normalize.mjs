@@ -145,7 +145,7 @@ function stationName(raw){
 export function nearbySnow(records,area,department){
     return latest(records.map(o=>{
         const id=String(o.NUM_POSTE).padStart(8,'0'),lat=number(o.LAT),lon=number(o.LON),alt=number(o.ALTI),time=mfTime(o.AAAAMMJJHH);
-        if(!/^(01|73)\d{6}$/.test(id)||!id.startsWith(department)||![lon,lat,alt,time].every(Number.isFinite)||
+        if(!/^(01|39|73)\d{6}$/.test(id)||!id.startsWith(department)||![lon,lat,alt,time].every(Number.isFinite)||
            alt<0||alt>5000||[2,3].includes(number(o.QNEIGETOT)))return null;
         const values={};
         measure(values,'snow',o.NEIGETOT,1);
