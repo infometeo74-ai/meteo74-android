@@ -28,7 +28,7 @@ function setup({favorites=[first,second],position,overview=false,hourly}={}){
             get firstElementChild(){return this.children[0];},
             addEventListener(){},getAttribute(k){return this[k];},setAttribute(k,v){this[k]=v;},removeAttribute(){},querySelectorAll:()=>[],
             append(...items){items.forEach(item=>{item.parentNode=item.parentElement=this;this.children.push(item);});},
-            prepend(...items){this.children.unshift(...items);},replaceChildren(){this.children=[];},insertBefore(item){this.append(item);},
+            prepend(...items){this.children.unshift(...items);},replaceChildren(...items){this.children=[];this.append(...items);},insertBefore(item){this.append(item);},
             querySelector(key){
                 if(key==='.card-hit')return this.children.find(e=>e.className==='card-hit');
                 if(key==='.nordic-link')return null;
@@ -67,6 +67,20 @@ function setup({favorites=[first,second],position,overview=false,hourly}={}){
         field:(id,key='feels')=>$(id).firstElementChild.querySelector('[data-field="'+key+'"]')
     };
 }
+
+test('Sur chaque tuile de localité, l’icône suit les températures et précède l’alerte',async()=>{
+    const s=setup();
+    await flush();
+    for(const id of ['home-primary','home-others']){
+        const panel=s.$(id).firstElementChild.querySelector('.weather-scene').firstElementChild;
+        const rows=panel.children,icon=rows.indexOf(s.field(id,'symbol'));
+        for(const name of ['temperature','condition','feels','bounds']){
+            const index=rows.indexOf(s.field(id,name));
+            assert.ok(index>=0 && index<icon, id+' · '+name);
+        }
+        assert.equal(rows[icon+1].className,'place-alert');
+    }
+});
 
 test('Une seule altitude au premier plan ajuste le choix des stations et laisse le modèle intact',async()=>{
     const s=setup();

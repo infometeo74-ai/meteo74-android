@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 105,
-  "versionName": "0.10.61",
-  "file": "Meteo74-0.10.61.apk",
+  "versionCode": 106,
+  "versionName": "0.10.62",
+  "file": "Meteo74-0.10.62.apk",
   "size": 12491255,
-  "sha256": "66b50140042874b358285f184372e87ad49315db36ae0845dbff11a7b747b5f7",
-  "notes": "Sur l’accueil, l’icône et la température sont réunies sur un fond flouté qui se fond dans la photo. Chaque lieu peut afficher sa propre alerte de précipitations. Touchez l’alerte pour ouvrir le radar centré sur ce lieu.",
-  "sourceCommit": "3471152ebddc5351bc2ec387bd107eec48af0c1e"
+  "sha256": "2dc17c1bea5289f24520dd5ac7b9dc970aa0d0be35ed9d111b60e6d46abe03fc",
+  "notes": "Sur l’accueil, le fondu s’étend davantage vers la gauche en gardant la même limite à droite. L’icône météo apparaît sous les mini et maxi des petites et grandes tuiles de localité.",
+  "sourceCommit": "86a6a1cdf850b21506c0e1404b3f3e84afdf44d3"
 }

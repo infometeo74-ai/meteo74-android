@@ -1,4 +1,4 @@
-/* Météo74 · Android 0.10.61 · Interface embarquée, données publiques en ligne. */
+/* Météo74 · Android 0.10.62 · Interface embarquée, données publiques en ligne. */
 (()=>{'use strict';
 const C=window.MeteoCore,$=id=>document.getElementById(id);
 for(const id of ['station-credits','map-credits','model-credits','radar-credits']){
@@ -257,16 +257,15 @@ function makeCard(key,clickable) {
         const meta=document.createElement('div'),strip=document.createElement('div');
         meta.className='home-meta';strip.className='resort-strip';
         node.querySelector('.card-heading').prepend(meta);
-        // Only home tiles group the symbol with the temperature. Keep the
-        // original field nodes so ski and town cards use the same painters.
+        // Stack the symbol below the readings on home tiles only. Reuse
+        // the original field nodes for both towns and ski areas.
         const scene=node.querySelector('.weather-scene'),panel=document.createElement('div');
-        const reading=document.createElement('div'),alert=document.createElement('button');
-        panel.className='place-panel';reading.className='place-reading';
+        const alert=document.createElement('button');
+        panel.className='place-panel';
         alert.type='button';alert.className='place-alert';alert.hidden=true;
         const field=name=>node.querySelector('[data-field="'+name+'"]');
-        reading.append(field('temperature'),field('symbol'));
-        panel.append(node.querySelector('.hero-top'),reading,field('condition'),
-            field('feels'),field('bounds'),alert);
+        panel.append(node.querySelector('.hero-top'),field('temperature'),field('condition'),
+            field('feels'),field('bounds'),field('symbol'),alert);
         scene.replaceChildren(panel);
         node.append(strip,hit);
     }

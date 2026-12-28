@@ -1,3 +1,12 @@
+# Météo74 0.10.62
+
+28 décembre 2026 · Android 106
+
+- 672 tests Node réussis. Un nouveau test vérifie que l’icône suit les informations météo et précède l’alerte sur la tuile principale et les favoris.
+- Essais des ressources de l’APK signé dans Chromium mobile simulé à 320, 390, 430 et 768 px. Contrôle du fondu avec et sans photo, du maintien de la limite droite et de la position de l’icône sous les extrêmes. Vérification des noms longs, des températures négatives et des alertes locales avec des données de test.
+- Douze scénarios tactiles réussis à 320 et 390 px en thèmes clair et sombre. Appuis sur les icônes et les alertes, édition, redimensionnement, stockage, favoris, radar et webcam. Aucun essai sur téléphone physique.
+- 276 ressources embarquées contrôlées. Alignement, signatures Android v2 et v3 et certificat identique à la version 0.10.61 vérifiés.
+
 # Météo74 0.10.61
 
 28 décembre 2026 · Android 105
