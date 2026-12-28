@@ -1218,7 +1218,7 @@ function slopeAdjustment(at,elevation,sample,inside,stations,ease,bins){
  }
  for(let k=0;k<size;k++){
   const z=height[k];
-  if(z>900)level[k]=depth[k]=at(5+k%n*dx,45.1+Math.floor(k/n)*dy,z);
+  if(z>0)level[k]=depth[k]=at(5+k%n*dx,45.1+Math.floor(k/n)*dy,z);
  }
  // A lower level close to a known station must not receive more
  // than that higher station from a different, snowier shoulder.
@@ -1259,7 +1259,7 @@ function slopeAdjustment(at,elevation,sample,inside,stations,ease,bins){
    if(!queued[k]){next[tail++%size]=k;queued[k]=1;}
   }
  }
- for(let i=0;i<size;i++)if(level[i]>1)lift(i);
+ for(let i=0;i<size;i++)if(height[i]>900&&level[i]>1)lift(i);
  while(head<tail){
   const i=next[head++%size];queued[i]=0;lift(i);
  }
@@ -1285,8 +1285,53 @@ function slopeAdjustment(at,elevation,sample,inside,stations,ease,bins){
   const d=network[parent].k;
   if(level[d]>depth[d])level[d]=Math.max(depth[d],Math.min(level[d],level[k]));
  }
+ // Reuse the two scratch arrays after the last pass over the network.
+ // A valid snowline needs a snowy node and a lower, snow-free neighbour.
+ // Save metres times weight and weight separately so a cell with no
+ // crossings cannot pull the interpolated snowline down to sea level.
+ const edge=ceiling.fill(0),mass=new Float32Array(next.buffer).fill(0);
+ const radius=7; // 1.4 km of local support at most, before terrain screening.
+ for(let i=0;i<size;i++){
+  if(!(level[i]>=.5))continue;
+  const z=height[i];
+  for(let j=0;j<4;j++){
+   const k=i+dirs[j],low=height[k];
+   if(!(low>0&&low<z-5&&level[k]<.5))continue;
+   // Locate the half-centimetre contour on the local vertical profile.
+   // Where a slope correction dominates, bound its downhill projection
+   // (5 cm per 100 m) by the two actual terrain heights.
+   let line=Math.max(low,z-(level[i]-.5)/.05);
+   if(level[i]-depth[i]<.5&&depth[i]>=.5){
+    const lon=5+i%n*dx,lat=45.1+Math.floor(i/n)*dy;
+    let left=low,right=z;
+    for(let b=0;b<5;b++){
+     const alt=(left+right)/2;
+     if(at(lon,lat,alt)>=.5)right=alt;else left=alt;
+    }
+    line+=((left+right)/2-line)*ease(1-(level[i]-depth[i])*2);
+   }
+   const ratio=(z-line)/(z-low);
+   const x0=ratio*(j<2?dirs[j]:0),y0=ratio*(j<2?0:dirs[j]/n);
+   for(let y=-radius;y<=radius;y++)for(let x=-radius;x<=radius;x++){
+    const d2=(x-x0)**2+(y-y0)**2;
+    if(d2>=radius*radius||i%n+x<0||i%n+x>=n)continue;
+    const dest=i+x+y*n,h=height[dest];
+    if(!h)continue;
+    // Check both a valley floor between two shoulders and a ridge
+    // between adjacent drainages, even at matching end elevations.
+    let ridge=0;
+    for(let step=1;step<4;step++){
+     const mid=height[i+Math.round(x*step/4)+Math.round(y*step/4)*n];
+     ridge=Math.max(ridge,mid-Math.max(z,h),Math.min(z,h)-mid);
+    }
+    const w=(1-d2/(radius*radius))**3*ease((120-ridge)/90);
+    edge[dest]+=w*line;
+    mass[dest]+=w;
+   }
+  }
+ }
  for(let i=0;i<size;i++)level[i]=level[i]>depth[i]?level[i]-depth[i]:0;
- return {height,level};
+ return {height,level,edge,mass};
 }
 // Cubic B-spline on the four nearest supports. The input distance
 // is always between zero and two cells.
@@ -1294,12 +1339,13 @@ function slopeWeight(d){
  d=Math.abs(d);
  return d<1?2/3-d*d+.5*d*d*d:(2-d)**3/6;
 }
-function slopeAt({height,level},bins){
+function slopeAt({height,level,edge,mass},bins){
  const n=1080,dx=.2/77.25,dy=.2/111.2;
  return (lon,lat,h,cm)=>{
   const x=(lon-5)/dx,y=(lat-45.1)/dy,i=Math.floor(x),j=Math.floor(y),k=j*n+i;
   const a=level[k],b=level[k+1],c=level[k+n],d=level[k+n+1];
-  if(!(a||b||c||d))return cm;
+  const hasEdge=mass&&cm<6&&(mass[k]||mass[k+n]||mass[k+1]||mass[k+n+1]);
+  if(!(a||b||c||d||hasEdge))return cm;
   const u=x-i,v=y-j,raw=(a+(b-a)*u)*(1-v)+(c+(d-c)*u)*v;
   const z=(height[k]*(1-u)+height[k+1]*u)*(1-v)+(height[k+n]*(1-u)+height[k+n+1]*u)*v;
   // Near the snow line, interpolating just four increments made
@@ -1326,14 +1372,31 @@ function slopeAt({height,level},bins){
    // from 4 to 10 cm and cap any local increase at one centimetre.
    gain+=ease((10-raw-cm)/6)*(Math.min(2*raw,raw+1,projectedGain)-raw);
   }
-  if(!(gain>0)||h<=1000)return cm;
+  const scale=ease((180-Math.abs(z-h))/120)*ease((h-1000)/120);
+  gain*=scale;
+  // Interpolate the snowline altitude, then evaluate it against the
+  // fine terrain pixel, including a shoulder in an otherwise dry cell.
+  // Fade back to the original profile outside the transition. Limit
+  // any new depth to 1.5 cm above the existing slope estimate.
+  if(hasEdge){
+   const blend=q=>(q[k]*(1-u)+q[k+1]*u)*(1-v)+(q[k+n]*(1-u)+q[k+n+1]*u)*v;
+   const den=blend(mass);
+   if(den>0){
+    const dh=h-blend(edge)/den;
+    const cover=dh<0 ? .5*Math.exp(dh/25) : .5+4*Math.tanh(dh/200*(1+dh/75));
+    const local=Math.min(cover-cm,gain+1.5);
+    const confidence=ease(den/.35)*ease((6-cm-gain)/3)*ease((360-dh)/220)*ease((dh+230)/130);
+    gain+=(local-gain)*confidence;
+   }
+  }
+  if(!gain)return cm;
   const near=bins[Math.floor(gy(lat))*sx+Math.floor(gx(lon))];
   let openness=1;
   for(const s of near){
    const d2=((lon-s.lon)*77.25)**2+((lat-s.lat)*111.2)**2+((h-s.alt)/230)**2;
    openness=Math.min(openness,ease(d2/(s.cm===0?1:.16)));
   }
-  return cm+gain*openness*ease((180-Math.abs(z-h))/120)*ease((h-1000)/120);
+  return Math.max(0,cm+gain*openness);
  };
 }
 function ease(v){return v<=0?0:v>=1?1:v*v*(3-2*v);}
@@ -1586,8 +1649,14 @@ function depthReferences(rows,stations,inside,elevation,read,now){
     if(cm!==p.cm||dz<25||dz>185||d2>1.44||Math.min(site.confidence,p.confidence)<.99||
        Math.abs(start-alt)>60||Math.abs(p.start-p.alt)>60||connectedTerrain(elevation,site,p.lon,p.lat,d2)<.95)continue;
     const a=alt>p.alt?p:site,b=a===p?site:p;
-    if(b.alt>(a.high??a.alt)){a.high=b.alt;a.highRef=b.reference;}
-    if(a.alt<(b.low??b.alt)){b.low=a.alt;b.lowRef=a.reference;}
+    if(b.alt>(a.high??a.alt)){
+     a.high=b.alt;a.highRef=b.reference;
+     a.highLink=[(b.lon-a.lon)*77.25,(b.lat-a.lat)*111.2];
+    }
+    if(a.alt<(b.low??b.alt)){
+     b.low=a.alt;b.lowRef=a.reference;
+     b.lowLink=[(a.lon-b.lon)*77.25,(a.lat-b.lat)*111.2];
+    }
    }
    models.push(site);
   }
@@ -1618,7 +1687,15 @@ function depthAtReferences(cells,elevation,lon,lat,h,base){
   if(d2>=s.reach*s.reach||!s.model&&dz>=65)continue;
   if(d2<1e-10&&dz<.01&&s.confidence===1&&(!s.model||!observed))return s.cm;
   const d=Math.sqrt(d2);
-  const local=s.confidence*ease((s.reach-d)/(s.reach-(s.model ? .4 : .035)))*localConnection(elevation,s,dx,dy,d2);
+  // For thin model estimates use a taper in squared distance to avoid
+  // a ring around a site. Keep the existing support for deep snow and
+  // the separate, much smaller footprint of a measured post.
+  let radial=ease((s.reach-d)/(s.reach-(s.model ? .4 : .035)));
+  if(s.model&&s.cm<10){
+   const thin=ease((s.reach*s.reach-d2)/(s.reach*s.reach-.15*.15));
+   radial+=(thin-radial)*ease((10-s.cm)/8);
+  }
+  const local=s.confidence*radial*localConnection(elevation,s,dx,dy,d2);
   if(!local)continue;
   const r2=.000001+d2+(dz/110)**2;
   if(!s.model){
@@ -1644,20 +1721,41 @@ function depthAtReferences(cells,elevation,lon,lat,h,base){
    const high=Number.isFinite(s.highRef)?Math.max(s.highRef,s.reference):s.reference;
    target=Math.max(0,base-high);
    strength*=ease(1-up/130);
-  }else if(down){
-   // Below a drier reference reduce the regional profile proportionally.
-   // Fading an additive deficit in both directions created a bare strip
-   // with another band of snow lower on the very same slope.
-   if(s.cm<ref){
-    // Do not cut into the lowest part of a thinning snowpack.
-    const floor=Math.min(5,.4*s.cm);
-    const limited=Math.min(base,s.cm,floor+(s.cm-floor)*(base-floor)/(ref-floor));
-    target+=(limited-target)*ease(down/25);
-   }else{
-    strength*=ease(1-down/Math.min(173,45+2*s.cm));
+  }else{
+   // Two equal rounded depths constrain the reference profile. Blend
+   // along both their altitude interval and their relative distances.
+   let relief=s.reference;
+   let deviation=ease(d/.035+dz/8);
+   const link=s.highLink??s.lowLink;
+   if(link){
+    const end=s.highLink?s.high:s.low,next=s.highLink?s.highRef:s.lowRef;
+    const climb=Math.max(0,Math.min(1,(h-s.alt)/(end-s.alt)));
+    const [u,v]=link,length=u*u+v*v;
+    const total=d+Math.sqrt((dx+u)**2+(dy+v)**2);
+    const along=length ? .5*(climb+d/total) : climb;
+    // Keep the interpolated reading on the path joining the two
+    // elevations. Release the constraint smoothly on either side or
+    // where a hollow or spur departs from that path.
+    if(length){
+     const t=Math.max(0,Math.min(1,-(dx*u+dy*v)/length));
+     const dzPath=h-s.alt-t*(end-s.alt);
+     const across=Math.sqrt((dx+t*u)**2+(dy+t*v)**2);
+     deviation=Math.min(deviation,ease(across/.24+Math.abs(dzPath)/45));
+    }
+    if(Number.isFinite(next))relief+=(next-relief)*along;
    }
-  }else if(up&&s.cm<=base){
-   strength*=ease(1-up/173);
+   // Transfer the change in the local profile, not a flat model depth.
+   // Preserve the shallow foot of the snowpack, including bare ground
+   // below a drier reference, then approach the model continuously.
+   // A difference of less than half a centimetre stays within
+   // the displayed rounding interval while preserving the gradient.
+   const floor=Math.min(5,.8*s.cm);
+   const ratio=(s.cm-floor)/(Math.max(s.cm,relief)-floor);
+   const delta=(base-relief)*ratio;
+   const limited=s.cm+(delta>0 ? .4*Math.tanh(delta/.4) : delta);
+   target=s.cm+(Math.min(base+Math.max(0,s.cm-relief),limited)-s.cm)*deviation;
+   if(down&&s.cm>=ref)strength*=ease(1-down/Math.min(173,45+2*s.cm));
+   if(up&&target<=base)strength*=ease(1-up/173);
   }
   // With no regional snow support keep a lone positive model
   // value close to its location, especially over a dry valley.

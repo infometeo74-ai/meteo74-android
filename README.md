@@ -1,6 +1,6 @@
 # Météo74 pour Android
 
-Version 0.10.68 · 28 décembre 2026 · `fr.meteo74.android`
+Version 0.10.69 · 28 décembre 2026 · `fr.meteo74.android`
 
 Le logo est centré entre les boutons d’actualisation et de réglages. Par défaut, l’accueil présente une grande carte pour le lieu principal, les autres favoris en tuiles puis le radar local. La fiche conserve le résumé et le graphique horaires. L’alerte de précipitations à 30 minutes repose exclusivement sur les échos radar récents et leur déplacement. Le délai est affiché à la minute. La température locale et les données du modèle servent uniquement à estimer la forme des précipitations. Elle fonctionne au premier plan sur l’accueil et la fiche, sans notification système.
 
@@ -46,7 +46,7 @@ Les paramètres expliquent comment les valeurs sont estimées. Les crédits sont
 
 Les webcams s’ouvrent en plein écran. La pastille **LIVE** signale un direct vidéo. Pour les photos, pincez pour zoomer, glissez pour déplacer la vue et touchez une fois pour masquer ou retrouver les commandes. « Vue entière » affiche le panorama complet.
 
-Les cartes utilisent les stations des départements voisins, de Suisse et de la Vallée d’Aoste jusqu’à 50 km du département. La carte de neige suit les fonds de vallée repérés sur le relief embarqué, même quand les relevés sont espacés. Le réseau régional se régénère avec `python release/prepare-valleys.py` à partir de `alps.bin`. Le profil de neige en remontant une vallée utilise les écarts entre les étages du même domaine ou entre des stations du secteur. Les crêtes réduisent le poids des stations éloignées dans la correction du modèle. Sur les versants, le calcul suit les montées et les crêtes connectées par pas de 200 m. Une descente atténue le signal et les mesures locales restent prioritaires. La carte conserve le poids maximal des mesures horaires pendant six heures, puis le réduit progressivement. Les bulletins de Praz-sur-Arly et de Flumet sont distincts. La hauteur entre deux points reste une estimation.
+Les cartes utilisent les stations des départements voisins, de Suisse et de la Vallée d’Aoste jusqu’à 50 km du département. La carte de neige suit les fonds de vallée repérés sur le relief embarqué, même quand les relevés sont espacés. Le réseau régional se régénère avec `python release/prepare-valleys.py` à partir de `alps.bin`. Le profil de neige en remontant une vallée utilise les écarts entre les étages du même domaine ou entre des stations du secteur. Les crêtes réduisent le poids des stations éloignées dans la correction du modèle. Sur les versants, le calcul repère les transitions entre sol nu et sol enneigé par pas de 200 m. Il en déduit une altitude de transition locale et la compare au relief de chaque pixel. Une crête ou un creux entre deux points réduit leur influence mutuelle. La profondeur peut donc varier à altitude égale d’une vallée à l’autre. Deux estimations de station arrondies au même centimètre laissent apparaître les variations de pente entre leurs positions. Les mesures locales restent prioritaires. La carte conserve le poids maximal des mesures horaires pendant six heures, puis le réduit progressivement. Les bulletins de Praz-sur-Arly et de Flumet sont distincts. La hauteur entre deux points reste une estimation.
 
 Les réseaux voisins incluent les données adaptées de l’[Institut WSL pour l’étude de la neige et des avalanches SLF](https://www.slf.ch/) (IMIS et postes manuels, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), de MétéoSuisse et du [Centre fonctionnel de la Vallée d’Aoste](https://presidi2.regione.vda.it/str_dataview). Les températures italiennes sont associées à la plage d’une heure publiée. Les cumuls sur une heure exigent six intervalles suisses de dix minutes ou dix intervalles français de six minutes.
 
@@ -54,7 +54,7 @@ Les cartes d’observations utilisent une seule grille de 300 × 300 cellules, d
 
 ## Installation et mises à jour
 
-[Télécharger Météo74 0.10.68 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.68.apk)
+[Télécharger Météo74 0.10.69 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.69.apk)
 
 Pour une première installation sur Android 7 ou plus récent, ouvre le lien depuis le téléphone, puis ouvre le fichier APK téléchargé et confirme l’installation. Si tu utilises Météo74 0.3.3 ou une version antérieure, installe cet APK par-dessus l’application pour conserver tes favoris.
 
@@ -72,7 +72,7 @@ Le relief apparaît directement dans **Carte**, **Montagne**, **Prévisions** et
 
 La consultation ponctuelle utilise le [MNT LiDAR HD de l’IGN](https://geoservices.ign.fr/lidarhd), RGE ALTI ou [swisstopo](https://www.swisstopo.admin.ch/), selon la couverture. La maille de 50 cm désigne le pas horizontal du MNT LiDAR HD. La qualité verticale varie selon le terrain, la date et la position choisie. Le point d’un nom de lieu peut être décalé par rapport au sommet. Les altitudes des glaciers et des dômes de neige évoluent.
 
-Le paquet régional de [Mapterhorn](https://mapterhorn.com/attribution/) couvre la Haute-Savoie et ses environs. Il est embarqué dans l’application, avec un pas d’environ 106 m à cette latitude. Les tuiles fines sont chargées selon la vue et la couverture. La mention « aperçu » signale une altitude de moindre résolution. En l’absence de réseau, les estimations de relief restent disponibles indépendamment des nouvelles observations météo.
+Le paquet régional de [Mapterhorn](https://mapterhorn.com/attribution/) couvre la Haute-Savoie et ses environs. Il est embarqué dans l’application, avec un pas d’environ 106 m à cette latitude. Les tuiles fines sont chargées selon la vue et la couverture. Sur la carte de neige, si des altitudes manquent, la couche de secours complète les zones concernées avec un raccord progressif. Les altitudes détaillées disponibles ailleurs restent en place. La mention « aperçu » signale une altitude de moindre résolution. En l’absence de réseau, les estimations de relief restent disponibles indépendamment des nouvelles observations météo.
 
 Les températures des fiches s’appuient sur le relief pour choisir les stations comparables. L’altitude publiée d’un instrument, d’un départ ou d’un sommet de piste reste la référence de sa mesure. Dans **Carte**, la température et la neige au sol sont réévaluées à l’altitude du point touché quand les données le permettent. La résolution du modèle météo reste distincte de celle du terrain.
 

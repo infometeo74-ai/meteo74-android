@@ -66,3 +66,30 @@ test('La position approximative du bas des pistes ne domine pas un capteur voisi
   assert.ok(rise>=0&&rise<1,'Variation de '+rise+' cm à '+h+' m');
  }
 });
+test('Deux postes arrondis au même centimètre conservent les variations de relief dans la zone de raccord',()=>{
+ const terrain=d=>1170+250*d;
+ for(const cm of [1,2,3,4,5]){
+  const f=field([site(0,cm),site(.48,cm,1290)],terrain);
+  for(const d of [0,.15,.3,.48]){
+   const at=h=>f.at(x+d/77.25,y,h);
+   assert.ok(at(1290)>at(1170)+.02,'Le relief est effacé à '+d+' km pour '+cm+' cm');
+   for(let h=1170;h<=1290;h+=10)assert.equal(Math.round(at(h)),cm);
+   const v=Array.from({length:271},(_,i)=>at(1050+i));
+   const cross=v.slice(1).filter((q,i)=>(q>=.5)!==(v[i]>=.5));
+   assert.equal(cross.length,1);
+   assert.ok(v.slice(1).every((q,i)=>Math.abs(q-v[i])<.4));
+  }
+ }
+});
+test('Le raccord respecte les deux extrémités et la progression sur la pente entre elles',()=>{
+ const terrain=d=>1170+200*d;
+ for(const cm of [1,3,7,30]){
+  const f=field([site(0,cm),site(.6,cm,1290)],terrain);
+  const read=(d,h)=>f.at(x+d/77.25,y,h);
+  for(const d of [0,.6]){
+   const h=terrain(d);
+   for(const dz of [-1,0,1])assert.ok(Math.abs(read(d,h+dz)-cm)<.1);
+  }
+  for(const d of [.1,.2,.3,.4,.5])assert.equal(Math.round(read(d,terrain(d))),cm);
+ }
+});

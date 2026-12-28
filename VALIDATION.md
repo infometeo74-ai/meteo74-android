@@ -1,3 +1,32 @@
+# Météo74 0.10.69
+
+28 décembre 2026 · Android 113
+
+## Carte de neige au sol
+
+- Rejeu du Salève à 17 h avec les ressources des deux APK signés, dans Chromium mobile simulé. Le cadrage à 46,12185° N et 6,17057° E au zoom 13,25 restitue la barre de 500 m et la position du flocon. Les deux versions indiquent 1 cm à La Croisette, une estimation. La nouvelle conserve les variations de relief sous le repère.
+- Le serveur Mapterhorn a répondu HTTP 403 pendant les essais. Les deux versions ont donc utilisé les mêmes tuiles de contrôle issues du MNT LiDAR HD IGN en Lambert 93, échantillonnées en Web Mercator. Deux tuiles présentent des lacunes hors de la zone affichée. Dans le cadrage principal, 54 599 pixels sur 300 255 s’écartaient de plus de 20 cm du relief disponible avec la 0.10.68, contre zéro avec la 0.10.69. Ce contrôle compare les altitudes utilisées pour peindre la neige. Il ne confirme ni la profondeur réelle de la neige ni le service de tuiles sur un téléphone physique.
+- Deux cadrages décalés sur le Salève et trois vues au zoom 14 dont le Rocher de Belchamp ont aussi passé ce contrôle. Un essai avec une tuile voisine manquante et un décalage artificiel de 100 m garde les écarts aux joints sous 1 m sur les deux axes mesurés.
+
+## Vérification régionale
+
+Chaque champ utilise le relief embarqué sur 4 millions de points au pas de 50 m dans un carré de 100 km de côté à partir de 5,81° E et 45,57° N. La première mesure cumule les parties du contour de 0,5 cm qui s’écartent de plus de 20° de la courbe de niveau sur une pente de plus de 12 %. La seconde compte les échantillons secs encadrés de neige sur 1 à 12 points d’un profil monotone d'au moins 20 m de dénivelé. Chaque paire va de la 0.10.68 à la 0.10.69.
+
+| Heure locale | Contour oblique | Échantillons secs encadrés |
+| --- | ---: | ---: |
+| 15 h | 78,04 → 36,72 km | 1 509 → 141 |
+| 16 h | 72,73 → 31,15 km | 1 775 → 98 |
+| 17 h | 78,06 → 37,41 km | 1 834 → 168 |
+
+Ces indicateurs géométriques varient avec la situation. Il reste des segments rectilignes. À 17 h, 20 alignements horizontaux ou verticaux d’au moins 500 m présentent un dénivelé d’au moins 40 m sur la grille de contrôle, contre 45 auparavant. Ce critère seul ne suffit pas à conclure à une erreur.
+
+## Intégration Android
+
+- 728 tests Node réussis. Vérification des lacunes dans et hors du cadre, du raccord de deux niveaux égaux, de la continuité près des repères et d'un éperon fin qui déborde de la grille de correction.
+- Les 201 positions du catalogue concordent avec les fiches à 15 h. Les 73 postes de bulletin comparables conservent leurs relevés. Aucune réapparition de neige détectée sur les 36 directions testées autour de chacune des 53 références du modèle. En élargissant aux 174 postes, quatre sites présentent encore une reprise en aval, trois en Vallée d’Aoste et un à Notre-Dame-de-Bellecombe.
+- Migration depuis la 0.10.68, démarrage sans cache, changement d'heure, données périmées, quota, fonctionnement hors réseau, capteur à zéro, reprise et neige fraîche vérifiés à 320 ou 390 px.
+- 279 ressources web identiques aux sources, alignement, manifeste, signatures Android v2 et v3 et certificat identique à la 0.10.68 contrôlés. L’APK au commit de téléchargement correspond octet par octet au paquet signé.
+
 # Météo74 0.10.68
 
 28 décembre 2026 · Android 112

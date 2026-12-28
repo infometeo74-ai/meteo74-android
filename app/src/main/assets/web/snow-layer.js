@@ -14,35 +14,81 @@ function area(map,grid){
     return {zoom,x,y,w,h,level:Math.max(9,Math.min(17,Math.round(zoom))),
         bounds:[map.unproject([x,y]),map.unproject([x+w,y+h])]};
 }
-// Terrarium zero marks a void. Repair isolated cells only when samples
-// bracket them on the same row or column. For a larger blank area use
-// the parent tile, which can be joined to adjoining slopes as a whole.
-const repairs=new WeakMap();
-function completeTile(data){
-    if(!data)return null;
+// Keep valid terrain at native resolution. A void outside the view must
+// never demote the whole tile. Only bridge isolated gaps between two
+// known heights. Store the distance to larger voids for a short blend
+// with the parent, without modifying the shared hillshade cache.
+const repairs=new WeakMap(),border=16;
+function repair(data){
     if(repairs.has(data))return repairs.get(data);
-    let result=data;
+    let result=data,distance;
     for(let k=data.indexOf(0);k>=0;k=data.indexOf(0,k+1)){
         const x=k%512,y=k>>9;
         let sum=0,n=0;
         if(x>0&&x<511&&data[k-1]&&data[k+1]){sum+=data[k-1]+data[k+1];n+=2;}
         if(y>0&&y<511&&data[k-512]&&data[k+512]){sum+=data[k-512]+data[k+512];n+=2;}
-        if(!n){result=null;break;}
+        if(!n){
+            distance??=new Uint8Array(data.length).fill(border);
+            distance[k]=0;
+            continue;
+        }
         if(result===data)result=data.slice();
         result[k]=Math.round(sum/n);
     }
-    repairs.set(data,result);
-    return result;
+    if(distance){
+        for(let i=0;i<distance.length;i++){
+            if(i%512)distance[i]=Math.min(distance[i],distance[i-1]+1);
+            if(i>=512)distance[i]=Math.min(distance[i],distance[i-512]+1);
+        }
+        for(let i=distance.length-1;i>=0;i--){
+            if(i%512<511)distance[i]=Math.min(distance[i],distance[i+1]+1);
+            if(i<distance.length-512)distance[i]=Math.min(distance[i],distance[i+512]+1);
+        }
+    }
+    const grid={data:result,distance};
+    repairs.set(data,grid);
+    return grid;
 }
-// Reuse the terrain layer's decoded tiles and pending requests, including
-// its overzoom fallback where the requested level has no native coverage.
+function needsParent(s,v){
+    const span=256*2**(v.zoom-s.z),scale=512/span;
+    const left=Math.max(0,Math.floor(v.x*scale-s.tx*512)-1);
+    const top=Math.max(0,Math.floor(v.y*scale-s.ty*512)-1);
+    const right=Math.min(512,Math.ceil((v.x+v.w)*scale-s.tx*512)+1);
+    const bottom=Math.min(512,Math.ceil((v.y+v.h)*scale-s.ty*512)+1);
+    for(let y=top;y<bottom;y++)for(let x=left;x<right;x++)
+        if(s.distance[y*512+x]<border)return true;
+    return false;
+}
+function fillTerrain(t,s,parent){
+    const scale=2**(parent.z-s.z),data=s.data.slice();
+    const x0=(s.tx*scale-parent.tx)*512,y0=(s.ty*scale-parent.ty)*512;
+    for(let k=0;k<data.length;k++){
+        if(s.distance[k]===border)continue;
+        const x=x0+(k%512+.5)*scale-.5,y=y0+((k>>9)+.5)*scale-.5;
+        const h=t.interpolate(parent.data,x,y,parent.z,parent.tx,parent.ty);
+        if(!Number.isFinite(h))continue;
+        const f=Math.max(0,(s.distance[k]-2)/(border-2));
+        data[k]=Math.round(h*10+(data[k]-h*10)*f*f*(3-2*f));
+    }
+    return {...s,data,patched:true};
+}
+// Share pending requests with the terrain layer. Only fetch lower levels
+// for missing tiles or for voids that affect the current raster.
 async function tiles(t,v,level,valid){
     const span=256*2**(v.zoom-level),jobs=[];
     async function load(x,y){
+        const patches=[];
         for(let z=level;valid();z=z>Math.max(10,level-3)?z-1:9){
             const scale=2**(level-z),tx=Math.floor(x/scale),ty=Math.floor(y/scale);
-            const source=await t.tile(z,tx,ty),data=z===9?source:completeTile(source);
-            if(data||z===9)return {x,y,z,tx,ty,data};
+            const source=await t.tile(z,tx,ty);
+            if(!source&&z!==9)continue;
+            let sheet={x,y,z,tx,ty,...(z===9?{data:source}:repair(source))};
+            if(sheet.distance&&needsParent(sheet,v)){patches.push(sheet);continue;}
+            while(patches.length){
+                const s=patches.pop();
+                sheet=sheet.data?fillTerrain(t,s,sheet):s;
+            }
+            return sheet;
         }
     }
     for(let y=Math.floor(v.y/span);y*span<v.y+v.h;y++)
@@ -54,7 +100,7 @@ async function tiles(t,v,level,valid){
 // Only the overlap is adjusted, retaining the more accurate side's detail.
 // Bilinear corner correction makes both directions meet at the same height.
 function joinTerrain(t,sheets,level){
-    if(sheets.every(s=>s.z===sheets[0].z))return;
+    if(sheets.every(s=>s.z===sheets[0].z&&!s.patched))return;
     const width=Math.min(.25,Math.max(1/32,2**(level-Math.min(...sheets.map(o=>o.z)))/256));
     const at=(x,y)=>sheets.find(s=>s.x===x&&s.y===y&&s.data);
     function sample(s,x,y){
@@ -63,7 +109,7 @@ function joinTerrain(t,sheets,level){
     }
     const seams=new Map();
     function edge(s,b,x,y,dx,dy){
-        if(!b||s.z===b.z)return ()=>0;
+        if(!b||s.z===b.z&&!s.patched&&!b.patched)return ()=>0;
         const id=x+'/'+y+'/'+dx;
         if(!seams.has(id)){
             const delta=new Float32Array(513);
@@ -85,7 +131,7 @@ function joinTerrain(t,sheets,level){
         for(const j of [0,1])for(const i of [0,1]){
             const a=x+i,b=y+j,h=at(x+2*i-1,y),v=at(x,y+2*j-1),d=at(x+2*i-1,y+2*j-1);
             const group=[s,h,v,d].filter(Boolean);
-            if(group.every(o=>o.z===s.z))continue;
+            if(group.every(o=>o.z===s.z&&!o.patched))continue;
             const left=edge(s,h,a,y,0,1),top=edge(s,v,x,b,1,0);
             let weight=0,sum=0;
             for(const o of group){

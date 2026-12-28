@@ -150,3 +150,25 @@ test('Une lacune isolée suit les cellules voisines, une grande lacune utilise s
         assert.equal(sheet[start],0);
     }
 });
+test('Une lacune hors du cadre laisse toutes les altitudes visibles à leur résolution native',async()=>{
+    const sheet=heights(1300);
+    for(let j=215;j<261;j++)sheet.fill(0,j*512+80,j*512+310);
+    let parents=0;
+    const {layer}=setup(site,z=>{if(z===11)return sheet;parents++;return null;});
+    await tick();
+    assert.equal(parents,0);
+    for(let j=-30;j<=30;j+=2)for(let i=-30;i<=30;i+=2)
+        assert.equal(layer.heightAt((cx+i)*360/world-180,terrain.latitude((cy+j)/world)),1300);
+    assert.equal(sheet[240*512+130],0);
+});
+test('Une zone manquante utilise le niveau inférieur localement et conserve la pente voisine',async()=>{
+    const sheet=heights(1300);
+    for(let j=470;j<485;j++)sheet.fill(0,j*512+470,j*512+485);
+    const {layer}=setup(site,(z,x,y)=>z!==11?null:x===1059&&y===729?sheet:low);
+    await tick();
+    const at=i=>layer.heightAt((1059+(i+.5)/512)*360/2048-180,terrain.latitude((729+477.5/512)/2048));
+    assert.equal(at(477),1200);
+    assert.equal(at(505),1300);
+    for(let i=478;i<=505;i++)assert.ok(at(i)>=at(i-1)&&at(i)-at(i-1)<12);
+    assert.equal(sheet[477*512+477],0);
+});

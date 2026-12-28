@@ -40,3 +40,29 @@ test('Le relief de secours interpole les altitudes de part et d’autre d’une 
   assert.ok(Math.abs(read.snowTerrain(dem,edge+1e-6,lat)-read.snowTerrain(dem,edge-1e-6,lat))<.1);
  }
 });
+test('La limite en mètres suit un éperon fin qui déborde de la grille de correction',()=>{
+ const n=1080,k=416*n+505;
+ const slope=Object.fromEntries(['height','level','edge','mass'].map(name=>[name,new Float32Array(n*n)]));
+ // The last wet support is in the left square. Fine terrain on the
+ // right contains an outcrop above the snowline and a cleft beneath it.
+ for(const row of [k,k+n]){
+  slope.level[row]=6;
+  for(let i=0;i<3;i++){
+   slope.height[row+i]=1180;
+   slope.mass[row+i]=i+1;
+   slope.edge[row+i]=1180*slope.mass[row+i];
+  }
+ }
+ const sample=()=>({z:1180}),args=[bytes,model,[],time,sample,()=>1];
+ const state=R.localSnow(...args,{prepare:true});
+ const f=R.localSnow(...args,{prepared:{...state,slope},queryOnly:true});
+ const at=(d,h)=>f.at(5+(505+d)*.2/77.25,45.1+416.5*.2/111.2,h);
+ for(const d of [.7,.99,1,1.01,1.5,1.9]){
+  assert.ok(at(d,1140)<.5);
+  assert.ok(at(d,1205)>.5);
+  assert.ok(Math.abs(at(d,1180)-.5)<.0001);
+  assert.ok(at(d,1205)>at(d,1190));
+  if(d>=1)assert.ok(at(d,1260)<=1.50001);
+ }
+ assert.ok(Math.abs(at(.99999,1195)-at(1.00001,1195))<.001);
+});
