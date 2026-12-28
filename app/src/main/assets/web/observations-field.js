@@ -1288,14 +1288,44 @@ function slopeAdjustment(at,elevation,sample,inside,stations,ease,bins){
  for(let i=0;i<size;i++)level[i]=level[i]>depth[i]?level[i]-depth[i]:0;
  return {height,level};
 }
+// Cubic B-spline on the four nearest supports. The input distance
+// is always between zero and two cells.
+function slopeWeight(d){
+ d=Math.abs(d);
+ return d<1?2/3-d*d+.5*d*d*d:(2-d)**3/6;
+}
 function slopeAt({height,level},bins){
  const n=1080,dx=.2/77.25,dy=.2/111.2;
  return (lon,lat,h,cm)=>{
   const x=(lon-5)/dx,y=(lat-45.1)/dy,i=Math.floor(x),j=Math.floor(y),k=j*n+i;
   const a=level[k],b=level[k+1],c=level[k+n],d=level[k+n+1];
   if(!(a||b||c||d))return cm;
-  const u=x-i,v=y-j,gain=(a+(b-a)*u)*(1-v)+(c+(d-c)*u)*v;
+  const u=x-i,v=y-j,raw=(a+(b-a)*u)*(1-v)+(c+(d-c)*u)*v;
   const z=(height[k]*(1-u)+height[k+1]*u)*(1-v)+(height[k+n]*(1-u)+height[k+n+1]*u)*v;
+  // Near the snow line, interpolating just four increments made
+  // a 200 m grid edge behave like a contour. Project each contribution
+  // to the actual pixel height before averaging. Retain the local
+  // observation and the original profile below the increment.
+  let gain=raw;
+  if(raw>0&&raw+cm<10&&i>0&&j>0&&i<n-2&&j<n-2){
+   let projectedGain=0;
+   for(let dy=-1;dy<=2;dy++){
+    const wy=slopeWeight(dy-v);
+    let sum=0;
+    for(let dx=-1;dx<=2;dx++){
+     const corner=k+dy*n+dx;
+     // Empirical attenuation of the correction only (cm per m
+     // downhill), not a universal snowfall gradient.
+     const descent=Math.max(0,height[corner]-h);
+     const projected=level[corner]-.045*descent;
+     if(projected>0)sum+=slopeWeight(dx-u)*projected;
+    }
+    projectedGain+=wy*sum;
+   }
+   // Never extend a correction beyond its existing support. Ease out
+   // from 4 to 10 cm and cap any local increase at one centimetre.
+   gain+=ease((10-raw-cm)/6)*(Math.min(2*raw,raw+1,projectedGain)-raw);
+  }
   if(!(gain>0)||h<=1000)return cm;
   const near=bins[Math.floor(gy(lat))*sx+Math.floor(gx(lon))];
   let openness=1;
@@ -1902,7 +1932,7 @@ function regionalSnow(bytes,model,records,now,sample,fade,options){
  });
  const field=snowField(dem,records,{...outer,snowValleys,valleyLevels},now,null,sample,options);
  if(options?.prepare)return field;
- return Object.assign(field,{dem,spatial:{grid,indexAt},fade:(lon,lat)=>alpha[indexAt(lon,lat)]||0});
+ return Object.assign(field,{dem,spatial:{grid,indexAt,snowTerrain},fade:(lon,lat)=>alpha[indexAt(lon,lat)]||0});
 }
 // If the full model is down, use the same domain and relief. A smaller
 // set of model points is still useful within the snow profile support.
@@ -1913,10 +1943,10 @@ function localSnow(bytes,model,records,now,sample,fade,options){
  for(let i=0;i<n;i++)if(fade(distance[i]/10,i)>0)dem[i]|=32768;
  const field=snowField(dem,records,model,now,null,sample,options);
  if(options?.prepare)return field;
- return {...field,dem,spatial:{grid,indexAt},fade:(lon,lat)=>{
+ return {...field,dem,spatial:{grid,indexAt,snowTerrain},fade:(lon,lat)=>{
   const k=indexAt(lon,lat);
   return k<0?0:fade(distance[k]/10,k);
  }};
 }
-return {regionalSurface,temperatureQuery,valleyCells,nearbySnow,regionalSnow,localSnow,grid,metrics,cols,rows,indexAt,rgb,snowAlpha,terrain,interpolate,sampleRain,analyze,hasModel,freshSnowFrame,snowPoints,bulletinAge,parisDay,tempUse,nearbyTemperature,temperatureSite,separated,regionalBias};
+return {regionalSurface,temperatureQuery,valleyCells,nearbySnow,regionalSnow,localSnow,snowTerrain,grid,metrics,cols,rows,indexAt,rgb,snowAlpha,terrain,interpolate,sampleRain,analyze,hasModel,freshSnowFrame,snowPoints,bulletinAge,parisDay,tempUse,nearbyTemperature,temperatureSite,separated,regionalBias};
 });

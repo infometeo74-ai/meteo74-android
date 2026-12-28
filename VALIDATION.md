@@ -1,3 +1,15 @@
+# Météo74 0.10.68
+
+28 décembre 2026 · Android 112
+
+- 723 tests Node réussis. Les essais supplémentaires portent sur la neige en creux et sur épaulement, la continuité du relief de secours, les raccords horizontaux, verticaux et en angle, les altitudes au toucher et les données de terrain manquantes.
+- Comparaison avec la 0.10.67 sur un carré de 100 km de côté autour de la Haute-Savoie, à partir de 5,81° E et 45,57° N. Chaque grille comprend quatre millions de points espacés de 50 m. Les calculs utilisent le relief embarqué, les champs de 15 h et 16 h et les observations du 28 décembre. Les estimations ponctuelles de 15 h ne servent que pour leur propre heure.
+- Mesure géométrique au seuil de 0,5 cm. Sur les pentes de plus de 12 %, longueur cumulée des contours qui s’écartent de plus de 20° de la courbe de niveau locale. À 15 h, elle passe de 156,72 à 78,04 km. À 16 h, elle passe de 153,59 à 72,73 km. Le test caractérise le tracé sur ces deux situations. Il ne valide pas les épaisseurs réelles sur le terrain.
+- Des segments droits subsistent. Dans les coupes sur pente monotone d'au moins 20 m de dénivelé, les échantillons sous le seuil encadrés de neige sur 1 à 12 points passent de 1 367 à 1 509 à 15 h et de 1 681 à 1 775 à 16 h. Aucun retour de neige en aval après coupure sur les 36 profils de chacun des 53 points estimés de 15 h. Le contrôle élargi aux 174 points repère cinq sites présentant encore cette configuration, dont Ollomont près du seuil.
+- Concordance des 201 positions avec les fiches et des 73 postes de bulletin du jour à leur niveau. Neige fraîche inchangée sur les valeurs de référence. Au Salève, les 41 lignes centrales restent sans coupure aux échelles de 500 m et 1 km.
+- Chromium mobile simulé à 320 et 390 px, migration depuis la 0.10.67 signée, démarrage à froid, changement d’heure, réseau absent, données anciennes, quota et capteur à zéro. Aucun téléphone physique. Les demandes de tuiles externes de niveau 14 ont reçu un code 403. Avec une tuile détaillée simulée décalée de 100 m et les tuiles voisines indisponibles, les écarts maximaux à la jonction sont passés de 100,65 à 0,61 m et de 100,60 à 0,97 m selon l’axe.
+- Les 279 ressources web correspondent au paquet signé. Alignement, manifeste, signatures Android v2 et v3 et certificat identique à la 0.10.67 vérifiés.
+
 # Météo74 0.10.67
 
 28 décembre 2026 · Android 111

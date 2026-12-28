@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 111,
-  "versionName": "0.10.67",
-  "file": "Meteo74-0.10.67.apk",
+  "versionCode": 112,
+  "versionName": "0.10.68",
+  "file": "Meteo74-0.10.68.apk",
   "size": 12511947,
-  "sha256": "d0500072952834d8b8a0d5d422b50167f6ca9b69d1f99951af20ce0b4b8436a7",
-  "notes": "La carte de neige au sol suit mieux les pentes. Les bandes sèches artificielles sont corrigées et le passage entre les relevés des stations et les estimations est progressif.",
-  "sourceCommit": "c67b657e90639ae84f729f9b9220c40ce8a939a7"
+  "sha256": "ce4b5fbeec27bd4a1c433052e31090ef6c7ff9d1c7d62a5f25a36fd2e5c77265",
+  "notes": "La limite de neige au sol suit mieux les creux et les versants. La carte raccorde les reliefs de résolutions différentes lorsque certaines tuiles manquent.",
+  "sourceCommit": "a802b94892306cb190b595ebe5567b914eea6f03"
 }

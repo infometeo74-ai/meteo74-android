@@ -283,8 +283,15 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
   L.control?.scale?.({position:'bottomleft',imperial:false,maxWidth:78}).addTo(map);
   map.on('click',inspect);
  }
- // Sample the same relief level as the visible layer. The lattice is
- // anchored in map coordinates so panning doesn't move a reading downhill.
+ // Use the surface actually drawn, even where detailed terrain meets
+ // the preview. A station label always keeps its published elevation.
+ function snowHeight(lng,lat,level){
+  const drawn=layer?.heightAt?.(lng,lat);
+  if(Number.isFinite(drawn))return drawn;
+  const spatial=field?.spatial||Field;
+  return root.MeteoTerrain?.sample(lat,lng,level)?.z??spatial.snowTerrain?.(field?.dem||terrain,lng,lat);
+ }
+ // Anchor labels in map coordinates so a pan never moves them downhill.
  function depthLabels(labels,occupied,touches){
   if(!active||!inSnow()||!showDepth||!field?.inside||!terrain)return;
   const {min,max}=map.getPixelBounds(),points=[],placed=[],boxes=[];
@@ -292,7 +299,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
   function candidate(pos,priority,alt){
    const {lat,lng}=pos;
    if(!field.inside(lng,lat))return;
-   const z=alt??root.MeteoTerrain?.sample(lat,lng,level)?.z??((field.dem||terrain)[(field.spatial||Field).indexAt(lng,lat)]&32767);
+   const z=alt??snowHeight(lng,lat,level);
    const cm=snowCm(field.at(lng,lat,z));
    if(Number.isFinite(cm)&&(cm>0||priority<2||(inFresh()&&priority===2)))points.push({pos,cm,z,priority:priority+(cm===0?4:0)});
   }
@@ -361,6 +368,10 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
   if(!local&&!pointLabel(pos))return;
   map.closePopup();
   const level=inSnow()?Number(layer?.getElement?.()?.dataset?.level)||9:undefined;
+  if(inSnow()&&field&&terrain&&!Number.isFinite(mapHeight)){
+   const z=snowHeight(lng,lat,level);
+   if(Number.isFinite(z))mapHeight=z;
+  }
   const ctl=new AbortController(),first=Number.isFinite(mapHeight)?{z:mapHeight}:t?.sample(lat,lng,level);
   const state=reading={pos,place,mapHeight,ctl,pending:local,height:first&&{z:first.z,source:'Mapterhorn'}};
   const pin=L.circleMarker(pos,{radius:4.5,weight:2,color:'#fff',fillColor:'#14547e',fillOpacity:1,interactive:false}).addTo(map);

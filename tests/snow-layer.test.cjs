@@ -105,3 +105,48 @@ test('La limite de neige au sol suit la hauteur avant arrondi, sans modifier la 
     }
     assert.equal(F.snowAlpha(.6,true),225);
 });
+test('Une tuile de secours garde le versant continu à la jonction et au coin des trois autres tuiles',async()=>{
+    for(const missing of [ (x,y)=>x>=1060,(x,y)=>y>=730,(x,y)=>x===1060&&y===730,(x,y)=>(x<1060)!==(y<730) ]){
+        const {layer}=setup(site,(z,x,y)=>z===11&&!missing(x,y)?low:null);
+        await tick();
+        const get=(x,y)=>layer.heightAt((cx+x)*360/world-180,terrain.latitude((cy+y)/world));
+        assert.ok(Number.isNaN(get(-60,10)));
+        let gap=0;
+        for(let i=-30;i<=30;i++)for(let j=-30;j<=30;j++){
+            const h=get(i,j);
+            assert.ok(h>=1199&&h<=1301,h);
+            gap=Math.max(gap,Math.abs(h-get(i+1,j)),Math.abs(h-get(i,j+1)));
+        }
+        assert.ok(gap<20,'Rupture de '+gap+' m');
+        assert.equal(get(-30,-30),1300);
+        const corner=get(30,30);
+        assert.equal(corner,missing(1060,730)?1200:1300);
+    }
+});
+test('Le relief détaillé des autres tuiles reste intact et la lecture suit la surface affichée',async()=>{
+    const ramp=heights(1200);
+    for(let i=0;i<512;i++)for(let j=0;j<512;j++)ramp[j*512+i]=12000+i+2*j;
+    const {calls,layer}=setup(site,(z,x,y)=>z===11&&x<1060?ramp:null);
+    await tick();
+    const {width:w,height:h,data}=calls.at(-1);
+    for(let i=0;i<w;i+=3)for(let j=0;j<h;j+=5){
+        const lon=(cx-32+(i+.5)*64/w)*360/world-180,lat=terrain.latitude((cy-32+(j+.5)*64/h)/world);
+        const z=layer.heightAt(lon,lat),cm=(z-1000)/10;
+        const expected=[...F.rgb('snow',Math.round(cm*10)/10),225];
+        assert.deepEqual([...data.slice((j*w+i)*4,(j*w+i+1)*4)],expected);
+    }
+    layer.remove();
+    assert.ok(Number.isNaN(layer.heightAt(seam,terrain.latitude(cy/world))));
+});
+test('Une lacune isolée suit les cellules voisines, une grande lacune utilise son parent sans écrire dans le cache partagé',async()=>{
+    for(const sparse of [true,false]){
+        const sheet=heights(1300),start=490*512+490;
+        sheet.fill(0,start,start+(sparse?1:1200));
+        const {layer}=setup(site,(z,x,y)=>z===11?sheet:null);
+        await tick();
+        const lon=(1059+490.5/512)*360/2048-180;
+        const lat=terrain.latitude((729+490.5/512)/2048);
+        assert.equal(layer.heightAt(lon,lat),sparse?1300:1200);
+        assert.equal(sheet[start],0);
+    }
+});

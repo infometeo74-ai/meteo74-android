@@ -1,6 +1,6 @@
 # Météo74 pour Android
 
-Version 0.10.67 · 28 décembre 2026 · `fr.meteo74.android`
+Version 0.10.68 · 28 décembre 2026 · `fr.meteo74.android`
 
 Le logo est centré entre les boutons d’actualisation et de réglages. Par défaut, l’accueil présente une grande carte pour le lieu principal, les autres favoris en tuiles puis le radar local. La fiche conserve le résumé et le graphique horaires. L’alerte de précipitations à 30 minutes repose exclusivement sur les échos radar récents et leur déplacement. Le délai est affiché à la minute. La température locale et les données du modèle servent uniquement à estimer la forme des précipitations. Elle fonctionne au premier plan sur l’accueil et la fiche, sans notification système.
 
@@ -54,7 +54,7 @@ Les cartes d’observations utilisent une seule grille de 300 × 300 cellules, d
 
 ## Installation et mises à jour
 
-[Télécharger Météo74 0.10.67 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.67.apk)
+[Télécharger Météo74 0.10.68 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.68.apk)
 
 Pour une première installation sur Android 7 ou plus récent, ouvre le lien depuis le téléphone, puis ouvre le fichier APK téléchargé et confirme l’installation. Si tu utilises Météo74 0.3.3 ou une version antérieure, installe cet APK par-dessus l’application pour conserver tes favoris.
 
@@ -176,6 +176,10 @@ Dans **Montagne → Carte** et **Carte → Neige**, deux boutons permettent de c
 **Neige au sol** utilise les postes nommés du bulletin de chaque domaine à l’altitude publiée. Un poste partagé entre deux domaines compte une seule fois. Une hauteur sans altitude reste sur la fiche. Une position de secteur approximative reste identifiée comme telle. Pour les stations sans bulletin, les fiches et les cartes partagent les mêmes estimations horaires aux coordonnées du départ ou du sommet. Les valeurs sont mises en cache par lieu, altitude et heure. Les estimations n’entrent jamais dans la liste des mesures. Une mesure récente à altitude comparable dans la même vallée est prioritaire, y compris si elle indique zéro. Le relief intermédiaire limite les transferts entre versants.
 
 En aval d’une station où le modèle prévoit une couche plus mince que sur la grille régionale, la carte réduit progressivement l’épaisseur en suivant le profil du versant. Les mesures récentes prennent la priorité à leur altitude avec un raccord progressif. Les positions approximatives de domaine ont moins de poids près des capteurs. Deux vallées peuvent garder des hauteurs différentes à altitude égale. La carte atténue la couleur des très faibles épaisseurs avant l’arrondi au centimètre.
+
+Près de la limite de neige au sol, chaque point de la carte utilise l’altitude locale et les corrections des seize points voisins de la grille de 200 m. Météo74 atténue les apports venant de plus haut. Cet ajustement diminue entre 4 et 10 cm pour conserver le profil des couches épaisses.
+
+Quand une tuile détaillée manque, la carte raccorde les altitudes des deux résolutions avant de calculer les quantités. Ce raccord s’applique aussi à la neige fraîche. Les chiffres de la carte utilisent la même surface. Les postes gardent leur altitude publiée et la lecture ponctuelle peut affiner l'estimation avec un relevé de terrain plus précis.
 
 Les hauteurs horaires de Météo-France incluent le Jura. Les sondes automatiques de MétéoSuisse complètent les postes manuels après contrôle de quatre valeurs consécutives sur trente minutes. Les données automatiques restent indicatives et expirent au bout de 45 minutes. Elles ne servent ni à calibrer les autres vallées ni à calculer la neige fraîche. Les bulletins des Mouilles, du sommet d’Hirmentaz et de La Ruelle sont rattachés à leurs sites respectifs. Les deux derniers sont localisés au niveau du site, la position exacte du capteur étant inconnue.
 
