@@ -259,7 +259,7 @@ export function frenchLive(site,report,area,now,regional=false){
 export function uniqueAirfield(stations){
     // An airfield weather report often republishes a national instrument.
     // Prefer the dedicated station when both are available and still fresh.
-    const counterparts={'metar-LSGG':'smn-GVE','metar-LSGS':'smn-SIO','metar-LFLB':'mf-73329001'};
+    const counterparts={'metar-LFXA':'mf-01089001','metar-LSGG':'smn-GVE','metar-LSGS':'smn-SIO','metar-LFLB':'mf-73329001'};
     const stationsById=new Map(stations.map(s=>[s.id,s]));
     stations=stations.filter(s=>{
         if(!s.id.startsWith('metar-'))return true;
@@ -272,6 +272,26 @@ export function uniqueAirfield(stations){
     const main=mf.time>=metar.time?mf:metar;
     return [...stations.filter(s=>s!==mf&&s!==metar),{...main,id:mf.id,name:'Annecy–Meythet',
         values:mf.time===metar.time?{...metar.values,...mf.values}:main.values}];
+}
+
+// The relay's historical series sometimes repeats the publication time.
+// Prefer ten actual six-minute observations, keyed by their validity time.
+// Keep only the last hour for each site in the shared server cache.
+export function collectGauge(id,report,previous,now){
+    const time=Date.parse(report?.timestamps?.validityTime),amount=report?.rain?.amount6Min;
+    const interval=360000;
+    if(String(report?.location?.inseeId).padStart(8,'0')!==String(id).padStart(8,'0')||
+       !recent(time,now)||time%interval!==0||report?.rain?.unit!=='mm'||
+       !Number.isFinite(amount)||amount<0||amount>100)return null;
+    const rows=new Map();
+    for(const [t,v] of previous||[]){
+        if(Number.isFinite(t)&&t%interval===0&&t>time-10*interval&&t<=time&&
+           Number.isFinite(v)&&v>=0&&v<=100)rows.set(t,v);
+    }
+    // A revised bulletin replaces the same measurement, never a new slot.
+    rows.set(time,amount);
+    const sum=[...rows.values()].reduce((a,b)=>a+b,0);
+    return {readings:[...rows],total:rows.size===10&&sum<=400?Math.round(sum*10)/10:null};
 }
 
 export function hourlyGauge(id,latestReport,series) {

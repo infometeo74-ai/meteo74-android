@@ -7,7 +7,7 @@ const validAltitude=z=>Number.isFinite(z)&&z>=100&&z<=4900;
 // Only screen isolated *warm* peaks. Never extrapolate temperatures from
 // the valley floor to a ridge (or assume a fixed lapse rate during inversions).
 function isolatedHeat(s,primary){
-    if(!validAltitude(s.alt)||!Number.isFinite(s.values.temp)||!/^(crea|ff|ic|wl|vda)-/.test(s.id))return false;
+    if(!validAltitude(s.alt)||!Number.isFinite(s.values.temp)||!/^(crea|ff|ic|wl|vda|unil)-/.test(s.id))return false;
     const peers=primary.filter(a=>Math.abs(a.time-s.time)<=3600000&&Math.abs(a.alt-s.alt)<=370&&distance(a,s)<=45)
         .sort((a,b)=>distance(a,s)-distance(b,s));
     if(peers.length<3||distance(peers[0],s)>20)return false;
@@ -36,7 +36,7 @@ function quality(s,anchors){
         const {temp,...values}=s.values;
         return {...s,values,tempUse:'excluded'};
     }
-    const local=validAltitude(s.alt)&&/^(ff|ic|wl|vda)-/.test(s.id);
+    const local=validAltitude(s.alt)&&/^(ff|ic|wl|vda|unil)-/.test(s.id);
     return {...s,tempUse:local?'local':'indicative'};
 }
 

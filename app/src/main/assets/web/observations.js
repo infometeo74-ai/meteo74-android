@@ -15,6 +15,20 @@ const previousCycle=frame=>Number.isFinite(frame?.cycle)&&frame.cycle<Math.floor
 const dayName=new Intl.DateTimeFormat('fr-FR',{timeZone:'UTC',day:'numeric',month:'long',year:'numeric'});
 const dayLabel=day=>dayName.format(Date.parse(day+'T00:00:00Z'));
 const filters=['temp','rain','wind','gust','humidity','pressure','snow'];
+// A delayed rain series, snow post or indicative thermometer must not
+// make an unrelated map look stale. Details stay in the station list.
+function missingNetworks(snapshot,key){
+ const missing=new Set(snapshot?.missing||[]);
+ if(key==='rain')for(const name of snapshot?.rainMissing||[])missing.add(name);
+ return [...missing].filter(name=>{
+  if(name==='SLF manuel'||name==='MétéoSuisse neige')return false;
+  if(name==='Sensor.Community')return key==='pressure'||key==='humidity';
+  if(name==='CREA Mont-Blanc'||name==='Vallée d’Aoste'||name==='Datalakes')return key==='temp';
+  if(name==='FFVL'||name==='SLF IMIS')return key==='temp'||key==='wind'||key==='gust'||(key==='humidity'&&name==='SLF IMIS');
+  if(name==='METAR')return key==='temp'||key==='wind'||key==='gust';
+  return true;
+ }).map(name=>String(name).split(' · ')[0]);
+}
 function raster(draw){
  const canvas=document.createElement('canvas');canvas.width=grid.width;canvas.height=grid.height;
  const ctx=canvas.getContext('2d'),pixels=ctx.createImageData(canvas.width,canvas.height);
@@ -209,7 +223,9 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
    if(data?.pixels&&data.values)paint(data);else fallback();
   });
  }
- let savedSnow;
+ // Keep at most one terrain solution per mode while the map is open.
+ // Switching to the 24 h total must not evict the ground snow profile.
+ const savedSnow={};
  function snowLayer(model,records,now,signature){
   if(layerMetric!==metric)clearLayer();
   if(!model&&!records.length){clearLayer();return;}
@@ -218,19 +234,22 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
   function paint(next){
    if(fieldKey!==signature||!active||suspended)return;
    clearLayer();layerMetric=metric;field=next;
-   savedSnow={signature,model,field};
+   savedSnow[displayMetric()]={signature,model,field};
    if(!inFresh()&&(!model||model.time===fieldTime())&&depths&&field)depths.capture(field);
    layer=root.MeteoSnowLayer.attach(map,{pane:'obsField',field,fresh:inFresh(),dem:field.dem,onDraw:refreshNames?.repaint??refreshNames});
    refreshNames?.();
    if(reading&&popup?.isOpen())popup.setContent(pointContent());
   }
-  if(savedSnow?.signature===signature&&savedSnow.model===model){paint(savedSnow.field);return;}
-  savedSnow=null;
-  compute({metric,bytes:regionalBytes,model,records,now,prepareSnow:true,fine:!!sample},data=>{
+  const saved=savedSnow[displayMetric()];
+  if(saved?.signature===signature&&saved.model===model){paint(saved.field);return;}
+  delete savedSnow[displayMetric()];
+  compute({metric,bytes:regionalBytes,model,records,now,prepareSnow:true,fine:!!sample,overview:true},data=>{
    if(fieldKey!==signature)return;
    const args=[regionalBytes,model,records,now,sample,root.ForecastTemperature.fade,
     {queryOnly:true,prepared:data?.snow}];
-   paint(R.regionalSnow(...args)||R.localSnow(...args));
+   const next=R.regionalSnow(...args)||R.localSnow(...args);
+   if(next&&data?.background)next.overview=data.background;
+   paint(next);
   });
  }
  let rain=null,rainChecked=0;
@@ -245,7 +264,15 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
   return Field.hasModel(key,frame)||(frame.region?.time===frame.time&&R?.hasModel(key,frame.region))?frame:null;
  }
  function currentModel(key=displayMetric()){
-  return primaryModel(key)||reserve?.get(key,fieldTime())||null;
+  const primary=primaryModel(key);
+  if(!primary)return reserve?.get(key,fieldTime())||null;
+  if(!R||key==='fresh'||key==='snow'||primary.region===undefined)return primary;
+  const region=primary.region;
+  if(region?.time===primary.time&&R.hasModel(key,region)&&region.values[key].every(Number.isFinite))return primary;
+  // A valid central field must not prevent recovery of a missing outer layer.
+  const backup=reserve?.get(key,primary.time);
+  if(backup&&backup.time===primary.time&&backup.values[key]?.every(Number.isFinite))return {...primary,region:backup};
+  return primary;
  }
  function complete(model,key=displayMetric()){
   if(key==='fresh'&&(!Field.hasModel('snow',model)||model.region?.values?.snow?.some(v=>!Number.isFinite(v))))return false;
@@ -579,7 +606,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
   const records=visibleRecords();
   const model=currentModel(),acc=inRain()?currentRain():null;
   const now=Date.now();
-  const signature=[displayMetric(),inSnow()&&!inFresh()?depths?.revision:0,inSnow()?0:snapshot?.retrievedAt,inSnow()&&!inFresh()?snowSnapshot?.retrievedAt:0,records.map(s=>inFresh()?[s.id,s.time,s.values.fresh].join(':'):s.id).join('.'),model?.time,model?.reserve,model?.region?.source,model?.region?.partial,acc?.time,!!acc?.values,!!terrain,!!regionalBytes,inSnow()&&!!snowSample,metric==='temp'?Math.floor(now/minute):0].join('/');
+  const signature=[displayMetric(),inSnow()&&!inFresh()?0:modelVersion,inSnow()&&!inFresh()?depths?.revision:0,inSnow()?0:snapshot?.retrievedAt,inSnow()&&!inFresh()?snowSnapshot?.retrievedAt:0,records.map(s=>inFresh()?[s.id,s.time,s.values.fresh].join(':'):s.id).join('.'),model?.time,model?.reserve,model?.region?.source,model?.region?.partial,acc?.time,!!acc?.values,!!terrain,!!regionalBytes,inSnow()&&!!snowSample,metric==='temp'?Math.floor(now/minute):0].join('/');
   updateStation();
   if(terrain&&signature!==fieldKey){
    stopWorker();
@@ -611,7 +638,9 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
    if(inFresh())caption=model?'Du '+stamp(model.time-24*hour)+' au '+stamp(model.time):
     busy?'Chargement du cumul…':'Cumul sur 24 h indisponible';
    if(metric==='temp'&&field?.stations?.length){
-    caption='Température · '+stamp(Math.max(...field.stations.map(s=>s.time)));
+    const local=field.stations.filter(s=>!s.outside);
+    const latest=Math.max(...(local.length?local:field.stations).map(s=>s.time));
+    caption='Température · '+stamp(latest);
    }
   }
   if(worker||inSnow()&&loadingSnowRelief)caption=layer?'Actualisation de la carte…':'Calcul de la carte…';
@@ -621,8 +650,14 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
    (model?(model.radarHours?'Radar '+model.radarHours+'/24 h':pending.daily?'Analyse radar…':'Cumul estimé')+
     (field?.stations?.length?' · Relevés locaux':'')+(partialSnow?' · Hachures = cumul inconnu':''):''):
    (partialSnow?'Hachures = hauteur inconnue':'');
+  if(metric==='temp'&&field?.stations?.length&&!worker){
+   const count=field.stations.length;
+   $('obs-method').textContent=count+(count===1?' station utilisée':' stations utilisées')+
+    (pending.live?' · Actualisation…':'');
+  }
   const warnings=[];
-  if(!model?.reserve&&(model?.region===null||(model?.region&&R&&!R.hasModel(metric,model.region))))warnings.push('Couverture régionale partielle.');
+  if(model?.region?.reserve)warnings.push('Grille régionale de secours.');
+  else if(!model?.reserve&&(model?.region===null||(model?.region&&R&&!R.hasModel(metric,model.region))))warnings.push('Couverture régionale partielle.');
   if(geometryError)warnings.push('Fond départemental indisponible.');
   if(!navigator.onLine)warnings.push('Hors connexion.');
   if(inRain()&&failed.rain)warnings.push(acc?'Dernier cumul radar enregistré.':model?'Radar indisponible. Cumul du modèle.':'Cumul radar indisponible.');
@@ -632,7 +667,12 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
   else if(!acc&&!pending.field&&(failed.field||!model))warnings.push(model?'Dernière grille enregistrée.':'Grille Open-Meteo indisponible.');
   if(inSnow()&&!inFresh()&&(failed.snow||snowSnapshot?.missing?.length))warnings.push('Relevés de neige partiels.');
   if(!inSnow()&&failed.live)warnings.push(records.length?'Derniers relevés enregistrés.':'Relevés indisponibles.');
-  if(!inSnow()&&snapshot?.missing?.length)warnings.push('Relevés partiels.');
+  if(!inSnow()&&!failed.live){
+   const networks=missingNetworks(snapshot,metric);
+   if(networks.length)warnings.push('Relevés incomplets · '+[...new Set(networks)].join(', ')+'.');
+   else if(metric==='temp'&&snapshot?.stations?.length&&!pending.live&&!worker&&field&&!field.stations?.length)
+    warnings.push(model?'Modèle seul · aucun relevé récent utilisable.':'Aucun relevé récent utilisable.');
+  }
   $('obs-alert').textContent=warnings.join(' ');$('obs-alert').hidden=!warnings.length;
  }
  // The map and ski directory share these requests. A cancelled request must
@@ -655,7 +695,11 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
  // A slow shared refresh must not stall the map, the other layers or
  // the home tiles. All three use a single regional backup per request.
  function loadBackup(t,keys){
-  if(!reserve||t!==fieldTime()||navigator.onLine===false||keys.every(k=>currentModel(k)))return;
+  if(!reserve||t!==fieldTime()||navigator.onLine===false||keys.every(k=>{
+   const m=currentModel(k);
+   return m&&(m.reserve||!R||k==='snow'||k==='fresh'||m.region===undefined||
+    (m.region?.time===t&&R.hasModel(k,m.region)&&m.region.values[k].every(Number.isFinite)));
+  }))return;
   if(pending.backup&&backupHour!==t)cancel('backup');
   return load('backup',async signal=>{
    backupHour=t;
@@ -675,9 +719,10 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
    const oldSnowGrid=(wantFresh||keys.includes('snow'))&&frame?.snowValleys?.length===54;
    const oldDensity=wantFresh&&(frame?.fresh?.schema!==2||frame?.region?.fresh?.schema!==2);
    const oldAirGrid=keys.includes('temp')&&frame&&!Array.isArray(frame.airPoints)&&modelHour!==t;
-   const oldRegion=frame&&(!frame.region||frame.region.partial||(wantFresh&&!freshFrame?.region));
-   if(!needProfile&&!oldRegion&&!oldDensity&&!oldSnowGrid&&!oldAirGrid&&keys.every(k=>complete(primaryModel(k),k))&&!previousCycle(frame))return;
-   if(!needProfile&&modelHour===t&&recent(lastModelAttempt,3*minute))return pending.field?.done??loadBackup(t,keys);
+   const oldRegion=frame&&(!frame.region||frame.region.partial||(wantFresh&&!freshFrame?.region)||
+    (R&&keys.some(k=>k!=='fresh'&&(!R.hasModel(k,frame.region)||!frame.region.values[k].every(Number.isFinite)))));
+   if(!failed.field&&!needProfile&&!oldRegion&&!oldDensity&&!oldSnowGrid&&!oldAirGrid&&keys.every(k=>complete(primaryModel(k),k))&&!previousCycle(frame))return;
+   if(!needProfile&&modelHour===t&&recent(lastModelAttempt,failed.field?minute:3*minute))return pending.field?.done??loadBackup(t,keys);
   }
   return load('field',async signal=>{
    modelHour=t;lastModelAttempt=Date.now();
@@ -695,7 +740,10 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
        return Field.hasModel(key,frame)&&!Field.hasModel(key,next);
     })||
        (Number.isFinite(frame.cycle)&&next.cycle<frame.cycle)))throw Error('Grille incomplète');
-    if(frame?.time===t&&frame.region?.time===t&&!next.region)next.region=frame.region;
+    if(frame?.time===t&&frame.region?.time===t&&(!next.region||keys.some(k=>{
+     const variable=k==='fresh'?'snow':k;
+     return R?.hasModel(variable,frame.region)&&!R.hasModel(variable,next.region);
+    })))next.region=frame.region;
     const {upcoming}=next;
     delete next.upcoming;
     reserve?.remember(t,upcoming);
@@ -714,7 +762,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
  // Gauge availability must never block the hourly grid. A report closer
  // to the end of the displayed window wins over a later, more offset one.
  function loadGauges(force){
-  if(!force&&recent(gauges?.retrievedAt,10*minute)&&gauges.retrievedAt>=fieldTime())return;
+  if(!force&&!failed.fresh&&recent(gauges?.retrievedAt,10*minute)&&gauges.retrievedAt>=fieldTime())return;
   return load('fresh',async signal=>{
    const next=await fetchJSON(service.base+'meteo74-observations?mode=fresh',signal,10000,service.headers);
    if(signal.aborted)return;
@@ -776,7 +824,9 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
   }
   const old=snow?snowSnapshot:snapshot;
   const age=snow?10*minute:3*minute;
-  if(!force&&recent(old?.retrievedAt,age)&&(!snow||Field.parisDay(old.retrievedAt)===Field.parisDay(Date.now())))return;
+  const retry=snow?(old?.missing?.length?3*minute:age):
+   (root.MeteoLiveStations?.refreshAfter?.(old)??(old?.missing?.length||old?.rainMissing?.length?minute:age));
+  if(!force&&!failed[key]&&recent(old?.retrievedAt,retry)&&(!snow||Field.parisDay(old.retrievedAt)===Field.parisDay(Date.now())))return;
   return load(key,async signal=>{
    const shared=!snow&&liveStations;
    const next=shared?await liveStations.get(force):await fetchJSON(service.base+'meteo74-observations?mode='+key,signal,40000,service.headers);
@@ -784,13 +834,13 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
    if(next.mode!==key||!Array.isArray(next.stations)||!recent(next.retrievedAt,age+minute)||
       (recent(old?.retrievedAt,age+minute)&&next.retrievedAt<old.retrievedAt))throw Error('Relevés invalides');
    if(old?.retrievedAt===next.retrievedAt&&JSON.stringify(old)===JSON.stringify(next))return;
-   if(snow){snowSnapshot=next;savedSnow=null;}else snapshot=next;
+   if(snow){snowSnapshot=next;delete savedSnow.snow;}else snapshot=next;
    if(!shared)storage.set(snow?'obs-snow-surface':'obs-v1-live',next);
    if(snow===inSnow()&&!inFresh())fieldKey='';
   });
  }
  function loadRain(force){
-  if(!force&&currentRain()&&recent(rainChecked,3*minute))return;
+  if(!force&&!failed.rain&&currentRain()&&recent(rainChecked,3*minute))return;
   return load('rain',async signal=>{
    const ctl=pending.rain.controller,timeout=setTimeout(()=>ctl.abort(),45000);
    try{
@@ -855,7 +905,9 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
    const prior=sent[key];
    if(prior&&prior.model===model&&prior.stations===stations&&prior.radar===radar&&prior.revision===depths?.revision)return;
    sent[key]={model,stations,radar,revision:depths?.revision};
-   const last=Math.max(0,...records.map(s=>s.time||0));
+   const usable=key==='temp'?records.filter(s=>Field.temperatureSite(s,now)):records;
+   const local=usable.filter(s=>!s.outside);
+   const last=Math.max(0,...(local.length?local:usable).map(s=>s.time||0));
    const time=radar?.time??(key==='temp'&&last?last:model?.time??last);
    emit(key,{bytes:regionalBytes,outline,model:source,records,radar,time,now,modelVersion});
   }
@@ -966,6 +1018,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
   drawFlakes();
  }
  function leave(){
+  delete savedSnow[inFresh()?'snow':'fresh'];
   if(active&&map&&lastPanel)bank[lastPanel]={center:map.getCenter(),zoom:map.getZoom()};
   active=false;stop();map?.closePopup();clearStation();markers?.clearLayers();
  }

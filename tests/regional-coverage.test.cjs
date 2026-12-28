@@ -116,11 +116,14 @@ test('Les hauteurs calculées hors interface restent identiques après transfert
   const expected=R.regionalSnow(bytes,grid,records,time,sample,T.fade);
   let deliver;
   const response=new Promise(resolve=>deliver=resolve);
-  const ctx=vm.createContext({ObservationField:F,ForecastTemperature:T,MeteoTerrain:{load:async()=>true,sample},
+  const ctx=vm.createContext({ObservationField:F,ForecastTemperature:T,MeteoTerrain:{...require(path.join(web,'terrain-grid.js')),load:async()=>true,sample},
     onmessage:null,postMessage:(data,transfer)=>deliver(structuredClone(data,{transfer})),importScripts(){}});
+  vm.runInContext(fs.readFileSync(path.join(web,'snow-layer.js'),'utf8'),ctx);
   vm.runInContext(fs.readFileSync(path.join(web,'observations-region-worker.js'),'utf8'),ctx);
-  ctx.onmessage({data:{metric:'snow',prepareSnow:true,fine:true,bytes,model:grid,records,now:time}});
-  const {snow}=await response;
+  ctx.onmessage({data:{metric:'snow',prepareSnow:true,overview:true,fine:true,bytes,model:grid,records,now:time}});
+  const {snow,background}=await response;
+  assert.equal(background.pixels.length,4*background.size**2);
+  assert.ok(background.pixels.some((v,i)=>i%4===3&&v>0));
   assert.ok(snow.slope&&snow.floor&&snow.bias&&snow.table);
   const actual=R.regionalSnow(bytes,grid,records,time,sample,T.fade,{queryOnly:true,prepared:snow});
   assert.equal(actual.values,undefined);

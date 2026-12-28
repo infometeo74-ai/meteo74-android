@@ -110,3 +110,19 @@ test('Les erreurs de quota persistent dix minutes, une annulation ne bloque pas 
  assert.equal(late.get('temp',T),null);
  assert.equal(await late.request(T,signal,now),true);
 });
+
+test('Une livraison plus courte conserve les heures déjà reçues sans antidater la grille ni mélanger les altitudes',()=>{
+ const cache={},c=client(null,cache);
+ const frame=(i,z=800,values={temp:Array(306).fill(i)})=>({time:T+i*H,source:'modèle',
+  nx:18,ny:17,west:5,east:7.73,south:45.1,north:47,elevation:Array(306).fill(z),values});
+ c.remember(T,[1,2,3,4,5].map(i=>frame(i)));
+ c.remember(T+H,[frame(2,800,{wind:Array(306).fill(10)}),frame(3,1200,{wind:Array(306).fill(0)})]);
+ const next=client(null,cache);
+ assert.equal(next.get('temp',T),null);
+ assert.equal(next.get('temp',T+H).values.temp[0],1);
+ assert.equal(next.get('temp',T+2*H).values.temp[0],2);
+ assert.equal(next.get('wind',T+2*H).values.wind[0],10);
+ assert.equal(next.get('temp',T+3*H),null);
+ assert.equal(next.get('temp',T+5*H).values.temp[0],5);
+ assert.equal(next.get('temp',T+6*H),null);
+});

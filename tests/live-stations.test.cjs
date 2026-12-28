@@ -178,3 +178,19 @@ test('Un capteur rétrogradé arrête son ancienne référence, sans ajouter les
     assert.deepEqual(live.radarStations().map(s=>[s.id,s.tempUse,s.values.temp]),
         [['mf-1','reference',0],['mf-1','excluded',null]]);
 });
+
+test('Une source manquante ou une actualisation forcée en échec déclenche une reprise anticipée',async()=>{
+    const {live,advance,next,calls}=client();
+    next.missing=['Météo-France · LiveStation'];
+    await live.get();
+    advance(minute-1);await live.get();assert.equal(calls(),1);
+    advance(1);next.missing=[];next.retrievedAt+=minute;
+    await live.get();assert.equal(calls(),2);
+    advance(minute);await live.get();assert.equal(calls(),2);
+    next.stations=[];
+    await assert.rejects(live.get(true));
+    next.stations=[site('mf-1',4)];next.retrievedAt+=minute;
+    await live.get();assert.equal(calls(),4);
+    assert.equal(live.peek().stations[0].values.temp,4);
+    assert.equal(Live.refreshAfter({rainMissing:['Météo-France']}),minute);
+});

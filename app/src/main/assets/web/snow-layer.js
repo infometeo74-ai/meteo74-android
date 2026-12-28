@@ -1,5 +1,5 @@
 // Snow depth is sampled in geographic coordinates at the same elevation as
-// the hillshade. Only the visible part of the department needs a raster.
+// the hillshade. Only the visible part needs a high-resolution raster.
 (function(root){
 'use strict';
 const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
@@ -162,9 +162,59 @@ function terrainQuery(v,w,h,heights){
         return (heights[k]*(1-u)+heights[k+r]*u)*(1-q)+(heights[l]*(1-u)+heights[l+r]*u)*q;
     };
 }
-async function raster(v,level,sheets,field,dem,palette,valid,fresh){
+function colors(F,fresh){
+    const metric=fresh?'fresh':'snow';
+    return Array.from({length:F.metrics[metric].stops.at(-1)*10+1},(_,i)=>
+        [...F.rgb(metric,i/10),F.snowAlpha(i/10,fresh)]);
+}
+function color(pixels,k,cm,field,palette,fresh,a,b,px,py,F){
+    if(!Number.isFinite(cm)){
+        // Distinguish an unavailable estimate from known bare ground.
+        if(field.inside(a,b)){
+            pixels[k]=66;pixels[k+1]=81;pixels[k+2]=92;
+            pixels[k+3]=(px+py)%9<2?95:15;
+        }
+    }else if(cm>=(fresh ? .05 : .5)){
+        const c=palette[Math.min(palette.length-1,Math.round(cm*10))];
+        pixels[k]=c[0];pixels[k+1]=c[1];pixels[k+2]=c[2];pixels[k+3]=!fresh&&cm<1.25?F.snowAlpha(cm):c[3];
+    }
+    if(field.fade&&pixels[k+3])pixels[k+3]*=field.fade(a,b);
+}
+// Compute a geographic underlay once per field in the snow worker. A pan
+// can then show any part of the domain on the very first compositor frame,
+// even when no detailed tile has arrived yet. Use identical snow physics.
+function overview(field,fresh,size=512){
+    const F=root.ObservationField,spatial=field.spatial||F,t=root.MeteoTerrain;
+    const {north,south,west,east}=spatial.grid;
+    const merc=lat=>(1-Math.asinh(Math.tan(lat*Math.PI/180))/Math.PI)/2;
+    const top=merc(north),step=(merc(south)-top)/size;
+    const palette=colors(F,fresh),pixels=new Uint8ClampedArray(4*size*size);
+    for(let y=0,k=0;y<size;y++){
+        const lat=t.latitude(top+(y+.5)*step);
+        for(let x=0;x<size;x++,k+=4){
+            const lon=west+(x+.5)*(east-west)/size;
+            if(field.fade&&!field.fade(lon,lat))continue;
+            const z=t.sample(lat,lon,9)?.z??spatial.snowTerrain(field.dem,lon,lat);
+            const cm=Number.isFinite(z)?field.at(lon,lat,z):NaN;
+            color(pixels,k,cm,field,palette,fresh,lon,lat,x,y,F);
+        }
+    }
+    return {pixels,size};
+}
+// Cut out the *whole* detailed rectangle, including its transparent
+// pixels. An exposed valley and a zero snowfall stay genuinely clear.
+function clipOverview(node,map,grid,v){
+    const start=map.project([grid.north,grid.west],v.zoom);
+    const end=map.project([grid.south,grid.east],v.zoom);
+    const pct=v=>Math.min(100,Math.max(0,100*v))+'%';
+    const l=pct((v.x-start.x)/(end.x-start.x)),r=pct((v.x+v.w-start.x)/(end.x-start.x));
+    const a=pct((v.y-start.y)/(end.y-start.y)),b=pct((v.y+v.h-start.y)/(end.y-start.y));
+    node.style.clipPath='polygon(evenodd,0 0,100% 0,100% 100%,0 100%,0 0,'+
+        [l+' '+a,l+' '+b,r+' '+b,r+' '+a,l+' '+a].join(',')+')';
+}
+async function raster(v,level,sheets,field,dem,palette,valid,fresh,backing){
     const t=root.MeteoTerrain,F=root.ObservationField;
-    const ratio=Math.min(level===9&&v.level>9?1:2,Math.sqrt(300000/(v.w*v.h)));
+    const ratio=Math.min(level===9&&v.level>9?1:2,Math.sqrt((backing&&level===9&&v.level>9?48000:300000)/(v.w*v.h)));
     const w=Math.ceil(v.w*ratio),h=Math.ceil(v.h*ratio),world=256*2**v.zoom;
     const dx=v.w/w,dy=v.h/h,span=world/2**level;
     const lon=Float64Array.from({length:w},(_,i)=>(v.x+(i+.5)*dx)*360/world-180);
@@ -188,17 +238,7 @@ async function raster(v,level,sheets,field,dem,palette,valid,fresh){
                 if(!height)height=t.sample(b,a,z-1)?.z??spatial.snowTerrain?.(dem,a,b)??NaN;
                 heights[k/4]=height;
                 const cm=height?field.at(a,b,height):NaN;
-                if(!Number.isFinite(cm)){
-                    // Distinguish an unavailable estimate from known bare ground.
-                    if(field.inside(a,b)){
-                        pixels[k]=66;pixels[k+1]=81;pixels[k+2]=92;
-                        pixels[k+3]=(px+py)%9<2?95:15;
-                    }
-                }else if(cm>=(fresh ? .05 : .5)){
-                    const c=palette[Math.min(palette.length-1,Math.round(cm*10))];
-                    pixels[k]=c[0];pixels[k+1]=c[1];pixels[k+2]=c[2];pixels[k+3]=!fresh&&cm<1.25?F.snowAlpha(cm):c[3];
-                }
-                if(field.fade&&pixels[k+3])pixels[k+3]*=field.fade(a,b);
+                color(pixels,k,cm,field,palette,fresh,a,b,px,py,F);
             }
             if((j&3)===3&&performance.now()-start>6){
                 await frame();
@@ -211,9 +251,25 @@ async function raster(v,level,sheets,field,dem,palette,valid,fresh){
 }
 function attach(map,{pane,field,dem,onDraw,fresh=false}){
     const F=root.ObservationField,t=root.MeteoTerrain;
-    const metric=fresh?'fresh':'snow';
-    const palette=Array.from({length:F.metrics[metric].stops.at(-1)*10+1},(_,i)=>
-        [...F.rgb(metric,i/10),F.snowAlpha(i/10,fresh)]);
+    const palette=colors(F,fresh),grid=(field.spatial||F).grid;
+    let backing;
+    // A WebView without a functioning worker can use a smaller local
+    // preview. The bundled altitude grid remains available offline.
+    if(!field.overview&&field.dem&&t.latitude&&t.sample)field.overview=overview(field,fresh,256);
+    if(field.overview){
+        const {north,south,west,east}=grid,{pixels,size}=field.overview;
+        const Background=L.ImageOverlay.extend({
+            _initImage(){
+                const node=this._image=L.DomUtil.create('canvas','leaflet-image-layer snow-region-layer');
+                node.width=node.height=size;
+                node.style.pointerEvents='none';
+                node.dataset.level='9';node.style.zIndex='1';
+                node.getContext('2d').putImageData(new ImageData(pixels,size,size),0,0);
+                if(this._zoomAnimated)L.DomUtil.addClass(node,'leaflet-zoom-animated');
+            }
+        });
+        backing=new Background('',[[south,west],[north,east]],{pane,interactive:false,zIndex:1});
+    }
     // Retain ImageOverlay's pan and animated zoom anchoring without encoding
     // and decoding several large PNGs on the WebView's main thread.
     const CanvasOverlay=L.ImageOverlay.extend({
@@ -221,10 +277,10 @@ function attach(map,{pane,field,dem,onDraw,fresh=false}){
             this._image=L.DomUtil.create('canvas','leaflet-image-layer snow-depth-layer');
             this._image.width=this._image.height=1;
             if(this._zoomAnimated)L.DomUtil.addClass(this._image,'leaflet-zoom-animated');
-            this._image.style.pointerEvents='none';
+            this._image.style.pointerEvents='none';this._image.style.zIndex='2';
         }
     });
-    const layer=new CanvasOverlay('',map.getBounds(),{pane,interactive:false});
+    const layer=new CanvasOverlay('',map.getBounds(),{pane,interactive:false,zIndex:2});
     layer.heightAt=()=>NaN;
     let revision=0,active=false;
     function cancel(){revision++;}
@@ -234,7 +290,7 @@ function attach(map,{pane,field,dem,onDraw,fresh=false}){
         const v=area(map,(field.spatial||F).grid);
         if(!v)return;
         async function paint(level,sheets,current){
-            const result=await raster(v,level,sheets,field,dem,palette,current,fresh);
+            const result=await raster(v,level,sheets,field,dem,palette,current,fresh,backing);
             if(!result||!current())return;
             const {image,heightAt}=result;
             const node=layer.getElement();
@@ -242,6 +298,7 @@ function attach(map,{pane,field,dem,onDraw,fresh=false}){
             node.getContext('2d').putImageData(image,0,0);
             layer.heightAt=heightAt;
             node.dataset.level=String(level);layer.setBounds(v.bounds);
+            if(backing)clipOverview(backing.getElement(),map,grid,v);
             onDraw?.();
         }
         async function render(){
@@ -263,14 +320,16 @@ function attach(map,{pane,field,dem,onDraw,fresh=false}){
     layer.resume=()=>{if(!active){active=true;refresh();}};
     layer.refresh=refresh;
     layer.on('add',()=>{
+        backing?.addTo(map);
         map.on('movestart',cancel).on('moveend resize',refresh);
         layer.resume();
     });
     layer.on('remove',()=>{
         layer.suspend();
+        if(backing)map.removeLayer(backing);
         map.off('movestart',cancel).off('moveend resize',refresh);
     });
     return layer.addTo(map);
 }
-root.MeteoSnowLayer={attach};
+root.MeteoSnowLayer={attach,overview};
 })(globalThis);

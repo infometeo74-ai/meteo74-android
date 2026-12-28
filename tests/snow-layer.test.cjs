@@ -172,3 +172,27 @@ test('Une zone manquante utilise le niveau inférieur localement et conserve la 
     for(let i=478;i<=505;i++)assert.ok(at(i)>=at(i-1)&&at(i)-at(i-1)<12);
     assert.equal(sheet[477*512+477],0);
 });
+
+test('Le fond de déplacement utilise le relief local, le bon cumul et le même fondu que le détail',()=>{
+    const grid={north:47,south:45,west:5,east:7};
+    const context={ObservationField:F,MeteoTerrain:{...terrain,sample:(lat,lon,level)=>{
+        assert.equal(level,9);
+        return lon<6?null:{z:lat>46?1600:1100};
+    }}};
+    vm.runInNewContext(script,context);
+    const field={
+        spatial:{grid,snowTerrain:()=>1350},inside:()=>true,
+        at:(lon,lat,z)=>z===1100?0:z===1350?.2:12,
+        fade:(lon,lat)=>lon<5.4?0:lon>6.75?.5:1
+    };
+    const rgba=(snow,x,y)=>Array.from(snow.pixels.slice((y*8+x)*4,(y*8+x+1)*4));
+    const main=context.MeteoSnowLayer.overview(field,false,8);
+    const fresh=context.MeteoSnowLayer.overview(field,true,8);
+    assert.deepEqual(rgba(main,4,0),[...F.rgb('snow',12),F.snowAlpha(12)]);
+    assert.deepEqual(rgba(fresh,4,0),[...F.rgb('fresh',12),F.snowAlpha(12,true)]);
+    assert.equal(rgba(main,4,7)[3],0);
+    assert.equal(rgba(fresh,0,0)[3],0);
+    assert.equal(rgba(main,2,0)[3],0);
+    assert.ok(rgba(fresh,2,0)[3]>0);
+    assert.ok(Math.abs(rgba(main,7,0)[3]-.5*rgba(main,4,0)[3])<=.5);
+});

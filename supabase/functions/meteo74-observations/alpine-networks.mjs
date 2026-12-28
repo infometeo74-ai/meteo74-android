@@ -76,7 +76,7 @@ async function valley(area){
     };
     const [live,snow]=await Promise.allSettled([read('temp','1'),read('snow','8')]);
     if(live.status==='rejected'&&snow.status==='rejected')throw Error('RAVDA indisponible');
-    return {live:live.value||[],snow:snow.value||[]};
+    return {live:live.value||[],snow:snow.value||[],liveFailed:live.status==="rejected",snowFailed:snow.status==="rejected"};
 }
 export function dailyReading(csv,site,now){
     const [header,...lines]=csv.trim().split(/\r?\n/),cols=header.split(';'),index=cols.indexOf('hto000d0');
@@ -136,5 +136,7 @@ export async function alpineNetworks(area,memo,previous,now){
     for(const s of previous?.snow||[])if(now-s.time<(s.windowEnd?90*minute:36*hour))put(snow,s);
     for(const s of previous?.fresh||[])if(now-s.time<2*hour)put(fresh,s);
     return {live,snow:[...snow.values()],fresh:[...fresh.values()],checked:parts[3].value?.checked||previous?.checked,
-        missing:parts.flatMap((p,i)=>p.status==='rejected'?[['SLF IMIS','SLF manuel','Vallée d’Aoste','MétéoSuisse neige'][i]]:[])};
+        liveMissing:[...(parts[0].status==='rejected'?['SLF IMIS']:[]),
+            ...(parts[2].status==='rejected'||parts[2].value.liveFailed?['Vallée d’Aoste']:[])],
+        missing:parts.flatMap((p,i)=>p.status==='rejected'||(i===2&&p.value.snowFailed)?[['SLF IMIS','SLF manuel','Vallée d’Aoste','MétéoSuisse neige'][i]]:[])};
 }

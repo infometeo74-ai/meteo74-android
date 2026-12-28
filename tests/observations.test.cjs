@@ -902,3 +902,62 @@ test('La carte charge ses 24 heures radar uniquement pour le cumul et ignore un 
  assert.doesNotMatch($('obs-method').textContent,/Radar/);
  controller.leave();
 });
+
+test('La température réessaie seule après un refus, même si une grille complète est en mémoire',async()=>{
+ let offline=false,missing=['SLF manuel','MétéoSuisse neige','Sensor.Community'];
+ const {controller,clock,calls,$}=mapSession('temp',({mode,time,now:at})=>{
+  if(offline)throw Error('Indisponible');
+  if(mode==='field')return observationGrid(time);
+  return {mode,retrievedAt:at,stations:[{...place,id:'mf-a',alt:terrain[F.indexAt(place.lon,place.lat)]&32767,
+   tempUse:'reference',time:at-minute,values:{temp:3.1}}],missing};
+ });
+ controller.enter();await controller.refresh();
+ assert.equal($('obs-alert').hidden,true);
+ assert.match($('obs-method').textContent,/1 station utilisée/);
+ missing=['Météo-France · LiveStation'];clock.time+=minute;await clock.tick();
+ assert.match($('obs-alert').textContent,/Météo-France/);
+ missing=[];clock.time+=minute;await clock.tick();
+ assert.equal($('obs-alert').hidden,true);
+ offline=true;await controller.refresh(true);
+ assert.match($('obs-alert').textContent,/Dernière grille enregistrée/);
+ assert.match($('obs-alert').textContent,/Derniers relevés enregistrés/);
+ offline=false;clock.time+=minute;await clock.tick();
+ assert.deepEqual(calls.slice(-2).map(c=>c.mode),['field','live']);
+ assert.equal($('obs-alert').hidden,true);
+ controller.leave();
+});
+test('Une indisponibilité à froid de la grille se rétablit dès la minute suivante',async()=>{
+ let offline=true;
+ const {controller,clock,$}=mapSession('temp',({mode,time,now})=>{
+  if(offline)throw Error('503');
+  return mode==='field'?observationGrid(time):{mode,retrievedAt:now,stations:[]};
+ });
+ controller.enter();await controller.refresh();
+ assert.match($('obs-alert').textContent,/Grille Open-Meteo indisponible/);
+ offline=false;clock.time+=minute;await clock.tick();
+ assert.equal($('obs-alert').hidden,true);
+ controller.leave();
+});
+
+test('Le cumul sur une heure exige dix validités distinctes de la même station, même avec dix publications simultanées',async()=>{
+ const {collectGauge}=await import(path.join(server,'normalize.mjs'));
+ const time=Date.UTC(2026,11,28,21,0),site='74035001';
+ const report=(i,mm=.2)=>({location:{inseeId:site},rain:{amount6Min:mm,unit:'mm'},
+  timestamps:{referenceTime:new Date(time+180000).toISOString(),validityTime:new Date(time-i*360000).toISOString()}});
+ let state;
+ for(let i=9;i>=1;i--){
+  state=collectGauge(site,report(i),state?.readings,time);
+  assert.equal(state.total,null);
+ }
+ assert.equal(collectGauge(site,report(1),state.readings,time).total,null);
+ assert.equal(collectGauge(site,report(0),state.readings.slice(1),time).total,null);
+ state=collectGauge(site,report(0),state.readings,time);
+ assert.equal(state.total,2);
+ assert.equal(collectGauge(site,report(0,0),state.readings,time).total,1.8);
+ assert.equal(collectGauge(site,report(-1,.6),state.readings,time+360000).total,2.4);
+ assert.equal(collectGauge(site,report(-2),state.readings,time+720000).total,null);
+ assert.equal(collectGauge(site,report(.5),state.readings,time),null);
+ assert.equal(collectGauge(site,report(0,-1),state.readings,time),null);
+ assert.equal(collectGauge('74035002',report(0),state.readings,time),null);
+ assert.equal(collectGauge(site,report(0),state.readings,time+91*60000),null);
+});

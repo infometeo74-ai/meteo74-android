@@ -1,3 +1,28 @@
+# Météo74 0.10.72
+
+28 décembre 2026 · Android 116
+
+## Neige pendant les déplacements
+
+Le trajet de contrôle comprend douze glissements successifs entre le Salève et les Aravis. Le chargement du relief détaillé a été retardé de deux secondes. Avec la 0.10.71, la neige disparaissait pendant 2,56 s. Avec la 0.10.72 signée, l’aperçu apparaît dès la première mesure à 9 ms. La couverture est estimée en échantillonnant les canevas visibles sur 96 × 96 points, hors hachures.
+
+- Neige au sol, sept parcours et 1 519 images contrôlées sans disparition. Les sept rendus détaillés finaux retrouvent le nombre de points enneigés de la version précédente.
+- Neige fraîche sur 24 h, trois parcours et 710 images sans disparition. Le premier calcul à la bascule a pris 478 ms. Le retour au sol a réutilisé le calcul précédent et produit une capture identique.
+- Le test de charge avec quatre navigateurs a conservé l’aperçu. Le relief détaillé n’a pas toujours fini dans la fenêtre de 3,4 s. Les contrôles finaux ont été rejoués séparément. Ces résultats portent sur les déplacements après le premier calcul.
+- Les données du 28 décembre à 17 h et le relief ont été rejoués localement. Les archives radar et les relevés de neige fraîche en ligne étaient coupés pour les tests de déplacement.
+
+## Relevés et actualisation des cartes
+
+Le service a répondu aux quatre requêtes de contrôle des grilles, des relevés, de la neige au sol et de la neige fraîche. Le lot de 22 h 25 comporte 132 points centraux et 306 points régionaux renseignés pour les sept variables. La carte et la liste de stations ont été vérifiées avec les données reçues. Sur 265 températures consultables, 226 stations distinctes ont contribué au calcul, dont 51 en Haute-Savoie. Les sources individuelles restent variables.
+
+Les séries horaires de pluie de certains postes LiveStation restaient incomplètes. Le service exploite les cumuls valides et mémorise les intervalles réels de six minutes par poste. L’absence de dix intervalles valides ne crée pas de cumul nul. Les autres cartes ne signalent plus cette panne de pluie. Le réseau de secours Sensor.Community a fourni 26 stations extérieures dont 8 dans le département. Les températures de ces capteurs restent indicatives.
+
+## Vérification de l’application
+
+- 755 tests Node réussis. Les essais incluent la reprise, les tranches horaires, le relief, les nouveaux réseaux, le contrôle des dates et les cumuls de pluie.
+- Sous Chromium mobile simulé, 21 scénarios météo, 49 états et 383 assertions sur les ressources de l’APK signé. Les essais incluent des pannes simulées, la reconnexion après une minute, l’actualisation manuelle et le maintien de l’heure de mesure.
+- Alignement et signatures APK v2 et v3 contrôlés. Le certificat correspond à celui de la version 0.10.71. Les 279 ressources Web du paquet sont conformes. Aucun essai sur téléphone physique.
+
 # Météo74 0.10.71
 
 28 décembre 2026 · Android 115

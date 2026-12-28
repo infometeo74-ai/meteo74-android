@@ -4,17 +4,28 @@ const R=ObservationField.regional();
 const count=R.grid.width*R.grid.height;
 // The controller terminates this worker after one job, so ownership of
 // the large profile and slope grids can move directly to the renderer.
-async function snowField(bytes,model,records,now,fine){
+async function snowField(bytes,model,records,now,fine,overview){
  importScripts('terrain-grid.js','valley-grid.js');
  if(fine&&!await MeteoTerrain.load())throw Error('Relief indisponible');
- const args=[bytes,model,records,now,fine?MeteoTerrain.sample:null,ForecastTemperature.fade,{prepare:true}];
+ const sample=fine?MeteoTerrain.sample:null;
+ const args=[bytes,model,records,now,sample,ForecastTemperature.fade,{prepare:true}];
  const snow=R.regionalSnow(...args)||R.localSnow(...args);
  const arrays=[snow.table,snow.bias,snow.slope?.height,snow.slope?.level,snow.slope?.edge,snow.slope?.mass];
- postMessage({snow},arrays.filter(Boolean).map(a=>a.buffer));
+ let background;
+ if(overview){
+  // Favourites need the observation profile only. Compute this raster
+  // only for a visible snow map, and never during a gesture.
+  importScripts('snow-layer.js');
+  const use=[bytes,model,records,now,sample,ForecastTemperature.fade,{prepared:snow,queryOnly:true}];
+  const field=R.regionalSnow(...use)||R.localSnow(...use);
+  background=MeteoSnowLayer.overview(field,!!model?.fresh24);
+  arrays.push(background.pixels);
+ }
+ postMessage({snow,background},arrays.filter(Boolean).map(a=>a.buffer));
 }
-onmessage=({data:{metric,bytes,model,records,radar,now,prepareSnow,fine}})=>{
+onmessage=({data:{metric,bytes,model,records,radar,now,prepareSnow,fine,overview}})=>{
  if(prepareSnow){
-  snowField(bytes,model,records,now,fine).catch(()=>postMessage({error:true}));
+  snowField(bytes,model,records,now,fine,overview).catch(()=>postMessage({error:true}));
   return;
  }
  const dem=R.terrain(bytes.slice(0,count*2)),distance=new Int16Array(bytes,count*2);

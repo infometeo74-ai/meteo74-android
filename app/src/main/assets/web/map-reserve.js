@@ -79,8 +79,8 @@ function create({storage,fetchJSON,Field}){
  // Store only the regional fields needed by the phone, never raw replies.
  function frame(batch,time,local){
   const i=(time-batch?.start)/hour;
-  if(!Number.isInteger(i)||i<0||i>=(local?horizon:5))return null;
-  const g=batch?.frames?.[i];
+  if(!Number.isInteger(i)||i<(local?0:-1)||i>=(local?horizon:5))return null;
+  const g=i===-1?batch.current:batch.frames?.[i];
   if(g?.time!==time||!Array.isArray(g.elevation)||g.elevation.length!==g.nx*g.ny||
    !g.elevation.every(height)||Object.keys(box).some(k=>g[k]!==box[k])||
    !(g.nx===7&&g.ny===6||!local&&g.nx===18&&g.ny===17))return null;
@@ -110,7 +110,9 @@ function create({storage,fetchJSON,Field}){
  }
  function remember(time,upcoming){
   if(!Array.isArray(upcoming)||!upcoming.length||upcoming.length>5)return;
-  const next={start:time+hour,frames:[]};
+  // A shorter download cannot erase later slots from the previous run.
+  // Keep the frame valid now as well, in case only the central grid arrived.
+  const next={start:time+hour,current:frame(ahead,time,false),frames:[]};
   for(const g of upcoming){
    const i=(g?.time-next.start)/hour;
    if(!Number.isInteger(i)||i<0||i>=5)continue;
@@ -118,6 +120,19 @@ function create({storage,fetchJSON,Field}){
    if(!frame(next,g.time,false))next.frames[i]=null;
   }
   if(!next.frames.some(Boolean))return;
+  for(let i=0;i<5;i++){
+   const at=next.start+i*hour,old=frame(ahead,at,false);
+   if(!old)continue;
+   const candidate=frame(next,at,false);
+   if(!candidate)next.frames[i]=old;
+   else if(old.source===candidate.source&&old.nx===candidate.nx&&old.ny===candidate.ny&&old.elevation.every((v,k)=>v===candidate.elevation[k])){
+    // No blending across model grids or elevations. Preserve a whole
+    // valid variable if the corresponding new one did not arrive.
+    const values={...candidate.values};
+    for(const k of keys)if(!Field.hasModel(k,candidate)&&Field.hasModel(k,old))values[k]=old.values[k];
+    next.frames[i]={...candidate,values};
+   }
+  }
   ahead=next;cachedTime=null;storage.set(keyAhead,next);
  }
  async function request(time,signal,now){

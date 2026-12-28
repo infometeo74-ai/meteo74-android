@@ -79,6 +79,9 @@ function resolve(point,current,rows,dem,now=Date.now(),spatial=Field){
     if(Math.round(raw*10)===Math.round(temperature*10))return fallback;
     return {kind:'local',raw,temperature,sites,regional};
 }
+function refreshAfter(data){
+    return data?.missing?.length||data?.rainMissing?.length?minute:fresh;
+}
 function reconcile(next,old,at){
     // Retain a recent official reading across a partial network outage only.
     // Never resurrect a thermometer explicitly excluded in the new snapshot.
@@ -101,7 +104,7 @@ function reconcile(next,old,at){
 }
 function create({storage,fetchJSON,service,now=()=>Date.now(),online=()=>navigator.onLine,
     loadTerrain=loadGrids}){
-    let snapshot=storage.get('obs-v1-live',null),active=null,terrain=null,loading;
+    let snapshot=storage.get('obs-v1-live',null),active=null,terrain=null,loading,failed=false;
     if(snapshot?.mode!=='live'||!Array.isArray(snapshot.stations)||!recent(snapshot.retrievedAt,90*minute,now()))snapshot=null;
     // Keep three hours of measured temperatures across WebView restarts.
     // A null temperature marks a withdrawal: an older reading at the same
@@ -196,7 +199,7 @@ function create({storage,fetchJSON,service,now=()=>Date.now(),online=()=>navigat
         if(active)return active.task;
         const controller=new AbortController(),{signal}=controller;
         const task=Promise.resolve().then(async()=>{
-            const cached=!force&&snapshot&&recent(snapshot.retrievedAt,fresh,now());
+            const cached=!force&&!failed&&snapshot&&recent(snapshot.retrievedAt,refreshAfter(snapshot),now());
             const request=cached?Promise.resolve(snapshot):online()?fetchJSON(service.base+'meteo74-observations?mode=live',signal,40000,service.headers):Promise.reject(Error('Sans réseau'));
             const [next]=await Promise.all([request,prepare()]);
             if(signal.aborted||next?.mode!=='live'||!Array.isArray(next.stations)||!next.stations.length||
@@ -207,7 +210,11 @@ function create({storage,fetchJSON,service,now=()=>Date.now(),online=()=>navigat
                 storage.set('obs-v1-live',snapshot);
                 capture(snapshot);
             }
+            failed=false;
             return snapshot;
+        }).catch(error=>{
+            if(!signal.aborted)failed=true;
+            throw error;
         }).finally(()=>{if(active?.controller===controller)active=null;});
         active={controller,task};
         return task;
@@ -221,6 +228,6 @@ function create({storage,fetchJSON,service,now=()=>Date.now(),online=()=>navigat
     }
     return {peek:()=>snapshot,get,suspend,temperature,prepare,radarStations,onRadarChange};
 }
-const api={create,resolve,region};
+const api={create,resolve,region,refreshAfter};
 if(typeof module==='object'&&module.exports)module.exports=api;else root.MeteoLiveStations=api;
 })(globalThis);

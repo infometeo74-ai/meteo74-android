@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 115,
-  "versionName": "0.10.71",
-  "file": "Meteo74-0.10.71.apk",
+  "versionCode": 116,
+  "versionName": "0.10.72",
+  "file": "Meteo74-0.10.72.apk",
   "size": 12520139,
-  "sha256": "0987588ba86fb6fc4ea87402a57b316028dda5dc7021bbe4a1c2f84654cd60ec",
-  "notes": "Des noms plus fins et mieux espacés sur les cartes. Les villages apparaissent en zoomant. Les noms sont noirs en mode clair et blancs en mode sombre, avec les sommets en beige.",
-  "sourceCommit": "af63ad509731e98abc464bb0c7d4b5ec7efc8eba"
+  "sha256": "8a9c6e44ab9e5556d85dcc9c89053cefb81ddaba249c8d49ca6be9ab587f315e",
+  "notes": "La neige reste visible pendant les déplacements et les zooms. Les cartes réessaient automatiquement après une coupure. De nouveaux thermomètres et des sources de secours complètent les relevés.",
+  "sourceCommit": "b4f3d0d1933e2f7bd76e036f8b3728f3bccd9ede"
 }

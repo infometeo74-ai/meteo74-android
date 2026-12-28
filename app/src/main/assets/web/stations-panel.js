@@ -100,9 +100,12 @@ function create({$,C,escape:esc,icon,liveStations,openDialog,locate}){
             const outside=visible.filter(row=>row.s.outside).length;
             $('stations-context').textContent=(outside?outside+' hors Haute-Savoie · ':'')+hint;
         }
-        const missing=Array.isArray(snapshot?.missing)?snapshot.missing:[];
+        // Older versions also cached gaps from the manual snowfall feeds here.
+        const missing=(Array.isArray(snapshot?.missing)?snapshot.missing:[])
+            .filter(name=>name!=='SLF manuel'&&name!=='MétéoSuisse neige');
+        if(Array.isArray(snapshot?.supplementalMissing))missing.push(...snapshot.supplementalMissing);
         const warning=external?'':busy?'Actualisation…':failed?(all.length?'Hors connexion ou service indisponible. Derniers relevés enregistrés.':'Relevés indisponibles.'):
-            !all.length?'Aucune température récente.':missing.length?'Données partielles · '+missing.join(', '):'';
+            !all.length?'Aucune température récente.':missing.length?'Relevés manquants · '+missing.join(', '):'';
         $('stations-alert').textContent=warning;$('stations-alert').hidden=!warning;
         const empty=!!all.length&&!count;
         rows.innerHTML=empty?'<p>Aucun résultat pour cette recherche.</p>':visible.map(external?link:reading).join('');
