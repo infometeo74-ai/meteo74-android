@@ -1,6 +1,16 @@
-# Météo74 0.10.76
+# Météo74 0.10.77
 
-29 décembre 2026 · Android 120
+29 décembre 2026 · Android 121
+
+## Présentation de la fiche météo
+
+Les 837 tests Node passent. Les nouveaux cas vérifient que le ressenti de 0° se distingue d’une donnée absente, que le pictogramme conserve sa description pour les lecteurs d’écran et que le signe, le libellé et la source de la variation concordent. En l’absence de températures comparables, la fiche masque la tendance.
+
+Les fichiers extraits de l’APK signé ont été testés dans Chromium mobile sur 15 scénarios, en thèmes clair et sombre, de 320 à 768 px. La variation se place entre la température et l’icône météo. Les sept niveaux se distinguent par la forme et la couleur de la flèche. Le ressenti, le vent, l’humidité et l’altitude restent alignés, y compris à 320 px avec un vent de 122 km/h et une humidité de 100 %. Les essais couvrent un nom de lieu long, le gel, la pluie, le soleil et la nuit.
+
+Sur six configurations à données figées et radar hors ligne, l’accueil des versions 0.10.76 et 0.10.77 est identique au pixel près en rendu déterministe. Aucun essai sur téléphone physique.
+
+## Météo74 0.10.76 · Android 120
 
 ## Fiches des lieux et variation sur une heure
 

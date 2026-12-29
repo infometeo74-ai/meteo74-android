@@ -1,12 +1,14 @@
 # Météo74 pour Android
 
-Version 0.10.76 · 29 décembre 2026 · `fr.meteo74.android`
+Version 0.10.77 · 29 décembre 2026 · `fr.meteo74.android`
 
-Sur la fiche d’un lieu, le nom et l’heure apparaissent en haut à gauche, à côté des commandes. Sous le nom, l’icône du temps précède la température. La flèche indique la variation pendant la dernière heure. La couleur passe du jaune au rouge quand la température monte et du turquoise au bleu-violet quand elle baisse. Une flèche grise horizontale indique une température stable. La valeur signée et le libellé permettent de lire la tendance sans distinguer les couleurs.
+Sur la fiche d’un lieu, le nom et l’heure apparaissent en haut à gauche, à côté des commandes. La température est suivie de sa variation sur une heure, par exemple « +1,2 °C en 1 h ». L’icône météo agrandie apparaît en bas à gauche de la photo, face aux prévisions minimale et maximale. La description du ciel reste accessible au lecteur d’écran. Le bandeau sous la photo réunit le ressenti, le vent, l’humidité et l’altitude.
+
+La flèche passe du jaune au rouge quand la température monte et du turquoise au bleu-violet quand elle baisse. Une flèche grise horizontale indique une température stable. L’inclinaison de la flèche et la valeur signée permettent de lire la tendance sans distinguer les couleurs.
 
 Après arrondi au dixième de degré, un écart de 0 à 0,2 °C est considéré comme stable. Une hausse ou une baisse est légère de 0,3 à 0,9 °C, modérée de 1 à 1,9 °C et forte à partir de 2 °C. Ces seuils sont des choix d’affichage.
 
-« 1 h · relevés » compare deux mesures du même thermomètre de référence séparées d’une heure. « 1 h · estimation » utilise les variations des stations proches retenues pour le lieu, pondérées après comparaison sur chaque poste, ou deux valeurs de la même série Open-Meteo au quart d’heure. La rubrique sous la fiche précise la source dans la région. La flèche disparaît quand les données sont périmées ou sans paire exploitable.
+Pour connaître la source de la variation, dépliez le détail de la température sous le bandeau. Une variation mesurée compare deux relevés du même thermomètre de référence espacés d’une heure. Une estimation utilise les variations des stations proches retenues pour le lieu, pondérées après comparaison sur chaque poste, ou deux valeurs de la même série Open-Meteo au quart d’heure. La flèche disparaît quand les données sont périmées ou sans paire exploitable.
 
 ## Accueil et alertes
 
@@ -80,7 +82,7 @@ Les cartes d’observations utilisent une seule grille de 300 × 300 cellules, d
 
 ## Installation et mises à jour
 
-[Télécharger Météo74 0.10.76 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.76.apk)
+[Télécharger Météo74 0.10.77 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.77.apk)
 
 Pour une première installation sur Android 7 ou plus récent, ouvre le lien depuis le téléphone, puis ouvre le fichier APK téléchargé et confirme l’installation. Si tu utilises Météo74 0.3.3 ou une version antérieure, installe cet APK par-dessus l’application pour conserver tes favoris.
 

@@ -14,18 +14,19 @@ const height={z:484.2,source:'IGN LiDAR HD',step:.5,slope:18,aspect:45};
 
 // Run the card handlers, the actual temperature estimator and a deliberately
 // uncooperative elevation provider which can finish after cancellation.
-function setup({favorites=[first,second],position,overview=false,hourly}={}){
+function setup({favorites=[first,second],position,overview=false,hourly,trend=null,apparent=5}={}){
     const prefs={favorites,'last-position':position,'follow-position':!!position};
     const now=Date.now(),requests=[],dem=new Uint16Array(Field.grid.width*Field.grid.height).fill(32768+484);
     const station=Object.freeze({id:'mf-1',lat:first.latitude,lon:first.longitude,alt:483,name:'Station',
         source:'Météo-France',values:{temp:2.4},time:now-60000});
-    const data=Object.freeze({hourly,elevation:920,current:Object.freeze({temperature_2m:6,apparent_temperature:5,
+    const data=Object.freeze({hourly,elevation:920,current:Object.freeze({temperature_2m:6,apparent_temperature:apparent,
         weather_code:1,time:now/1000}),daily:{time:[],temperature_2m_min:[],temperature_2m_max:[]}});
     const store={errors:new Map(),cached:()=>({data}),ensureWeather:async()=>({data}),suspend(){}};
     function node(){
         const fields=new Map();
         return {children:[],dataset:{},classList:{toggle(){},remove(){},contains(){return false;}},
             get firstElementChild(){return this.children[0];},
+            remove(){this.removed=true;},
             addEventListener(){},getAttribute(k){return this[k];},setAttribute(k,v){this[k]=v;},removeAttribute(){},querySelectorAll:()=>[],
             append(...items){items.forEach(item=>{item.parentNode=item.parentElement=this;this.children.push(item);});},
             prepend(...items){this.children.unshift(...items);},replaceChildren(...items){this.children=[];this.append(...items);},insertBefore(item){this.append(item);},
@@ -51,7 +52,7 @@ function setup({favorites=[first,second],position,overview=false,hourly}={}){
         MeteoWeatherStore:{create:()=>store},MeteoObservations:module,MeteoRadar:module,MeteoSnow:module,
         MeteoWebcams:module,MeteoWebcamCatalog:{},MeteoStationsPanel:module,MeteoForecastMap:module,
         MeteoLocation:{create({onPosition}){move=onPosition;return {resume(){},pause(){},start(){}};}},
-        MeteoLiveStations:{region:Live.region,create:()=>({get:async()=>null,peek:()=>null,suspend(){},hourTrend:()=>null,
+        MeteoLiveStations:{region:Live.region,create:()=>({get:async()=>null,peek:()=>null,suspend(){},hourTrend:()=>trend,
             temperature:(p,current)=>Live.resolve(p,current,[station],dem,now)})},
         MeteoTerrain:{
             init(fn){assert.equal(typeof fn,'function');initialized++;},
@@ -94,6 +95,9 @@ test('Sur chaque tuile de localité, l’icône suit les températures et préc�
     const s=setup();
     await flush();
     for(const id of ['home-primary','home-others']){
+        assert.equal(s.$(id).firstElementChild.querySelector('.apparent-reading').removed,true);
+        assert.equal(s.field(id,'feels').textContent,'Ressenti 5°');
+        assert.equal(s.field(id,'condition').hidden,false);
         const panel=s.$(id).firstElementChild.querySelector('.weather-scene').firstElementChild;
         const rows=panel.children,icon=rows.indexOf(s.field(id,'symbol'));
         for(const name of ['temperature','condition','feels','bounds']){
@@ -102,6 +106,30 @@ test('Sur chaque tuile de localité, l’icône suit les températures et préc�
         }
         assert.equal(rows[icon+1].className,'place-alert');
     }
+});
+
+test('La fiche conserve le texte alternatif du ciel et précise la variation et sa source',async()=>{
+    const s=setup({trend:{kind:'reading',delta:1.2,level:2,sites:[{name:'Station'}]},apparent:0});
+    await flush();
+    s.open(C.placeKey(first));await flush();
+    const field=key=>s.field('detail-card',key);
+    assert.equal(field('condition').hidden,true);
+    assert.match(field('symbol').innerHTML,/alt="[^"]+"/);
+    assert.equal(field('apparent').textContent,'0°');
+    assert.equal(field('trend').hidden,false);
+    assert.equal(field('trend').dataset.level,2);
+    assert.match(field('trend-line').getAttribute('d'),/^M/);
+    assert.equal(field('change').textContent,'+1,2 °C');
+    assert.match(field('trend').getAttribute('aria-label'),/Hausse.*en une heure, variation mesurée/);
+    assert.match(s.$('temp-support').innerHTML,/Hausse sur la dernière heure · relevés de Station/);
+});
+
+test('Sans historique ni ressenti, la fiche masque la tendance et laisse un tiret',async()=>{
+    const s=setup({apparent:null});
+    await flush();
+    s.open(C.placeKey(first));await flush();
+    assert.equal(s.field('detail-card','trend').hidden,true);
+    assert.equal(s.field('detail-card','apparent').textContent,'—');
 });
 
 test('Une seule altitude au premier plan ajuste le choix des stations et laisse le modèle intact',async()=>{
@@ -114,7 +142,8 @@ test('Une seule altitude au premier plan ajuste le choix des stations et laisse 
     s.open(C.placeKey(first));await flush();
     assert.equal(s.requests.length,1);
     s.requests[0].resolve(height);await flush();
-    assert.match(s.field('detail-card').textContent,/Ressenti 5°/);
+    assert.equal(s.field('detail-card','apparent').textContent,'5°');
+    assert.equal(s.field('detail-card','feels').textContent,'');
     assert.match(s.field('detail-card','range').textContent,/484/);
     assert.match(s.field('detail-card','temperature').innerHTML,/2,4/);
     assert.match(s.$('temp-support').innerHTML,/6 °C à 920\sm/);

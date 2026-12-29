@@ -3,7 +3,7 @@ html body .topbar .brand,html body .about-logo{mix-blend-mode:normal;filter:none
 .weather-page .topbar .brand{width:min(37vw,152px);margin:-30px 0}
 .weather-page .topbar .top-actions{pointer-events:auto;gap:8px}
 .weather-page .top-actions button,.weather-page #back-places{display:grid;place-items:center;width:44px;height:44px;background:#08243eb5;border:1px solid #ffffff50;border-radius:50%;color:white}
-.weather-page #back-places{position:absolute;z-index:5;right:102px;top:12px;margin:0;font-size:0;padding:0;gap:0;display:flex;justify-content:center}
+.weather-page #back-places{position:absolute;z-index:5;right:102px;top:22px;margin:0;font-size:0;padding:0;gap:0;display:flex;justify-content:center}
 #back-places .icon{width:21px;height:21px}
 .weather-page #view-detail{position:relative}
 .weather-page #home-cards #home-primary,.weather-page #detail-card{margin:0 -16px}
@@ -56,64 +56,68 @@ html body .topbar .brand,html body .about-logo{mix-blend-mode:normal;filter:none
 #home-others .compact .weather-scene.has-photo .hero-symbol{filter:drop-shadow(0 2px 4px #071d33a6)}
 #home-others .compact .weather-scene.archive .hero-top:after{font-size:10px;padding:2px 5px}
 
-/* The detail view shares the home template, but keeps the controls beside
-   the town name and gives the full second row to current conditions. */
-.weather-page:not(.brief-home) .topbar{height:68px}
+/* Detail only. Keep the landscape clear to the right of both readings. */
+.weather-page:not(.brief-home) .topbar{height:88px}
 .weather-page:not(.brief-home) .topbar .brand{display:none}
-.weather-page #detail-card .weather-scene{
- padding:13px 17px 15px;
-}
+.weather-page #detail-card .weather-scene{padding:clamp(23px,6.8vw,30px) 17px 16px}
 .weather-page #detail-card .weather-scene:after{
- background:linear-gradient(90deg,#061e38b8,transparent 90%),
-            linear-gradient(#04152965,transparent 45%,#041529a8);
+ background:linear-gradient(90deg,#041c35de,#061d3980 38%,transparent 84%),
+            linear-gradient(#04152938,transparent 50%,#0415298c);
 }
 #detail-card .hero-top{padding-right:150px;min-height:48px}
 .weather-page #detail-card .weather-scene h2{font-size:clamp(20px,5.9vw,32px);text-wrap:balance}
-#detail-card .hero-main{
- display:flex;align-items:center;justify-content:flex-start;gap:clamp(5px,2.4vw,16px);
- padding:8px 0 6px;min-height:0;
+#detail-card .hero-main{display:block;padding:2px 0 0;min-height:0}
+#detail-card .hero-main .temperature{
+ max-width:none;white-space:nowrap;letter-spacing:-.06em;line-height:1.04;font-size:clamp(48px,15.5vw,74px);
 }
-#detail-card .hero-main .hero-symbol{
+#detail-card .temperature sup{font-size:.57em;line-height:1.4}
+#detail-card [data-field=condition],#detail-card .feels{margin:4px 0;overflow-wrap:anywhere}
+#detail-card .feels:empty{display:none}
+.hour-trend{
+ display:flex;align-items:center;gap:7px;line-height:1.35;margin-top:4px;
+ font-size:clamp(14px,3.8vw,18px);font-weight:500;
+ text-shadow:0 1px 3px #00132b,0 1px 7px #00132bbf;
+}
+.hour-trend b{color:var(--trend);font-size:1.12em;font-weight:700;white-space:nowrap}
+.trend-line{
+ width:2em;height:1.375em;fill:none;stroke:var(--trend);stroke-width:2.4;
+ stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 1px 2px #00132b99);
+}
+.hour-trend[data-level^="-"] .trend-line{transform:scaleY(-1)}
+.hour-trend[data-level="3"]{--trend:#ff817a}
+.hour-trend[data-level="2"]{--trend:#ffac37}
+.hour-trend[data-level="1"]{--trend:#ffe080}
+.hour-trend[data-level="0"]{--trend:#e3eaf1}
+.hour-trend[data-level="-1"]{--trend:#8eecfb}
+.hour-trend[data-level="-2"]{--trend:#65c0ff}
+.hour-trend[data-level="-3"]{--trend:#a9b5ff}
+#detail-card .hero-summary{
+ display:flex;align-items:flex-end;justify-content:space-between;gap:8px;
+ margin-top:clamp(10px,3.7vw,18px);
+}
+#detail-card .hero-summary .hero-symbol{
  position:static;display:grid;place-items:center;grid-template:100% / 100%;
- width:clamp(68px,24vw,126px);height:clamp(72px,21vw,108px);max-width:30%;
- margin-left:-3px;flex:0 1 auto;min-width:0;
+ width:clamp(90px,27vw,140px);height:clamp(70px,19.5vw,108px);min-width:0;
+ margin-left:-5px;flex-shrink:1;
 }
 #detail-card .hero-symbol .weather-icon{
- width:100%;height:100%;object-fit:contain;min-width:0;min-height:0;
+ width:100%;height:114%;object-fit:contain;min-width:0;min-height:0;
 }
+/* Low clouds have deep transparent margins above and below the artwork. */
 #detail-card .hero-symbol :is([src*="m74-006."],[src*="m74-012."],[src*="m74-097."],[src*="m74-098."],[src*="m74-099."]){
- height:122%;
+ height:144%;
 }
-#detail-card .temperature{
- white-space:nowrap;letter-spacing:-.06em;line-height:1.04;font-size:clamp(43px,15.5vw,74px);
+#detail-card .hero-summary .hero-range{position:static;margin:0 0 2px auto}
+.weather-page #detail-card .hero-stats{
+ grid-template-columns:repeat(4,minmax(0,1fr));align-items:stretch;padding:14px 5px;
 }
-#detail-card .long-temp .temperature{font-size:clamp(34px,12vw,62px)}
-#detail-card .temperature sup{font-size:.57em;line-height:1.4}
-#detail-card .hero-summary{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px}
-#detail-card .hero-summary h3{
- flex-basis:100%;margin:0;line-height:1.25;font-size:clamp(16px,4.4vw,20px);letter-spacing:-.02em;
-}
-#detail-card .hero-summary .feels{margin:0;overflow-wrap:anywhere}
-#detail-card .hero-summary .hero-range{position:static;margin-left:auto}
-.hour-trend{
- display:grid;justify-items:center;align-content:center;flex:none;margin-left:auto;
- min-width:clamp(90px,25vw,110px);padding:6px 8px;line-height:1.28;
- border-radius:15px;background:#061c34e8;color:white;text-shadow:none;
- font-size:clamp(11px,3vw,13px);font-weight:630;letter-spacing:-.015em;
-}
-.hour-trend b{display:flex;align-items:center;gap:4px;color:var(--trend);font-size:clamp(17px,4.7vw,22px)}
-.hour-trend svg{width:1.3em;height:1.3em;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;transform:rotate(var(--angle))}
-.hour-trend [data-field=trend-period]{color:#ccdeef;font-weight:500}
-.hour-trend[data-level="3"]{--angle:-90deg;--trend:#ff817a}
-.hour-trend[data-level="2"]{--angle:-48deg;--trend:#ffac59}
-.hour-trend[data-level="1"]{--angle:-22deg;--trend:#ffe080}
-.hour-trend[data-level="0"]{--angle:0deg;--trend:#e3eaf1}
-.hour-trend[data-level="-1"]{--angle:22deg;--trend:#8eecfb}
-.hour-trend[data-level="-2"]{--angle:48deg;--trend:#65c0ff}
-.hour-trend[data-level="-3"]{--angle:90deg;--trend:#94a5ff}
+#detail-card .hero-stats>div{display:flex;gap:clamp(3px,1.3vw,7px)}
+#detail-card .hero-stats .icon{width:clamp(14px,4.4vw,20px);height:auto;vertical-align:middle}
+#detail-card .hero-stats b{font-size:clamp(12px,3.4vw,16px)}
+#detail-card .hero-stats small{font-size:clamp(10px,2.8vw,13px)}
 @media(max-width:365px){
  .weather-page #detail-card .weather-scene{padding-inline:12px}
- #detail-card .hero-main{gap:5px}
  #detail-card .hero-top{padding-right:155px}
- .hour-trend{padding-inline:5px}
+ .weather-page #detail-card .hero-stats{padding-inline:1px}
+ #detail-card .hero-stats>div{gap:3px}
 }

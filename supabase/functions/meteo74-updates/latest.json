@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 120,
-  "versionName": "0.10.76",
-  "file": "Meteo74-0.10.76.apk",
+  "versionCode": 121,
+  "versionName": "0.10.77",
+  "file": "Meteo74-0.10.77.apk",
   "size": 12553060,
-  "sha256": "dabc062322b677fc62eac70af438a8e31bb344d41af92210f6767724a4b5fcd6",
-  "notes": "La fiche remonte le nom du lieu et l’heure, avec l’icône météo à gauche de la température. Une flèche colorée indique la variation sur la dernière heure, son intensité et si elle provient de relevés ou d’une estimation.",
-  "sourceCommit": "2043b520fe78624615fa1b65daac506bf9b468fe"
+  "sha256": "ad3cf88630ab38a3432a25d412c9837e6c3c8ea03632d5cdcfa9f79e8a0558c8",
+  "notes": "La variation sur une heure apparaît sous la température avec une flèche colorée. L’icône météo agrandie se place en bas à gauche. Le ressenti rejoint le vent, l’humidité et l’altitude sur une seule ligne.",
+  "sourceCommit": "7b0b5b00337ca497ed9a270c0439cfdf4a9c096e"
 }

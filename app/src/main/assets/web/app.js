@@ -1,4 +1,4 @@
-/* Météo74 · Android 0.10.76 · Interface embarquée, données publiques en ligne. */
+/* Météo74 · Android 0.10.77 · Interface embarquée, données publiques en ligne. */
 (()=>{'use strict';
 const C=window.MeteoCore,$=id=>document.getElementById(id);
 const PRESETS=['Reignier-Ésery','Annecy','Annemasse','Thonon-les-Bains','Chamonix','Sallanches']
@@ -191,20 +191,25 @@ async function updateHeight(force=false,requested=false){
 window.MeteoLearning?.init({storage,fetchJSON,service:MeteoService});
 const liveStations=MeteoLiveStations.create({storage,fetchJSON,service:MeteoService});
 const sourceNames={reading:'Relevé',local:'Stations locales',region:'Stations régionales',model:'Open-Meteo'};
+// Mirror each rising line vertically for the corresponding fall.
+const trendLines=[
+    'M2 11H29M23 5l6 6-6 6',
+    'M2 16l9-5 6 3 13-6M23 5.5 30 8l-2.5 7',
+    'M2 19 12 9l6 6L30 3M23 3h7v7',
+    'M2 20 13 12l8 5L27 2M20 5l7-3 3 7'
+];
+const trendNames=['Forte baisse','Baisse','Légère baisse','Stable','Légère hausse','Hausse','Forte hausse'];
 function paintTrend(field,trend){
     const badge=field('trend');
     badge.hidden=!trend;
     if(!trend)return;
     const {delta,level,kind}=trend;
-    const label=['Forte baisse','Baisse','Légère baisse','Stable','Légère hausse','Hausse','Forte hausse'][level+3];
-    const change=(delta>0?'+':delta<0?'−':'')+C.fmt(Math.abs(delta),1)+'°';
-    const measured=kind==='reading';
+    const change=(delta>0?'+':delta<0?'−':'')+C.fmt(Math.abs(delta),1)+' °C';
     badge.dataset.level=level;
+    field('trend-line').setAttribute('d',trendLines[Math.abs(level)]);
     field('change').textContent=change;
-    field('trend-label').textContent=label;
-    field('trend-period').textContent=measured?'1 h · relevés':'1 h · estimation';
-    badge.setAttribute('aria-label',label+', '+change+'C en une heure, '+
-        (measured?'variation mesurée':kind==='local'?'estimation des stations proches':'estimation Open-Meteo'));
+    badge.setAttribute('aria-label',trendNames[level+3]+', '+change+' en une heure, '+
+        (kind==='reading'?'variation mesurée':kind==='local'?'estimation des stations proches':'estimation Open-Meteo'));
 }
 function explainTemperature(result,entry,height,modelAltitude,trend){
     const panel=$('temp-explain'),rows=$('temp-support');
@@ -222,7 +227,7 @@ function explainTemperature(result,entry,height,modelAltitude,trend){
     if(trend){
         const source=trend.kind==='model'?'estimation Open-Meteo':
             (trend.kind==='reading'?'relevés de ':'estimation d’après ')+trend.sites.map(s=>escape(s.name)).join(', ');
-        html+='<p>Variation sur la dernière heure · '+source+'.</p>';
+        html+='<p>'+trendNames[trend.level+3]+' sur la dernière heure · '+source+'.</p>';
     }
     if(height){
         const mesh=C.finite(height.step)?' · maille de '+C.fmt(height.step,1)+' m':'';
@@ -277,6 +282,7 @@ const {cached,ensureWeather,errors}=forecasts;
 let refreshSequence=0;
 function makeCard(key,clickable) {
     const node=$('weather-card').content.firstElementChild.cloneNode(true);
+    if(clickable)node.querySelector('.apparent-reading').remove();
     icons(node);
     if(clickable){
         const hit=document.createElement('button');
@@ -334,9 +340,15 @@ function paintCard(node,entry,record) {
         $('temp-method').hidden=!regional&&!localHeight(entry.place);
         $('temp-near').hidden=!regional;
     }else if(temp)hit.setAttribute('aria-label',hit.getAttribute('aria-label')+', '+label+' °C, '+sourceNames[temp.kind]);
-    field('condition').textContent=c?C.condition(c.weather_code,c.is_day!==0,c.cloud_cover,c.precipitation,c).label:!p?'Recherche de la position…':errors.get(C.placeKey(p))||'Chargement…';
+    // The symbol's alt text describes the sky on the detail page. Keep
+    // loading and error messages visible when there is no symbol.
+    const condition=field('condition');
+    condition.hidden=!hit&&!!c;
+    if(!c)condition.textContent=!p?'Recherche de la position…':errors.get(C.placeKey(p))||'Chargement…';
+    else condition.textContent=hit?C.condition(c.weather_code,c.is_day!==0,c.cloud_cover,c.precipitation,c).label:'';
     const level=C.finite(elevation)?C.fmt(elevation)+' m':'';
-    field('feels').textContent=following&&state.geoMessage?state.geoMessage:(c?'Ressenti '+C.fmt(c.apparent_temperature)+'°':'');
+    if(!hit)field('apparent').textContent=C.finite(c?.apparent_temperature)?C.fmt(c.apparent_temperature)+'°':'—';
+    field('feels').textContent=following&&state.geoMessage?state.geoMessage:(hit&&c?'Ressenti '+C.fmt(c.apparent_temperature)+'°':'');
     node.dataset.altitude=level;
     field('symbol').innerHTML=c?weather(c.weather_code,c.is_day!==0,c.cloud_cover,c.precipitation,c):'';
     field('wind').textContent=c?C.fmt(c.wind_speed_10m)+' km/h':'—';
