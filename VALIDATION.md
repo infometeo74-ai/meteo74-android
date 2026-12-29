@@ -2,6 +2,12 @@
 
 29 décembre 2026 · Android 119
 
+## Examen hivernal supplémentaire du 29 décembre 2026
+
+L’[audit de trois périodes hivernales](validation/2026-12-29-hiver.md) ajoute une vérification par épisode, heure et régime de vent. Sur les 25 973 heures-stations récentes à 24 h, le calcul 0.10.75 améliore 10 074 erreurs absolues par rapport à la référence, en aggrave 4 036 et laisse 11 863 résultats inchangés. À 72 h, ces nombres sont respectivement de 8 481, 3 498 et 13 994. Les 234 lignes des contrôles historiques sont reproduites. Les essais spécifiques aux inversions portent sur dix postes. Ils ne démontrent pas un gain suffisant pour modifier le calcul diffusé.
+
+Au 29 décembre à 10 h locales, le rapport de production est au 27 décembre, conformément au délai de deux jours. Un déclenchement de contrôle temporaire par le planificateur avec la commande de production a reçu une réponse HTTP 200 sans retraiter une journée déjà publiée. Son entrée s’est supprimée après exécution. Le traitement régulier reste actif à 07 h 30 et 15 h 30 UTC. Le calcul du prochain jour n’a pas encore eu lieu. Le manifeste 119, l’APK complet et la reprise ont été vérifiés à nouveau. Les 808 tests Node passent après ajout des contrôles hors application.
+
 ## Prévisions archivées et contrôles ultérieurs
 
 Le rejeu porte sur 59 journées UTC du 31 octobre au 28 décembre 2026. Pour 33 postes de Haute-Savoie, les températures horaires validées de Météo-France sont appariées aux prévisions Open-Meteo Previous Runs émises à échéance constante, à la latitude, longitude et altitude du poste. Les mesures manquantes ou non validées sont exclues. Les comparaisons portent sur les heures pour lesquelles toutes les familles nécessaires sont disponibles.

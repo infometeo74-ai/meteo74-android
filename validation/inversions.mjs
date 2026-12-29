@@ -1,6 +1,6 @@
 // Validation only. Surface stations several kilometres apart are proxies,
 // not a vertical sounding. No rule from this tool changes the live weather.
-const sectors=[
+export const sectors=[
     ['Sallanches – Combloux','74256001','74083002'],
     ['Sallanches – Mont Arbois','74256001','74236002'],
     ['Chamonix – Le Tour','74056001','74056005'],

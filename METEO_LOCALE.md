@@ -44,6 +44,10 @@ Chaque ligne compte 238 heures appariées, de 1 h à 7 h locales incluses, à 24
 
 **À approfondir.** Tester la stabilité près du sol avec les profils verticaux de température, le vent dans et au-dessus de la vallée, le rayonnement nocturne, la couverture nuageuse et la neige au sol. Contrôler séparément la mise en place, le maintien en journée et la dissipation de la poche froide. Avant toute intégration, garder des épisodes entiers hors réglage et comparer les erreurs sur les deux postes, les contrastes manqués et les fausses détections. Ne pas généraliser à toutes les vallées l’avantage ponctuel d’un modèle.
 
+### Contrôle par épisode et par régime de vent
+
+Le [bilan hivernal du 29 décembre](validation/2026-12-29-hiver.md) étudie trois périodes de 34 nuits. Le passage par une crête entre Samoëns et Les Carroz ainsi qu’entre Les Carroz et Flaine en fait des contrôles entre secteurs. Pour estimer une inversion dans une vallée, rechercher des postes étagés sur le même versant. Les vents observés sont comptés séparément des vents prévus. La pondération supplémentaire d’ICON par ciel peu nuageux et vent faible a aggravé davantage de prévisions qu’elle n’en a amélioré sur les trois périodes. Elle reste hors de l’application.
+
 ## Vérification au fil des saisons
 
 Pour chaque évolution, conserver une période postérieure aux observations utilisées pour la régler. Comptabiliser aussi les lieux où l’application ne change rien et détailler les éventuelles dégradations. Séparer erreurs de température, présence de précipitations, nature des précipitations et phénomènes dangereux. Un changement de fournisseur ou de maille demande une nouvelle vérification. Vérifier la concordance entre les fiches, les cartes et les stations avant diffusion.

@@ -1,0 +1,366 @@
+du,au,postes,echeance_h,vent_du_poste_bas,classe_m_s,heures,contrastes_mesures,serie,detectes,manques,fausses_detections,erreur_ecart_C
+2025-11-26,2025-12-29,Sallanches – Combloux,24,ensemble,tous,238,153,référence,5,148,0,4.55128
+2025-11-26,2025-12-29,Sallanches – Combloux,24,ensemble,tous,238,153,0.10.75,31,122,0,4.10435
+2025-11-26,2025-12-29,Sallanches – Combloux,24,ensemble,tous,238,153,essai_ICON,34,119,1,4.06471
+2025-11-26,2025-12-29,Sallanches – Combloux,24,mesuré,inconnu,238,153,référence,5,148,0,4.55128
+2025-11-26,2025-12-29,Sallanches – Combloux,24,mesuré,inconnu,238,153,0.10.75,31,122,0,4.10435
+2025-11-26,2025-12-29,Sallanches – Combloux,24,mesuré,inconnu,238,153,essai_ICON,34,119,1,4.06471
+2025-11-26,2025-12-29,Sallanches – Combloux,24,prévu_ICON,sous 2,238,153,référence,5,148,0,4.55128
+2025-11-26,2025-12-29,Sallanches – Combloux,24,prévu_ICON,sous 2,238,153,0.10.75,31,122,0,4.10435
+2025-11-26,2025-12-29,Sallanches – Combloux,24,prévu_ICON,sous 2,238,153,essai_ICON,34,119,1,4.06471
+2025-11-26,2025-12-29,Sallanches – Mont Arbois,24,ensemble,tous,238,110,référence,0,110,0,5.29168
+2025-11-26,2025-12-29,Sallanches – Mont Arbois,24,ensemble,tous,238,110,0.10.75,3,107,0,4.30301
+2025-11-26,2025-12-29,Sallanches – Mont Arbois,24,ensemble,tous,238,110,essai_ICON,3,107,0,4.23919
+2025-11-26,2025-12-29,Sallanches – Mont Arbois,24,mesuré,inconnu,238,110,référence,0,110,0,5.29168
+2025-11-26,2025-12-29,Sallanches – Mont Arbois,24,mesuré,inconnu,238,110,0.10.75,3,107,0,4.30301
+2025-11-26,2025-12-29,Sallanches – Mont Arbois,24,mesuré,inconnu,238,110,essai_ICON,3,107,0,4.23919
+2025-11-26,2025-12-29,Sallanches – Mont Arbois,24,prévu_ICON,sous 2,238,110,référence,0,110,0,5.29168
+2025-11-26,2025-12-29,Sallanches – Mont Arbois,24,prévu_ICON,sous 2,238,110,0.10.75,3,107,0,4.30301
+2025-11-26,2025-12-29,Sallanches – Mont Arbois,24,prévu_ICON,sous 2,238,110,essai_ICON,3,107,0,4.23919
+2025-11-26,2025-12-29,Chamonix – Le Tour,24,ensemble,tous,238,143,référence,0,143,0,5.40969
+2025-11-26,2025-12-29,Chamonix – Le Tour,24,ensemble,tous,238,143,0.10.75,1,142,0,4.55964
+2025-11-26,2025-12-29,Chamonix – Le Tour,24,ensemble,tous,238,143,essai_ICON,0,143,0,4.71573
+2025-11-26,2025-12-29,Chamonix – Le Tour,24,mesuré,sous 2,206,136,référence,0,136,0,5.82894
+2025-11-26,2025-12-29,Chamonix – Le Tour,24,mesuré,sous 2,206,136,0.10.75,1,135,0,4.94206
+2025-11-26,2025-12-29,Chamonix – Le Tour,24,mesuré,sous 2,206,136,essai_ICON,0,136,0,5.13551
+2025-11-26,2025-12-29,Chamonix – Le Tour,24,prévu_ICON,sous 2,187,122,référence,0,122,0,5.70235
+2025-11-26,2025-12-29,Chamonix – Le Tour,24,prévu_ICON,sous 2,187,122,0.10.75,1,121,0,4.84226
+2025-11-26,2025-12-29,Chamonix – Le Tour,24,prévu_ICON,sous 2,187,122,essai_ICON,0,122,0,5.03895
+2025-11-26,2025-12-29,Chamonix – Le Tour,24,prévu_ICON,2 ou plus,51,21,référence,0,21,0,4.33659
+2025-11-26,2025-12-29,Chamonix – Le Tour,24,prévu_ICON,2 ou plus,51,21,0.10.75,0,21,0,3.52339
+2025-11-26,2025-12-29,Chamonix – Le Tour,24,prévu_ICON,2 ou plus,51,21,essai_ICON,0,21,0,3.53061
+2025-11-26,2025-12-29,Chamonix – Le Tour,24,mesuré,2 ou plus,32,7,référence,0,7,0,2.71075
+2025-11-26,2025-12-29,Chamonix – Le Tour,24,mesuré,2 ou plus,32,7,0.10.75,0,7,0,2.09785
+2025-11-26,2025-12-29,Chamonix – Le Tour,24,mesuré,2 ou plus,32,7,essai_ICON,0,7,0,2.01339
+2025-11-26,2025-12-29,Évian – Évian SA,24,ensemble,tous,238,11,référence,0,11,0,0.82291
+2025-11-26,2025-12-29,Évian – Évian SA,24,ensemble,tous,238,11,0.10.75,0,11,0,0.87972
+2025-11-26,2025-12-29,Évian – Évian SA,24,ensemble,tous,238,11,essai_ICON,0,11,0,0.87746
+2025-11-26,2025-12-29,Évian – Évian SA,24,mesuré,inconnu,238,11,référence,0,11,0,0.82291
+2025-11-26,2025-12-29,Évian – Évian SA,24,mesuré,inconnu,238,11,0.10.75,0,11,0,0.87972
+2025-11-26,2025-12-29,Évian – Évian SA,24,mesuré,inconnu,238,11,essai_ICON,0,11,0,0.87746
+2025-11-26,2025-12-29,Évian – Évian SA,24,prévu_ICON,2 ou plus,38,3,référence,0,3,0,0.97242
+2025-11-26,2025-12-29,Évian – Évian SA,24,prévu_ICON,2 ou plus,38,3,0.10.75,0,3,0,1.09933
+2025-11-26,2025-12-29,Évian – Évian SA,24,prévu_ICON,2 ou plus,38,3,essai_ICON,0,3,0,1.09933
+2025-11-26,2025-12-29,Évian – Évian SA,24,prévu_ICON,sous 2,200,8,référence,0,8,0,0.7945
+2025-11-26,2025-12-29,Évian – Évian SA,24,prévu_ICON,sous 2,200,8,0.10.75,0,8,0,0.838
+2025-11-26,2025-12-29,Évian – Évian SA,24,prévu_ICON,sous 2,200,8,essai_ICON,0,8,0,0.8353
+2025-11-26,2025-12-29,Samoëns – Les Carroz,24,ensemble,tous,238,70,référence,21,49,9,1.68257
+2025-11-26,2025-12-29,Samoëns – Les Carroz,24,ensemble,tous,238,70,0.10.75,11,59,21,1.90961
+2025-11-26,2025-12-29,Samoëns – Les Carroz,24,ensemble,tous,238,70,essai_ICON,15,55,24,1.91883
+2025-11-26,2025-12-29,Samoëns – Les Carroz,24,mesuré,inconnu,238,70,référence,21,49,9,1.68257
+2025-11-26,2025-12-29,Samoëns – Les Carroz,24,mesuré,inconnu,238,70,0.10.75,11,59,21,1.90961
+2025-11-26,2025-12-29,Samoëns – Les Carroz,24,mesuré,inconnu,238,70,essai_ICON,15,55,24,1.91883
+2025-11-26,2025-12-29,Samoëns – Les Carroz,24,prévu_ICON,sous 2,237,70,référence,21,49,9,1.68804
+2025-11-26,2025-12-29,Samoëns – Les Carroz,24,prévu_ICON,sous 2,237,70,0.10.75,11,59,21,1.91653
+2025-11-26,2025-12-29,Samoëns – Les Carroz,24,prévu_ICON,sous 2,237,70,essai_ICON,15,55,24,1.92578
+2025-11-26,2025-12-29,Samoëns – Les Carroz,24,prévu_ICON,2 ou plus,1,0,référence,0,0,0,0.386
+2025-11-26,2025-12-29,Samoëns – Les Carroz,24,prévu_ICON,2 ou plus,1,0,0.10.75,0,0,0,0.2701
+2025-11-26,2025-12-29,Samoëns – Les Carroz,24,prévu_ICON,2 ou plus,1,0,essai_ICON,0,0,0,0.2701
+2025-11-26,2025-12-29,Les Carroz – Flaine,24,ensemble,tous,238,40,référence,3,37,0,1.81232
+2025-11-26,2025-12-29,Les Carroz – Flaine,24,ensemble,tous,238,40,0.10.75,3,37,0,1.55872
+2025-11-26,2025-12-29,Les Carroz – Flaine,24,ensemble,tous,238,40,essai_ICON,2,38,0,1.52544
+2025-11-26,2025-12-29,Les Carroz – Flaine,24,mesuré,inconnu,238,40,référence,3,37,0,1.81232
+2025-11-26,2025-12-29,Les Carroz – Flaine,24,mesuré,inconnu,238,40,0.10.75,3,37,0,1.55872
+2025-11-26,2025-12-29,Les Carroz – Flaine,24,mesuré,inconnu,238,40,essai_ICON,2,38,0,1.52544
+2025-11-26,2025-12-29,Les Carroz – Flaine,24,prévu_ICON,sous 2,96,12,référence,3,9,0,1.1925
+2025-11-26,2025-12-29,Les Carroz – Flaine,24,prévu_ICON,sous 2,96,12,0.10.75,3,9,0,1.08194
+2025-11-26,2025-12-29,Les Carroz – Flaine,24,prévu_ICON,sous 2,96,12,essai_ICON,2,10,0,1.12947
+2025-11-26,2025-12-29,Les Carroz – Flaine,24,prévu_ICON,2 ou plus,142,28,référence,0,28,0,2.23135
+2025-11-26,2025-12-29,Les Carroz – Flaine,24,prévu_ICON,2 ou plus,142,28,0.10.75,0,28,0,1.88105
+2025-11-26,2025-12-29,Les Carroz – Flaine,24,prévu_ICON,2 ou plus,142,28,essai_ICON,0,28,0,1.79314
+2025-11-26,2025-12-29,Sallanches – Combloux,72,ensemble,tous,238,153,référence,0,153,0,6.28804
+2025-11-26,2025-12-29,Sallanches – Combloux,72,ensemble,tous,238,153,0.10.75,0,153,0,5.42804
+2025-11-26,2025-12-29,Sallanches – Combloux,72,mesuré,inconnu,238,153,référence,0,153,0,6.28804
+2025-11-26,2025-12-29,Sallanches – Combloux,72,mesuré,inconnu,238,153,0.10.75,0,153,0,5.42804
+2025-11-26,2025-12-29,Sallanches – Combloux,72,prévu_ICON,sous 2,237,153,référence,0,153,0,6.30656
+2025-11-26,2025-12-29,Sallanches – Combloux,72,prévu_ICON,sous 2,237,153,0.10.75,0,153,0,5.43875
+2025-11-26,2025-12-29,Sallanches – Combloux,72,prévu_ICON,2 ou plus,1,0,référence,0,0,0,1.9
+2025-11-26,2025-12-29,Sallanches – Combloux,72,prévu_ICON,2 ou plus,1,0,0.10.75,0,0,0,2.888
+2025-11-26,2025-12-29,Sallanches – Mont Arbois,72,ensemble,tous,238,110,référence,0,110,0,6.03687
+2025-11-26,2025-12-29,Sallanches – Mont Arbois,72,ensemble,tous,238,110,0.10.75,0,110,0,5.05215
+2025-11-26,2025-12-29,Sallanches – Mont Arbois,72,mesuré,inconnu,238,110,référence,0,110,0,6.03687
+2025-11-26,2025-12-29,Sallanches – Mont Arbois,72,mesuré,inconnu,238,110,0.10.75,0,110,0,5.05215
+2025-11-26,2025-12-29,Sallanches – Mont Arbois,72,prévu_ICON,sous 2,237,110,référence,0,110,0,6.06122
+2025-11-26,2025-12-29,Sallanches – Mont Arbois,72,prévu_ICON,sous 2,237,110,0.10.75,0,110,0,5.06865
+2025-11-26,2025-12-29,Sallanches – Mont Arbois,72,prévu_ICON,2 ou plus,1,0,référence,0,0,0,0.266
+2025-11-26,2025-12-29,Sallanches – Mont Arbois,72,prévu_ICON,2 ou plus,1,0,0.10.75,0,0,0,1.1421
+2025-11-26,2025-12-29,Chamonix – Le Tour,72,ensemble,tous,238,143,référence,0,143,0,5.02649
+2025-11-26,2025-12-29,Chamonix – Le Tour,72,ensemble,tous,238,143,0.10.75,0,143,0,4.61944
+2025-11-26,2025-12-29,Chamonix – Le Tour,72,mesuré,sous 2,206,136,référence,0,136,0,5.51833
+2025-11-26,2025-12-29,Chamonix – Le Tour,72,mesuré,sous 2,206,136,0.10.75,0,136,0,4.99322
+2025-11-26,2025-12-29,Chamonix – Le Tour,72,prévu_ICON,sous 2,167,96,référence,0,96,0,5.01316
+2025-11-26,2025-12-29,Chamonix – Le Tour,72,prévu_ICON,sous 2,167,96,0.10.75,0,96,0,4.56284
+2025-11-26,2025-12-29,Chamonix – Le Tour,72,prévu_ICON,2 ou plus,71,47,référence,0,47,0,5.05783
+2025-11-26,2025-12-29,Chamonix – Le Tour,72,prévu_ICON,2 ou plus,71,47,0.10.75,0,47,0,4.75259
+2025-11-26,2025-12-29,Chamonix – Le Tour,72,mesuré,2 ou plus,32,7,référence,0,7,0,1.86025
+2025-11-26,2025-12-29,Chamonix – Le Tour,72,mesuré,2 ou plus,32,7,0.10.75,0,7,0,2.21325
+2025-11-26,2025-12-29,Évian – Évian SA,72,ensemble,tous,238,11,référence,0,11,0,0.91738
+2025-11-26,2025-12-29,Évian – Évian SA,72,ensemble,tous,238,11,0.10.75,0,11,0,1.08191
+2025-11-26,2025-12-29,Évian – Évian SA,72,mesuré,inconnu,238,11,référence,0,11,0,0.91738
+2025-11-26,2025-12-29,Évian – Évian SA,72,mesuré,inconnu,238,11,0.10.75,0,11,0,1.08191
+2025-11-26,2025-12-29,Évian – Évian SA,72,prévu_ICON,sous 2,176,0,référence,0,0,0,0.69394
+2025-11-26,2025-12-29,Évian – Évian SA,72,prévu_ICON,sous 2,176,0,0.10.75,0,0,0,0.88058
+2025-11-26,2025-12-29,Évian – Évian SA,72,prévu_ICON,2 ou plus,62,11,référence,0,11,0,1.55165
+2025-11-26,2025-12-29,Évian – Évian SA,72,prévu_ICON,2 ou plus,62,11,0.10.75,0,11,0,1.65345
+2025-11-26,2025-12-29,Samoëns – Les Carroz,72,ensemble,tous,238,70,référence,0,70,0,2.3537
+2025-11-26,2025-12-29,Samoëns – Les Carroz,72,ensemble,tous,238,70,0.10.75,0,70,0,2.19486
+2025-11-26,2025-12-29,Samoëns – Les Carroz,72,mesuré,inconnu,238,70,référence,0,70,0,2.3537
+2025-11-26,2025-12-29,Samoëns – Les Carroz,72,mesuré,inconnu,238,70,0.10.75,0,70,0,2.19486
+2025-11-26,2025-12-29,Samoëns – Les Carroz,72,prévu_ICON,sous 2,205,60,référence,0,60,0,2.25126
+2025-11-26,2025-12-29,Samoëns – Les Carroz,72,prévu_ICON,sous 2,205,60,0.10.75,0,60,0,2.05917
+2025-11-26,2025-12-29,Samoëns – Les Carroz,72,prévu_ICON,2 ou plus,33,10,référence,0,10,0,2.99006
+2025-11-26,2025-12-29,Samoëns – Les Carroz,72,prévu_ICON,2 ou plus,33,10,0.10.75,0,10,0,3.03784
+2025-11-26,2025-12-29,Les Carroz – Flaine,72,ensemble,tous,238,40,référence,0,40,0,1.36768
+2025-11-26,2025-12-29,Les Carroz – Flaine,72,ensemble,tous,238,40,0.10.75,0,40,0,1.3619
+2025-11-26,2025-12-29,Les Carroz – Flaine,72,mesuré,inconnu,238,40,référence,0,40,0,1.36768
+2025-11-26,2025-12-29,Les Carroz – Flaine,72,mesuré,inconnu,238,40,0.10.75,0,40,0,1.3619
+2025-11-26,2025-12-29,Les Carroz – Flaine,72,prévu_ICON,sous 2,205,33,référence,0,33,0,1.2937
+2025-11-26,2025-12-29,Les Carroz – Flaine,72,prévu_ICON,sous 2,205,33,0.10.75,0,33,0,1.28698
+2025-11-26,2025-12-29,Les Carroz – Flaine,72,prévu_ICON,2 ou plus,33,7,référence,0,7,0,1.82727
+2025-11-26,2025-12-29,Les Carroz – Flaine,72,prévu_ICON,2 ou plus,33,7,0.10.75,0,7,0,1.82727
+2026-01-26,2026-02-28,Sallanches – Combloux,24,ensemble,tous,235,82,référence,0,82,0,2.98909
+2026-01-26,2026-02-28,Sallanches – Combloux,24,ensemble,tous,235,82,0.10.75,2,80,1,2.50104
+2026-01-26,2026-02-28,Sallanches – Combloux,24,ensemble,tous,235,82,essai_ICON,2,80,0,2.42509
+2026-01-26,2026-02-28,Sallanches – Combloux,24,mesuré,inconnu,235,82,référence,0,82,0,2.98909
+2026-01-26,2026-02-28,Sallanches – Combloux,24,mesuré,inconnu,235,82,0.10.75,2,80,1,2.50104
+2026-01-26,2026-02-28,Sallanches – Combloux,24,mesuré,inconnu,235,82,essai_ICON,2,80,0,2.42509
+2026-01-26,2026-02-28,Sallanches – Combloux,24,prévu_ICON,sous 2,220,82,référence,0,82,0,3.06294
+2026-01-26,2026-02-28,Sallanches – Combloux,24,prévu_ICON,sous 2,220,82,0.10.75,2,80,1,2.59898
+2026-01-26,2026-02-28,Sallanches – Combloux,24,prévu_ICON,sous 2,220,82,essai_ICON,2,80,0,2.51785
+2026-01-26,2026-02-28,Sallanches – Combloux,24,prévu_ICON,2 ou plus,15,0,référence,0,0,0,1.906
+2026-01-26,2026-02-28,Sallanches – Combloux,24,prévu_ICON,2 ou plus,15,0,0.10.75,0,0,0,1.06459
+2026-01-26,2026-02-28,Sallanches – Combloux,24,prévu_ICON,2 ou plus,15,0,essai_ICON,0,0,0,1.06459
+2026-01-26,2026-02-28,Sallanches – Mont Arbois,24,ensemble,tous,238,32,référence,0,32,0,3.03203
+2026-01-26,2026-02-28,Sallanches – Mont Arbois,24,ensemble,tous,238,32,0.10.75,0,32,0,2.58777
+2026-01-26,2026-02-28,Sallanches – Mont Arbois,24,ensemble,tous,238,32,essai_ICON,0,32,0,2.45661
+2026-01-26,2026-02-28,Sallanches – Mont Arbois,24,mesuré,inconnu,238,32,référence,0,32,0,3.03203
+2026-01-26,2026-02-28,Sallanches – Mont Arbois,24,mesuré,inconnu,238,32,0.10.75,0,32,0,2.58777
+2026-01-26,2026-02-28,Sallanches – Mont Arbois,24,mesuré,inconnu,238,32,essai_ICON,0,32,0,2.45661
+2026-01-26,2026-02-28,Sallanches – Mont Arbois,24,prévu_ICON,sous 2,223,32,référence,0,32,0,3.10352
+2026-01-26,2026-02-28,Sallanches – Mont Arbois,24,prévu_ICON,sous 2,223,32,0.10.75,0,32,0,2.66426
+2026-01-26,2026-02-28,Sallanches – Mont Arbois,24,prévu_ICON,sous 2,223,32,essai_ICON,0,32,0,2.52428
+2026-01-26,2026-02-28,Sallanches – Mont Arbois,24,prévu_ICON,2 ou plus,15,0,référence,0,0,0,1.9692
+2026-01-26,2026-02-28,Sallanches – Mont Arbois,24,prévu_ICON,2 ou plus,15,0,0.10.75,0,0,0,1.45061
+2026-01-26,2026-02-28,Sallanches – Mont Arbois,24,prévu_ICON,2 ou plus,15,0,essai_ICON,0,0,0,1.45061
+2026-01-26,2026-02-28,Chamonix – Le Tour,24,ensemble,tous,203,66,référence,0,66,0,3.37314
+2026-01-26,2026-02-28,Chamonix – Le Tour,24,ensemble,tous,203,66,0.10.75,0,66,0,2.82207
+2026-01-26,2026-02-28,Chamonix – Le Tour,24,ensemble,tous,203,66,essai_ICON,0,66,0,2.86513
+2026-01-26,2026-02-28,Chamonix – Le Tour,24,mesuré,sous 2,185,66,référence,0,66,0,3.51944
+2026-01-26,2026-02-28,Chamonix – Le Tour,24,mesuré,sous 2,185,66,0.10.75,0,66,0,2.95013
+2026-01-26,2026-02-28,Chamonix – Le Tour,24,mesuré,sous 2,185,66,essai_ICON,0,66,0,2.99738
+2026-01-26,2026-02-28,Chamonix – Le Tour,24,prévu_ICON,sous 2,161,59,référence,0,59,0,3.56525
+2026-01-26,2026-02-28,Chamonix – Le Tour,24,prévu_ICON,sous 2,161,59,0.10.75,0,59,0,2.98867
+2026-01-26,2026-02-28,Chamonix – Le Tour,24,prévu_ICON,sous 2,161,59,essai_ICON,0,59,0,3.0229
+2026-01-26,2026-02-28,Chamonix – Le Tour,24,prévu_ICON,2 ou plus,42,7,référence,0,7,0,2.63671
+2026-01-26,2026-02-28,Chamonix – Le Tour,24,prévu_ICON,2 ou plus,42,7,0.10.75,0,7,0,2.18343
+2026-01-26,2026-02-28,Chamonix – Le Tour,24,prévu_ICON,2 ou plus,42,7,essai_ICON,0,7,0,2.26035
+2026-01-26,2026-02-28,Chamonix – Le Tour,24,mesuré,2 ou plus,18,0,référence,0,0,0,1.86956
+2026-01-26,2026-02-28,Chamonix – Le Tour,24,mesuré,2 ou plus,18,0,0.10.75,0,0,0,1.50586
+2026-01-26,2026-02-28,Chamonix – Le Tour,24,mesuré,2 ou plus,18,0,essai_ICON,0,0,0,1.50586
+2026-01-26,2026-02-28,Évian – Évian SA,24,ensemble,tous,237,9,référence,0,9,0,0.70631
+2026-01-26,2026-02-28,Évian – Évian SA,24,ensemble,tous,237,9,0.10.75,0,9,0,0.71517
+2026-01-26,2026-02-28,Évian – Évian SA,24,ensemble,tous,237,9,essai_ICON,0,9,0,0.73055
+2026-01-26,2026-02-28,Évian – Évian SA,24,mesuré,inconnu,237,9,référence,0,9,0,0.70631
+2026-01-26,2026-02-28,Évian – Évian SA,24,mesuré,inconnu,237,9,0.10.75,0,9,0,0.71517
+2026-01-26,2026-02-28,Évian – Évian SA,24,mesuré,inconnu,237,9,essai_ICON,0,9,0,0.73055
+2026-01-26,2026-02-28,Évian – Évian SA,24,prévu_ICON,2 ou plus,71,5,référence,0,5,0,0.77642
+2026-01-26,2026-02-28,Évian – Évian SA,24,prévu_ICON,2 ou plus,71,5,0.10.75,0,5,0,0.81827
+2026-01-26,2026-02-28,Évian – Évian SA,24,prévu_ICON,2 ou plus,71,5,essai_ICON,0,5,0,0.81827
+2026-01-26,2026-02-28,Évian – Évian SA,24,prévu_ICON,sous 2,166,4,référence,0,4,0,0.67633
+2026-01-26,2026-02-28,Évian – Évian SA,24,prévu_ICON,sous 2,166,4,0.10.75,0,4,0,0.67107
+2026-01-26,2026-02-28,Évian – Évian SA,24,prévu_ICON,sous 2,166,4,essai_ICON,0,4,0,0.69303
+2026-01-26,2026-02-28,Samoëns – Les Carroz,24,ensemble,tous,236,9,référence,1,8,8,0.92686
+2026-01-26,2026-02-28,Samoëns – Les Carroz,24,ensemble,tous,236,9,0.10.75,2,7,22,0.9574
+2026-01-26,2026-02-28,Samoëns – Les Carroz,24,ensemble,tous,236,9,essai_ICON,2,7,21,0.96402
+2026-01-26,2026-02-28,Samoëns – Les Carroz,24,mesuré,inconnu,236,9,référence,1,8,8,0.92686
+2026-01-26,2026-02-28,Samoëns – Les Carroz,24,mesuré,inconnu,236,9,0.10.75,2,7,22,0.9574
+2026-01-26,2026-02-28,Samoëns – Les Carroz,24,mesuré,inconnu,236,9,essai_ICON,2,7,21,0.96402
+2026-01-26,2026-02-28,Samoëns – Les Carroz,24,prévu_ICON,sous 2,214,8,référence,1,7,8,0.94049
+2026-01-26,2026-02-28,Samoëns – Les Carroz,24,prévu_ICON,sous 2,214,8,0.10.75,2,6,22,0.98397
+2026-01-26,2026-02-28,Samoëns – Les Carroz,24,prévu_ICON,sous 2,214,8,essai_ICON,2,6,21,0.99128
+2026-01-26,2026-02-28,Samoëns – Les Carroz,24,prévu_ICON,2 ou plus,22,1,référence,0,1,0,0.79427
+2026-01-26,2026-02-28,Samoëns – Les Carroz,24,prévu_ICON,2 ou plus,22,1,0.10.75,0,1,0,0.69895
+2026-01-26,2026-02-28,Samoëns – Les Carroz,24,prévu_ICON,2 ou plus,22,1,essai_ICON,0,1,0,0.69895
+2026-01-26,2026-02-28,Les Carroz – Flaine,24,ensemble,tous,217,7,référence,0,7,0,1.14182
+2026-01-26,2026-02-28,Les Carroz – Flaine,24,ensemble,tous,217,7,0.10.75,0,7,0,1.05712
+2026-01-26,2026-02-28,Les Carroz – Flaine,24,ensemble,tous,217,7,essai_ICON,0,7,0,0.99761
+2026-01-26,2026-02-28,Les Carroz – Flaine,24,mesuré,inconnu,217,7,référence,0,7,0,1.14182
+2026-01-26,2026-02-28,Les Carroz – Flaine,24,mesuré,inconnu,217,7,0.10.75,0,7,0,1.05712
+2026-01-26,2026-02-28,Les Carroz – Flaine,24,mesuré,inconnu,217,7,essai_ICON,0,7,0,0.99761
+2026-01-26,2026-02-28,Les Carroz – Flaine,24,prévu_ICON,sous 2,109,2,référence,0,2,0,0.83062
+2026-01-26,2026-02-28,Les Carroz – Flaine,24,prévu_ICON,sous 2,109,2,0.10.75,0,2,0,0.74389
+2026-01-26,2026-02-28,Les Carroz – Flaine,24,prévu_ICON,sous 2,109,2,essai_ICON,0,2,0,0.76032
+2026-01-26,2026-02-28,Les Carroz – Flaine,24,prévu_ICON,2 ou plus,108,5,référence,0,5,0,1.45591
+2026-01-26,2026-02-28,Les Carroz – Flaine,24,prévu_ICON,2 ou plus,108,5,0.10.75,0,5,0,1.37325
+2026-01-26,2026-02-28,Les Carroz – Flaine,24,prévu_ICON,2 ou plus,108,5,essai_ICON,0,5,0,1.23709
+2026-01-26,2026-02-28,Sallanches – Combloux,72,ensemble,tous,235,82,référence,0,82,0,4.12521
+2026-01-26,2026-02-28,Sallanches – Combloux,72,ensemble,tous,235,82,0.10.75,0,82,0,3.38463
+2026-01-26,2026-02-28,Sallanches – Combloux,72,mesuré,inconnu,235,82,référence,0,82,0,4.12521
+2026-01-26,2026-02-28,Sallanches – Combloux,72,mesuré,inconnu,235,82,0.10.75,0,82,0,3.38463
+2026-01-26,2026-02-28,Sallanches – Combloux,72,prévu_ICON,sous 2,220,82,référence,0,82,0,4.25912
+2026-01-26,2026-02-28,Sallanches – Combloux,72,prévu_ICON,sous 2,220,82,0.10.75,0,82,0,3.53043
+2026-01-26,2026-02-28,Sallanches – Combloux,72,prévu_ICON,2 ou plus,15,0,référence,0,0,0,2.1612
+2026-01-26,2026-02-28,Sallanches – Combloux,72,prévu_ICON,2 ou plus,15,0,0.10.75,0,0,0,1.24618
+2026-01-26,2026-02-28,Sallanches – Mont Arbois,72,ensemble,tous,238,32,référence,0,32,0,3.36634
+2026-01-26,2026-02-28,Sallanches – Mont Arbois,72,ensemble,tous,238,32,0.10.75,0,32,0,2.84256
+2026-01-26,2026-02-28,Sallanches – Mont Arbois,72,mesuré,inconnu,238,32,référence,0,32,0,3.36634
+2026-01-26,2026-02-28,Sallanches – Mont Arbois,72,mesuré,inconnu,238,32,0.10.75,0,32,0,2.84256
+2026-01-26,2026-02-28,Sallanches – Mont Arbois,72,prévu_ICON,sous 2,222,32,référence,0,32,0,3.46203
+2026-01-26,2026-02-28,Sallanches – Mont Arbois,72,prévu_ICON,sous 2,222,32,0.10.75,0,32,0,2.97962
+2026-01-26,2026-02-28,Sallanches – Mont Arbois,72,prévu_ICON,2 ou plus,16,0,référence,0,0,0,2.03875
+2026-01-26,2026-02-28,Sallanches – Mont Arbois,72,prévu_ICON,2 ou plus,16,0,0.10.75,0,0,0,0.94087
+2026-01-26,2026-02-28,Chamonix – Le Tour,72,ensemble,tous,203,66,référence,0,66,0,3.09205
+2026-01-26,2026-02-28,Chamonix – Le Tour,72,ensemble,tous,203,66,0.10.75,0,66,0,2.89445
+2026-01-26,2026-02-28,Chamonix – Le Tour,72,mesuré,sous 2,185,66,référence,0,66,0,3.28619
+2026-01-26,2026-02-28,Chamonix – Le Tour,72,mesuré,sous 2,185,66,0.10.75,0,66,0,3.03847
+2026-01-26,2026-02-28,Chamonix – Le Tour,72,prévu_ICON,sous 2,154,59,référence,0,59,0,3.43291
+2026-01-26,2026-02-28,Chamonix – Le Tour,72,prévu_ICON,sous 2,154,59,0.10.75,0,59,0,3.16887
+2026-01-26,2026-02-28,Chamonix – Le Tour,72,prévu_ICON,2 ou plus,49,7,référence,0,7,0,2.02078
+2026-01-26,2026-02-28,Chamonix – Le Tour,72,prévu_ICON,2 ou plus,49,7,0.10.75,0,7,0,2.032
+2026-01-26,2026-02-28,Chamonix – Le Tour,72,mesuré,2 ou plus,18,0,référence,0,0,0,1.09667
+2026-01-26,2026-02-28,Chamonix – Le Tour,72,mesuré,2 ou plus,18,0,0.10.75,0,0,0,1.41429
+2026-01-26,2026-02-28,Évian – Évian SA,72,ensemble,tous,237,9,référence,0,9,0,0.7642
+2026-01-26,2026-02-28,Évian – Évian SA,72,ensemble,tous,237,9,0.10.75,0,9,0,0.78578
+2026-01-26,2026-02-28,Évian – Évian SA,72,mesuré,inconnu,237,9,référence,0,9,0,0.7642
+2026-01-26,2026-02-28,Évian – Évian SA,72,mesuré,inconnu,237,9,0.10.75,0,9,0,0.78578
+2026-01-26,2026-02-28,Évian – Évian SA,72,prévu_ICON,sous 2,143,2,référence,0,2,0,0.63814
+2026-01-26,2026-02-28,Évian – Évian SA,72,prévu_ICON,sous 2,143,2,0.10.75,0,2,0,0.66129
+2026-01-26,2026-02-28,Évian – Évian SA,72,prévu_ICON,2 ou plus,94,7,référence,0,7,0,0.95598
+2026-01-26,2026-02-28,Évian – Évian SA,72,prévu_ICON,2 ou plus,94,7,0.10.75,0,7,0,0.97517
+2026-01-26,2026-02-28,Samoëns – Les Carroz,72,ensemble,tous,236,9,référence,0,9,0,1.10141
+2026-01-26,2026-02-28,Samoëns – Les Carroz,72,ensemble,tous,236,9,0.10.75,0,9,0,1.00829
+2026-01-26,2026-02-28,Samoëns – Les Carroz,72,mesuré,inconnu,236,9,référence,0,9,0,1.10141
+2026-01-26,2026-02-28,Samoëns – Les Carroz,72,mesuré,inconnu,236,9,0.10.75,0,9,0,1.00829
+2026-01-26,2026-02-28,Samoëns – Les Carroz,72,prévu_ICON,sous 2,189,5,référence,0,5,0,1.0201
+2026-01-26,2026-02-28,Samoëns – Les Carroz,72,prévu_ICON,sous 2,189,5,0.10.75,0,5,0,0.94911
+2026-01-26,2026-02-28,Samoëns – Les Carroz,72,prévu_ICON,2 ou plus,47,4,référence,0,4,0,1.42838
+2026-01-26,2026-02-28,Samoëns – Les Carroz,72,prévu_ICON,2 ou plus,47,4,0.10.75,0,4,0,1.24624
+2026-01-26,2026-02-28,Les Carroz – Flaine,72,ensemble,tous,217,7,référence,0,7,0,0.98356
+2026-01-26,2026-02-28,Les Carroz – Flaine,72,ensemble,tous,217,7,0.10.75,0,7,0,0.94371
+2026-01-26,2026-02-28,Les Carroz – Flaine,72,mesuré,inconnu,217,7,référence,0,7,0,0.98356
+2026-01-26,2026-02-28,Les Carroz – Flaine,72,mesuré,inconnu,217,7,0.10.75,0,7,0,0.94371
+2026-01-26,2026-02-28,Les Carroz – Flaine,72,prévu_ICON,sous 2,170,2,référence,0,2,0,0.84026
+2026-01-26,2026-02-28,Les Carroz – Flaine,72,prévu_ICON,sous 2,170,2,0.10.75,0,2,0,0.82372
+2026-01-26,2026-02-28,Les Carroz – Flaine,72,prévu_ICON,2 ou plus,47,5,référence,0,5,0,1.50187
+2026-01-26,2026-02-28,Les Carroz – Flaine,72,prévu_ICON,2 ou plus,47,5,0.10.75,0,5,0,1.3777
+2026-11-25,2026-12-28,Sallanches – Combloux,24,ensemble,tous,238,111,référence,2,109,0,3.17693
+2026-11-25,2026-12-28,Sallanches – Combloux,24,ensemble,tous,238,111,0.10.75,15,96,4,2.80853
+2026-11-25,2026-12-28,Sallanches – Combloux,24,ensemble,tous,238,111,essai_ICON,17,94,4,2.78057
+2026-11-25,2026-12-28,Sallanches – Combloux,24,mesuré,inconnu,238,111,référence,2,109,0,3.17693
+2026-11-25,2026-12-28,Sallanches – Combloux,24,mesuré,inconnu,238,111,0.10.75,15,96,4,2.80853
+2026-11-25,2026-12-28,Sallanches – Combloux,24,mesuré,inconnu,238,111,essai_ICON,17,94,4,2.78057
+2026-11-25,2026-12-28,Sallanches – Combloux,24,prévu_ICON,sous 2,233,111,référence,2,109,0,3.21852
+2026-11-25,2026-12-28,Sallanches – Combloux,24,prévu_ICON,sous 2,233,111,0.10.75,15,96,4,2.84947
+2026-11-25,2026-12-28,Sallanches – Combloux,24,prévu_ICON,sous 2,233,111,essai_ICON,17,94,4,2.82091
+2026-11-25,2026-12-28,Sallanches – Combloux,24,prévu_ICON,2 ou plus,5,0,référence,0,0,0,1.2392
+2026-11-25,2026-12-28,Sallanches – Combloux,24,prévu_ICON,2 ou plus,5,0,0.10.75,0,0,0,0.901
+2026-11-25,2026-12-28,Sallanches – Combloux,24,prévu_ICON,2 ou plus,5,0,essai_ICON,0,0,0,0.901
+2026-11-25,2026-12-28,Sallanches – Mont Arbois,24,ensemble,tous,238,103,référence,0,103,0,4.29254
+2026-11-25,2026-12-28,Sallanches – Mont Arbois,24,ensemble,tous,238,103,0.10.75,2,101,0,3.84615
+2026-11-25,2026-12-28,Sallanches – Mont Arbois,24,ensemble,tous,238,103,essai_ICON,2,101,0,3.72453
+2026-11-25,2026-12-28,Sallanches – Mont Arbois,24,mesuré,inconnu,238,103,référence,0,103,0,4.29254
+2026-11-25,2026-12-28,Sallanches – Mont Arbois,24,mesuré,inconnu,238,103,0.10.75,2,101,0,3.84615
+2026-11-25,2026-12-28,Sallanches – Mont Arbois,24,mesuré,inconnu,238,103,essai_ICON,2,101,0,3.72453
+2026-11-25,2026-12-28,Sallanches – Mont Arbois,24,prévu_ICON,sous 2,233,103,référence,0,103,0,4.34111
+2026-11-25,2026-12-28,Sallanches – Mont Arbois,24,prévu_ICON,sous 2,233,103,0.10.75,2,101,0,3.90094
+2026-11-25,2026-12-28,Sallanches – Mont Arbois,24,prévu_ICON,sous 2,233,103,essai_ICON,2,101,0,3.7767
+2026-11-25,2026-12-28,Sallanches – Mont Arbois,24,prévu_ICON,2 ou plus,5,0,référence,0,0,0,2.0292
+2026-11-25,2026-12-28,Sallanches – Mont Arbois,24,prévu_ICON,2 ou plus,5,0,0.10.75,0,0,0,1.2932
+2026-11-25,2026-12-28,Sallanches – Mont Arbois,24,prévu_ICON,2 ou plus,5,0,essai_ICON,0,0,0,1.2932
+2026-11-25,2026-12-28,Chamonix – Le Tour,24,ensemble,tous,238,123,référence,0,123,0,5.06738
+2026-11-25,2026-12-28,Chamonix – Le Tour,24,ensemble,tous,238,123,0.10.75,0,123,0,4.2743
+2026-11-25,2026-12-28,Chamonix – Le Tour,24,ensemble,tous,238,123,essai_ICON,0,123,0,4.52132
+2026-11-25,2026-12-28,Chamonix – Le Tour,24,mesuré,sous 2,230,123,référence,0,123,0,5.21528
+2026-11-25,2026-12-28,Chamonix – Le Tour,24,mesuré,sous 2,230,123,0.10.75,0,123,0,4.39701
+2026-11-25,2026-12-28,Chamonix – Le Tour,24,mesuré,sous 2,230,123,essai_ICON,0,123,0,4.65263
+2026-11-25,2026-12-28,Chamonix – Le Tour,24,prévu_ICON,2 ou plus,36,10,référence,0,10,0,3.747
+2026-11-25,2026-12-28,Chamonix – Le Tour,24,prévu_ICON,2 ou plus,36,10,0.10.75,0,10,0,3.19671
+2026-11-25,2026-12-28,Chamonix – Le Tour,24,prévu_ICON,2 ou plus,36,10,essai_ICON,0,10,0,3.19745
+2026-11-25,2026-12-28,Chamonix – Le Tour,24,mesuré,2 ou plus,8,0,référence,0,0,0,0.81525
+2026-11-25,2026-12-28,Chamonix – Le Tour,24,mesuré,2 ou plus,8,0,0.10.75,0,0,0,0.74625
+2026-11-25,2026-12-28,Chamonix – Le Tour,24,mesuré,2 ou plus,8,0,essai_ICON,0,0,0,0.74625
+2026-11-25,2026-12-28,Chamonix – Le Tour,24,prévu_ICON,sous 2,202,113,référence,0,113,0,5.30269
+2026-11-25,2026-12-28,Chamonix – Le Tour,24,prévu_ICON,sous 2,202,113,0.10.75,0,113,0,4.46634
+2026-11-25,2026-12-28,Chamonix – Le Tour,24,prévu_ICON,sous 2,202,113,essai_ICON,0,113,0,4.75726
+2026-11-25,2026-12-28,Évian – Évian SA,24,ensemble,tous,238,12,référence,0,12,0,0.7322
+2026-11-25,2026-12-28,Évian – Évian SA,24,ensemble,tous,238,12,0.10.75,0,12,0,0.73169
+2026-11-25,2026-12-28,Évian – Évian SA,24,ensemble,tous,238,12,essai_ICON,0,12,0,0.73788
+2026-11-25,2026-12-28,Évian – Évian SA,24,mesuré,inconnu,238,12,référence,0,12,0,0.7322
+2026-11-25,2026-12-28,Évian – Évian SA,24,mesuré,inconnu,238,12,0.10.75,0,12,0,0.73169
+2026-11-25,2026-12-28,Évian – Évian SA,24,mesuré,inconnu,238,12,essai_ICON,0,12,0,0.73788
+2026-11-25,2026-12-28,Évian – Évian SA,24,prévu_ICON,sous 2,189,10,référence,0,10,0,0.76171
+2026-11-25,2026-12-28,Évian – Évian SA,24,prévu_ICON,sous 2,189,10,0.10.75,0,10,0,0.75905
+2026-11-25,2026-12-28,Évian – Évian SA,24,prévu_ICON,sous 2,189,10,essai_ICON,0,10,0,0.76686
+2026-11-25,2026-12-28,Évian – Évian SA,24,prévu_ICON,2 ou plus,49,2,référence,0,2,0,0.61837
+2026-11-25,2026-12-28,Évian – Évian SA,24,prévu_ICON,2 ou plus,49,2,0.10.75,0,2,0,0.62613
+2026-11-25,2026-12-28,Évian – Évian SA,24,prévu_ICON,2 ou plus,49,2,essai_ICON,0,2,0,0.62613
+2026-11-25,2026-12-28,Samoëns – Les Carroz,24,ensemble,tous,238,75,référence,30,45,16,1.14136
+2026-11-25,2026-12-28,Samoëns – Les Carroz,24,ensemble,tous,238,75,0.10.75,21,54,9,1.13508
+2026-11-25,2026-12-28,Samoëns – Les Carroz,24,ensemble,tous,238,75,essai_ICON,26,49,13,1.15146
+2026-11-25,2026-12-28,Samoëns – Les Carroz,24,mesuré,inconnu,238,75,référence,30,45,16,1.14136
+2026-11-25,2026-12-28,Samoëns – Les Carroz,24,mesuré,inconnu,238,75,0.10.75,21,54,9,1.13508
+2026-11-25,2026-12-28,Samoëns – Les Carroz,24,mesuré,inconnu,238,75,essai_ICON,26,49,13,1.15146
+2026-11-25,2026-12-28,Samoëns – Les Carroz,24,prévu_ICON,sous 2,228,71,référence,30,41,16,1.13177
+2026-11-25,2026-12-28,Samoëns – Les Carroz,24,prévu_ICON,sous 2,228,71,0.10.75,21,50,9,1.09449
+2026-11-25,2026-12-28,Samoëns – Les Carroz,24,prévu_ICON,sous 2,228,71,essai_ICON,26,45,13,1.11158
+2026-11-25,2026-12-28,Samoëns – Les Carroz,24,prévu_ICON,2 ou plus,10,4,référence,0,4,0,1.36
+2026-11-25,2026-12-28,Samoëns – Les Carroz,24,prévu_ICON,2 ou plus,10,4,0.10.75,0,4,0,2.06069
+2026-11-25,2026-12-28,Samoëns – Les Carroz,24,prévu_ICON,2 ou plus,10,4,essai_ICON,0,4,0,2.06069
+2026-11-25,2026-12-28,Les Carroz – Flaine,24,ensemble,tous,238,11,référence,0,11,0,1.36037
+2026-11-25,2026-12-28,Les Carroz – Flaine,24,ensemble,tous,238,11,0.10.75,0,11,0,1.07078
+2026-11-25,2026-12-28,Les Carroz – Flaine,24,ensemble,tous,238,11,essai_ICON,0,11,0,1.10072
+2026-11-25,2026-12-28,Les Carroz – Flaine,24,mesuré,inconnu,238,11,référence,0,11,0,1.36037
+2026-11-25,2026-12-28,Les Carroz – Flaine,24,mesuré,inconnu,238,11,0.10.75,0,11,0,1.07078
+2026-11-25,2026-12-28,Les Carroz – Flaine,24,mesuré,inconnu,238,11,essai_ICON,0,11,0,1.10072
+2026-11-25,2026-12-28,Les Carroz – Flaine,24,prévu_ICON,sous 2,129,8,référence,0,8,0,1.38219
+2026-11-25,2026-12-28,Les Carroz – Flaine,24,prévu_ICON,sous 2,129,8,0.10.75,0,8,0,1.15127
+2026-11-25,2026-12-28,Les Carroz – Flaine,24,prévu_ICON,sous 2,129,8,essai_ICON,0,8,0,1.20995
+2026-11-25,2026-12-28,Les Carroz – Flaine,24,prévu_ICON,2 ou plus,109,3,référence,0,3,0,1.33455
+2026-11-25,2026-12-28,Les Carroz – Flaine,24,prévu_ICON,2 ou plus,109,3,0.10.75,0,3,0,0.97551
+2026-11-25,2026-12-28,Les Carroz – Flaine,24,prévu_ICON,2 ou plus,109,3,essai_ICON,0,3,0,0.97145
+2026-11-25,2026-12-28,Sallanches – Combloux,72,ensemble,tous,238,111,référence,0,111,0,4.64231
+2026-11-25,2026-12-28,Sallanches – Combloux,72,ensemble,tous,238,111,0.10.75,0,111,0,3.84658
+2026-11-25,2026-12-28,Sallanches – Combloux,72,mesuré,inconnu,238,111,référence,0,111,0,4.64231
+2026-11-25,2026-12-28,Sallanches – Combloux,72,mesuré,inconnu,238,111,0.10.75,0,111,0,3.84658
+2026-11-25,2026-12-28,Sallanches – Combloux,72,prévu_ICON,sous 2,238,111,référence,0,111,0,4.64231
+2026-11-25,2026-12-28,Sallanches – Combloux,72,prévu_ICON,sous 2,238,111,0.10.75,0,111,0,3.84658
+2026-11-25,2026-12-28,Sallanches – Mont Arbois,72,ensemble,tous,238,103,référence,0,103,0,5.17676
+2026-11-25,2026-12-28,Sallanches – Mont Arbois,72,ensemble,tous,238,103,0.10.75,0,103,0,4.55435
+2026-11-25,2026-12-28,Sallanches – Mont Arbois,72,mesuré,inconnu,238,103,référence,0,103,0,5.17676
+2026-11-25,2026-12-28,Sallanches – Mont Arbois,72,mesuré,inconnu,238,103,0.10.75,0,103,0,4.55435
+2026-11-25,2026-12-28,Sallanches – Mont Arbois,72,prévu_ICON,sous 2,238,103,référence,0,103,0,5.17676
+2026-11-25,2026-12-28,Sallanches – Mont Arbois,72,prévu_ICON,sous 2,238,103,0.10.75,0,103,0,4.55435
+2026-11-25,2026-12-28,Chamonix – Le Tour,72,ensemble,tous,238,123,référence,0,123,0,4.29016
+2026-11-25,2026-12-28,Chamonix – Le Tour,72,ensemble,tous,238,123,0.10.75,1,122,0,3.90221
+2026-11-25,2026-12-28,Chamonix – Le Tour,72,mesuré,sous 2,230,123,référence,0,123,0,4.38593
+2026-11-25,2026-12-28,Chamonix – Le Tour,72,mesuré,sous 2,230,123,0.10.75,1,122,0,3.9545
+2026-11-25,2026-12-28,Chamonix – Le Tour,72,prévu_ICON,sous 2,212,117,référence,0,117,0,4.50062
+2026-11-25,2026-12-28,Chamonix – Le Tour,72,prévu_ICON,sous 2,212,117,0.10.75,1,116,0,4.13319
+2026-11-25,2026-12-28,Chamonix – Le Tour,72,mesuré,2 ou plus,8,0,référence,0,0,0,1.53675
+2026-11-25,2026-12-28,Chamonix – Le Tour,72,mesuré,2 ou plus,8,0,0.10.75,0,0,0,2.39893
+2026-11-25,2026-12-28,Chamonix – Le Tour,72,prévu_ICON,2 ou plus,26,6,référence,0,6,0,2.57408
+2026-11-25,2026-12-28,Chamonix – Le Tour,72,prévu_ICON,2 ou plus,26,6,0.10.75,0,6,0,2.01884
+2026-11-25,2026-12-28,Évian – Évian SA,72,ensemble,tous,238,12,référence,0,12,0,0.8219
+2026-11-25,2026-12-28,Évian – Évian SA,72,ensemble,tous,238,12,0.10.75,0,12,0,0.82656
+2026-11-25,2026-12-28,Évian – Évian SA,72,mesuré,inconnu,238,12,référence,0,12,0,0.8219
+2026-11-25,2026-12-28,Évian – Évian SA,72,mesuré,inconnu,238,12,0.10.75,0,12,0,0.82656
+2026-11-25,2026-12-28,Évian – Évian SA,72,prévu_ICON,sous 2,157,1,référence,0,1,0,0.60005
+2026-11-25,2026-12-28,Évian – Évian SA,72,prévu_ICON,sous 2,157,1,0.10.75,0,1,0,0.60712
+2026-11-25,2026-12-28,Évian – Évian SA,72,prévu_ICON,2 ou plus,81,11,référence,0,11,0,1.2519
+2026-11-25,2026-12-28,Évian – Évian SA,72,prévu_ICON,2 ou plus,81,11,0.10.75,0,11,0,1.2519
+2026-11-25,2026-12-28,Samoëns – Les Carroz,72,ensemble,tous,238,75,référence,14,61,5,1.30261
+2026-11-25,2026-12-28,Samoëns – Les Carroz,72,ensemble,tous,238,75,0.10.75,19,56,8,1.26915
+2026-11-25,2026-12-28,Samoëns – Les Carroz,72,mesuré,inconnu,238,75,référence,14,61,5,1.30261
+2026-11-25,2026-12-28,Samoëns – Les Carroz,72,mesuré,inconnu,238,75,0.10.75,19,56,8,1.26915
+2026-11-25,2026-12-28,Samoëns – Les Carroz,72,prévu_ICON,sous 2,226,72,référence,12,60,5,1.31619
+2026-11-25,2026-12-28,Samoëns – Les Carroz,72,prévu_ICON,sous 2,226,72,0.10.75,17,55,8,1.2884
+2026-11-25,2026-12-28,Samoëns – Les Carroz,72,prévu_ICON,2 ou plus,12,3,référence,2,1,0,1.047
+2026-11-25,2026-12-28,Samoëns – Les Carroz,72,prévu_ICON,2 ou plus,12,3,0.10.75,2,1,0,0.90673
+2026-11-25,2026-12-28,Les Carroz – Flaine,72,ensemble,tous,238,11,référence,0,11,1,1.30605
+2026-11-25,2026-12-28,Les Carroz – Flaine,72,ensemble,tous,238,11,0.10.75,0,11,1,1.29703
+2026-11-25,2026-12-28,Les Carroz – Flaine,72,mesuré,inconnu,238,11,référence,0,11,1,1.30605
+2026-11-25,2026-12-28,Les Carroz – Flaine,72,mesuré,inconnu,238,11,0.10.75,0,11,1,1.29703
+2026-11-25,2026-12-28,Les Carroz – Flaine,72,prévu_ICON,2 ou plus,47,4,référence,0,4,0,1.61702
+2026-11-25,2026-12-28,Les Carroz – Flaine,72,prévu_ICON,2 ou plus,47,4,0.10.75,0,4,0,1.60011
+2026-11-25,2026-12-28,Les Carroz – Flaine,72,prévu_ICON,sous 2,191,7,référence,0,7,1,1.22953
+2026-11-25,2026-12-28,Les Carroz – Flaine,72,prévu_ICON,sous 2,191,7,0.10.75,0,7,1,1.22245
