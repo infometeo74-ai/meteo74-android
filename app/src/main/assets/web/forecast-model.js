@@ -37,7 +37,7 @@
         }
         return list;
     }
-    const hourlyFields = ['weather_code','temperature_2m','wet_bulb_temperature_2m','snowfall_height','freezing_level_height','relative_humidity_2m','cloud_cover','cloud_cover_low','cloud_cover_mid','cloud_cover_high','is_day','sunshine_duration','precipitation','rain','showers','snowfall'];
+    const hourlyFields = ['weather_code','temperature_2m','wet_bulb_temperature_2m','snowfall_height','freezing_level_height','relative_humidity_2m','cloud_cover','cloud_cover_low','cloud_cover_mid','cloud_cover_high','is_day','sunshine_duration','precipitation','rain','showers','snowfall','cape'];
     function url(towns) {
         const params = new URLSearchParams({
             latitude:towns.map(t => t.lat).join(','), longitude:towns.map(t => t.lon).join(','),
@@ -77,6 +77,33 @@
             return typeof n==='string'&&Date.parse(n+'Z')-Date.parse(t+'Z')===3600000?[i+1]:[];
         });
     }
+    // Summarise a wet period by water equivalent, not by the largest
+    // weather code or the number of interpolated shower symbols. A change
+    // of phase must represent a meaningful fraction of the event.
+    function precipitationPeriod(h,wet,codeAt){
+        if(!wet.some(i=>h.localPhase?.[i]))return null;
+        const amount=i=>h.precipitation?.[i];
+        if(!wet.every(i=>C.finite(amount(i))&&amount(i)>0))return null;
+        const phase=i=>h.localPhase?.[i]??([71,73,75,77,85,86].includes(codeAt(i))?'snow':'rain');
+        const groups={rain:[],snow:[],mix:[]};
+        for(const i of wet)groups[phase(i)].push(i);
+        const sum=seq=>seq.reduce((a,i)=>a+amount(i),0);
+        const rain=sum(groups.rain),snow=sum(groups.snow),mix=sum(groups.mix),total=rain+snow+mix;
+        const both=Math.min(rain,snow)>=.25*total;
+        const main=mix>=Math.max(rain,snow)?'mix':rain>=snow?'rain':'snow';
+        let label;
+        if(both){
+            const centroid=seq=>seq.reduce((a,i)=>a+i*amount(i),0)/sum(seq);
+            const delta=centroid(groups.snow)-centroid(groups.rain);
+            label=Math.abs(delta)<1?'Pluie et neige en alternance':delta>0?'Pluie puis neige':'Neige puis pluie';
+        }
+        // Keep the most representative native intensity for the chosen
+        // phase. A few faint showers cannot outvote steady precipitation.
+        const pool=groups[main],ordered=pool.slice().sort((a,b)=>codeAt(a)-codeAt(b));
+        let remaining=sum(pool)/2;
+        const index=ordered.find(i=>(remaining-=amount(i))<=0)??ordered.at(-1);
+        return {index,phase:both?'mix':main,label};
+    }
     function hourSummary(h,indices,kind,amounts=indices) {
         const temperatures=indices.map(i=>h.temperature_2m?.[i]).filter(C.finite);
         const low=temperatures.length?Math.min(...temperatures):null, high=temperatures.length?Math.max(...temperatures):null;
@@ -96,7 +123,8 @@
         }
         const group=[...counts].sort((a,b)=>b[1]-a[1] || b[0]-a[0])[0][0];
         const match=candidates.filter(i=>family(codeAt(i))===group);
-        const representative=match.sort((a,b)=>codeAt(a)-codeAt(b))[Math.floor(match.length/2)];
+        const wetPeriod=!storms.length&&!freezing.length&&wet.length?precipitationPeriod(h,wet,codeAt):null;
+        const representative=wetPeriod?.index??match.sort((a,b)=>codeAt(a)-codeAt(b))[Math.floor(match.length/2)];
         const daylight=indices.filter(i=>h.is_day?.[i]===1).length;
         const day=kind==='day'||(kind!=='night'&&kind!=='dawn'&&daylight*2>=indices.length);
         const code=codeAt(representative),dry=code>=0&&code<=3&&!wet.length;
@@ -107,7 +135,43 @@
             sunThroughCloud:dry&&clouds.sunThroughCloud,intermittent:wet.length>0&&wet.length*2<indices.length};
         for (const key of ['rain','showers','snowfall','localPhase']) details[key]=h[key]?.[representative];
         const periodCode=dry&&C.finite(clouds.dryCode)?clouds.dryCode:code;
-        return summary(periodCode,day,cover,h.precipitation?.[representative],low,high,details);
+        if(wetPeriod)details.localPhase=wetPeriod.phase;
+        const result=summary(periodCode,day,cover,h.precipitation?.[representative],low,high,details);
+        if(result&&wetPeriod?.label)result.label=wetPeriod.label;
+        if(result&&!storms.length&&wet.some(i=>h.thunderRisk?.[i]==='possible'))result.label+=' · orage possible';
+        return result;
+    }
+    function wetDay(h,indices,ends,clouds,low,high,precip){
+        const report=hourSummary(h,indices,'day',ends);
+        if(!report?.icon)return null;
+        const result={...report,low,high};
+        const wet=ends.filter(j=>C.wetHour(h,j));
+        if(!wet.length||wet.length>2||!C.finite(precip)||precip<0||
+            !ends.every(j=>C.finite(h.precipitation?.[j]))||
+            wet.some(j=>h.is_day?.[j]!==0||h.is_day?.[j-1]!==0||!h.localPhase?.[j]||
+                h.thunderRisk?.[j]||[56,57,66,67].includes(h.weather_code[j])||h.weather_code[j]>=95))return result;
+        const amount=wet.reduce((a,j)=>a+h.precipitation[j],0);
+        if(amount<=0||amount>.5)return result;
+        // The last available day may end at 23:00. In that case the
+        // native daily amount includes the previous night's 00:00
+        // interval. Accept this only when all 24 values reconcile.
+        const first=indices[0],last=indices.at(-1),startAmount=h.precipitation[first];
+        const nativeEnd=last===h.time.length-1&&ends.length===indices.length-1&&
+            C.finite(startAmount)&&startAmount>=0&&Math.abs(precip-startAmount-amount)<.05;
+        if(!nativeEnd&&(ends.length!==indices.length||Math.abs(precip-amount)>.05))return result;
+        // A faint event in the dark belongs in the text and accumulation.
+        // Never substitute a dry icon for ice, thunderstorms or a data gap.
+        const light=indices.filter(j=>h.is_day?.[j]===1);
+        if(light.length<4||!light.every(j=>[0,1,2,3,45,48].includes(h.weather_code[j])&&!C.wetHour(h,j)))return result;
+        let dry;
+        if(clouds.dryDaylight&&C.finite(clouds.dryCode)){
+            const sky=daySky({weather_code:[clouds.dryCode],precipitation_sum:[0]},0,clouds);
+            dry=summary(sky.code,true,sky.total,0,low,high,sky.details);
+        }else dry=hourSummary(h,light,'day',[]);
+        if(!dry?.icon)return result;
+        const night=wet.every(j=>h.localPhase[j]==='snow')?'faible neige':
+            wet.every(j=>h.localPhase[j]==='rain')?'faible pluie':'pluie et neige';
+        return {...dry,low,high,label:dry.label+' · '+night+' la nuit'};
     }
     function daySky(d,i,clouds){
         const original=d.weather_code?.[i],precip=d.precipitation_sum?.[i];
@@ -168,7 +232,8 @@
         }
         dates.forEach((date,i)=>{
             const indices=byDate.get(date)||[];
-            const {code,total,precip,details}=daySky(d,i,C.daytimeClouds(h,indices));
+            const clouds=C.daytimeClouds(h,indices);
+            const {code,total,precip,details}=daySky(d,i,clouds);
             const low=d.temperature_2m_min?.[i],high=d.temperature_2m_max?.[i];
             let item=summary(code,true,total,precip,low,high,details);
             // A daily WMO maximum can hide the actual phase, or an entire
@@ -176,9 +241,20 @@
             // the day is covered; keep the daily extrema and full-day total.
             if(indices.length>=23){
                 const ends=endings(h,indices);
-                if(ends.some(j=>C.wetHour(h,j))&&!(code>=95)&&![56,57,66,67].includes(code)){
-                    const wet=hourSummary(h,indices,'day',ends);
-                    if(wet?.icon)item={...wet,low,high};
+                // A maximum of 95 in the daily series can come from an
+                // isolated model, or from the interval ending at midnight.
+                const reviewed=indices.some(j=>h.thunderRisk?.[j]);
+                const midnight=h.weather_code[indices[0]]===95&&C.wetHour(h,indices[0]);
+                const reconsider=code===95&&(reviewed||midnight);
+                if((!(code>=95)||reconsider)&&![56,57,66,67].includes(code)){
+                    if(ends.some(j=>C.wetHour(h,j)))
+                        item=wetDay(h,indices,ends,clouds,low,high,precip)??item;
+                    else if(precip===0&&ends.every(j=>h.precipitation?.[j]===0)&&
+                        (reconsider||clouds.dryDaylight&&[51,53,55,61,63,65,71,73,75,80,81,82,85,86].includes(code)&&
+                         ends.every(j=>['rain','showers','snowfall'].every(k=>h[k]?.[j]===0)))){
+                        const dry=hourSummary(h,indices,'day',ends);
+                        if(dry?.icon)item={...dry,low,high};
+                    }
                 }
             }
             if(item)values[date+'/day']=item;

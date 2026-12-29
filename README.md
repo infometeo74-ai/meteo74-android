@@ -1,6 +1,6 @@
 # Météo74 pour Android
 
-Version 0.10.73 · 29 décembre 2026 · `fr.meteo74.android`
+Version 0.10.74 · 29 décembre 2026 · `fr.meteo74.android`
 
 Le logo est centré entre les boutons d’actualisation et de réglages. Par défaut, l’accueil présente une grande carte pour le lieu principal, les autres favoris en tuiles puis le radar local. La fiche conserve le résumé et le graphique horaires. L’alerte de précipitations à 30 minutes repose exclusivement sur les échos radar récents et leur déplacement. Le délai est affiché à la minute. La température locale et les données du modèle servent uniquement à estimer la forme des précipitations. Elle fonctionne au premier plan sur l’accueil et la fiche, sans notification système.
 
@@ -44,6 +44,12 @@ Un modèle isolé a une influence limitée sur le ciel, les couches de nuages, l
 
 À chaque heure où des précipitations sont prévues, Météo74 distingue pluie, neige et mélange à l’altitude du lieu. Le calcul confronte la température humide près du sol, la hauteur prévue de la limite pluie-neige et les indications du modèle retenu. Seuls les scénarios avec précipitations sur le créneau participent au choix. L’altitude de l’isotherme 0 °C aide à repérer une couche douce en altitude. Une transition incertaine peut donner « Pluie et neige mêlées ». L’application conserve le cumul en eau. En station, elle affiche un tiret si le cumul de neige du modèle contredit les phases prévues sur la journée.
 
+Le calcul utilise les deux flancs autour du point à 2 et 4 km, dans six directions, sur le relief embarqué à un niveau de zoom constant. En vallée encaissée ou sur une crête marquée, il réduit l’influence des grilles les plus larges sur la phase. Les modèles annonçant une simple trace ont moins de poids lors d’un épisode bien plus arrosé. Le poids de la dernière prévision régionale décroît à mesure que sa série se termine. La température humide est déjà calculée à l’altitude demandée.
+
+Pour les orages, la série automatique peut reprendre le même signal qu’ICON. Un code 95 isolé et lointain est réexaminé en fonction du soutien des différentes familles de modèles à une heure près et de l’instabilité prévue (CAPE). Un signal incertain peut rester indiqué comme « orage possible ». Une CAPE élevée ne déclenche jamais à elle seule une icône d’orage. La modération conserve les signaux des prochaines 24 heures, les orages secs, les codes explicites de grêle et d’orage fort et la pluie verglaçante. Ces règles de synthèse ne remplacent pas la vigilance officielle. [Codes et variables horaires Open-Meteo](https://open-meteo.com/en/docs) · [Limite pluie-neige, Météo-France](https://meteofrance.com/meteo-a-z/la-limite-pluie-neige)
+
+Les résumés tiennent compte de la quantité d’eau de chaque phase et de leur chronologie. Lorsque pluie et neige atteignent chacune un quart de l’épisode, le libellé précise leur succession ou leur alternance. Pour un cumul nocturne isolé atteignant au maximum 0,5 mm en une ou deux heures et une journée sèche bien renseignée, le pictogramme montre le ciel de jour et le texte conserve la mention nocturne. La fiche régionale inclut le dernier intervalle jusqu’au minuit qui suit J10 et continue d’afficher dix jours.
+
 Les paramètres expliquent comment les valeurs sont estimées. Les crédits sont regroupés par thème dans **Paramètres → Sources et licences**. Les paramètres donnent accès à la vigilance officielle et aux limites de responsabilité.
 
 Les webcams s’ouvrent en plein écran. La pastille **LIVE** signale un direct vidéo. Pour les photos, pincez pour zoomer, glissez pour déplacer la vue et touchez une fois pour masquer ou retrouver les commandes. « Vue entière » affiche le panorama complet.
@@ -56,7 +62,7 @@ Les cartes d’observations utilisent une seule grille de 300 × 300 cellules, d
 
 ## Installation et mises à jour
 
-[Télécharger Météo74 0.10.73 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.73.apk)
+[Télécharger Météo74 0.10.74 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.74.apk)
 
 Pour une première installation sur Android 7 ou plus récent, ouvre le lien depuis le téléphone, puis ouvre le fichier APK téléchargé et confirme l’installation. Si tu utilises Météo74 0.3.3 ou une version antérieure, installe cet APK par-dessus l’application pour conserver tes favoris.
 
@@ -76,7 +82,7 @@ La consultation ponctuelle utilise le [MNT LiDAR HD de l’IGN](https://geoservi
 
 Le paquet régional de [Mapterhorn](https://mapterhorn.com/attribution/) couvre la Haute-Savoie et ses environs. Il est embarqué dans l’application, avec un pas d’environ 106 m à cette latitude. Les tuiles fines sont chargées selon la vue et la couverture. Sur la carte de neige, si des altitudes manquent, la couche de secours complète les zones concernées avec un raccord progressif. Les altitudes détaillées disponibles ailleurs restent en place. La mention « aperçu » signale une altitude de moindre résolution. En l’absence de réseau, les estimations de relief restent disponibles indépendamment des nouvelles observations météo.
 
-Les requêtes de prévision utilisent l’altitude du point sélectionné. Les hauteurs des 279 communes de Haute-Savoie proviennent du terrain IGN LiDAR HD aux coordonnées du catalogue. Les points fixes de la carte disposent aussi d’une hauteur embarquée, avec Copernicus GLO-90 via Open-Meteo en complément. Au zoom, les lieux sans hauteur connue sont interrogés séparément pour préserver les altitudes des autres points.
+Les requêtes de prévision utilisent l’altitude du point sélectionné. Les hauteurs des 279 communes de Haute-Savoie proviennent du terrain IGN LiDAR HD aux coordonnées du catalogue. Les points fixes de la carte disposent aussi d’une hauteur embarquée, avec Copernicus GLO-90 via Open-Meteo en complément. Les 1 524 lieux accessibles au zoom disposent d’une altitude intégrée. Toucher une commune dans Prévisions montre cette hauteur à côté du nom. Les lieux sans hauteur connue sont interrogés séparément pour préserver les altitudes des autres points. En cas de réponse incomplète ou d’erreur temporaire, la carte réessaie une fois pour les seuls points manquants encore utiles. Une limitation de débit interrompt la reprise immédiate.
 
 Les températures des fiches s’appuient sur le relief pour choisir les stations comparables. L’altitude publiée d’un instrument, d’un départ ou d’un sommet de piste reste la référence de sa mesure. Dans **Carte**, la température et la neige au sol sont réévaluées à l’altitude du point touché quand les données le permettent. La résolution du modèle météo reste distincte de celle du terrain.
 

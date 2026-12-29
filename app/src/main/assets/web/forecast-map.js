@@ -3,7 +3,7 @@
     const F = root.MeteoForecastModel;
     const T = root.ForecastTemperature, area = T.bounds, home = T.home||area;
     const freshFor = 3600000, keepFor = 24*3600000;
-    const summaryVersion = 12;
+    const summaryVersion = 13;
     const keyOf = town => town.lat+','+town.lon;
     const overlap = (a,b) => a[0]<b[2] && b[0]<a[2] && a[1]<b[3] && b[1]<a[3];
     function create({$,fetchJSON,storage,C,cardRecords=()=>new Map(),onPeriod}) {
@@ -40,13 +40,23 @@
         function shared(key){
             if(period.trend)return null;
             const r=cards.get(key);
+            // A card can follow a GPS fix rounded to four decimals.
+            // Never reuse it at a different surveyed ground height.
+            const town=shown.get(key)?.town??assets?.fieldByKey?.get(key);
+            if(town&&r&&wrongHeight(r,town))return null;
             return usable(r,15*60000)&&r.date===periods[0].date&&available(r.values[period.key])?r:null;
+        }
+        function wrongHeight(row,town){
+            const z=C.forecastAltitude(town);
+            return C.finite(z)&&C.finite(row?.elevation)&&Math.abs(row.elevation-z)>2;
         }
         function entry(key) {
             const card=shared(key);
             if(card)return card;
             const store=currentSource(),record=store.cache.get(key);
-            if(!usable(record,store.keep)||!available(record.values[period.key])){
+            const town=shown.get(key)?.town??assets?.fieldByKey?.get(key);
+            if(store===local&&town&&wrongHeight(record,town))return request?.preview.get(key);
+            if(!usable(record,store.keep)||record.version!==store.version||!available(record.values[period.key])){
                 const preview=request?.preview.get(key);
                 if(preview)return preview;
                 if(!usable(record,store.keep))return null;
@@ -79,7 +89,9 @@
         }
         function tip(town) {
             const box=document.createElement('div'),name=document.createElement('strong'),line=document.createElement('div'),details=document.createElement('div');
-            name.textContent=town.name;line.className='fm-tip-period';line.textContent=(period.trend?'Tendance · ':'')+period.label+' · '+period.dateLabel+(period.span?' · '+period.span:'');
+            const z=C.forecastAltitude(town);
+            name.textContent=town.name+(C.finite(z)?' · '+z.toLocaleString('fr-FR')+' m':'');
+            line.className='fm-tip-period';line.textContent=(period.trend?'Tendance · ':'')+period.label+' · '+period.dateLabel+(period.span?' · '+period.span:'');
             const value=entry(keyOf(town))?.values[period.key];
             if(value) {
                 details.textContent=value.label||'État du ciel indisponible';
@@ -272,6 +284,7 @@
                             fetch('assets/forecast/altitudes.bin').then(r=>{if(!r.ok)throw Error('Relief indisponible');return r.arrayBuffer();}),
                             Promise.resolve(fetchJSON('assets/forecast/region.json')).catch(()=>[])]);
                         result.fieldSites=towns.concat(extra,outer);
+                        result.fieldByKey=new Map(result.fieldSites.map(t=>[keyOf(t),t]));
                         result.plan=await (T.prepareAsync??T.prepare)(bytes,result.fieldSites);
                     }catch{result.terrainError=true;}
                 }
@@ -524,7 +537,7 @@
                 const key=keyOf(t),r=cache.get(key);
                 return !request?.busy.has(key)&&!shared(key)&&(failed.get(key)||0)<=now&&
                     (!fresh(r,store,now)||r.version!==store.version||store.invalidated.has(key)||
-                     r.date!==today||!available(r.values[period.key]));
+                     r.date!==today||store===local&&wrongHeight(r,t)||!available(r.values[period.key]));
             });
             if(queue.length&&!request)request={store,ctl:new AbortController(),today,busy:new Set(),preview:new Map(),running:0};
             while(queue.length&&request.running<2){
@@ -550,47 +563,84 @@
             const {store,ctl,today}=job,{cache,failed}=store,extended=store===ensemble;
             const current=()=>request===job&&!ctl.signal.aborted&&today===F.localNow().date;
             const first=extended?periods.find(p=>p.extended).date:today;
-            const stamp=new Date();
-            const parse=(row,id)=>{
-                const z=C.forecastAltitude(next[id]);
-                if(!extended&&C.finite(z)&&C.finite(row?.elevation)&&Math.abs(row.elevation-z)>2)return null;
-                if(F.firstDate(row)!==first)return null;
-                const values=extended?F.ensembleSummary(row):F.summarize(row,stamp);
-                return values?{values,elevation:row.elevation,retrySky:!extended&&row.skyCompared===false}:null;
-            };
-            try{
-                const primary=fetchJSON(extended?F.ensembleUrl(next,today):F.url(next),ctl.signal,18000);
-                let pending=!extended;
-                const checks=extended?null:Promise.resolve(root.ForecastClouds.compare(next,fetchJSON,ctl.signal,true))
-                    .catch(()=>new Map()).finally(()=>{pending=false;});
-                const response=await primary;
-                if(!current())return;
-                // A slow optional comparison must not leave the map blank.
-                // These provisional values are never written to storage.
-                if(pending&&!extended&&next.some(t=>!available(valueAt(keyOf(t))))){
-                    const initial=F.batch(response,next,parse);
-                    for(const [i,row] of initial)job.preview.set(keyOf(next[i]),{...row,time:Date.now(),date:today,version:store.version});
-                    if(initial.size)paint();
-                }
-                const comparisons=await checks;
-                if(!current())return;
-                if(comparisons){
-                    const rows=Array.isArray(response)?response:[response];
-                    rows.forEach((row,i)=>{
-                        const town=next[row?.location_id??i];
-                        if(town&&row)root.ForecastClouds.check(row,comparisons.get(keyOf(town)));
-                    });
-                }
-                const records=F.batch(response,next,parse);
-                next.forEach((t,i)=>{
+            const stamp=new Date(),stale=new Set();
+            const read=points=>fetchJSON(extended?F.ensembleUrl(points,today):F.url(points),ctl.signal,18000);
+            function recordsFor(response,points,comparisons){
+                // Resolve location_id in THIS request, including a partial
+                // retry. A bad row must not discard the other eleven towns.
+                return F.batch(response,points,(row,id)=>{
+                    const town=points[id];
+                    try{
+                        if(!extended&&wrongHeight(row,town))return null;
+                        const date=F.firstDate(row);
+                        if(date!==first){
+                            // At midnight the provider may still return
+                            // yesterday's run. Give it time to catch up.
+                            if(date)stale.add(keyOf(town));
+                            return null;
+                        }
+                        if(!extended){
+                            // Never flash a raw storm code while the other
+                            // models load. Keep the final input untouched.
+                            if(!comparisons)row=typeof root.structuredClone==='function'?
+                                root.structuredClone(row):JSON.parse(JSON.stringify(row));
+                            root.ForecastClouds.check(row,comparisons?.get(keyOf(town)),null,town);
+                        }
+                        const values=extended?F.ensembleSummary(row):F.summarize(row,stamp);
+                        return values?{values,elevation:row.elevation,retrySky:!extended&&row.skyCompared===false}:null;
+                    }catch{return null;}
+                });
+            }
+            function accept(points,records){
+                const missing=[];
+                points.forEach((t,i)=>{
                     const key=keyOf(t),record=records.get(i),values=record?.values;
                     const complete=available(values?.[period.key]);
                     if(values&&(complete||!available(cache.get(key)?.values[period.key]))){
                         cache.set(key,{time:stamp.getTime(),date:today,version:store.version,...record});
                         store.invalidated.delete(key);job.dirty=true;
                     }
-                    if(complete)failed.delete(key);else failed.set(key,Date.now()+120000);
+                    if(complete)failed.delete(key);
+                    else{
+                        failed.set(key,Date.now()+120000);
+                        if(!stale.has(key)&&(!values||period.kind==='day'&&!values[period.key]))missing.push(t);
+                    }
                 });
+                return missing;
+            }
+            try{
+                const primary=read(next);
+                let pending=!extended;
+                const checks=extended?null:Promise.resolve(root.ForecastClouds.compare(next,fetchJSON,ctl.signal,true))
+                    .catch(()=>new Map()).finally(()=>{pending=false;});
+                let response;
+                try{response=await primary;}
+                catch(error){
+                    // Retry a transient transport/server failure only. A
+                    // rate limit or another 4xx needs a real cooling period.
+                    if(error?.status<500||!current()||!navigator.onLine)throw error;
+                }
+                if(!current())return;
+                // A slow optional comparison must not leave the map blank.
+                // These provisional values are never written to storage.
+                if(response&&pending&&!extended&&next.some(t=>!available(valueAt(keyOf(t))))){
+                    const initial=recordsFor(response,next);
+                    for(const [i,row] of initial)job.preview.set(keyOf(next[i]),{...row,time:Date.now(),date:today,version:store.version});
+                    if(initial.size)paint();
+                }
+                const comparisons=await checks;
+                if(!current())return;
+                const missing=accept(next,response?recordsFor(response,next,comparisons):new Map());
+                if(missing.length&&navigator.onLine){
+                    // One recovery for the absent points only, reusing the
+                    // same model comparison and the same concurrency slot.
+                    const wanted=targets(),retry=missing.filter(t=>wanted.has(keyOf(t)));
+                    if(retry.length){
+                        if(missing.length<next.length)paint();
+                        const fresh=await read(retry).catch(()=>null);
+                        if(fresh&&current())accept(retry,recordsFor(fresh,retry,comparisons));
+                    }
+                }
             }catch{
                 if(current())next.forEach(t=>failed.set(keyOf(t),Date.now()+120000));
             }finally{

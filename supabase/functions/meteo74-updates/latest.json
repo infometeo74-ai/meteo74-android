@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 117,
-  "versionName": "0.10.73",
-  "file": "Meteo74-0.10.73.apk",
-  "size": 12532503,
-  "sha256": "5ef7d20c6c7cf475a305e84a6dae171c862b111283460ea6d1400b8c24e4d235",
-  "notes": "La pluie et la neige tiennent mieux compte de l’altitude des communes et des pistes. Météo74 compare les prévisions de ciel jusqu’à J14. De J15 à J20, les tendances tiennent compte de l’ensoleillement des 51 scénarios.",
-  "sourceCommit": "cffb8493df218425549eaadbbc693891f4152a9f"
+  "versionCode": 118,
+  "versionName": "0.10.74",
+  "file": "Meteo74-0.10.74.apk",
+  "size": 12544791,
+  "sha256": "4d5ba134ca4d906205bca30a62a8c493ffc7ae75e8ae9817263d3665466c2cff",
+  "notes": "La pluie et la neige tiennent compte des vallées et des crêtes. Les prévisions distinguent les passages de pluie à neige et les faibles chutes nocturnes. Les orages isolés sont mieux vérifiés. La carte récupère les lieux manquants après une interruption.",
+  "sourceCommit": "f32c6cd9d7f23777596f7ca44257f2a359f8c8a8"
 }

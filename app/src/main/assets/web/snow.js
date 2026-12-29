@@ -17,7 +17,7 @@ function forecastURL(points, daily) {
         latitude:points.map(p=>p[0]).join(','),longitude:points.map(p=>p[1]).join(','),elevation:points.map(p=>p[2]).join(',')});
     if(daily){
         q.set('daily','weather_code,temperature_2m_min,temperature_2m_max,snowfall_sum,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,wind_gusts_10m_max,sunshine_duration');
-        q.set('hourly','temperature_2m,wet_bulb_temperature_2m,snowfall_height,freezing_level_height,relative_humidity_2m,weather_code,precipitation,rain,showers,snowfall,cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,is_day,sunshine_duration');
+        q.set('hourly','temperature_2m,wet_bulb_temperature_2m,snowfall_height,freezing_level_height,relative_humidity_2m,weather_code,precipitation,rain,showers,snowfall,cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,is_day,sunshine_duration,cape');
     }
     return 'https://api.open-meteo.com/v1/forecast?'+q;
 }
@@ -312,13 +312,13 @@ function create({liveStations,$,C,storage,icon,weather,weatherImage,escape:esc,f
             let outlook;
             if(check&&row.hourly?.time?.length&&row.hourly.weather_code){
                 const F=root.MeteoForecastModel;
-                root.ForecastClouds.check(row,peers.get(lat+','+lon));
+                root.ForecastClouds.check(row,peers.get(lat+','+lon),null,sites[i]);
                 if(row.daily.snowfall_sum)row.daily.snowfall_sum=row.daily.time.map((_,n)=>forecastSnow(row,n));
                 const periods=F.summarize(row);
                 outlook=row.daily.time.map(t=>periods?.[F.civil(t).slice(0,10)+'/day']);
             }
             // A summary refresh must not give an old five-day forecast a new timestamp.
-            const dayData=daily?{...row.daily,outlook,sky:row.daily.time.map((_,n)=>C.dailyClouds(row,n))}:old?.value?.daily;
+            const dayData=daily?{...row.daily,outlook,forecastReview:2,sky:row.daily.time.map((_,n)=>C.dailyClouds(row,n))}:old?.value?.daily;
             const value={current:row.current,daily:dayData,dailyAt:daily?Date.now():old?.value?.dailyAt};
             save(weatherCache,'point',key,value);
             received.add(i);
@@ -750,7 +750,7 @@ function create({liveStations,$,C,storage,icon,weather,weatherImage,escape:esc,f
         const points=s.areas.flatMap(a=>a.points);
         if (!force && !weatherError && points.every(p=>{
             const entry=getWeather(p),v=entry?.value;
-            return recentWeather(entry)&&v.daily?.sky&&(!root.ForecastClouds||v.daily.outlook)&&v.daily.precipitation_sum&&recent({at:v.dailyAt},20*minute);
+            return recentWeather(entry)&&v.daily?.sky&&(!root.ForecastClouds||v.daily.outlook&&v.daily.forecastReview===2)&&v.daily.precipitation_sum&&recent({at:v.dailyAt},20*minute);
         }))return;
         loadingWeather=true;weatherError=false;paintConditions();
         try{await batchWeather(points,true,signal);}

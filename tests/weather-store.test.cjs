@@ -126,3 +126,17 @@ test('La fiche recalcule les éclaircies à chaque actualisation sans interactio
     assert.equal(await nextIcon(),'m74-006');
     assert.equal(calls,2);
 });
+
+test('Le dernier cumul de la fiche inclut le minuit suivant et conserve dix jours d’affichage',async()=>{
+    const f=fixture(),data=sample();
+    const midnight=Date.parse('2026-12-20T00:00:00+01:00')/1000;
+    for(const [k,v] of Object.entries(data.daily))
+        data.daily[k]=Array.from({length:11},(_,i)=>k==='time'?midnight+86400*i:v[0]);
+    data.hourly.time=Array.from({length:264},(_,i)=>midnight+3600*i);
+    data.hourly.precipitation=data.hourly.time.map((t,i)=>i===216?3:i===217?.2:i===240?.4:0);
+    f.reply=()=>data;
+    const row=await f.ensureWeather(place);
+    assert.equal(row.data.daily.time.length,10);
+    assert.equal(row.data.hourly.time.length,241);
+    assert.equal(row.data.daily.precipitation_sum[9],.6);
+});

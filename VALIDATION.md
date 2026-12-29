@@ -1,3 +1,23 @@
+# Météo74 0.10.74
+
+29 décembre 2026 · Android 118
+
+## Rejeu des cartes du 3 et du 7 janvier
+
+Les deux vues reconstituées utilisent des prévisions Open-Meteo du 29 décembre et les altitudes demandées aux 49 positions affichées. Sur la vue du 3 janvier, la version précédente donnait huit orages. La 0.10.74 affiche neuf prévisions de pluie faible, neuf passages de pluie à neige et sept prévisions d’averses sous ciel couvert. Les simulations séparées préservent les orages confirmés par deux familles à une heure près, les orages imminents, la grêle et le verglas.
+
+Le 7 janvier, les 24 points ont un pictogramme de jour et sept conservent une mention de précipitations nocturnes. Dans un premier test, le lot a été amputé des réponses de Pully et Puidoux. L’application a redemandé ces deux points. Dans un second, une erreur HTTP 503 a déclenché une reprise du seul lot concerné. Dans les deux cas, les réponses finales concordent avec celles du test sans panne. La cause de l’interruption initiale sur le téléphone reste inconnue.
+
+## Relief et nature des précipitations
+
+Les 431 points préexistants conservent leur hauteur. Les 1 237 nouveaux points comprennent 944 hauteurs IGN LiDAR HD et 293 hauteurs Copernicus GLO-90. Le contrôle parcourt les 1 524 lieux accessibles par changement de zoom.
+
+Un second jeu de 28 lieux sur 14 jours conserve les 4 482 créneaux humides et leurs quantités d’eau. Les 672 résumés communs aux fiches et à la carte ainsi que les 280 cumuls journaliers concordent. Les contrôles couvrent les variations locales de relief, la fin des séries régionales, les données manquantes et l’intervalle se terminant à minuit. Le 3 janvier, le rejeu distingue pluie à Sallanches, pluie puis neige à Chamonix et neige forte à Avoriaz. Il mesure la cohérence du calcul. La précision météorologique demande une comparaison ultérieure aux observations.
+
+## Vérifications Android
+
+784 tests automatisés réussis. Les 16 parcours sous Chromium mobile utilisent les ressources extraites de l’APK signé. Ils couvrent aussi la migration depuis la 0.10.73, sept vues zoomées, les niveaux de Morillon, une comparaison indisponible et les tendances. Aucun essai sur téléphone physique. Les 280 ressources web correspondent aux sources et les signatures v2 et v3 sont valides avec le certificat de la 0.10.73.
+
 # Météo74 0.10.73
 
 29 décembre 2026 · Android 117

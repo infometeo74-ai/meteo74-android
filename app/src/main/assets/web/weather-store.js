@@ -1,13 +1,29 @@
 /* One in-flight forecast per location. Keep the last usable response on failure. */
 (function(root){
 'use strict';
-const minute=60000, ttl=15*minute, review=10;
+const minute=60000, ttl=15*minute, review=11;
 function readable(C,data){
     if(!C.validForecast(data)||!data.hourly.time.length||!data.daily.time.length)return false;
     const daily=data.daily;
     return ['weather_code','temperature_2m_min','temperature_2m_max','precipitation_sum',
         'precipitation_probability_max','wind_speed_10m_max','wind_gusts_10m_max','uv_index_max',
         'sunrise','sunset'].every(field=>Array.isArray(daily[field])&&daily[field].length===daily.time.length);
+}
+// End the ten displayed days with the interval ending at midnight.
+// Keep that extra hourly sample for totals, never an eleventh day.
+function trimForecast(data){
+    const d=data.daily,h=data.hourly;
+    if(d.time.length<=10)return;
+    const end=h.time.indexOf(d.time[10]),start=h.time.indexOf(d.time[9]);
+    if(end>=0&&start>=0&&end-start>=23&&end-start<=25){
+        const amounts=h.precipitation?.slice(start+1,end+1);
+        if(amounts?.length===end-start&&amounts.every((v,k)=>Number.isFinite(v)&&v>=0&&
+            h.time[start+k+1]-h.time[start+k]===3600))
+            d.precipitation_sum[9]=Math.round(amounts.reduce((sum,v)=>sum+v,0)*100)/100;
+    }
+    const cut=end<0?h.time.findIndex(t=>t>d.time[10]):end+1;
+    if(cut>0)for(const values of Object.values(h))if(Array.isArray(values)&&values.length>cut)values.length=cut;
+    for(const values of Object.values(d))if(Array.isArray(values)&&values.length>10)values.length=10;
 }
 function timely(data,now){
     const time=data.current.time*1000;
@@ -53,19 +69,20 @@ function create({C,clouds,storage,fetchJSON,reading,ground,online=()=>navigator.
             if(!online())throw Error('Sans réseau');
             const point={lat:place.latitude,lon:place.longitude,ground:z};
             const regional=point.lat>44.5&&point.lat<47.8&&point.lon>4&&point.lon<9;
-            const [data,checks]=await Promise.all([fetchJSON(C.forecastURL({...place,ground:z}),signal),
+            const [data,checks]=await Promise.all([fetchJSON(C.forecastURL({...place,ground:z},regional),signal),
                 regional?clouds.compare([point],fetchJSON,signal,true,240):new Map()]);
             if(signal.aborted)return old;
             if(C.finite(z)&&C.finite(data?.elevation)&&Math.abs(z-data.elevation)>2)throw Error('Altitude de prévision incorrecte');
             if(!readable(C,data)||!timely(data,now())||!C.finite(data.current.temperature_2m)||
                 !C.finite(data.current.weather_code)||old&&timely(old.data,now())&&data.current.time<old.data.current.time)
                 throw Error('Prévisions incomplètes ou dépassées');
+            if(regional)trimForecast(data);
             const comparison=checks.get(point.lat+','+point.lon);
             let observation;
             if(comparison&&reading){
                 try{observation=reading(place,data);}catch{/* Optional station network. */}
             }
-            clouds.check(data,comparison,observation);
+            clouds.check(data,comparison,observation,point);
             data.cloudReview=review;
             const row={data,fetchedAt:now(),retrySky:regional&&data.skyCompared===false};
             save(key,row);errors.delete(key);

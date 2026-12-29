@@ -11,17 +11,23 @@ async function fixture(start='2026-12-20T08:00:00Z',extra=[],terrain,options={})
     let now=Date.parse(start),layout,tick,popup;
     class Clock extends Date { constructor(){super(now);} static now(){return now;} }
     const noop=()=>{},element=()=>({dataset:{},style:{},classList:{toggle:noop},setAttribute:noop,
-        append:noop,replaceChildren(...nodes){this.children=nodes;},querySelector:()=>null,getContext:()=>({measureText:()=>({width:15})})});
+        append(...nodes){(this.children??=[]).push(...nodes);},replaceChildren(...nodes){this.children=nodes;},querySelector:()=>null,getContext:()=>({measureText:()=>({width:15})})});
     const nodes={},$=id=>nodes[id]??=element(),marker=element(),stored=new Map(),calls=[];
-    const panes={},listeners={};
+    const panes={},listeners={},positions=[];
     const map={on:(name,fn)=>listeners[name]=fn,attributionControl:{setPrefix:noop},createPane:id=>panes[id]=element(),invalidateSize:noop,fitBounds:noop,
         getBoundsZoom:()=>8,getZoom:()=>8,getBounds:()=>({contains:()=>true}),getSize:()=>({x:400,y:400}),
         latLngToContainerPoint:()=>({x:200,y:200}),getContainer:()=>({getBoundingClientRect:()=>({}),querySelectorAll:()=>[]}),
         closePopup(){if(popup)listeners.popupclose({popup});popup=null;}};
     const layer=()=>({addTo(){return this;},setOpacity:noop,setStyle:noop,clearLayers:noop,getElement:()=>marker,bindPopup:noop,on:noop});
+    function pin(point){
+        const handle=layer();
+        positions.push({point});
+        handle.bindPopup=fn=>positions.at(-1).tip=fn;
+        return handle;
+    }
     const context={Date:Clock,navigator:{onLine:true},AbortController,document:{createElement:element,createDocumentFragment:element},
         setTimeout:f=>layout=f,clearTimeout:noop,setInterval:f=>tick=f,clearInterval:noop,requestAnimationFrame:noop,cancelAnimationFrame:noop,
-        L:{map:()=>map,latLngBounds:()=>({pad:noop}),control:{zoom:layer},imageOverlay:layer,geoJSON:layer,layerGroup:layer,marker:layer,divIcon:noop,
+        L:{map:()=>map,latLngBounds:()=>({pad:noop}),control:{zoom:layer},imageOverlay:layer,geoJSON:layer,layerGroup:layer,marker:pin,divIcon:noop,
             popup:()=>({setLatLng(){return this;},setContent(node){this.node=node;return this;},openOn(map){map.closePopup();popup=this;return this;},update:noop})},
         MeteoTerrain:terrain,MeteoForecastModel:{...F,localNow:()=>F.localNow(new Clock())},ForecastTemperature:{prepare:()=>({}),withTerrain:plan=>plan},
         ForecastClouds:{compare:()=>new Map(),check:noop,...options.clouds},ObservationField:{metrics:{temp:{colors:[]}}},
@@ -31,13 +37,13 @@ async function fixture(start='2026-12-20T08:00:00Z',extra=[],terrain,options={})
     vm.runInNewContext(fs.readFileSync(base+'forecast-map.js','utf8'),context);
     function fetchJSON(url,signal) {
         if(url.endsWith('thermal-points.json'))return extra;
-        if(url.startsWith('assets/'))return url.endsWith('towns.json')?[{name:'Reignier',lat:46,lon:6}]:[];
-        return new Promise(resolve=>calls.push({url:new URL(url),signal,resolve}));
+        if(url.startsWith('assets/'))return url.endsWith('towns.json')?[options.town??{name:'Reignier',lat:46,lon:6}]:[];
+        return new Promise((resolve,reject)=>calls.push({url:new URL(url),signal,resolve,reject}));
     }
     const view=context.MeteoForecastMap.create({$,C,fetchJSON,cardRecords:options.cardRecords,storage:{get:(k,d)=>stored.get(k)??d,set:(k,v)=>stored.set(k,v)}});
     const enter=async(force=false)=>{await view.enter(force);await layout?.();layout=null;};
     await enter();
-    return {view,enter,marker,calls,stored,$,panes,listeners,popup:()=>popup,network:context.navigator,advance:minutes=>{now+=minutes*60000;tick();}};
+    return {view,enter,marker,calls,stored,$,panes,listeners,positions,popup:()=>popup,network:context.navigator,advance:minutes=>{now+=minutes*60000;tick();}};
 }
 function report(temp,date='2026-12-20',hour='09') {
     return {hourly:{time:[date+'T'+hour+':00'],temperature_2m:[temp],weather_code:[3]},
@@ -181,14 +187,19 @@ test('la carte réutilise la fiche récente du même point et se resynchronise s
     assert.match(marker.title,/Minimale 6°/);
 });
 
-test('la carte montre le premier modèle sans attendre le second, seul le résultat final est conservé',async()=>{
+test('la carte vérifie le modèle provisoire sans contaminer le calcul final, seul le résultat final est conservé',async()=>{
     let finish;
-    const clouds={compare:()=>new Promise(resolve=>finish=resolve),check:row=>{row.hourly.temperature_2m[0]=4;}};
+    const temps=[];
+    const clouds={compare:()=>new Promise(resolve=>finish=resolve),check:(row,peer)=>{
+        temps.push(row.hourly.temperature_2m[0]);
+        row.hourly.temperature_2m[0]=peer?4:6;
+    }};
     const {calls,marker,stored,$}=await fixture(undefined,[],undefined,{clouds});
     calls[0].resolve(report(8));await run();
-    assert.match(marker.title,/Minimale 8°/);assert.equal($('fm-status').textContent,'');
+    assert.match(marker.title,/Minimale 6°/);assert.equal($('fm-status').textContent,'');
     assert.equal(stored.has('forecast-map-v1'),false);
-    finish(new Map());await run();
+    finish(new Map([['46,6',{}]]));await run();
+    assert.deepEqual(temps,[8,8]);
     assert.match(marker.title,/Minimale 4°/);
     assert.equal(stored.get('forecast-map-v1')[0][1].values['2026-12-20/morning'].low,4);
 });
@@ -209,4 +220,98 @@ test('deux lots simultanés au plus, villes prioritaires, aucune coordonnée en 
     assert.ok(calls[2].signal.aborted&&calls[3].signal.aborted);
     calls[3].resolve([report(14),report(15)]);await run();
     assert.equal(stored.get('forecast-map-v1').length,24);
+});
+
+test('Le 7 janvier, le lot incomplet est repris pour le point absent sans inverser Pully et Puidoux',async()=>{
+    const a={name:'Pully',lat:46.5103,lon:6.6618};
+    const b={name:'Puidoux',lat:46.5009,lon:6.7825};
+    let comparisons=0;
+    const visited=[];
+    const clouds={
+        compare:points=>{
+            comparisons++;
+            return new Map(points.map(t=>[t.lat+','+t.lon,t.name]));
+        },
+        check:(row,peer,obs,t)=>visited.push([peer,t.name,row.elevation])
+    };
+    const {view,calls,$,stored,positions}=await fixture('2026-12-29T08:00:00Z',[b],null,{town:a,clouds});
+    view.select('2027-01-07/day');
+    function forecast(z,code){
+        const row=report(1,'2026-12-29');
+        row.elevation=z;
+        row.daily.time.push('2027-01-07');
+        row.daily.weather_code=[3,code];
+        row.daily.temperature_2m_min.push(-7);
+        row.daily.temperature_2m_max.push(-2);
+        return row;
+    }
+    assert.deepEqual([...positions[0].point],[a.lat,a.lon]);
+    assert.equal(calls[0].url.searchParams.get('elevation'),'431,662');
+    calls[0].resolve([{...forecast(662,0),location_id:1}]);await run();
+    assert.equal(calls.length,2);
+    assert.equal(calls[1].url.searchParams.get('latitude'),String(a.lat));
+    assert.equal(calls[1].url.searchParams.get('longitude'),String(a.lon));
+    assert.equal(calls[1].url.searchParams.get('elevation'),'431');
+    calls[1].resolve(forecast(431,3));await run();
+    $('fm-weather').onclick();
+    assert.equal(calls.length,2);assert.equal(comparisons,1);
+    assert.deepEqual(visited,[['Puidoux','Puidoux',662],['Pully','Pully',431]]);
+    assert.equal(positions[0].tip().children[0].textContent,'Pully · 431 m');
+    assert.equal($('fm-status').hidden,true);
+    const cache=new Map(stored.get('forecast-map-v1'));
+    const record=t=>cache.get(t.lat+','+t.lon);
+    assert.equal(record(a).elevation,431);assert.equal(record(b).elevation,662);
+    assert.notEqual(record(a).values['2027-01-07/day'].icon,record(b).values['2027-01-07/day'].icon);
+});
+
+test('Altitude contradictoire sur un lieu partagé ou dans une réponse, la carte conserve le point demandé',async()=>{
+    const town={name:'Reignier-Ésery',lat:46.1368,lon:6.2702};
+    const cardRecords=()=>new Map([['46.1368,6.2702',{time:Date.parse('2026-12-20T08:00:00Z'),date:'2026-12-20',
+        elevation:1225,values:{'2026-12-20/morning':{low:-6,high:-2}}}]]);
+    const {calls,marker,stored}=await fixture(undefined,[],undefined,{cardRecords,town});
+    assert.equal(calls[0].url.searchParams.get('elevation'),'476');
+    calls[0].resolve({...report(-3),elevation:1225});await run();
+    assert.doesNotMatch(marker.title,/-3°|-6°/);
+    calls[1].resolve({...report(6),elevation:476});await run();
+    assert.match(marker.title,/Minimale 6°/);
+    assert.equal(stored.get('forecast-map-v1')[0][1].elevation,476);
+});
+
+test('Reprise unique sur coupure, sans insister en cas de quota, ni écraser un rafraîchissement',async()=>{
+    const {calls,enter,marker,advance}=await fixture();
+    calls[0].reject(Object.assign(Error('quota'),{status:429}));await run();
+    advance(1);assert.equal(calls.length,1);
+    advance(1);assert.equal(calls.length,2);
+    calls[1].reject(Object.assign(Error('coupure'),{status:503}));await run();
+    assert.equal(calls.length,3);
+    calls[2].reject(Error('échec'));await run();
+    assert.equal(calls.length,3);
+    await enter(true);calls[3].reject(Error('coupure'));await run();
+    await enter(true);assert.equal(calls[4].signal.aborted,true);
+    calls[4].resolve(report(3));calls[5].resolve(report(9));await run();
+    assert.match(marker.title,/Minimale 9°/);
+});
+
+test('Tous les lieux visibles après zoom disposent du relief à leurs coordonnées',async()=>{
+    const terrain=require(base+'forecast-temperature.js');
+    const context={fetch:async file=>({ok:true,json:async()=>require(base+file)})};
+    vm.runInNewContext(fs.readFileSync(base+'map-places.js','utf8'),context);
+    const [[south,west],[north,east]]=terrain.bounds;
+    const rows=await context.MeteoMapPlaces.placesIn({
+        getSouth:()=>south,getWest:()=>west,getNorth:()=>north,getEast:()=>east
+    },true);
+    const bytes=fs.readFileSync(base+'assets/forecast/altitudes.bin');
+    const {mask}=terrain.prepare(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),[]);
+    const merc=y=>Math.asinh(Math.tan(y*Math.PI/180));
+    let total=0;
+    for(const [name,y,x,level] of rows){
+        const lat=y/10000,lon=x/10000;
+        if(level>12||lat<south||lat>north||lon<west||lon>east)continue;
+        const col=Math.floor((lon-west)*terrain.width/(east-west));
+        const row=Math.floor(terrain.height*(merc(north)-merc(lat))/(merc(north)-merc(south)));
+        if(!(mask[row*terrain.width+col]>.2))continue;
+        assert.ok(C.forecastAltitude({lat,lon})>0,name+' · '+lat+','+lon);
+        total++;
+    }
+    assert.ok(total>=1500);
 });

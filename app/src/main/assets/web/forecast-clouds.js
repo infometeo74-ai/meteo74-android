@@ -6,7 +6,7 @@
     const percent=v=>C.finite(v)&&v>=0&&v<=100;
     const [arome,icon,gfs]=models,ch1='meteoswiss_icon_ch1',ch2='meteoswiss_icon_ch2',ifs='ecmwf_ifs025';
     const skyIds=[...models,ch1,ch2,ifs],hd='meteofrance_arome_france_hd';
-    const extra=['wet_bulb_temperature_2m','snowfall_height','freezing_level_height','sunshine_duration','temperature_2m','precipitation','weather_code','snowfall','rain','showers','wind_speed_10m','wind_gusts_10m'];
+    const extra=['wet_bulb_temperature_2m','snowfall_height','freezing_level_height','sunshine_duration','temperature_2m','precipitation','weather_code','snowfall','rain','showers','wind_speed_10m','wind_gusts_10m','cape'];
     // Never mix the timing, phase or amount of a shower between models.
     // Cloud cover can also be compared when a precipitation field is missing.
     const sky=['precipitation','weather_code','snowfall','rain','showers',...fields.slice(0,4)];
@@ -174,10 +174,103 @@
         const distance=id=>Math.abs(read('precipitation',id)-typical);
         return complete.filter(liquid).reduce((a,b)=>distance(b)<distance(a)?b:a,source);
     }
+    // Sample the same offline terrain as the map, at a constant zoom. Two
+    // opposing flanks distinguish an enclosed valley or a crest from a
+    // single nearby slope. Never apply a second lapse rate to model data.
+    function landform(site,z){
+        const {lat,lon}=site||{},terrain=root.MeteoTerrain;
+        if(!terrain?.sample||![lat,lon,z].every(C.finite))return 0;
+        const unit=111.2*Math.cos(lat*Math.PI/180);
+        let relief=0;
+        for(const km of [2,4])for(let n=0;n<6;n++){
+            const dy=km*Math.sin(n*Math.PI/6)/111.2,dx=km*Math.cos(n*Math.PI/6)/unit;
+            const a=terrain.sample(lat+dy,lon+dx,9)?.z,b=terrain.sample(lat-dy,lon-dx,9)?.z;
+            if(C.finite(a)&&C.finite(b))relief=Math.max(relief,Math.min(a,b)-z,z-Math.max(a,b));
+        }
+        return Math.max(0,Math.min(1,(relief-150)/550));
+    }
+
+    // The automatic series can be ICON itself. It must not confirm its
+    // own thunderstorm. Model agreement can straddle an hourly boundary.
+    // CAPE is only a confidence check, never a trigger or an all-clear.
+    function convection(data,comparison,ends){
+        const h=data.hourly,m=comparison?.hourly,u=comparison?.hourly_units;
+        const first=m?.time?.[0],offset=m?h.time.indexOf(first):-1;
+        const now=data.current?.time??first;
+        if(!C.finite(now))return;
+        const energy=(a,b,k,i)=>{
+            const v=a?.[k]?.[i];
+            return b?.[k]==='J/kg'&&C.finite(v)&&v>=0&&v<=15000?v:null;
+        };
+        for(let i=0;i<h.time.length;i++){
+            const t=h.time[i],code=h.weather_code?.[i];
+            if(!(t>now)||![80,81,82,85,86,95].includes(code)||!C.wetHour(h,i))continue;
+            const lead=(t-now)/3600,j=i-offset;
+            const aligned=m&&j>0&&m.time[j]===t&&t===first+j*3600;
+            const votes=[],caps=[];
+            const local=energy(h,data.hourly_units,'cape',i);
+            if(local!==null)caps.push(local);
+            if(aligned){
+                const weights=profile(j,ends);
+                const signals=skyIds.map(id=>{
+                    const key='weather_code_'+id;
+                    if(u?.[key]!=='wmo code'||!C.finite(m[key]?.[j]))return null;
+                    let level=0;
+                    for(const k of [j-1,j,j+1]){
+                        if(k<1||m.time[k]!==t+(k-j)*3600)continue;
+                        const w=m[key][k];
+                        if([95,96,97,99].includes(w))level=2;
+                        else if([80,81,82,85,86].includes(w))level=Math.max(level,1);
+                        const v=energy(m,u,'cape_'+id,k);
+                        if(v!==null)caps.push(v);
+                    }
+                    return level;
+                });
+                for(const threshold of [1,2])
+                    votes.push(families(signals.map(s=>s===null?null:Number(s>=threshold)),weights));
+            }
+            const [showers=[],storms=[]]=votes;
+            const support=list=>list.filter(e=>e.value>0).length;
+            const weak=caps.length>0&&Math.max(...caps)<200;
+            if(code===95){
+                if(support(storms)>=2)continue;
+                // Keep near-term warnings and codes for hail, severe or
+                // dry storms. If all supplementary fields are missing,
+                // absence of evidence alone is not a negative vote.
+                const isolated=storms.length>=2&&weighted(storms)<=.60;
+                if(lead<=24||!isolated&&(!weak||lead<=48))continue;
+                if(!weak&&caps.some(v=>v>=500)&&lead<=72)continue;
+                (h.thunderRisk??=[])[i]=weak&&lead>48?'weak':'possible';
+            }else{
+                // A continuous rain/snow field can carry a stray shower
+                // code. Keep genuine convective amounts and brief showers.
+                if(!weak||showers.length<2||support(showers)>=2||h.showers?.[i]>0||
+                   !C.wetHour(h,i-1)||!C.wetHour(h,i+1))continue;
+            }
+            const mm=h.precipitation?.[i];
+            const snow=h.snowfall?.[i]>0||[85,86].includes(code)&&!(h.rain?.[i]>0);
+            const shower=code===95&&(h.showers?.[i]>0||support(showers)>=2&&!weak);
+            h.weather_code[i]=snow?(shower?mm>=2?86:85:mm>=2.5?75:mm>=1?73:71):
+                shower?mm>=7.5?82:mm>=2.5?81:80:mm>=7.5?65:mm>=2.5?63:61;
+        }
+    }
+
+    // Ordinary codes can be interpolated across completely dry slots.
+    // Keep every trace and every hazard, and never treat a null as zero.
+    function dryIntervals(data){
+        const h=data.hourly;
+        for(let i=0;i<h.time.length;i++){
+            if(!C.finite(h.time[i])||!(h.time[i]>data.current?.time)||
+               ![51,53,55,61,63,65,71,73,75,80,81,82,85,86].includes(h.weather_code?.[i])||
+               !percent(h.cloud_cover?.[i]))continue;
+            if(['precipitation','rain','showers','snowfall'].every(key=>h[key]?.[i]===0))
+                h.weather_code[i]=C.drySkyCode(h.cloud_cover[i],false);
+        }
+    }
     // The WMO code and snow amount can refer to model terrain far from
     // the village. Diagnose the phase only for an existing wet interval.
     // Keep liquid equivalent and native component amounts intact.
-    function localPhase(data,comparison,ends,chosen){
+    function localPhase(data,comparison,ends,chosen,relief,primary){
         const h=data.hourly,z=data.elevation,m=comparison?.hourly;
         if(!C.finite(z)||z<=0||z>=5000)return;
         const first=m?.time?.[0],offset=m?h.time.indexOf(first):-1;
@@ -208,39 +301,68 @@
             const t=h.time[i],code=h.weather_code?.[i];
             if(!C.wetHour(h,i)||!C.finite(t)||t<=cutoff||!C.finite(code)||
                 ice.includes(code)||code>=95||[45,48,77].includes(code))continue;
-            const own=from(h,data.hourly_units,i),j=i-offset;
+            const own=from(primary,data.hourly_units,i),j=i-offset;
             const aligned=m&&j>0&&m.time[j]===t&&t===first+j*3600;
             // Cold, dry members must never turn a different model's rain
             // into snow. Compare only members predicting precipitation in
             // this interval. If alone, follow the selected wet forecast.
             const group=aligned?skyIds.map(id=>{
-                const key='precipitation_'+id;
-                if(comparison.hourly_units?.[key]!=='mm'||!bounded(m[key]?.[j],.001,400))return null;
-                return from(m,comparison.hourly_units,j,id);
+                const key='precipitation_'+id,mm=m[key]?.[j];
+                if(comparison.hourly_units?.[key]!=='mm'||!bounded(mm,.001,400))return null;
+                return {...from(m,comparison.hourly_units,j,id),mm};
             }):[];
-            const selected=group[skyIds.indexOf(chosen[i])];
+            const id=chosen[i],selected=group[skyIds.indexOf(id)];
             const weights=aligned&&profile(j,ends);
+            // Do not constrain the consensus around an expiring fine run
+            // when its contribution has already faded to nearly zero.
+            const trust=!selected?0:id===ch2?ramp(j,ends.two-24,ends.two):
+                id===ch1?ramp(j,ends.one-9,ends.one):id===arome?ramp(j,ends.fr-12,ends.fr):1;
+            const anchorAt=key=>{
+                if(!selected)return own[key];
+                const v=selected[key],base=primary.wet[i]?own[key]:null;
+                if(v===null)return base;
+                return base===null?(trust>0?v:null):base+trust*(v-base);
+            };
+            if(aligned){
+                // A trace on a coarse grid is a poor match for a much
+                // heavier event in a narrow valley. Weight agreement on
+                // the event, never rescale the displayed amount itself.
+                const target=h.precipitation?.[i];
+                const amounts=[group[0]?.mm,group[1]?.mm,group[2]?.mm,
+                    Math.max(group[3]?.mm||0,group[4]?.mm||0),group[5]?.mm];
+                const coarse=[0,.20,.45,0,.50];
+                weights.weights=weights.weights.map((w,k)=>{
+                    const mm=amounts[k];
+                    const match=target>.2&&mm>0?Math.max(.25,Math.sqrt(Math.min(1,mm/target))):1;
+                    return w*match*(1-coarse[k]*relief);
+                });
+            }
             function consensus(key,margin){
                 if(!aligned)return own[key];
                 const values=families(group.map(p=>p?.[key]??null),weights);
-                // The primary may be one of these models. Never add it as
-                // another vote, even if it is the only snow line available.
-                const anchor=selected?.[key]??own[key];
-                if(values.length<2)return anchor;
+                const anchor=anchorAt(key);
+                // Even a single wet regional run can be the only source
+                // of a snow line. Do not lose it when the base lacks one.
+                if(values.length<2)return anchor??values[0]?.value??null;
                 const vote=weighted(values,margin);
-                // At long range the underlying hourly series is retained.
-                // Bound the influence of a diverging synoptic scenario.
-                return j>120&&anchor!==null?Math.max(anchor-margin,Math.min(anchor+margin,vote)):vote;
+                if(anchor===null)return vote;
+                // Keep the wet-bulb at the point influential across a
+                // steep valley wall. Do not adjust by elevation twice.
+                const bound=margin*(1-.45*relief);
+                return j>120||relief>0?Math.max(anchor-bound,Math.min(anchor+bound,vote)):vote;
             }
             const wet=consensus('wet',1.25),line=consensus('line',200),zero=consensus('zero',300);
+            const nativeSnow=h.snowfall?.[i]>0;
+            // Convective water can be part of the snow total. Rain is
+            // explicit, but a shower field by itself has no liquid phase.
+            const liquid=h.rain?.[i]>0||!nativeSnow&&h.showers?.[i]>0;
             if(wet===null)continue;
-            const nativeSnow=h.snowfall?.[i]>0,liquid=h.rain?.[i]>0||h.showers?.[i]>0;
             const solid=nativeSnow||[71,73,75,85,86].includes(code)&&!liquid;
             // Snow can reach the ground at positive air temperatures.
             // Weight the near-surface wet bulb more heavily than either a
             // single precipitation code or the interpolated snow line.
             const thermal=clamp((1.1-wet)/1.1);
-            const terrain=line===null?thermal:clamp((z-line)/160);
+            const terrain=line===null?thermal:clamp((z-line)/(160+80*relief));
             const native=nativeSnow&&liquid?0:solid?1:-1;
             const score=.60*thermal+.30*terrain+.10*native;
             let phase=score>.38?'snow':score<-.38?'rain':'mix';
@@ -255,14 +377,28 @@
                     m[key+'_'+id]?.[j]>0)?0:null;
             }),weights):[];
             const water=phases.filter(p=>p.value===0).length;
+            const localWet=anchorAt('wet');
+            const air=h.temperature_2m?.[i],previous=h.temperature_2m?.[i-1];
+            const aboveZero=air>0&&previous>0&&h.time[i-1]===t-3600;
+            const allRain=water>0&&water===phases.length;
+            const mostlyRain=water>0&&weighted(phases)<=.5;
             const warmLayer=zero!==null&&zero>z+650&&(line===null||line>z+100);
             if(!solid&&warmLayer&&liquid&&!phases.some(p=>p.value>0))phase='rain';
             else if(!solid&&phase==='snow'){
-                if(warmLayer)continue;
-                if(line!==null&&line>z+180||line===null&&wet>0&&liquid&&water===phases.length)phase='mix';
-                else if(line===null&&zero===null&&wet>0)continue;
+                if(warmLayer||line!==null&&line>z+180)phase='mix';
+                else if(line===null&&liquid&&(wet>0||aboveZero&&mostlyRain))phase='mix';
+            }
+            // Do not turn a liquid valley forecast into snow because a
+            // colder, coarser run predicts a trace. Use the actual line,
+            // where available, and allow for trapped sub-zero air.
+            if(liquid&&!nativeSnow&&aboveZero&&C.finite(localWet)&&localWet>0&&mostlyRain&&
+               (line===null||line>z+100)){
+                if(phase==='snow')phase='mix';
+                if((allRain&&localWet>=1.1||localWet>=1.6)&&wet>=.7)phase='rain';
             }
             if(nativeSnow&&liquid&&wet>.35&&wet<1.9)phase='mix';
+            if(phase==='snow'&&water>=2&&mostlyRain&&aboveZero&&localWet>0&&
+               (line===null||line>z+100)&&air>=1)phase='mix';
             // Treat a lone low snowline cautiously in warm air when two
             // other wet families explicitly predict only liquid water.
             if(phase==='mix'&&wet>=1.5&&h.temperature_2m?.[i]>=3&&
@@ -343,7 +479,11 @@
                 valid('rain',id,'mm')&&valid('showers',id,'mm')&&sky.every(k=>C.finite(read(k,id))&&read(k,id)>=0)&&
                 fields.slice(0,4).every(k=>percent(read(k,id))&&valid(k,id,'%'))&&
                 valid('weather_code',id,'wmo code')&&Number.isInteger(read('weather_code',id))&&read('weather_code',id)<=99);
-            const source=precipitationSource(h,i,read,complete,weights);
+            // Rain alone must not replace an explicit ice or severe storm
+            // signal, including hail. Keep imminent thunderstorms too.
+            const baseCode=h.weather_code?.[i];
+            const protectedCode=[56,57,66,67,96,97,99].includes(baseCode)||baseCode===95&&j<=24;
+            const source=protectedCode?null:precipitationSource(h,i,read,complete,weights);
             if(source){
                 chosen[i]=source;
                 if(Array.isArray(h.sunshine_duration)){
@@ -406,7 +546,7 @@
         if(percent(mid)&&mid>=85&&mid>=low-8)return false;
         return low>=78||Math.max(percent(mid)?mid:0,percent(high)?high:0)<=low+8;
     }
-    function check(data,comparison,observation){
+    function check(data,comparison,observation,site){
         const h=data?.hourly;
         if(!Array.isArray(h?.time))return data;
         if(!aligned(data,comparison))comparison=null;
@@ -424,8 +564,12 @@
         delete h.disputedRain;
         const ends=m&&horizons(m);
         const chosen=[];
+        // Preserve matching temperature / wet-bulb pairs for validation.
+        const primary={...h,temperature_2m:h.temperature_2m?.slice(),wet:h.time.map((_,i)=>C.wetHour(h,i))};
         refine(data,comparison,observation,ends,chosen);
-        localPhase(data,comparison,ends,chosen);
+        dryIntervals(data);
+        convection(data,comparison,ends);
+        localPhase(data,comparison,ends,chosen,landform(site,data.elevation),primary);
         const modelTimes=new Map((Array.isArray(m?.time)?m.time:[]).map((t,i)=>[t,i]));
         h.lowAllowed=[];h.lowModelMask=[];h.stratusSignal=[];h.lowByModel=models.map(()=>[]);
         h.time.forEach((time,i)=>{
@@ -474,7 +618,9 @@
         const result=new Map();
         if(!points.length)return result;
         try{
-            const response=await fetchJSON(url(points,unix,hours),signal,points.length>1?16000:10000);
+            const terrain=root.MeteoTerrain;
+            const [response]=await Promise.all([fetchJSON(url(points,unix,hours),signal,points.length>1?16000:10000),
+                terrain?.load&&points.some(p=>terrain.inArea?.(p.lat,p.lon))?terrain.load().catch(()=>false):null]);
             const records=Array.isArray(response)?response:[response];
             const specified=points.every(p=>C.finite(C.forecastAltitude(p)));
             records.forEach((r,i)=>{
