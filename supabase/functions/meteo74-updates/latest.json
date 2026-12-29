@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 125,
-  "versionName": "0.10.81",
-  "file": "Meteo74-0.10.81.apk",
+  "versionCode": 126,
+  "versionName": "0.10.82",
+  "file": "Meteo74-0.10.82.apk",
   "size": 12549106,
-  "sha256": "12095cf5b7e2a263a3088c93076a104cae5f6d100a4efad95bdfebce7ab9100b",
-  "notes": "Sommand et Praz de Lys ont chacun leurs fiches et favoris. Dans Carte → Stations, retrouve les balises de vent, deux nouveaux thermomètres en altitude, les relevés différés et le filtre Haute-Savoie.",
-  "sourceCommit": "bc3617842b1a634e06a8810c94218e44bd73ac2e"
+  "sha256": "748ba83edc3078effa9d9f539048dcfb3f46aa444ba7d377a89789cb1f41fe7a",
+  "notes": "Le fond bleu derrière le logo de l’accueil et la bande en haut des autres pages ont été retirés. Le logo, les boutons et les tuiles gardent leur place.",
+  "sourceCommit": "3f6a3ad7e76a0052e803baec29737fcc045dad77"
 }

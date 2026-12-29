@@ -1,6 +1,6 @@
 # Météo74 pour Android
 
-Version 0.10.81 · 29 décembre 2026 · `fr.meteo74.android`
+Version 0.10.82 · 29 décembre 2026 · `fr.meteo74.android`
 
 Sur la fiche d’un lieu, le nom et l’heure apparaissent en haut à gauche, à côté des commandes. La température est suivie de sa variation sur une heure, par exemple « +1,2 °C en 1 h ». L’icône météo agrandie apparaît en bas à gauche de la photo, face aux prévisions minimale et maximale. La description du ciel reste accessible au lecteur d’écran. Le bandeau sous la photo réunit le ressenti, le vent, l’humidité et l’altitude.
 
@@ -12,7 +12,7 @@ Pour connaître la source de la variation, dépliez le détail de la températur
 
 ## Accueil et alertes
 
-Le logo est centré entre les boutons d’actualisation et de réglages. Par défaut, l’accueil présente une grande carte pour le lieu principal, les autres favoris en tuiles puis le radar local. La fiche conserve le résumé et le graphique horaires. L’alerte de précipitations à 30 minutes repose exclusivement sur les échos radar récents et leur déplacement. Le délai est affiché à la minute. La température locale et les données du modèle servent uniquement à estimer la forme des précipitations. Elle fonctionne au premier plan sur l’accueil et la fiche, sans notification système.
+Le logo est centré entre les boutons d’actualisation et de réglages. L’en-tête transparent laisse apparaître le fond de la page ou la photo de la grande carte, en thème clair et sombre. Par défaut, l’accueil présente une grande carte pour le lieu principal, les autres favoris en tuiles puis le radar local. La fiche conserve le résumé et le graphique horaires. L’alerte de précipitations à 30 minutes repose exclusivement sur les échos radar récents et leur déplacement. Le délai est affiché à la minute. La température locale et les données du modèle servent uniquement à estimer la forme des précipitations. Elle fonctionne au premier plan sur l’accueil et la fiche, sans notification système.
 
 Sur les petites et grandes tuiles de localité, l’icône météo apparaît sous les températures minimale et maximale. Le fondu s’étend plus loin vers la gauche, sous les informations. La photo redevient nette au même endroit à droite. Chaque lieu couvert par le radar peut afficher sa propre alerte de précipitations sous l’icône. Touchez cette ligne pour ouvrir le radar centré sur le lieu ou le reste de la tuile pour ouvrir sa fiche. Quand le radar est indisponible ou trop ancien, la ligne disparaît. Son absence ne garantit donc pas un temps sec.
 

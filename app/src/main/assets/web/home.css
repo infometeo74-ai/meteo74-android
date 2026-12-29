@@ -1,7 +1,7 @@
 /* Shared chrome, with all six destinations always reachable. */
 body{padding-bottom:100px}
 main{padding:0 16px}
-.topbar{grid-template-columns:1fr auto;padding:4px 10px 4px 16px;margin-bottom:12px;background:var(--surface);min-height:62px}
+.topbar{grid-template-columns:1fr auto;padding:4px 10px 4px 16px;margin-bottom:12px;background:transparent;min-height:62px}
 .topbar .brand{width:85px;grid-column:1}
 .topbar .top-actions{grid-column:2;gap:2px}
 #about{position:relative;overflow:visible}

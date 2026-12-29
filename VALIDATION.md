@@ -1,4 +1,12 @@
-# Météo74 0.10.81
+# Météo74 0.10.82
+
+29 décembre 2026 · Android 126
+
+## En-tête transparent
+
+Le fond de page reste visible derrière le logo de l’accueil personnalisé et les titres des autres onglets. Les contrôles dans Chromium mobile avec les fichiers de l’APK signé ont porté sur les six onglets, le défilement, l’ouverture d’une fiche et le retour à l’accueil. Les deux configurations de l’accueil ont été comparées à la version 0.10.81 à 320 pixels en mode clair et à 412 pixels en mode sombre, avec des données météo simulées. Les emplacements du logo, des commandes et du contenu sont inchangés. Les 883 tests automatiques passent.
+
+## Météo74 0.10.81
 
 29 décembre 2026 · Android 125
 
