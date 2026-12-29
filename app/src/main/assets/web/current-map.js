@@ -13,6 +13,7 @@ function usable(c,now){
 }
 function url(points){
  const q=new URLSearchParams({latitude:points.map(p=>p.lat).join(','),longitude:points.map(p=>p.lon).join(','),
+  minutely_15:'sunshine_duration',past_minutely_15:4,forecast_minutely_15:1,
   timeformat:'unixtime',forecast_days:1,temperature_unit:'celsius',wind_speed_unit:'kmh',precipitation_unit:'mm',current:C.currentFields});
  return 'https://api.open-meteo.com/v1/forecast?'+C.elevationQuery(q,points);
 }
@@ -48,8 +49,8 @@ function layout(map,rows,occupied,touches,measure,local){
 const shortNames=new Map([['Chamonix-Mont-Blanc','Chamonix'],['Thonon-les-Bains','Thonon'],['Évian-les-Bains','Évian'],
  ['La Roche-sur-Foron','La Roche'],['Saint-Julien-en-Genevois','Saint-Julien'],['Saint-Gervais-les-Bains','Saint-Gervais'],
  ['Faverges-Seythenex','Faverges'],['Les Contamines-Montjoie','Les Contamines']]);
-function create({map,$,storage,fetchJSON,currentSkies=()=>new Map(),stamp,escape,changed,local}){
- const saved=storage.get('obs-current-v1',[]);
+function create({map,$,storage,fetchJSON,currentSkies=()=>new Map(),stamp,escape,changed,local,skyAt=c=>c}){
+ const saved=storage.get('obs-current-v2',[]);
  const cache=new Map((Array.isArray(saved)?saved:[]).filter(pair=>Array.isArray(pair)&&typeof pair[0]==='string'&&usable(pair[1],Date.now())));
  const measure=document.createElement('canvas').getContext('2d');
  let sites=[],timer,job,active=false,laidOut=false,forceNext=false,retryAt=0;
@@ -60,15 +61,16 @@ function create({map,$,storage,fetchJSON,currentSkies=()=>new Map(),stamp,escape
   while(cache.size>96)cache.delete(cache.keys().next().value);
  }
  function label(lat,lon){
-  const c=cache.get(lat+','+lon);
+  const c=skyAt(cache.get(lat+','+lon),lat,lon);
   if(!usable(c,Date.now()))return job||timer?'Chargement…':'Temps indisponible';
-  return '<b>'+escape(C.condition(...current(c)).label)+'</b><small>Estimation Open-Meteo · '+escape(stamp(c.time*1000))+'</small>';
+  return '<b>'+escape(C.condition(...current(c)).label)+'</b><small>Estimation Open-Meteo · '+escape(stamp(c.time*1000))+'</small>'+
+   (c.clearMaskTime?'<small>Meteosat · '+C.clock(c.clearMaskTime,'Europe/Paris')+'</small>':'');
  }
  function paint(){
   if(!active)return;
   const now=Date.now(),times=[],busy=!!timer||!!job||!laidOut;
   for(const s of sites){
-   const c=cache.get(keyOf(s)),ok=usable(c,now);
+   const c=skyAt(cache.get(keyOf(s)),s.lat,s.lon),ok=usable(c,now);
    const id=ok?C.weatherSymbol(...current(c)):null;
    const title=s.name+' · '+(ok?C.condition(...current(c)).label:busy?'Chargement…':'Temps indisponible');
    const el=s.marker.getElement();
@@ -122,7 +124,7 @@ function create({map,$,storage,fetchJSON,currentSkies=()=>new Map(),stamp,escape
     try{
      const response=await fetchJSON(url(batch),signal,15000);
      if(signal.aborted)return;
-     for(const [i,c] of F.batch(response,batch,row=>row?.current))keep(keyOf(batch[i]),c);
+     for(const [i,c] of F.batch(response,batch,C.skyNow))keep(keyOf(batch[i]),c);
     }catch(error){
      if(signal.aborted)return;
      if(error.status===429)retryAt=Date.now()+3*minute;
@@ -133,7 +135,7 @@ function create({map,$,storage,fetchJSON,currentSkies=()=>new Map(),stamp,escape
   }));
   if(job!==token)return;
   job=null;
-  storage.set('obs-current-v1',[...cache]);paint();
+  storage.set('obs-current-v2',[...cache]);paint();
  }
  function refresh(force=false){
   active=true;forceNext=forceNext||force;
@@ -172,7 +174,7 @@ function create({map,$,storage,fetchJSON,currentSkies=()=>new Map(),stamp,escape
  function stop(){
   abort();active=laidOut=forceNext=false;sites=[];
  }
- return {draw,refresh,stop,label};
+ return {draw,refresh,stop,label,paint};
 }
 root.MeteoCurrentMap={create,layout,usable,url};
 })(globalThis);

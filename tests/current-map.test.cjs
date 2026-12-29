@@ -9,7 +9,7 @@ const start=Date.UTC(2026,11,29,10,15),minute=60000;
 const point=['Annecy',458993,61294,6,10000],other=['Chamonix-Mont-Blanc',459237,68693,7,5000];
 const row=(code,seconds=start/1000)=>({time:seconds,is_day:1,weather_code:code,cloud_cover:code===0?0:100});
 const touches=(a,b)=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1];
-function setup({response,cards,cache={}}={}){
+function setup({response,cards,skyAt,cache={}}={}){
  const fields={},calls=[],markers=[],clock={now:start},timers=new Set();
  const $=key=>fields[key]??={};
  const measure={measureText:s=>({width:s.length*6})};
@@ -25,7 +25,7 @@ function setup({response,cards,cache={}}={}){
   }}};
  vm.runInNewContext(script,context);
  const api=context.MeteoCurrentMap;
- const sky=api.create({$,map,local:()=>true,currentSkies:cards,stamp:t=>String(t),escape:v=>v,changed(){},
+ const sky=api.create({$,map,local:()=>true,currentSkies:cards,skyAt,stamp:t=>String(t),escape:v=>v,changed(){},
   storage:{get:(k,d)=>cache[k]??d,set:(k,v)=>cache[k]=v},
   fetchJSON:async(u,signal)=>{const q=new URL(u).searchParams;calls.push({q,signal});return response(q,signal);}});
  const draw=(rows=[point,other])=>{sky.refresh();sky.draw([],rows,[],touches);};
@@ -46,6 +46,9 @@ test('Current map uses the same weather fields and altitude as the cards, withou
  const q=s.calls[0].q;
  assert.equal(q.get('current'),new URL(C.forecastURL({name:'Annecy',latitude:45.8993,longitude:6.1294})).searchParams.get('current'));
  assert.equal(q.get('timeformat'),'unixtime');
+ assert.equal(q.get('minutely_15'),'sunshine_duration');
+ assert.equal(q.get('past_minutely_15'),'4');
+ assert.equal(q.get('forecast_minutely_15'),'1');
  assert.equal(q.has('hourly')||q.has('daily'),false);
  assert.equal(q.get('elevation'),[point,other].map(([,y,x])=>C.forecastAltitude({lat:y/10000,lon:x/10000})).join(','));
  assert.match(s.markers[0].el['aria-label'],/Annecy · Nuages bas/);
@@ -53,6 +56,24 @@ test('Current map uses the same weather fields and altitude as the cards, withou
  assert.match(s.sky.label(45.9237,6.8693),/Neige.*Open-Meteo/);
  assert.match(s.markers[0].image.children[0].src,/m74-012.webp$/);
  s.draw();await s.tick();
+ assert.equal(s.calls.length,1);
+});
+test('A late Meteosat image updates the marker and popup together without overwriting raw conditions',async()=>{
+ let available=false;
+ const s=setup({response:()=>({current:row(45)}),skyAt:(c,lat,lon)=>{
+  if(!available||!c)return c;
+  assert.equal(lat,45.8993);assert.equal(lon,6.1294);
+  return {...c,weather_code:0,cloud_cover:0,clearMaskTime:c.time-900};
+ }});
+ s.draw([point]);await s.tick();
+ assert.match(s.markers[0].el.title,/Brouillard/);
+ available=true;s.sky.paint();
+ assert.match(s.markers[0].el.title,/Ciel dégagé/);
+ assert.match(s.sky.label(45.8993,6.1294),/Ciel dégagé.*Meteosat · 11:00/);
+ assert.equal(s.cache['obs-current-v2'][0][1].weather_code,45);
+ available=false;s.sky.paint();
+ assert.match(s.markers[0].el.title,/Brouillard/);
+ assert.doesNotMatch(s.sky.label(45.8993,6.1294),/Meteosat/);
  assert.equal(s.calls.length,1);
 });
 test('Reuses a matching favourite and never substitutes another town after a partial response',async()=>{
@@ -84,7 +105,7 @@ test('Switching layers aborts a pending request and ignores its late result',asy
  assert.equal(s.calls[0].signal.aborted,true);
  finish({current:row(0)});await pending;
  assert.equal(s.$('obs-key-name').textContent,'Température');
- assert.equal(s.cache['obs-current-v1'],undefined);
+ assert.equal(s.cache['obs-current-v2'],undefined);
 });
 test('A nearby town outside the department cannot cover a local marker or a control',()=>{
  const {api,map,measure}=setup();

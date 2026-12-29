@@ -1,4 +1,24 @@
-# Météo74 0.10.78
+# Météo74 0.10.79
+
+29 décembre 2026 · Android 123
+
+## Vérification du ciel actuel
+
+Les données Open-Meteo de 16 h 45 et les masques de nuages EUMETSAT MSG des 16 h 15 et 16 h 30 ont été rejoués dans l’interface de l’APK signé. Toutes les heures sont locales. Le tableau distingue le modèle brut, l’ancien affichage reproduit et le nouveau. Les durées de soleil couvrent les quatre quarts d’heure terminés à 16 h 45.
+
+| Commune | Code | Visibilité estimée | Soleil estimé | Ancien affichage | Nouvel affichage |
+|---|---:|---:|---:|---|---|
+| Megève | 45 | 2 160 m | 2 371 s | Brouillard | Ciel dégagé |
+| Sallanches | 2 | 6 080 m | 2 047 s | Éclaircies | Ciel dégagé |
+| Magland | 2 | 6 080 m | 690 s | Nuages bas | Ciel dégagé |
+
+Avec les données de 17 h et les passages de 16 h 30 et 16 h 45, les trois communes affichent « Nuit dégagée ». Dans les deux essais, les pictogrammes d’Annecy, Reignier-Ésery, Thonon-les-Bains, Genève et Bonneville sont restés inchangés. Cette vérification porte sur deux instants d’un même épisode. Elle ne représente pas une mesure de précision sur la saison.
+
+Le contrôle utilise uniquement les classes explicitement dégagées dans un rayon d’environ 3 km sur les deux images. La plus récente doit avoir moins de 35 minutes. Un pixel inconnu ou nuageux dans ce rayon suffit pour abandonner la correction. Le code 45 exige notamment une visibilité estimée d’au moins 2 km, une humidité inférieure à 97 % et au moins 20 minutes de soleil dans la dernière heure. Au crépuscule, pour les nuages bas seuls, le contrôle peut aussi consulter l’heure terminée 15 minutes plus tôt si la dernière heure a encore reçu du soleil, avec une visibilité d’au moins 5 km et une humidité inférieure à 90 %. Les seuils sont des précautions empiriques. Le brouillard givrant et les précipitations sont exclus.
+
+Les 852 tests Node et les 12 scénarios de navigation cartographique passent. Les essais sous Chromium mobile avec les fichiers extraits de l’APK signé couvrent l’accueil, les fiches, la carte avec et sans favoris, l’arrivée tardive d’une image, un passage absent et des données expirées. Le contrôle conserve les mêmes températures et prévisions horaires et quotidiennes. Les requêtes réelles des fiches, de la carte et des stations ont répondu avec les unités attendues. La signature Android et l’alignement ont été vérifiés. Aucun essai sur téléphone physique.
+
+## Météo74 0.10.78
 
 29 décembre 2026 · Android 122
 

@@ -87,7 +87,7 @@ function rainWorker(bytes,dem,signal){
   worker.postMessage({bytes,terrain:dem.buffer},[bytes]);
  });
 }
-function create({$,icon,escape,fetchJSON,storage,service,liveStations,currentSkies}){
+function create({$,icon,escape,fetchJSON,storage,service,liveStations,currentSkies,skyAt}){
  let active=false,suspended=false,map,terrain,shape,demPromise,geometryError=false,layer,refreshNames,field=null,fieldKey='',popup;
  let metric='temp',resortStations=null,onStation=null,markers=null,lastQuery='',lastPanel=null;
  let selectedSite=null,thermometer=null;
@@ -307,7 +307,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations,currentSki
   map=L.map('obs-map',{attributionControl:true,zoomSnap:.25,zoomDelta:1,minZoom:7,maxZoom:19,scrollWheelZoom:false});
   map.attributionControl.setPrefix(false);
   markers=L.layerGroup().addTo(map);map.on('zoomend',drawFlakes);
-  sky=root.MeteoCurrentMap?.create({map,$,storage,fetchJSON,currentSkies,stamp,escape,
+  sky=root.MeteoCurrentMap?.create({map,$,storage,fetchJSON,currentSkies,stamp,escape,skyAt,
    local:(lat,lon)=>!!(terrain?.[Field.indexAt(lon,lat)]&32768),
    changed(){
     if(!reading||!popup?.isOpen())return;
@@ -1071,7 +1071,9 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations,currentSki
   for(const item of $('obs-filters').children)item.setAttribute('aria-pressed',String(item===b));
   b.scrollIntoView({block:'nearest',inline:'nearest'});refresh();
  };
- return {depths,cardDepths,enter,resorts,focusStation,leave,previews,stopPreviews,selectMap,suspend:stop,refresh(force=false){if(active)schedule();return refresh(force);}};
+ return {depths,cardDepths,enter,resorts,focusStation,leave,previews,stopPreviews,selectMap,suspend:stop,
+  repaintSky(){if(active&&showingSky&&!suspended)sky?.paint();},
+  refresh(force=false){if(active)schedule();return refresh(force);}};
 }
 root.MeteoObservations={create};
 })(globalThis);

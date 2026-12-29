@@ -1,4 +1,4 @@
-/* Météo74 · Android 0.10.78 · Interface embarquée, données publiques en ligne. */
+/* Météo74 · Android 0.10.79 · Interface embarquée, données publiques en ligne. */
 (()=>{'use strict';
 const C=window.MeteoCore,$=id=>document.getElementById(id);
 const PRESETS=['Reignier-Ésery','Annecy','Annemasse','Thonon-les-Bains','Chamonix','Sallanches']
@@ -255,18 +255,24 @@ function explainTemperature(result,entry,height,modelAltitude,trend){
         rows.append(info,button);
     }
 }
+function repaintConditions(){
+    if(paused||document.hidden)return;
+    const view=state.view;
+    if(view==='map')observations.repaintSky?.();
+    if(view==='now')cardEntries().forEach(paintHomeEntry);
+    if(view==='snow')winter.repaintTemperatures();
+    if(view==='detail'){
+        const e=activeEntry(),node=$('detail-card').firstElementChild;
+        if(e?.place&&node)paintCard(node,e,cached(e.place));
+    }
+}
 function updateTemperatures(force=false){
     const view=state.view;
     if(view==='now'&&!state.stationIds.length&&!entries().some(e=>MeteoLiveStations.region(e.place)))return;
     if(view==='detail'&&!MeteoLiveStations.region(activeEntry()?.place))return;
     const repaint=()=>{
         if(paused||view!==state.view)return;
-        if(view==='now')cardEntries().forEach(paintHomeEntry);
-        if(view==='snow')winter.repaintTemperatures();
-        if(view==='detail'){
-            const e=activeEntry(),node=$('detail-card').firstElementChild;
-            if(e?.place&&node)paintCard(node,e,cached(e.place));
-        }
+        repaintConditions();
         if(view==='now'||view==='detail')nearby?.repaint();
     };
     // Local terrain is bundled with the APK. Make the last verified observations
@@ -279,6 +285,8 @@ const forecasts=MeteoWeatherStore.create({C,clouds:ForecastClouds,storage,fetchJ
     reading:(p,data)=>liveStations.temperature({...p,elevation:cardHeight(p)?.z??data.elevation},data.current)
 });
 const {cached,ensureWeather,errors}=forecasts;
+const currentSky=window.MeteoCurrentSky?.create({changed:repaintConditions});
+const skyAt=(c,lat,lon)=>currentSky?.at(c,lat,lon)??c;
 let refreshSequence=0;
 function makeCard(key,clickable) {
     const node=$('weather-card').content.firstElementChild.cloneNode(true);
@@ -313,7 +321,7 @@ function paintCard(node,entry,record) {
     field('following').hidden=!following||town==='Ma position';
     const hit=node.querySelector('.card-hit');
     if(hit)hit.setAttribute('aria-label','Météo détaillée · '+(following&&town!=='Ma position'?'Ma position, ':'')+town);
-    const d=record?.data,c=d?.current,a=d?.daily,di=d?todayIndex(d):-1;
+    const d=record?.data,c=skyAt(C.skyNow(d),p?.latitude,p?.longitude),a=d?.daily,di=d?todayIndex(d):-1;
     const stale=d&&(errors.has(C.placeKey(p))||Date.now()/1000-c.time>1800||c.time>Date.now()/1000+60);
     node.classList.toggle('is-night',c?.is_day===0);
     node.classList.toggle('stale-data',!!stale);
@@ -1151,14 +1159,14 @@ function currentSkies(){
         if(!forecasts.fresh(row))continue;
         const z=C.forecastAltitude(place);
         if(C.finite(z)&&C.finite(row.data.elevation)&&Math.abs(row.data.elevation-z)>2)continue;
-        skies.set(place.latitude+','+place.longitude,row.data.current);
+        skies.set(place.latitude+','+place.longitude,C.skyNow(row.data));
     }
     return skies;
 }
-const observations=MeteoObservations.create({liveStations,$,icon,escape,fetchJSON,storage,service:MeteoService,currentSkies});
+const observations=MeteoObservations.create({liveStations,$,icon,escape,fetchJSON,storage,service:MeteoService,currentSkies,skyAt});
 const forecastMap=MeteoForecastMap.create({$,C,fetchJSON,storage,cardRecords,onPeriod:mapPeriod});
 const webcams=MeteoWebcams.create({$,icon,escape,openDialog,catalog:MeteoWebcamCatalog,normalize:C.normalizeSearch,backToStation:goBack});
-const winter=MeteoSnow.create({liveStations,$,C,storage,icon,weather,weatherImage,escape,fetchJSON,catalog:SnowStations,service:MeteoService,observations,isPinned,pinStation,goHome:()=>{
+const winter=MeteoSnow.create({liveStations,skyAt,$,C,storage,icon,weather,weatherImage,escape,fetchJSON,catalog:SnowStations,service:MeteoService,observations,isPinned,pinStation,goHome:()=>{
     if(returnPoint?.view==='detail'&&entries().some(e=>e.key===returnPoint.key)){
         const point=returnPoint;switchView('detail');$('hourly').scrollLeft=point.left;window.scrollTo(0,point.y);
     }else switchView('now');
@@ -1264,7 +1272,7 @@ function pause(){
     if(paused)return;
     paused=true;dashboard?.suspend();homeRadar?.stop();nearby?.stop();stopHistory();clearInterval(timer);++refreshSequence;finishManualRefresh();
     cancelHeight();
-    liveStations.suspend();forecasts.suspend();locationWatch.pause();radar.suspend();observations.suspend();
+    currentSky?.suspend();liveStations.suspend();forecasts.suspend();locationWatch.pause();radar.suspend();observations.suspend();
     winter.suspend();webcams.suspend();forecastMap.leave();
 }
 function resume(){

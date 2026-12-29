@@ -1,6 +1,6 @@
 # Météo74 pour Android
 
-Version 0.10.78 · 29 décembre 2026 · `fr.meteo74.android`
+Version 0.10.79 · 29 décembre 2026 · `fr.meteo74.android`
 
 Sur la fiche d’un lieu, le nom et l’heure apparaissent en haut à gauche, à côté des commandes. La température est suivie de sa variation sur une heure, par exemple « +1,2 °C en 1 h ». L’icône météo agrandie apparaît en bas à gauche de la photo, face aux prévisions minimale et maximale. La description du ciel reste accessible au lecteur d’écran. Le bandeau sous la photo réunit le ressenti, le vent, l’humidité et l’altitude.
 
@@ -183,7 +183,9 @@ Les pictogrammes des villes et des stations tiennent compte de la nébulosité. 
 
 **Temps actuel** ouvre la rubrique **Carte** à la première visite, y compris après la mise à jour. Viennent ensuite **Températures**, **Précipitations**, **Vent moyen**, **Rafales**, **Humidité**, **Pression** et **Neige**. L’application mémorise ensuite le dernier choix. Les raccourcis de l’accueil ouvrent directement la carte choisie.
 
-Les pictogrammes de **Temps actuel** décrivent le ciel estimé par Open-Meteo au dernier quart d’heure. Touchez une icône pour lire le nom complet de la commune, le temps, l’heure et l’altitude. Zoomez pour voir d’autres communes. Les localités de Haute-Savoie ont priorité quand les repères se chevaucheraient.
+Les pictogrammes de **Temps actuel** partent de l’estimation Open-Meteo au dernier quart d’heure. Touchez une icône pour lire le nom complet de la commune, le temps, l’heure et l’altitude. Zoomez pour voir d’autres communes. Les localités de Haute-Savoie ont priorité quand les repères se chevaucheraient.
+
+Sur l’accueil, les fiches, la carte et les stations de montagne, l’application vérifie les risques de faux brouillard et de nuages bas dans la région. Deux images Meteosat consécutives doivent indiquer un ciel dégagé aux alentours. La visibilité, l’humidité, les autres couches nuageuses et l’ensoleillement récent estimés doivent aussi le permettre. Quand ce contrôle modifie le pictogramme, l’infobulle de la carte précise l’heure de la dernière image. Un brouillard très local peut échapper au satellite. Si les images manquent ou sont trop anciennes, l’estimation initiale reste affichée. Le contrôle ne modifie ni les relevés ni les prévisions.
 
 La carte réutilise les conditions récentes d’une fiche au même point. Pour les autres communes visibles, elle regroupe les demandes par lots de douze au maximum en séparant les lieux avec et sans altitude connue. L’heure de validité est affichée sous la carte. Si une actualisation échoue, les valeurs précédentes sont signalées et les pictogrammes disparaissent dès que les données ont 30 minutes. Un tiret indique une valeur indisponible.
 

@@ -178,6 +178,14 @@ async function request(href,signal,a,stamp){
         return await pixels(await res.blob(),a);
     }finally{clearTimeout(timer);signal.removeEventListener('abort',abort);}
 }
+// Share the radar's catalogue, time validation and lossless mask decoder.
+// Current conditions must never use the projected radar animation.
+async function lastMask(signal){
+    return catalog(await request(capabilities(false),signal),Date.now()/1000,false).clm;
+}
+async function readMask(area,time,signal){
+    return pixels(await request(url(area,'clm',time),signal,area,time),area);
+}
 function engine(emit){
     let job;
     const cache=new Map(),catalogs=new Map(),compressed=new Map();
@@ -464,6 +472,6 @@ function engine(emit){
         }
     };
 }
-root.RadarClouds={catalog,timeline,area,url,compose,pair,engine,cadence,products,period,maskTime};
+root.RadarClouds={catalog,timeline,area,url,compose,pair,engine,cadence,products,period,maskTime,lastMask,readMask};
 if(typeof module==='object'&&module.exports)module.exports=root.RadarClouds;
 })(globalThis);

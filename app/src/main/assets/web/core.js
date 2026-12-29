@@ -146,11 +146,32 @@ function elevationQuery(params,points){
  if(z.length&&z.every(finite))params.set('elevation',z.join(','));
  return params;
 }
-const currentFields='temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,rain,showers,snowfall,weather_code,cloud_cover,cloud_cover_low,direct_normal_irradiance,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m';
+// Sunshine is an interval total, not a reading at the timestamp. Only add
+// the four complete quarter hours ending at this exact current observation.
+function skyNow(data){
+ const c=data?.current,q=data?.minutely_15;
+ if(!c||!finite(c.time)||!Array.isArray(q?.time)||!Array.isArray(q.sunshine_duration)||
+    data.minutely_15_units?.sunshine_duration!=='s'||data.current_units?.visibility!=='m')return c;
+ const end=q.time.indexOf(c.time);
+ if(end<3)return c;
+ let sunHour=0;
+ for(let i=0;i<4;i++){
+  const seconds=q.sunshine_duration[end-i];
+  if(q.time[end-i]!==c.time-900*i||!finite(seconds)||seconds<0||seconds>900)return c;
+  sunHour+=seconds;
+ }
+ // At sunset the oldest sunny interval can drop out of the rolling hour.
+ // Keep the preceding window separate, without counting 75 min as one hour.
+ const first=q.sunshine_duration[end-4];
+ const sunPrior=end>=4&&q.time[end-4]===c.time-3600&&finite(first)&&first>=0&&first<=900?
+  sunHour-q.sunshine_duration[end]+first:null;
+ return {...c,sunHour,sunPrior};
+}
+const currentFields='visibility,cloud_cover_mid,cloud_cover_high,temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,rain,showers,snowfall,weather_code,cloud_cover,cloud_cover_low,direct_normal_irradiance,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m';
 function forecastURL(p,includeMidnight=false){
  if(!validPlace(p))throw Error('Coordonnées incorrectes');
  const q=new URLSearchParams({latitude:p.latitude,longitude:p.longitude,timezone:'auto',timeformat:'unixtime',forecast_days:includeMidnight?11:10,temperature_unit:'celsius',wind_speed_unit:'kmh',precipitation_unit:'mm',
- minutely_15:'temperature_2m',past_minutely_15:4,forecast_minutely_15:1,
+ minutely_15:'temperature_2m,sunshine_duration',past_minutely_15:4,forecast_minutely_15:1,
  current:currentFields,
  hourly:'temperature_2m,wet_bulb_temperature_2m,snowfall_height,freezing_level_height,relative_humidity_2m,precipitation_probability,precipitation,rain,showers,snowfall,weather_code,cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,sunshine_duration,visibility,wind_speed_10m,wind_gusts_10m,is_day,cape',
  daily:'weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,wind_gusts_10m_max'});
@@ -335,6 +356,6 @@ function dailyCloud(data,i){
 function validForecast(d){return d&&finite(d.current?.time)&&Array.isArray(d.hourly?.time)&&Array.isArray(d.daily?.time)&&typeof d.timezone==='string';}
 function direction(v){return finite(v)?['N','NE','E','SE','S','SO','O','NO'][Math.round(v/45)%8]:'—';}
 function scale(values){const clean=values.filter(finite);if(!clean.length)return null;let low=Math.floor(Math.min(...clean))-1,high=Math.ceil(Math.max(...clean))+1;return {low,high,ratio:v=>(v-low)/(high-low)};}
-const api={temperaturePaths,alignForecast,chartRadius,chartTemperatureScale,chartHours,finite,fmt,normalizeSearch,condition,weatherSymbol,reportedWeather,wetHour,validPlace,placeKey,forecastAltitude,elevationQuery,currentFields,forecastURL,date,clock,hours,dailyCloud,dailyClouds,drySkyCode,periodClouds,daytimeClouds,hasLowCloudLayer,validForecast,direction,scale};
+const api={temperaturePaths,alignForecast,chartRadius,chartTemperatureScale,chartHours,finite,fmt,normalizeSearch,condition,weatherSymbol,reportedWeather,wetHour,validPlace,placeKey,forecastAltitude,elevationQuery,skyNow,currentFields,forecastURL,date,clock,hours,dailyCloud,dailyClouds,drySkyCode,periodClouds,daytimeClouds,hasLowCloudLayer,validForecast,direction,scale};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.MeteoCore=api;
 })(typeof window!=='undefined'?window:globalThis);

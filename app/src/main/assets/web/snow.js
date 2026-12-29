@@ -13,7 +13,8 @@ function matches(station, region, query) {
 }
 function forecastURL(points, daily) {
     const q = new URLSearchParams({timezone:zone,timeformat:'unixtime',forecast_days:daily?'5':'1',
-        current:'temperature_2m,weather_code,is_day,snow_depth,cloud_cover,cloud_cover_low,direct_normal_irradiance,precipitation,rain,showers,snowfall,wind_speed_10m,wind_gusts_10m,apparent_temperature,relative_humidity_2m',
+        minutely_15:'sunshine_duration',past_minutely_15:4,forecast_minutely_15:1,
+        current:'visibility,cloud_cover_mid,cloud_cover_high,temperature_2m,weather_code,is_day,snow_depth,cloud_cover,cloud_cover_low,direct_normal_irradiance,precipitation,rain,showers,snowfall,wind_speed_10m,wind_gusts_10m,apparent_temperature,relative_humidity_2m',
         latitude:points.map(p=>p[0]).join(','),longitude:points.map(p=>p[1]).join(','),elevation:points.map(p=>p[2]).join(',')});
     if(daily){
         q.set('daily','weather_code,temperature_2m_min,temperature_2m_max,snowfall_sum,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,wind_gusts_10m_max,sunshine_duration');
@@ -107,7 +108,7 @@ function depthPair(data,sector){
     const top=point&&name&&data.find(p=>normalize(p.name||'')===name&&Number.isFinite(p.altitude)&&Math.abs(point[2]-p.altitude)<=100);
     return [data[0],top&&top!==data[0]?top:data.at(-1)];
 }
-function create({liveStations,$,C,storage,icon,weather,weatherImage,escape:esc,fetchJSON,catalog,service,isPinned,pinStation,goHome,observations,webcams,openWebcams}) {
+function create({liveStations,skyAt=c=>c,$,C,storage,icon,weather,weatherImage,escape:esc,fetchJSON,catalog,service,isPinned,pinStation,goHome,observations,webcams,openWebcams}) {
     function checkedLabel(r) {
         const t=Date.parse(r?.checked_at);
         return Number.isFinite(t)?'Dernière vérification le '+C.date(t/1000,zone,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+'.':'';
@@ -137,6 +138,7 @@ function create({liveStations,$,C,storage,icon,weather,weatherImage,escape:esc,f
         return entry;
     }
     const getWeather=point=>getCache(weatherCache,'point',pointKey(point));
+    const skyAtPoint=point=>skyAt(getWeather(point)?.value?.current,point[0],point[1]);
     function airTemperature(point,cur){
         if(!liveStations||!cur)return {temperature:cur?.temperature_2m,kind:'model'};
         return liveStations.temperature({latitude:point[0],longitude:point[1],elevation:point[2]},cur);
@@ -243,7 +245,7 @@ function create({liveStations,$,C,storage,icon,weather,weatherImage,escape:esc,f
             (old?'<small class="ski-old">'+esc(snowDate(r).slice(5).split('-').reverse().join('/'))+'</small>':'')+'</span>';
     }
     function paintPreview(button) {
-        const s=byId.get(button.dataset.station),cur=getWeather(s.areas[0].points[0])?.value?.current;
+        const s=byId.get(button.dataset.station),cur=skyAtPoint(s.areas[0].points[0]);
         const fresh=currentValid(cur);
         const temp=button.querySelector('.snow-preview-temp');
         temp.innerHTML=fresh&&Number.isFinite(cur.temperature_2m)?weather(cur.weather_code,!!cur.is_day,cur.cloud_cover,cur.precipitation,cur)+'<b>'+number(airTemperature(s.areas[0].points[0],cur).temperature)+'°</b>':'';
@@ -319,7 +321,7 @@ function create({liveStations,$,C,storage,icon,weather,weatherImage,escape:esc,f
             }
             // A summary refresh must not give an old five-day forecast a new timestamp.
             const dayData=daily?{...row.daily,outlook,forecastReview:3,sky:row.daily.time.map((_,n)=>C.dailyClouds(row,n))}:old?.value?.daily;
-            const value={current:row.current,daily:dayData,dailyAt:daily?Date.now():old?.value?.dailyAt};
+            const value={current:C.skyNow(row),daily:dayData,dailyAt:daily?Date.now():old?.value?.dailyAt};
             save(weatherCache,'point',key,value);
             received.add(i);
         });
@@ -477,7 +479,7 @@ function create({liveStations,$,C,storage,icon,weather,weatherImage,escape:esc,f
         return cells.length?'<div class="snow-extra-day">'+cells.join('')+'</div>':'';
     }
     function levelCard(a,pt,i){
-        const cur=getWeather(pt)?.value?.current;
+        const cur=skyAtPoint(pt);
         const caption=a.points.length===1?'Site nordique':i?(a.reference==='osm'?'Point haut':'Sommet'):'Départ';
         const altitude=number(pt[2])+' m';
         const condition=cur?C.condition(cur.weather_code,cur.is_day===1,cur.cloud_cover,cur.precipitation,cur).label:
@@ -892,7 +894,7 @@ function create({liveStations,$,C,storage,icon,weather,weatherImage,escape:esc,f
     }
     function paintHome(node,s) {
         const field=k=>node.querySelector('[data-field="'+k+'"]');
-        const base=s.areas[0].points[0], cur=getWeather(base)?.value?.current;
+        const base=s.areas[0].points[0], cur=skyAtPoint(base);
         const r=bestReport(s),today=todayReport(r);
         const measured=measurements(r).sort((a,b)=>Math.abs((a.altitude??base[2])-base[2])-Math.abs((b.altitude??base[2])-base[2]))[0];
         field('town').textContent=s.name;field('following').hidden=false;
