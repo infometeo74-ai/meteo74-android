@@ -11,3 +11,6 @@ local.properties
 supabase/.temp/
 supabase/.branches/
 release/apk.ts
+
+# Generated from the Android forecast engine by validation/bundle-audit.mjs
+supabase/functions/meteo74-audit/mobile.mjs

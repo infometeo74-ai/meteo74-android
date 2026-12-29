@@ -14,3 +14,6 @@ verify_jwt = true
 
 [functions.meteo74-learning]
 verify_jwt = true
+
+[functions.meteo74-audit]
+verify_jwt = true

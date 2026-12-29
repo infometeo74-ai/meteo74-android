@@ -20,6 +20,8 @@ Chaque jour, Météo74 confronte les prévisions archivées à 24 et 72 heures a
 
 Le service `meteo74-learning` recalcule les résultats à partir de 28 jours glissants, jusqu’à J−2 UTC. Premier essai à 7 h 30 UTC, reprise à 15 h 30 si nécessaire. Une panne laisse les prévisions habituelles disponibles. L’application consulte le rapport régional en arrière-plan toutes les six heures au plus en fonctionnement normal. Un rapport de plus de cinq jours est écarté. La position du téléphone reste locale pour sélectionner la correction.
 
+Depuis le 29 décembre, le service privé `meteo74-audit` enregistre aussi deux fois par jour les prévisions du moteur sur 18 postes publics. Le [protocole de suivi](validation/2026-12-29-suivi.md) décrit les mesures, les délais de validation et les limites.
+
 La [note de météorologie locale](METEO_LOCALE.md) détaille les particularités régionales, les critères et les limites du calcul. Les résultats des essais figurent dans [VALIDATION.md](VALIDATION.md).
 
 ## Photos et prévisions
@@ -417,5 +419,7 @@ La fonction Supabase `meteo74-updates` du projet `bepcgggpdtxwaifiyrah` sert le 
 2. Exécuter `python3 release/prepare.py --source-commit SHA --notes "Description de la version"` avec le SHA complet du commit qui contient cet APK. Vérifier la présence de `sourceCommit` dans le manifeste avant le déploiement.
 3. Déployer avec `supabase functions deploy meteo74-updates --project-ref bepcgggpdtxwaifiyrah`.
 4. Exécuter `python3 release/verify.py` en indiquant le chemin de l’APK si le fichier se trouve ailleurs que dans le dossier de compilation par défaut.
+
+Pour garder les contrôles de prévision synchronisés avec la version diffusée, [régénérer et déployer le moteur de contrôle](validation/2026-12-29-suivi.md#exploitation-et-reproduction) à partir des mêmes sources Android.
 
 Le contrôle utilise l’adresse configurée dans l’application. Il compare le manifeste en ligne au manifeste local, vérifie le téléchargement octet par octet et teste la reprise d’un téléchargement interrompu avec une requête HTTP Range.

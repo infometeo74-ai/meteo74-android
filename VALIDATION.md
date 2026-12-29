@@ -2,6 +2,10 @@
 
 29 décembre 2026 · Android 119
 
+## Contrôle des prévisions avant observation · 29 décembre 2026
+
+Le [bilan des précipitations, du soleil et de la neige](validation/2026-12-29-suivi.md) sépare les comparaisons historiques et les prévisions effectivement calculées à l’avance sur 18 postes publics. La première collecte comporte 4 140 heures futures. Les [requêtes de contrôle](validation/audit-review.sql) suivent les absences de données et les écarts par échéance. Aucun gain du moteur sur ces nouvelles heures n’est établi au démarrage.
+
 ## Examen hivernal supplémentaire du 29 décembre 2026
 
 L’[audit de trois périodes hivernales](validation/2026-12-29-hiver.md) ajoute une vérification par épisode, heure et régime de vent. Sur les 25 973 heures-stations récentes à 24 h, le calcul 0.10.75 améliore 10 074 erreurs absolues par rapport à la référence, en aggrave 4 036 et laisse 11 863 résultats inchangés. À 72 h, ces nombres sont respectivement de 8 481, 3 498 et 13 994. Les 234 lignes des contrôles historiques sont reproduites. Les essais spécifiques aux inversions portent sur dix postes. Ils ne démontrent pas un gain suffisant pour modifier le calcul diffusé.

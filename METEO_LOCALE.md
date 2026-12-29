@@ -48,6 +48,14 @@ Chaque ligne compte 238 heures appariées, de 1 h à 7 h locales incluses, à 24
 
 Le [bilan hivernal du 29 décembre](validation/2026-12-29-hiver.md) étudie trois périodes de 34 nuits. Le passage par une crête entre Samoëns et Les Carroz ainsi qu’entre Les Carroz et Flaine en fait des contrôles entre secteurs. Pour estimer une inversion dans une vallée, rechercher des postes étagés sur le même versant. Les vents observés sont comptés séparément des vents prévus. La pondération supplémentaire d’ICON par ciel peu nuageux et vent faible a aggravé davantage de prévisions qu’elle n’en a amélioré sur les trois périodes. Elle reste hors de l’application.
 
+## Soleil, précipitations et neige · 29 décembre 2026
+
+Au bord du Léman, Genève-Cointrin et Nyon-Changins ont chacune neuf journées sans soleil du 30 novembre au 21 décembre, dont huit en commun. Le 7 décembre, le soleil brille 428 minutes à La Dôle et aucune à ces deux stations. Le contraste s’inverse le 14. Comparer les rives, les versants et les hauteurs heure par heure avant de conclure à une couche de stratus. La durée d’ensoleillement seule ne prouve pas sa présence.
+
+À 24 h, la médiane de cinq modèles réduit les heures humides manquées de 351 par rapport à AROME et ajoute 435 fausses alertes. Les quantités restent sous-estimées. La neige fraîche encore présente à 06 UTC et le cumul des chutes suivent deux évolutions différentes en cas de fonte ou de tassement. Les postes de Flaine et de Chamonix demandent une vérification par identifiant, même lorsque les altitudes sont proches.
+
+Le [suivi des prévisions émises](validation/2026-12-29-suivi.md) rassemble les données, sources, résultats et critères à vérifier lors des prochains épisodes.
+
 ## Vérification au fil des saisons
 
 Pour chaque évolution, conserver une période postérieure aux observations utilisées pour la régler. Comptabiliser aussi les lieux où l’application ne change rien et détailler les éventuelles dégradations. Séparer erreurs de température, présence de précipitations, nature des précipitations et phénomènes dangereux. Un changement de fournisseur ou de maille demande une nouvelle vérification. Vérifier la concordance entre les fiches, les cartes et les stations avant diffusion.
