@@ -21,6 +21,29 @@ La correction s’atténue avec la distance, le dénivelé et l’écart à l’
 | Bornes, Aravis, Giffre et Mont-Blanc | Pour la limite pluie-neige, examiner la température humide, la durée et l’intensité des précipitations ainsi que l’air froid piégé. Distinguer les versants au vent et sous le vent. | Un cumul horaire en mm ne donne ni la phase observée ni la neige au sol. Recouper avec des observations de temps présent ou de neige horodatées avant de modifier la limite. |
 | Lac d’Annecy, Albanais et Préalpes | Suivre les brises, les contrastes lac–versant et le démarrage des averses. Pour les orages, compter les éclairs observés ou les signalements vérifiables en plus des échos radar. | Compter les fausses alertes et les événements manqués. L’énergie disponible pour la convection ne démontre pas à elle seule qu’un orage s’est produit. |
 
+## Inversions hivernales dans l’Arve
+
+La [campagne Passy-2015](https://www.peren-revues.fr/pollutionatmospherique/5903) a mesuré les températures à plusieurs niveaux. Pendant l’épisode du 9 au 13 février, le réchauffement diurne des basses couches n’a pas systématiquement dissipé l’inversion située plus haut. [Arduini et al. (2020)](https://rmets.onlinelibrary.wiley.com/doi/10.1002/qj.3776) expliquent le rôle conjoint du refroidissement au sol et de l’arrivée d’air chaud en altitude. Une erreur sur le minimum nocturne peut subsister même si le modèle reproduit une grande partie de la structure verticale.
+
+Le contrôle `node validation/replay-learning.mjs --inversions < historique.json` suit six couples de postes à 24 et 72 heures. Il compare les mêmes heures UTC, sans déduire une inversion des minima journaliers. L’écart mesuré est la température du poste haut moins celle du poste bas. Le seuil de +1 °C sert à compter les contrastes nets et à éviter les écarts dus aux arrondis. Ce choix ne donne ni l’altitude du sommet de l’inversion ni son épaisseur. Les stations de surface ne remplacent pas un sondage vertical.
+
+### Du 25 novembre au 28 décembre 2026
+
+Chaque ligne compte 238 heures appariées, de 1 h à 7 h locales incluses, à 24 heures d’échéance. Plusieurs heures peuvent appartenir à un même épisode. Dans les deux dernières colonnes, le premier nombre indique les heures correctement repérées et le second les détections sans contraste observé. La référence et les corrections sont rejouées sur les archives, avec CH2 pour la famille suisse.
+
+| Postes | Heures avec contraste mesuré | Référence, détections / fausses détections | Après correction, détections / fausses détections |
+| --- | ---: | ---: | ---: |
+| Sallanches – Combloux | 111 | 2 / 0 | 15 / 4 |
+| Sallanches – Mont Arbois | 103 | 0 / 0 | 2 / 0 |
+| Chamonix – Le Tour | 123 | 0 / 0 | 0 / 0 |
+| Évian – Évian SA | 12 | 0 / 0 | 0 / 0 |
+| Samoëns – Les Carroz | 75 | 30 / 16 | 21 / 9 |
+| Les Carroz – Flaine | 11 | 0 / 0 | 0 / 0 |
+
+À Sallanches et Combloux, l’erreur absolue moyenne sur l’écart passe de 3,18 à 2,81 °C. Le 26 décembre à 7 h, même après correction, l’ordre des deux températures reste incorrect. ICON seul repère 61 des 111 heures mais ajoute dix faux positifs. À Chamonix et au Tour, il n’en retrouve que sept sur 123. Le [tableau complet](validation/2026-12-29-contrastes.csv) détaille les échéances, les modèles et les erreurs sur l’écart.
+
+**À approfondir.** Tester la stabilité près du sol avec les profils verticaux de température, le vent dans et au-dessus de la vallée, le rayonnement nocturne, la couverture nuageuse et la neige au sol. Contrôler séparément la mise en place, le maintien en journée et la dissipation de la poche froide. Avant toute intégration, garder des épisodes entiers hors réglage et comparer les erreurs sur les deux postes, les contrastes manqués et les fausses détections. Ne pas généraliser à toutes les vallées l’avantage ponctuel d’un modèle.
+
 ## Vérification au fil des saisons
 
 Pour chaque évolution, conserver une période postérieure aux observations utilisées pour la régler. Comptabiliser aussi les lieux où l’application ne change rien et détailler les éventuelles dégradations. Séparer erreurs de température, présence de précipitations, nature des précipitations et phénomènes dangereux. Un changement de fournisseur ou de maille demande une nouvelle vérification. Vérifier la concordance entre les fiches, les cartes et les stations avant diffusion.
