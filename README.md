@@ -1,6 +1,6 @@
 # Météo74 pour Android
 
-Version 0.10.77 · 29 décembre 2026 · `fr.meteo74.android`
+Version 0.10.78 · 29 décembre 2026 · `fr.meteo74.android`
 
 Sur la fiche d’un lieu, le nom et l’heure apparaissent en haut à gauche, à côté des commandes. La température est suivie de sa variation sur une heure, par exemple « +1,2 °C en 1 h ». L’icône météo agrandie apparaît en bas à gauche de la photo, face aux prévisions minimale et maximale. La description du ciel reste accessible au lecteur d’écran. Le bandeau sous la photo réunit le ressenti, le vent, l’humidité et l’altitude.
 
@@ -119,7 +119,7 @@ Météo74 vérifie les données de l’écran visible à la reprise de l’appli
 | Écran | Quand les données sont vérifiées |
 | --- | --- |
 | Accueil et détail d’une ville | Au prochain quart d’heure, même si l’écran reste ouvert |
-| Carte | Toutes les 3 minutes pour les observations et le cumul radar, toutes les 10 minutes pour les relevés de neige. La carte change d’heure de validité à chaque heure pleine. |
+| Carte | Le temps actuel se renouvelle au quart d’heure. Les observations et le cumul radar sont vérifiés toutes les 3 minutes, les relevés de neige toutes les 10 minutes. Les grilles horaires changent de validité à chaque heure pleine. |
 | Montagne | Bulletins vérifiés par l’application toutes les 15 minutes et répertoire partagé synchronisé toutes les 30 minutes. Météo des stations consultées toutes les 20 minutes. |
 | Radars et webcams | Toutes les 5 minutes pour les catalogues radar et les webcams visibles. Toutes les 2 minutes pour le satellite si la couche est activée. |
 | Carte des prévisions | À l’heure pleine pour la carte locale, au changement de jour à Paris et toutes les 12 heures pour EC46. La fiche récente du même point est réutilisée pendant 15 minutes. |
@@ -180,6 +180,12 @@ Dans **Paramètres → Apparence**, le choix par défaut **Système** suit le t�
 Les pictogrammes des villes et des stations tiennent compte de la nébulosité. Un code d’averses peut ainsi s’afficher sous un ciel couvert. Une couverture inconnue produit un pictogramme de précipitations neutre. Les prévisions quotidiennes des villes utilisent la couverture moyenne des heures de jour.
 
 ## Cartes météo
+
+**Temps actuel** ouvre la rubrique **Carte** à la première visite, y compris après la mise à jour. Viennent ensuite **Températures**, **Précipitations**, **Vent moyen**, **Rafales**, **Humidité**, **Pression** et **Neige**. L’application mémorise ensuite le dernier choix. Les raccourcis de l’accueil ouvrent directement la carte choisie.
+
+Les pictogrammes de **Temps actuel** décrivent le ciel estimé par Open-Meteo au dernier quart d’heure. Touchez une icône pour lire le nom complet de la commune, le temps, l’heure et l’altitude. Zoomez pour voir d’autres communes. Les localités de Haute-Savoie ont priorité quand les repères se chevaucheraient.
+
+La carte réutilise les conditions récentes d’une fiche au même point. Pour les autres communes visibles, elle regroupe les demandes par lots de douze au maximum en séparant les lieux avec et sans altitude connue. L’heure de validité est affichée sous la carte. Si une actualisation échoue, les valeurs précédentes sont signalées et les pictogrammes disparaissent dès que les données ont 30 minutes. Un tiret indique une valeur indisponible.
 
 Sur les cartes météo, le radar, les prévisions, la montagne, les webcams et les aperçus de l’accueil, les noms des communes sont noirs en mode clair et blancs en mode sombre. Les sommets et les cols sont en italique et passent au beige en mode sombre. L’application espace les noms selon le zoom et la taille de la carte. Les villes principales sont prioritaires et les villages apparaissent en zoomant. Les pictogrammes de prévision restent accessibles même si leur nom est masqué. Les noms sont embarqués dans l’application.
 

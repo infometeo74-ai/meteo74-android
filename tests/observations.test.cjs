@@ -232,6 +232,24 @@ function mapSession(metric,respond,liveStations,rainValues,overrides={}){
   }});
  return {controller,clock,cache,calls,$,popup,marker,map,inspect:(lng=place.lon,lat=place.lat)=>events.click({latlng:{lat,lng}})};
 }
+test('Current weather opens first on upgrade and respects subsequent choices and dashboard shortcuts',async()=>{
+ const sky={stop(){},refresh(){},draw(){}};
+ const respond=({mode,time,now})=>mode==='field'?observationGrid(time):{mode,retrievedAt:now,stations:[]};
+ const {controller,$,cache,calls}=mapSession('temp',respond,null,null,{MeteoCurrentMap:{create:()=>sky}});
+ controller.enter();await controller.refresh();
+ const menu=()=>Array.from($('obs-filters').innerHTML.matchAll(/data-metric="(\w+)"/g),m=>m[1]);
+ const chosen=()=>cache['obs-metric'];
+ assert.deepEqual(menu(),['weather','temp','rain','wind','gust','humidity','pressure','snow']);
+ assert.equal(chosen(),'weather');
+ assert.match($('obs-filters').innerHTML,/data-metric="weather" aria-pressed="true"/);
+ assert.equal(calls.length,0);
+ controller.leave();controller.selectMap('temp');controller.enter();await controller.refresh();
+ assert.equal(chosen(),'temp');
+ assert.equal($('obs-key-unit').textContent,'°C');
+ controller.leave();controller.enter();await controller.refresh();
+ assert.equal(chosen(),'temp');
+ controller.leave();
+});
 test('One-hour map, legend and popups distinguish dry, wet and unavailable cells through a cache reload',async()=>{
  const values=new Float32Array(terrain.length).fill(NaN),k=F.indexAt(place.lon,place.lat);
  values.set([0,NaN,.001,.099,.10,.299,.30],k);

@@ -1,4 +1,4 @@
-/* Météo74 · Android 0.10.77 · Interface embarquée, données publiques en ligne. */
+/* Météo74 · Android 0.10.78 · Interface embarquée, données publiques en ligne. */
 (()=>{'use strict';
 const C=window.MeteoCore,$=id=>document.getElementById(id);
 const PRESETS=['Reignier-Ésery','Annecy','Annemasse','Thonon-les-Bains','Chamonix','Sallanches']
@@ -1143,7 +1143,19 @@ function startFollowing(){
     selectEntry({key:'location',place:state.position});
     renderPlaces();switchView('now');window.scrollTo(0,0);locationWatch.start(true);
 }
-const observations=MeteoObservations.create({liveStations,$,icon,escape,fetchJSON,storage,service:MeteoService});
+function currentSkies(){
+    const skies=new Map();
+    for(const {place} of entries()){
+        if(!regional(place))continue;
+        const row=cached(place);
+        if(!forecasts.fresh(row))continue;
+        const z=C.forecastAltitude(place);
+        if(C.finite(z)&&C.finite(row.data.elevation)&&Math.abs(row.data.elevation-z)>2)continue;
+        skies.set(place.latitude+','+place.longitude,row.data.current);
+    }
+    return skies;
+}
+const observations=MeteoObservations.create({liveStations,$,icon,escape,fetchJSON,storage,service:MeteoService,currentSkies});
 const forecastMap=MeteoForecastMap.create({$,C,fetchJSON,storage,cardRecords,onPeriod:mapPeriod});
 const webcams=MeteoWebcams.create({$,icon,escape,openDialog,catalog:MeteoWebcamCatalog,normalize:C.normalizeSearch,backToStation:goBack});
 const winter=MeteoSnow.create({liveStations,$,C,storage,icon,weather,weatherImage,escape,fetchJSON,catalog:SnowStations,service:MeteoService,observations,isPinned,pinStation,goHome:()=>{

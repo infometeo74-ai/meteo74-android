@@ -15,6 +15,7 @@ const previousCycle=frame=>Number.isFinite(frame?.cycle)&&frame.cycle<Math.floor
 const dayName=new Intl.DateTimeFormat('fr-FR',{timeZone:'UTC',day:'numeric',month:'long',year:'numeric'});
 const dayLabel=day=>dayName.format(Date.parse(day+'T00:00:00Z'));
 const filters=['temp','rain','wind','gust','humidity','pressure','snow'];
+const views=['weather',...filters];
 // A delayed rain series, snow post or indicative thermometer must not
 // make an unrelated map look stale. Details stay in the station list.
 function missingNetworks(snapshot,key){
@@ -86,10 +87,11 @@ function rainWorker(bytes,dem,signal){
   worker.postMessage({bytes,terrain:dem.buffer},[bytes]);
  });
 }
-function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
+function create({$,icon,escape,fetchJSON,storage,service,liveStations,currentSkies}){
  let active=false,suspended=false,map,terrain,shape,demPromise,geometryError=false,layer,refreshNames,field=null,fieldKey='',popup;
  let metric='temp',resortStations=null,onStation=null,markers=null,lastQuery='',lastPanel=null;
  let selectedSite=null,thermometer=null;
+ let sky,showingSky=false;
  let reliefLayer,reading,outline,snowSample,loadingSnowRelief;
  const bank={};
  const pending={},failed={};
@@ -305,7 +307,15 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
   map=L.map('obs-map',{attributionControl:true,zoomSnap:.25,zoomDelta:1,minZoom:7,maxZoom:19,scrollWheelZoom:false});
   map.attributionControl.setPrefix(false);
   markers=L.layerGroup().addTo(map);map.on('zoomend',drawFlakes);
-  refreshNames=root.MeteoMapPlaces.attach(map,'tilePane',depthLabels,townTemperature,inSnow);
+  sky=root.MeteoCurrentMap?.create({map,$,storage,fetchJSON,currentSkies,stamp,escape,
+   local:(lat,lon)=>!!(terrain?.[Field.indexAt(lon,lat)]&32768),
+   changed(){
+    if(!reading||!popup?.isOpen())return;
+    const next=pointContent();
+    if(popup.getContent()!==next)popup.setContent(next);
+  }});
+  refreshNames=root.MeteoMapPlaces.attach(map,'tilePane',depthLabels,townTemperature,inSnow,
+   ()=>active&&!suspended&&metric==='weather'?sky.draw:null);
   map.createPane('obsTerrain').style.zIndex=310;map.createPane('obsField').style.zIndex=325;
   map.createPane('obsLine').style.zIndex=335;
   map.createPane('obsHD').style.zIndex=330;
@@ -391,6 +401,8 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
    return '<div class="depth-reading" role="status">'+name+weather+
     '<div class="depth-height">'+title+'<small>'+detail+'</small></div></div>';
   }
+  if(metric==='weather'&&weather)return '<div class="obs-sky-tip" role="status">'+name+weather+
+   '<div class="depth-height">'+title+'<small>'+detail+'</small></div></div>';
   return '<div class="terrain-reading" role="status">'+name+'<b>'+title+'</b><small>'+detail+'</small></div>'+
    (weather?'<div class="terrain-weather">'+weather+'</div>':'');
  }
@@ -419,6 +431,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
   popup.setContent(pointContent());
  }
  function pointLabel({lng,lat},altitude,place){
+   if(metric==='weather')return place?sky.label(lat,lng):'';
    if(metric==='temp'){
     const cell=(field?.spatial||Field).indexAt(lng,lat);
     const reading=townReading(lng,lat,altitude??(cell>=0?(field?.dem||terrain)?.[cell]&32767:undefined));
@@ -531,7 +544,10 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
     regionalDistance=new Int16Array(regional,regional.byteLength/2);
     for(let i=0;i<regionalDem.length;i++)if(root.ForecastTemperature.fade(regionalDistance[i]/10,i)>0)regionalDem[i]|=32768;
    }
-   if(heights)terrain=Field.terrain(heights);
+   if(heights){
+    terrain=Field.terrain(heights);
+    if(showingSky)refreshNames?.();
+   }
    if(line)outline=line;
    attachGeometry();
    geometryError=!outline;
@@ -539,17 +555,22 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
   return demPromise;
  }
  function filterBar(){
-  $('obs-filters').innerHTML=filters.map(key=>[key,metrics[key]]).map(([key,m])=>
-   '<button data-metric="'+key+'" aria-pressed="'+(metric===key)+'">'+icon(m.icon)+(m.brief||m.label)+'</button>').join('');
-
+  $('obs-filters').innerHTML=views.map(key=>{
+   const m=key==='weather'?{icon:'sun',label:'Temps actuel'}:metrics[key];
+   const title=key==='temp'?'Températures':m.brief||m.label;
+   return '<button data-metric="'+key+'" aria-pressed="'+(metric===key)+'" aria-controls="obs-map">'+icon(m.icon)+title+'</button>';
+  }).join('');
  }
  function key(){
-  const m=metrics[displayMetric()],ticks=m.ticks;
-  $('obs-key-name').textContent=m.label;$('obs-key-unit').textContent=m.unit;
+  $('obs-panel').classList?.toggle('current-map',metric==='weather');
+  $('obs-map').setAttribute?.('aria-label',metric==='weather'?'Temps actuel en Haute-Savoie et aux alentours':'Carte en couleurs de la Haute-Savoie et des alentours');
   $('obs-panel').classList?.toggle('depth-map',inSnow());
   $('obs-panel').classList?.toggle('temperature-map',metric==='temp');
   $('obs-snow-kind').hidden=!inSnow();
   depthToggle.hidden=!inSnow();
+  if(metric==='weather')return;
+  const m=metrics[displayMetric()],ticks=m.ticks;
+  $('obs-key-name').textContent=m.label;$('obs-key-unit').textContent=m.unit;
   if(inSnow()){
    depthToggle.setAttribute?.('aria-pressed',String(showDepth));
    $('obs-snow-depth').setAttribute?.('aria-pressed',String(!fresh));
@@ -603,6 +624,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
  }
  function render(){
   if(!active||suspended||!map)return;
+  if(metric==='weather')return;
   const records=visibleRecords();
   const model=currentModel(),acc=inRain()?currentRain():null;
   const now=Date.now();
@@ -936,6 +958,20 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
  async function refresh(force=false){
   if(!active||suspended||document.hidden)return;
   if(force){reliefLayer?.refresh();layer?.refresh?.();}
+  if(metric==='weather'){
+   if(!showingSky){
+    showingSky=true;
+    stopWorker();clearLayer();fieldKey='';
+    cancel('levels');cancel('rain');cancel('daily');
+    key();
+    refreshNames?.();
+   }
+   return Promise.all([geometry(),sky.refresh(force)]);
+  }
+  if(showingSky){
+   showingSky=false;sky.stop();
+   refreshNames?.();
+  }
   const started=fieldTime();
   const jobs=[geometry(),loadField(force)];
   jobs.push(inFresh()?loadGauges(force):loadStations(force));
@@ -952,6 +988,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
  }
  function stop(){
   suspended=true;stopWorker();
+  sky?.stop();showingSky=false;
   reliefLayer?.suspend();layer?.suspend?.();
   for(const key of Object.keys(pending))cancel(key);
   modelHour=null;profileHour=0;clearInterval(interval);
@@ -993,7 +1030,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
  }
  let requested;
  function selectMap(key){
-  if(key!=='fresh'&&!filters.includes(key))return;
+  if(key!=='fresh'&&!views.includes(key))return;
   requested=key==='fresh'?'snow':key;
   if(requested==='snow'){
    fresh=key==='fresh';storage.set('obs-snow-fresh',fresh);
@@ -1002,8 +1039,13 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations}){
  }
  function enter(){
   resortStations=null;onStation=null;lastQuery='';
-  const saved=requested||storage.get('obs-metric','temp');metric=filters.includes(saved)?saved:'temp';
+  // Show the new first tab once on upgrade, then remember explicit choices.
+  const first=root.MeteoCurrentMap&&!storage.get('obs-current-seen',false);
+  const saved=requested||(first?'weather':storage.get('obs-metric','weather'));
+  metric=views.includes(saved)?saved:'weather';
+  if(first){storage.set('obs-current-seen',true);storage.set('obs-metric',metric);}
   mount('weather-map-host');filterBar();drawFlakes();
+  if(metric==='weather')$('obs-filters').scrollLeft=0;
   if(requested){
    requested=null;fit();
    $('obs-filters').querySelector?.('[aria-pressed=true]')?.scrollIntoView?.({block:'nearest',inline:'nearest'});

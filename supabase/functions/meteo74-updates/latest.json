@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 121,
-  "versionName": "0.10.77",
-  "file": "Meteo74-0.10.77.apk",
-  "size": 12553060,
-  "sha256": "ad3cf88630ab38a3432a25d412c9837e6c3c8ea03632d5cdcfa9f79e8a0558c8",
-  "notes": "La variation sur une heure apparaît sous la température avec une flèche colorée. L’icône météo agrandie se place en bas à gauche. Le ressenti rejoint le vent, l’humidité et l’altitude sur une seule ligne.",
-  "sourceCommit": "7b0b5b00337ca497ed9a270c0439cfdf4a9c096e"
+  "versionCode": 122,
+  "versionName": "0.10.78",
+  "file": "Meteo74-0.10.78.apk",
+  "size": 12557227,
+  "sha256": "d83629c7e7c07c61addd7d13c3e1608491f6571944ce488ff91474bb98a3d8f9",
+  "notes": "La rubrique Carte s’ouvre sur Temps actuel, suivi de Températures et des autres cartes. Touchez une icône pour lire les conditions estimées dans la commune et leur heure de validité.",
+  "sourceCommit": "a9f962c7175ef7ab0d58a7529bc601ece3ce7c1c"
 }

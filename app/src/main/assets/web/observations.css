@@ -142,3 +142,21 @@ html[data-theme=dark] .depth-map .obs-scale{outline:1px solid #fff4}
 @media (orientation:landscape) and (max-width:660px){
  #cam-dialog #cam-time{position:static;max-width:none;text-align:center;margin-top:3px}
 }
+
+/* Current conditions use the same relief and label contrast as the other maps. */
+.current-map :is(.obs-scale,.obs-ticks){display:none}
+#obs-map .obs-sky-pin{pointer-events:auto;color:var(--map-ink);text-shadow:var(--map-halo);cursor:pointer}
+.obs-sky-pin>div,.obs-sky-pin span{width:100%;height:100%}
+.obs-sky-pin span{display:grid;place-items:center;font-size:17px}
+#obs-map .obs-sky-pin img{height:100%;width:100%;filter:drop-shadow(0 1px 2px #071c3bd9);pointer-events:none}
+.obs-sky-pin b{position:absolute;top:calc(100% - 3px);display:block;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:600 11px/1.26 system-ui,sans-serif}
+html[data-theme=dark] .obs-sky-pin img{filter:drop-shadow(0 1px 3px #020e1a)}
+.current-map .terrain-reading,.current-map .terrain-reading strong,.obs-sky-tip{color:var(--ink)}
+.current-map .terrain-reading b,.obs-sky-tip>b{color:var(--blue)}
+.current-map .terrain-reading small,.obs-sky-tip small{color:var(--muted)}
+.obs-sky-tip{line-height:1.4}
+.obs-sky-tip strong,.obs-sky-tip>b,.obs-sky-tip small{display:block}
+.obs-sky-tip strong{font-size:14px}
+.obs-sky-tip>b{font-size:15px;margin-top:3px}
+.obs-sky-tip small{font-size:11px}
+.current-map .leaflet-popup-close-button{color:var(--ink)}

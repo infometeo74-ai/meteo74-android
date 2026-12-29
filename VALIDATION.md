@@ -1,6 +1,16 @@
-# Météo74 0.10.77
+# Météo74 0.10.78
 
-29 décembre 2026 · Android 121
+29 décembre 2026 · Android 122
+
+## Carte du temps actuel
+
+Les 844 tests Node passent. Sept nouveaux tests couvrent l’ordre des cartes, la première ouverture après mise à jour, les raccourcis, le rapprochement des réponses par commune, les altitudes, les favoris, le mode hors connexion, l’expiration, les réponses tardives et la priorité aux repères du département.
+
+Douze scénarios dans Chromium mobile utilisent les fichiers extraits de l’APK signé et des réponses météo simulées. Les vues de 320 et 412 px affichent respectivement 15 et 19 pictogrammes sans chevauchement. Les contrôles incluent le zoom, le détail au toucher, le retour après mise en veille, le passage par les huit cartes, le rafraîchissement, les deux thèmes, la nuit et les réponses incomplètes ou indisponibles.
+
+Sur la vue de 412 px, un essai complémentaire a interrogé Open-Meteo pour les 19 communes visibles en deux requêtes de 12 et 7 points. Les 19 pictogrammes se sont chargés. Ces vérifications portent sur le rendu et la correspondance des données. Les essais utilisent le relief embarqué sans les tuiles vectorielles distantes et ne couvrent pas de téléphone physique.
+
+## Météo74 0.10.77 · Android 121
 
 ## Présentation de la fiche météo
 

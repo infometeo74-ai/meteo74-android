@@ -136,7 +136,7 @@
     const touches = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
     const compare = (a, b) => a[3] - b[3] || b[4] - a[4] || a[1] - b[1] || a[2] - b[2];
 
-    function attach(map, basePane = 'tilePane', addValues, townReading, inspectTowns) {
+    function attach(map, basePane = 'tilePane', addValues, townReading, inspectTowns, customLabels) {
         basemap(map, basePane);
         const pane = map.createPane('townNames');
         pane.style.zIndex = '450';
@@ -172,15 +172,17 @@
             }
             occupied.push(...resortBoxes);
             const south = bounds.getSouth(), north = bounds.getNorth(), west = bounds.getWest(), east = bounds.getEast();
-            const nearby = [];
+            const nearby = [], custom = customLabels?.();
             for (const row of rows) {
                 const lat = row[1] / 10000, lng = row[2] / 10000;
-                if (row[3] > zoom || lat < south || lat > north) continue;
+                if ((!custom && row[3] > zoom) || lat < south || lat > north) continue;
                 const wrapped = lng + 360 * Math.round((center - lng) / 360);
                 if (wrapped >= west && wrapped <= east) nearby.push(row);
             }
             nearby.sort(compare);
             labels.clearLayers();
+            // Some views lay out the symbol and the town as a single tappable unit.
+            if (custom && custom(labels, nearby, occupied, touches)) return;
             const anchors = [], nameBoxes = [];
             // Keep open space for the weather field. Higher zooms admit smaller, closer towns.
             const {minDistance,maxLabels} = labelLimits(size,zoom);
@@ -189,6 +191,7 @@
             const values = addValues?.(labels, occupied, touches);
             let fill = values?.fillGaps;
             for (const row of nearby) {
+                if (row[3] > zoom) continue;
                 if (anchors.length === 4 && fill) { fill(); fill = null; }
                 if (anchors.length >= maxLabels) break;
                 const [name, y, x, level] = row, lng = x / 10000;
