@@ -1,4 +1,4 @@
-/* Météo74 · Android 0.10.72 · Interface embarquée, données publiques en ligne. */
+/* Météo74 · Android 0.10.73 · Interface embarquée, données publiques en ligne. */
 (()=>{'use strict';
 const C=window.MeteoCore,$=id=>document.getElementById(id);
 const PRESETS=['Reignier-Ésery','Annecy','Annemasse','Thonon-les-Bains','Chamonix','Sallanches']
@@ -134,7 +134,7 @@ const privatePosition=e=>e.key==='location'||oldGPS(e.place)||e.place?.name==='P
 const visiblePlace=()=>state.view==='detail'?activeEntry():state.view==='now'?homeEntries()[0]:null;
 let heightRequest=null,overview;
 function cardHeight(p){
-    const known=ground.get(groundKey(p))?.value;
+    const known=ground.get(groundKey(p))?.value??(p&&globalThis.ForecastHeights?.(p.latitude,p.longitude));
     if(!p||known&&!known.level)return known;
     // Sample only the bundled grid and tiles already in memory. In particular
     // this never sends a GPS fix or a list of favourites to a terrain service.
@@ -249,6 +249,7 @@ function updateTemperatures(force=false){
     return liveStations.get(force).catch(()=>null).then(repaint);
 }
 const forecasts=MeteoWeatherStore.create({C,clouds:ForecastClouds,storage,fetchJSON,
+    ground:p=>cardHeight(p)?.z,
     reading:(p,data)=>liveStations.temperature({...p,elevation:cardHeight(p)?.z??data.elevation},data.current)
 });
 const {cached,ensureWeather,errors}=forecasts;
@@ -294,8 +295,8 @@ function paintCard(node,entry,record) {
     bounds.hidden=di<0||!C.finite(a.temperature_2m_min[di])||!C.finite(a.temperature_2m_max[di]);
     bounds.innerHTML=bounds.hidden?'':(hit?'':'Prév. ')+
         '<span class="low">↓ '+C.fmt(a.temperature_2m_min[di])+'°</span>  <span class="high">↑ '+C.fmt(a.temperature_2m_max[di])+'°</span>';
-    // Only the site comparison uses the ground height. Leave the station
-    // metadata, forecast elevation and all model temperatures untouched.
+    // The forecasts already target the requested elevation. Never apply
+    // a second lapse rate to their temperatures when repainting this card.
     const height=cardHeight(p),elevation=height?.z??d?.elevation;
     const temp=c?liveStations.temperature({...p,elevation},c):null;
     const observed=temp?.kind==='reading'?temp.sites[0].site.time/1000:c?.time;
@@ -1110,7 +1111,7 @@ function startFollowing(){
 const observations=MeteoObservations.create({liveStations,$,icon,escape,fetchJSON,storage,service:MeteoService});
 const forecastMap=MeteoForecastMap.create({$,C,fetchJSON,storage,cardRecords,onPeriod:mapPeriod});
 const webcams=MeteoWebcams.create({$,icon,escape,openDialog,catalog:MeteoWebcamCatalog,normalize:C.normalizeSearch,backToStation:goBack});
-const winter=MeteoSnow.create({liveStations,$,C,storage,icon,weather,escape,fetchJSON,catalog:SnowStations,service:MeteoService,observations,isPinned,pinStation,goHome:()=>{
+const winter=MeteoSnow.create({liveStations,$,C,storage,icon,weather,weatherImage,escape,fetchJSON,catalog:SnowStations,service:MeteoService,observations,isPinned,pinStation,goHome:()=>{
     if(returnPoint?.view==='detail'&&entries().some(e=>e.key===returnPoint.key)){
         const point=returnPoint;switchView('detail');$('hourly').scrollLeft=point.left;window.scrollTo(0,point.y);
     }else switchView('now');

@@ -1,6 +1,6 @@
 # Météo74 pour Android
 
-Version 0.10.72 · 28 décembre 2026 · `fr.meteo74.android`
+Version 0.10.73 · 29 décembre 2026 · `fr.meteo74.android`
 
 Le logo est centré entre les boutons d’actualisation et de réglages. Par défaut, l’accueil présente une grande carte pour le lieu principal, les autres favoris en tuiles puis le radar local. La fiche conserve le résumé et le graphique horaires. L’alerte de précipitations à 30 minutes repose exclusivement sur les échos radar récents et leur déplacement. Le délai est affiché à la minute. La température locale et les données du modèle servent uniquement à estimer la forme des précipitations. Elle fonctionne au premier plan sur l’accueil et la fiche, sans notification système.
 
@@ -30,7 +30,7 @@ Le graphique associe la température horaire (courbe orange) aux précipitations
 
 La température sélectionnée reste visible au-dessus de la courbe. Quand la période est entièrement sèche, un message remplace les barres vides. Les journées alternent entre deux teintes, de minuit à minuit en heure de Paris. Les en-têtes s’adaptent à l’espace visible. La courbe lissée passe par les valeurs horaires sans marqueurs. Seule une valeur isolée entre deux lacunes conserve un point. Le glissement est continu avec une décélération en fin de geste, désactivée en mode de réduction des animations.
 
-Les cartes horaires défilent sans ouvrir de fenêtre. La fiche et la carte utilisent le même calcul en arrière-plan sur les 120 prochaines heures. Les données nécessaires sont regroupées dans une seule requête complémentaire par lieu ou par lot.
+Les cartes horaires défilent sans ouvrir de fenêtre. La fiche et la carte partagent le même calcul. Au-delà des 120 premières heures, la comparaison des modèles disponibles se poursuit pour le ciel et la nature des précipitations jusqu’à J10 sur la fiche et J14 sur la carte. La série principale conserve les horaires et les cumuls à ces échéances. La fiche de station compare cinq jours, séparément pour chaque altitude.
 
 À chaque actualisation, Météo74 compare la couverture nuageuse au début de l’heure et la durée d’ensoleillement prévue pendant cette heure. Même avec 85 % de nuages ou plus, le pictogramme peut montrer une éclaircie si au moins deux familles de modèles la prévoient. Ce calcul concerne les heures sèches de jour. Le ciel reste représenté comme très nuageux.
 
@@ -40,7 +40,9 @@ Pour le ciel, la température et le soutien à un scénario de précipitations, 
 
 ICON-CH1 reçoit au départ 80 % du poids suisse lorsque les deux grilles répondent. ICON-CH2 prend progressivement le relais. Les poids d’AROME et des grilles suisses diminuent en fin de série. AROME HD remplace AROME pour la température lorsqu’elle est disponible. Les deux grilles françaises ne comptent jamais deux fois. Pour le vent et les rafales, la priorité va à une paire de valeurs complète sur une grille fine.
 
-Un modèle isolé a une influence limitée sur le ciel, les couches de nuages, l’ensoleillement et la température. Par temps sec, le résumé quotidien privilégie les heures de jour. Pour confirmer une pluie face à un ciel initialement sec, le calcul demande au moins deux familles de modèles et au moins 55 % du poids disponible. Le cumul et la phase proviennent d’un seul scénario complet. Une pluie peu confirmée peut rester signalée comme possible. L’heure de l’alerte imminente dépend exclusivement du radar.
+Un modèle isolé a une influence limitée sur le ciel, les couches de nuages, l’ensoleillement et la température. Par temps sec, le résumé quotidien privilégie les heures de jour. Pour confirmer une pluie face à un ciel initialement sec, le calcul demande au moins deux familles de modèles et au moins 55 % du poids disponible. Chaque cumul horaire provient d’un seul scénario complet. Une pluie peu confirmée peut rester signalée comme possible. L’heure de l’alerte imminente dépend exclusivement du radar.
+
+À chaque heure où des précipitations sont prévues, Météo74 distingue pluie, neige et mélange à l’altitude du lieu. Le calcul confronte la température humide près du sol, la hauteur prévue de la limite pluie-neige et les indications du modèle retenu. Seuls les scénarios avec précipitations sur le créneau participent au choix. L’altitude de l’isotherme 0 °C aide à repérer une couche douce en altitude. Une transition incertaine peut donner « Pluie et neige mêlées ». L’application conserve le cumul en eau. En station, elle affiche un tiret si le cumul de neige du modèle contredit les phases prévues sur la journée.
 
 Les paramètres expliquent comment les valeurs sont estimées. Les crédits sont regroupés par thème dans **Paramètres → Sources et licences**. Les paramètres donnent accès à la vigilance officielle et aux limites de responsabilité.
 
@@ -54,7 +56,7 @@ Les cartes d’observations utilisent une seule grille de 300 × 300 cellules, d
 
 ## Installation et mises à jour
 
-[Télécharger Météo74 0.10.72 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.72.apk)
+[Télécharger Météo74 0.10.73 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.73.apk)
 
 Pour une première installation sur Android 7 ou plus récent, ouvre le lien depuis le téléphone, puis ouvre le fichier APK téléchargé et confirme l’installation. Si tu utilises Météo74 0.3.3 ou une version antérieure, installe cet APK par-dessus l’application pour conserver tes favoris.
 
@@ -73,6 +75,8 @@ Le relief apparaît directement dans **Carte**, **Montagne**, **Prévisions** et
 La consultation ponctuelle utilise le [MNT LiDAR HD de l’IGN](https://geoservices.ign.fr/lidarhd), RGE ALTI ou [swisstopo](https://www.swisstopo.admin.ch/), selon la couverture. La maille de 50 cm désigne le pas horizontal du MNT LiDAR HD. La qualité verticale varie selon le terrain, la date et la position choisie. Le point d’un nom de lieu peut être décalé par rapport au sommet. Les altitudes des glaciers et des dômes de neige évoluent.
 
 Le paquet régional de [Mapterhorn](https://mapterhorn.com/attribution/) couvre la Haute-Savoie et ses environs. Il est embarqué dans l’application, avec un pas d’environ 106 m à cette latitude. Les tuiles fines sont chargées selon la vue et la couverture. Sur la carte de neige, si des altitudes manquent, la couche de secours complète les zones concernées avec un raccord progressif. Les altitudes détaillées disponibles ailleurs restent en place. La mention « aperçu » signale une altitude de moindre résolution. En l’absence de réseau, les estimations de relief restent disponibles indépendamment des nouvelles observations météo.
+
+Les requêtes de prévision utilisent l’altitude du point sélectionné. Les hauteurs des 279 communes de Haute-Savoie proviennent du terrain IGN LiDAR HD aux coordonnées du catalogue. Les points fixes de la carte disposent aussi d’une hauteur embarquée, avec Copernicus GLO-90 via Open-Meteo en complément. Au zoom, les lieux sans hauteur connue sont interrogés séparément pour préserver les altitudes des autres points.
 
 Les températures des fiches s’appuient sur le relief pour choisir les stations comparables. L’altitude publiée d’un instrument, d’un départ ou d’un sommet de piste reste la référence de sa mesure. Dans **Carte**, la température et la neige au sol sont réévaluées à l’altitude du point touché quand les données le permettent. La résolution du modèle météo reste distincte de celle du terrain.
 
@@ -106,7 +110,7 @@ Les lieux visibles sont demandés en premier, par groupes de douze et deux group
 
 Les créneaux des trois premiers jours utilisent les extrêmes horaires du créneau, puis la carte affiche les extrêmes quotidiens. Les couches de nuages suivent la pondération régionale. La bulle de la carte conserve les valeurs de nuages bas d’AROME, ICON et GFS lorsqu’elles sont disponibles. La mention « stratus possible » demande une couche basse persistante et humide, corroborée par plusieurs modèles. Les précipitations et le brouillard conservent leurs libellés spécifiques.
 
-Le sélecteur propose les prévisions jusqu’à J10 et les tendances de J11 à J20 (J1 est aujourd’hui, à l’heure de Paris). À partir de J15, les températures représentent la médiane des scénarios de la maille régionale ECMWF EC46. La fiche donne l’intervalle interquartile et la part des scénarios atteignant 1 mm dans la journée. Les prévisions à courte échéance et les tendances se conservent séparément pour la consultation hors connexion. [Open-Meteo](https://open-meteo.com/en/docs) · [ECMWF EC46 via Open-Meteo](https://open-meteo.com/en/docs/seasonal-forecast-api)
+Le sélecteur propose les prévisions jusqu’à J10 et les tendances de J11 à J20 (J1 est aujourd’hui, à l’heure de Paris). À partir de J15, les températures représentent la médiane des scénarios de la maille régionale ECMWF EC46. Le ciel tient compte des nuages et de la durée d’ensoleillement rapportée à la longueur du jour pour chacun des 51 scénarios. « Tendance couverte » demande au moins deux tiers des scénarios exploitables avec 85 % de nuages ou plus et, si elle est disponible, une durée de soleil inférieure à 10 % du jour. Des villages dans la même maille peuvent partager cette tendance. La fiche donne l’intervalle interquartile et la part des scénarios atteignant 1 mm dans la journée. Les prévisions à courte échéance et les tendances se conservent séparément pour la consultation hors connexion. [Open-Meteo](https://open-meteo.com/en/docs) · [ECMWF EC46 via Open-Meteo](https://open-meteo.com/en/docs/seasonal-forecast-api)
 
 ## Températures et stations météo
 

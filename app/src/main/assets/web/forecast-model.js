@@ -37,7 +37,7 @@
         }
         return list;
     }
-    const hourlyFields = ['weather_code','temperature_2m','cloud_cover','cloud_cover_low','cloud_cover_mid','cloud_cover_high','is_day','sunshine_duration','precipitation','rain','showers','snowfall'];
+    const hourlyFields = ['weather_code','temperature_2m','wet_bulb_temperature_2m','snowfall_height','freezing_level_height','relative_humidity_2m','cloud_cover','cloud_cover_low','cloud_cover_mid','cloud_cover_high','is_day','sunshine_duration','precipitation','rain','showers','snowfall'];
     function url(towns) {
         const params = new URLSearchParams({
             latitude:towns.map(t => t.lat).join(','), longitude:towns.map(t => t.lon).join(','),
@@ -45,7 +45,7 @@
             current:'temperature_2m',hourly:hourlyFields.join(','),
             daily:'weather_code,temperature_2m_min,temperature_2m_max,cloud_cover_mean,precipitation_sum'
         });
-        return 'https://api.open-meteo.com/v1/forecast?'+params;
+        return 'https://api.open-meteo.com/v1/forecast?'+C.elevationQuery(params,towns);
     }
     function summary(code,day,cloud,precip,low,high,details) {
         const icon=C.weatherSymbol(code,day,cloud,precip,details);
@@ -81,7 +81,7 @@
         const temperatures=indices.map(i=>h.temperature_2m?.[i]).filter(C.finite);
         const low=temperatures.length?Math.min(...temperatures):null, high=temperatures.length?Math.max(...temperatures):null;
         const codeAt=i=>C.reportedWeather(h.weather_code?.[i],h.precipitation?.[i],{
-            rain:h.rain?.[i],showers:h.showers?.[i],snowfall:h.snowfall?.[i]
+            rain:h.rain?.[i],showers:h.showers?.[i],snowfall:h.snowfall?.[i],localPhase:h.localPhase?.[i]
         }).code;
         const wet=amounts.filter(i=>C.wetHour(h,i));
         const valid=indices.filter(i=>C.finite(codeAt(i))&&(!C.wetHour(h,i)||wet.includes(i)));
@@ -105,13 +105,14 @@
         const cover=(dry||clouds.total>=85)&&C.finite(clouds.total)?clouds.total:h.cloud_cover?.[representative];
         const details={cloud_cover_low:lowSky?clouds.low:null,sunnyBreaks:clouds.sunnyBreaks,lowAllowed:clouds.lowAllowed,modelMask:clouds.modelMask,modelLow:clouds.modelLow,stratus:clouds.stratus,lowSky,
             sunThroughCloud:dry&&clouds.sunThroughCloud,intermittent:wet.length>0&&wet.length*2<indices.length};
-        for (const key of ['rain','showers','snowfall']) details[key]=h[key]?.[representative];
+        for (const key of ['rain','showers','snowfall','localPhase']) details[key]=h[key]?.[representative];
         const periodCode=dry&&C.finite(clouds.dryCode)?clouds.dryCode:code;
         return summary(periodCode,day,cover,h.precipitation?.[representative],low,high,details);
     }
     function daySky(d,i,clouds){
         const original=d.weather_code?.[i],precip=d.precipitation_sum?.[i];
-        const code=[0,1,2,3].includes(original)&&precip===0&&C.finite(clouds.dryCode)?clouds.dryCode:original;
+        const dry=[0,1,2,3].includes(original)||original===45&&clouds.dryDaylight;
+        const code=dry&&precip===0&&C.finite(clouds.dryCode)?clouds.dryCode:original;
         const lowSky=[0,1,2,3].includes(code)&&!(precip>0)&&clouds.lowAllowed!==false&&C.hasLowCloudLayer(clouds.total,clouds.low);
         const total=clouds.total??d.cloud_cover_mean?.[i];
         const details={cloud_cover_low:lowSky?clouds.low:null,sunnyBreaks:clouds.sunnyBreaks,lowAllowed:clouds.lowAllowed,
@@ -204,7 +205,7 @@
         const params=new URLSearchParams({
             latitude:towns.map(t=>t.lat).join(','),longitude:towns.map(t=>t.lon).join(','),
             timezone:'Europe/Paris',models:'ecmwf_ec46',start_date:plus(today,14),end_date:plus(today,19),
-            daily:'temperature_2m_min,temperature_2m_max,precipitation_sum,snowfall_sum,cloud_cover_mean'
+            daily:'temperature_2m_min,temperature_2m_max,precipitation_sum,snowfall_sum,cloud_cover_mean,sunshine_duration,daylight_duration'
         });
         return 'https://seasonal-api.open-meteo.com/v1/seasonal?'+params;
     }
@@ -212,17 +213,48 @@
         const index=(sorted.length-1)*p, lo=Math.floor(index), fraction=index-lo;
         return sorted[lo]*(1-fraction)+sorted[Math.ceil(index)]*fraction;
     }
+    // EC46 cloud cover is a 24 h mean. In the same member, the night can
+    // be overcast and the daylight hours sunny. Compare sunshine with the
+    // length of that particular day before counting a member as overcast.
+    function ensembleSky(scenarios,wet) {
+        const n=scenarios.length;
+        const count=fn=>scenarios.filter(fn).length;
+        const consensus=fn=>count(fn)*3>=n*2;
+        const dense=consensus(({cloud,sun})=>cloud>=85&&(sun===null||sun<.10));
+        const clear=consensus(({cloud,sun})=>cloud<25&&(sun===null||sun>=.50));
+        const bright=consensus(({cloud,sun})=>cloud<40&&(sun===null||sun>=.33));
+        const cloudy=consensus(({cloud})=>cloud>=65);
+        const openings=consensus(({sun})=>sun>=.25);
+        const sustained=openings&&count(({sun})=>sun>=.50)*2>n;
+        if(dense)return {code:3,label:'Tendance couverte'};
+        if(clear&&(wet===null||wet<35))return {code:0,label:'Tendance ensoleillée'};
+        if(bright&&(wet===null||wet<35))return {code:1,label:'Éclaircies dominantes'};
+        if(cloudy&&!sustained)return {code:2,label:openings?'Nuages et éclaircies':'Tendance nuageuse',cloudy:true};
+        const split=count(({cloud})=>cloud<40)*3>=n&&count(({cloud})=>cloud>=85)*3>=n;
+        return {code:2,label:split&&!openings?'Tendance incertaine':'Tendance variable'};
+    }
     function ensembleSummary(data) {
         const d=data?.daily;
         if(!Array.isArray(d?.time))return null;
+        const units=data.daily_units||{};
         const result={};
         d.time.forEach((date,i)=>{
-            const lows=[], highs=[], cloud=[], rain=[], snow=[];
+            const lows=[], highs=[], scenarios=[], rain=[], snow=[];
+            // Daylight is astronomical and shared by all 51 members.
+            const daylight=units.daylight_duration==='s'?d.daylight_duration?.[i]:null;
             for(let member=0;member<51;member++){
                 const suffix=member?'_member'+String(member).padStart(2,'0'):'';
                 const low=d['temperature_2m_min'+suffix]?.[i],high=d['temperature_2m_max'+suffix]?.[i];
                 if(C.finite(low)&&C.finite(high)&&low<=high){lows.push(low);highs.push(high);}
-                for(const [field,list] of [['cloud_cover_mean',cloud],['precipitation_sum',rain],['snowfall_sum',snow]]){
+                const coverKey='cloud_cover_mean'+suffix,sunKey='sunshine_duration'+suffix;
+                const cloud=d[coverKey]?.[i],seconds=d[sunKey]?.[i];
+                if(C.finite(cloud)&&cloud>=0&&cloud<=100&&(!units[coverKey]||units[coverKey]==='%')){
+                    // Coarsely accumulated sunshine may slightly exceed daylight.
+                    const sun=C.finite(daylight)&&daylight>0&&daylight<=86400&&units[sunKey]==='s'&&
+                        C.finite(seconds)&&seconds>=0&&seconds<=Math.min(86400,daylight*1.1)?Math.min(1,seconds/daylight):null;
+                    scenarios.push({cloud,sun});
+                }
+                for(const [field,list] of [['precipitation_sum',rain],['snowfall_sum',snow]]){
                     const value=d[field+suffix]?.[i];
                     if(C.finite(value)&&value>=0)list.push(value);
                 }
@@ -230,19 +262,20 @@
             const minimum=26;
             const pct=(values,threshold)=>values.length>=minimum?Math.round(100*values.filter(v=>v>=threshold).length/values.length):null;
             const wet=pct(rain,1), snowy=pct(snow,1);
-            cloud.sort((a,b)=>a-b);
-            const cover=cloud.length>=minimum?quantile(cloud,.5):null;
-            let code=null,label='';
+            let code=null,label='',cloudy=false;
             if(snowy!==null&&snowy>=65){code=71;label='Tendance neigeuse';}
             else if(wet!==null&&wet>=65){code=61;label='Tendance humide';}
-            else if(cover!==null){
-                code=cover<25?0:cover<60?2:3;
-                label=code===0?'Tendance ensoleillée':code===2?'Tendance variable':'Tendance nuageuse';
+            else if(scenarios.length>=minimum){
+                ({code,label,cloudy}=ensembleSky(scenarios,wet));
                 if(wet!==null&&wet>=35)label+=' · précipitations possibles';
             }
             lows.sort((a,b)=>a-b);highs.sort((a,b)=>a-b);
             const enough=lows.length>=minimum;
-            const value=summary(code,true,cover,null,enough?quantile(lows,.5):null,enough?quantile(highs,.5):null);
+            // Passing the median to the instantaneous icon rules would
+            // override a split vote with a cloud-only icon at 85 %.
+            const cover=cloudy?quantile(scenarios.map(s=>s.cloud).sort((a,b)=>a-b),.5):null;
+            const value=summary(code,true,cover,null,enough?quantile(lows,.5):null,enough?quantile(highs,.5):null,
+                {sunThroughCloud:!!cloudy});
             if(value)result[date+'/day']={...value,label,wet,members:lows.length,
                 lowBand:enough?[quantile(lows,.25),quantile(lows,.75)]:null,highBand:enough?[quantile(highs,.25),quantile(highs,.75)]:null};
         });
@@ -256,7 +289,8 @@
         for (const [index,item] of items.entries()) {
             const id=item?.location_id ?? index;
             if(!Number.isInteger(id)||id<0||id>=towns.length||records.has(id)) continue;
-            const values=parse(item);
+            if(item?.location_id==null&&items.length!==towns.length)continue;
+            const values=parse===summarize?summarize(item):parse(item,id);
             if(values) records.set(id,values);
         }
         return records;

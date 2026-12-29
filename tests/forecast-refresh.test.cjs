@@ -87,10 +87,18 @@ test('un échec manuel conserve les prévisions signalées en cache, sans prolon
 
 test('le chargement continue après les villes si le fond thermique est encore en cours de calcul',async()=>{
     const {calls,marker,$}=await fixture(undefined,require(base+'assets/forecast/thermal-points.json'));
-    calls[0].resolve(Array.from({length:12},()=>report(4)));await run();
+    // The test town lacks a surveyed height. The thermal points all have
+    // one and are grouped separately so none loses its elevation.
+    assert.equal(calls[0].url.searchParams.get('latitude'),'46');
+    assert.equal(calls[0].url.searchParams.has('elevation'),false);
+    calls[0].resolve(report(4));await run();
     assert.match(marker.title,/Minimale 4°/);
     assert.match($('fm-status').textContent,/Chargement/);
-    calls[1].resolve(Array.from({length:6},()=>report(8)));await run();
+    assert.equal(calls.length,3);
+    for(const [i,n] of [[1,12],[2,5]]){
+        assert.equal(calls[i].url.searchParams.get('elevation').split(',').length,n);
+        calls[i].resolve(Array.from({length:n},()=>report(8)));await run();
+    }
     assert.equal($('fm-status').hidden,true);
 });
 

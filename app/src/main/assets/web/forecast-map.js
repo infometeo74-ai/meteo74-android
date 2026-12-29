@@ -3,7 +3,7 @@
     const F = root.MeteoForecastModel;
     const T = root.ForecastTemperature, area = T.bounds, home = T.home||area;
     const freshFor = 3600000, keepFor = 24*3600000;
-    const summaryVersion = 11;
+    const summaryVersion = 12;
     const keyOf = town => town.lat+','+town.lon;
     const overlap = (a,b) => a[0]<b[2] && b[0]<a[2] && a[1]<b[3] && b[1]<a[3];
     function create({$,fetchJSON,storage,C,cardRecords=()=>new Map(),onPeriod}) {
@@ -20,7 +20,7 @@
             return {key,fresh,keep,version,cache,failed:new Map(),invalidated:new Set()};
         }
         const local=source('forecast-map-v1',freshFor,keepFor,summaryVersion);
-        const ensemble=source('forecast-ec46-v1',12*3600000,2*keepFor,1);
+        const ensemble=source('forecast-ec46-v1',12*3600000,2*keepFor,2);
         const currentSource=()=>period?.extended?ensemble:local;
         const measure=document.createElement('canvas').getContext('2d');
         const $periods=$('fm-periods'), $status=$('fm-status');
@@ -528,7 +528,14 @@
             });
             if(queue.length&&!request)request={store,ctl:new AbortController(),today,busy:new Set(),preview:new Map(),running:0};
             while(queue.length&&request.running<2){
-                const batch=queue.splice(0,12);
+                // The elevation parameter is positional and all-or-nothing.
+                // Keep extra labels without a known height on the provider's
+                // DEM without disabling the measured heights in nearby towns.
+                const batch=[],known=C.finite(C.forecastAltitude(queue[0]));
+                for(let i=0;i<queue.length&&batch.length<12;){
+                    if(store===ensemble||C.finite(C.forecastAltitude(queue[i]))===known)batch.push(queue.splice(i,1)[0]);
+                    else i++;
+                }
                 batch.forEach(t=>request.busy.add(keyOf(t)));
                 request.running++;
                 loadBatch(request,batch);
@@ -544,7 +551,9 @@
             const current=()=>request===job&&!ctl.signal.aborted&&today===F.localNow().date;
             const first=extended?periods.find(p=>p.extended).date:today;
             const stamp=new Date();
-            const parse=row=>{
+            const parse=(row,id)=>{
+                const z=C.forecastAltitude(next[id]);
+                if(!extended&&C.finite(z)&&C.finite(row?.elevation)&&Math.abs(row.elevation-z)>2)return null;
                 if(F.firstDate(row)!==first)return null;
                 const values=extended?F.ensembleSummary(row):F.summarize(row,stamp);
                 return values?{values,elevation:row.elevation,retrySky:!extended&&row.skyCompared===false}:null;

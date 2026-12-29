@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 116,
-  "versionName": "0.10.72",
-  "file": "Meteo74-0.10.72.apk",
-  "size": 12520139,
-  "sha256": "8a9c6e44ab9e5556d85dcc9c89053cefb81ddaba249c8d49ca6be9ab587f315e",
-  "notes": "La neige reste visible pendant les déplacements et les zooms. Les cartes réessaient automatiquement après une coupure. De nouveaux thermomètres et des sources de secours complètent les relevés.",
-  "sourceCommit": "b4f3d0d1933e2f7bd76e036f8b3728f3bccd9ede"
+  "versionCode": 117,
+  "versionName": "0.10.73",
+  "file": "Meteo74-0.10.73.apk",
+  "size": 12532503,
+  "sha256": "5ef7d20c6c7cf475a305e84a6dae171c862b111283460ea6d1400b8c24e4d235",
+  "notes": "La pluie et la neige tiennent mieux compte de l’altitude des communes et des pistes. Météo74 compare les prévisions de ciel jusqu’à J14. De J15 à J20, les tendances tiennent compte de l’ensoleillement des 51 scénarios.",
+  "sourceCommit": "cffb8493df218425549eaadbbc693891f4152a9f"
 }

@@ -56,7 +56,7 @@ function lowCloudSky(code,cloud,low,day,sunnyBreaks){
 }
 function detailedWeather(code,day,cloud,precip,details={}){
  const windy=finite(details.wind_speed_10m)&&details.wind_speed_10m>=40;
- const mixed=details.snowfall>0&&(details.rain>0||details.showers>0);
+ const mixed=details.localPhase?details.localPhase==='mix':details.snowfall>0&&(details.rain>0||details.showers>0);
  if(mixed&&[51,53,55,61,63,65,71,73,75,80,81,82,85,86,95,97].includes(code)){
   if(code>=95)return [71,'Orage et pluie-neige'];
   const intensity=[55,65,75,82,86].includes(code)?2:[51,61,71,80].includes(code)?0:1;
@@ -132,13 +132,27 @@ function condition(code,day=true,cloud,precip,details){
 }
 function validPlace(p){return p&&typeof p.name==='string'&&p.name.length>0&&finite(p.latitude)&&finite(p.longitude)&&Math.abs(p.latitude)<=90&&Math.abs(p.longitude)<=180;}
 function placeKey(p){return p.latitude.toFixed(3)+','+p.longitude.toFixed(3);}
+const heightAt=typeof module==='object'&&module.exports?require('./forecast-heights.js'):root.ForecastHeights;
+// A station summit and its village can share a name. Only a height at the
+// requested coordinates belongs on the atmospheric downscaling request.
+function forecastAltitude(point){
+ const lat=point.lat??point.latitude,lon=point.lon??point.longitude;
+ const z=point.ground??heightAt?.(lat,lon)?.z??point.elevation;
+ return finite(z)&&z>0&&z<5000?Math.round(z):null;
+}
+function elevationQuery(params,points){
+ const z=points.map(forecastAltitude);
+ // Never turn a missing elevation into zero, or disable downscaling.
+ if(z.length&&z.every(finite))params.set('elevation',z.join(','));
+ return params;
+}
 function forecastURL(p){
  if(!validPlace(p))throw Error('Coordonnées incorrectes');
  const q=new URLSearchParams({latitude:p.latitude,longitude:p.longitude,timezone:'auto',timeformat:'unixtime',forecast_days:10,temperature_unit:'celsius',wind_speed_unit:'kmh',precipitation_unit:'mm',
  current:'temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,rain,showers,snowfall,weather_code,cloud_cover,cloud_cover_low,direct_normal_irradiance,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m',
- hourly:'temperature_2m,relative_humidity_2m,precipitation_probability,precipitation,rain,showers,snowfall,weather_code,cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,sunshine_duration,visibility,wind_speed_10m,wind_gusts_10m,is_day',
+ hourly:'temperature_2m,wet_bulb_temperature_2m,snowfall_height,freezing_level_height,relative_humidity_2m,precipitation_probability,precipitation,rain,showers,snowfall,weather_code,cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,sunshine_duration,visibility,wind_speed_10m,wind_gusts_10m,is_day',
  daily:'weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,wind_gusts_10m_max'});
- return 'https://api.open-meteo.com/v1/forecast?'+q;
+ return 'https://api.open-meteo.com/v1/forecast?'+elevationQuery(q,[p]);
 }
 function date(epoch,zone,opts){if(!finite(epoch))return '—';try{return new Intl.DateTimeFormat('fr-FR',{timeZone:zone||'Europe/Paris',...opts}).format(new Date(epoch*1000));}catch{return '—';}}
 const clock=(t,z)=>date(t,z,{hour:'2-digit',minute:'2-digit'});
@@ -214,7 +228,7 @@ function hours(data,now=Date.now()/1000,days=1){
    sunThroughCloud:h.sunThroughCloud?.[i]===true,
    sunnyBreaks:percentage(h.cloud_cover?.[i])&&h.cloud_cover[i]<85&&hourSunshine(h,i)>=600,
    wind_speed_10m:h.wind_speed_10m?.[i],wind_gusts_10m:h.wind_gusts_10m?.[i],
-   rain:h.rain?.[i],showers:h.showers?.[i],snowfall:h.snowfall?.[i]},
+   rain:h.rain?.[i],showers:h.showers?.[i],snowfall:h.snowfall?.[i],localPhase:h.localPhase?.[i]},
   isDay:h.is_day?.[i]!==0
  })).filter(x=>x.time>=floor&&x.time<floor+days*24*3600);
 }
@@ -280,7 +294,25 @@ function periodClouds(hourly,indices){
 }
 function daytimeClouds(hourly,indices){
  const daylight=indices.filter(i=>hourly.is_day?.[i]===1);
- return periodClouds(hourly,daylight.length?daylight:indices);
+ const sky=periodClouds(hourly,daylight.length?daylight:indices);
+ // Daily WMO is the most severe event, not the prevailing daytime sky.
+ // A complete dry series still works if the comparison service is offline.
+ // Partial daylight, missing codes and isolated clear hours are insufficient.
+ if(indices.length>=23&&daylight.length>=4&&percentage(sky.total)){
+  const ordinary=daylight.filter(i=>[0,1,2,3].includes(hourly.weather_code?.[i])&&
+   !wetHour(hourly,i)&&percentage(hourly.cloud_cover?.[i]));
+  const fog=daylight.filter(i=>[45,48].includes(hourly.weather_code?.[i]));
+  const passingFog=fog.length===1&&hourly.weather_code[fog[0]]===45&&sky.sunnyBreaks&&sky.total<75;
+  if(ordinary.length>=Math.ceil(daylight.length*.8)&&(!fog.length||passingFog)&&
+     ordinary.filter(i=>hourSunshine(hourly,i)!==null).length>=Math.ceil(daylight.length*2/3)){
+   const clear=ordinary.filter(i=>hourly.cloud_cover[i]<=15&&hourSunshine(hourly,i)>=1800).length;
+   // A partly compared period with no predicted sun is ambiguous.
+   if(!finite(sky.dryCode)&&(sky.sunnyBreaks||!daylight.some(i=>hourly.comparedSky?.[i])))
+    sky.dryCode=drySkyCode(sky.total,clear*2>daylight.length);
+   sky.dryDaylight=true;
+  }
+ }
+ return sky;
 }
 function dailyClouds(data,i){
  const h=data.hourly,day=data.daily,indices=[];
@@ -301,6 +333,6 @@ function dailyCloud(data,i){
 function validForecast(d){return d&&finite(d.current?.time)&&Array.isArray(d.hourly?.time)&&Array.isArray(d.daily?.time)&&typeof d.timezone==='string';}
 function direction(v){return finite(v)?['N','NE','E','SE','S','SO','O','NO'][Math.round(v/45)%8]:'—';}
 function scale(values){const clean=values.filter(finite);if(!clean.length)return null;let low=Math.floor(Math.min(...clean))-1,high=Math.ceil(Math.max(...clean))+1;return {low,high,ratio:v=>(v-low)/(high-low)};}
-const api={temperaturePaths,alignForecast,chartRadius,chartTemperatureScale,chartHours,finite,fmt,normalizeSearch,condition,weatherSymbol,reportedWeather,wetHour,validPlace,placeKey,forecastURL,date,clock,hours,dailyCloud,dailyClouds,drySkyCode,periodClouds,daytimeClouds,hasLowCloudLayer,validForecast,direction,scale};
+const api={temperaturePaths,alignForecast,chartRadius,chartTemperatureScale,chartHours,finite,fmt,normalizeSearch,condition,weatherSymbol,reportedWeather,wetHour,validPlace,placeKey,forecastAltitude,elevationQuery,forecastURL,date,clock,hours,dailyCloud,dailyClouds,drySkyCode,periodClouds,daytimeClouds,hasLowCloudLayer,validForecast,direction,scale};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.MeteoCore=api;
 })(typeof window!=='undefined'?window:globalThis);

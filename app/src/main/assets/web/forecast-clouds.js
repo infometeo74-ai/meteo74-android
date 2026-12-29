@@ -6,7 +6,7 @@
     const percent=v=>C.finite(v)&&v>=0&&v<=100;
     const [arome,icon,gfs]=models,ch1='meteoswiss_icon_ch1',ch2='meteoswiss_icon_ch2',ifs='ecmwf_ifs025';
     const skyIds=[...models,ch1,ch2,ifs],hd='meteofrance_arome_france_hd';
-    const extra=['sunshine_duration','temperature_2m','precipitation','weather_code','snowfall','rain','showers','wind_speed_10m','wind_gusts_10m'];
+    const extra=['wet_bulb_temperature_2m','snowfall_height','freezing_level_height','sunshine_duration','temperature_2m','precipitation','weather_code','snowfall','rain','showers','wind_speed_10m','wind_gusts_10m'];
     // Never mix the timing, phase or amount of a shower between models.
     // Cloud cover can also be compared when a precipitation field is missing.
     const sky=['precipitation','weather_code','snowfall','rain','showers',...fields.slice(0,4)];
@@ -174,14 +174,118 @@
         const distance=id=>Math.abs(read('precipitation',id)-typical);
         return complete.filter(liquid).reduce((a,b)=>distance(b)<distance(a)?b:a,source);
     }
+    // The WMO code and snow amount can refer to model terrain far from
+    // the village. Diagnose the phase only for an existing wet interval.
+    // Keep liquid equivalent and native component amounts intact.
+    function localPhase(data,comparison,ends,chosen){
+        const h=data.hourly,z=data.elevation,m=comparison?.hourly;
+        if(!C.finite(z)||z<=0||z>=5000)return;
+        const first=m?.time?.[0],offset=m?h.time.indexOf(first):-1;
+        const cutoff=data.current?.time;
+        const bounded=(v,a,b)=>C.finite(v)&&v>=a&&v<=b;
+        const clamp=x=>Math.max(-1,Math.min(1,x));
+        const ice=[56,57,66,67];
+        const from=(series,units,i,id='')=>{
+            const read=(key,unit,a,b)=>{
+                const name=id?key+'_'+id:key,arr=series[name];
+                if(units?.[name]!==unit||!bounded(arr?.[i],a,b))return null;
+                // Accumulation is for (t-1,t]. Smooth only adjacent samples
+                // of that very same field, never an earlier precipitation.
+                return i>0&&C.finite(series.time[i])&&series.time[i]-series.time[i-1]===3600&&
+                    bounded(arr[i-1],a,b)?(arr[i]+arr[i-1])/2:arr[i];
+            };
+            const temp=read('temperature_2m','°C',-65,55);
+            let wet=read('wet_bulb_temperature_2m','°C',-65,55);
+            if(temp!==null&&wet!==null&&wet>temp+.25)wet=null;
+            let line=read('snowfall_height','m',-1500,6500);
+            const zero=read('freezing_level_height','m',-500,7000);
+            // An isotherm is not a snowfall height. Reject a spurious
+            // near-ground snow line in distinctly warm, humid valley air.
+            if(line!==null&&wet!==null&&((wet>2.3&&line<z+70)||(wet<-.7&&line>z+300)))line=null;
+            return {wet,line,zero};
+        };
+        for(let i=0;i<h.time.length;i++){
+            const t=h.time[i],code=h.weather_code?.[i];
+            if(!C.wetHour(h,i)||!C.finite(t)||t<=cutoff||!C.finite(code)||
+                ice.includes(code)||code>=95||[45,48,77].includes(code))continue;
+            const own=from(h,data.hourly_units,i),j=i-offset;
+            const aligned=m&&j>0&&m.time[j]===t&&t===first+j*3600;
+            // Cold, dry members must never turn a different model's rain
+            // into snow. Compare only members predicting precipitation in
+            // this interval. If alone, follow the selected wet forecast.
+            const group=aligned?skyIds.map(id=>{
+                const key='precipitation_'+id;
+                if(comparison.hourly_units?.[key]!=='mm'||!bounded(m[key]?.[j],.001,400))return null;
+                return from(m,comparison.hourly_units,j,id);
+            }):[];
+            const selected=group[skyIds.indexOf(chosen[i])];
+            const weights=aligned&&profile(j,ends);
+            function consensus(key,margin){
+                if(!aligned)return own[key];
+                const values=families(group.map(p=>p?.[key]??null),weights);
+                // The primary may be one of these models. Never add it as
+                // another vote, even if it is the only snow line available.
+                const anchor=selected?.[key]??own[key];
+                if(values.length<2)return anchor;
+                const vote=weighted(values,margin);
+                // At long range the underlying hourly series is retained.
+                // Bound the influence of a diverging synoptic scenario.
+                return j>120&&anchor!==null?Math.max(anchor-margin,Math.min(anchor+margin,vote)):vote;
+            }
+            const wet=consensus('wet',1.25),line=consensus('line',200),zero=consensus('zero',300);
+            if(wet===null)continue;
+            const nativeSnow=h.snowfall?.[i]>0,liquid=h.rain?.[i]>0||h.showers?.[i]>0;
+            const solid=nativeSnow||[71,73,75,85,86].includes(code)&&!liquid;
+            // Snow can reach the ground at positive air temperatures.
+            // Weight the near-surface wet bulb more heavily than either a
+            // single precipitation code or the interpolated snow line.
+            const thermal=clamp((1.1-wet)/1.1);
+            const terrain=line===null?thermal:clamp((z-line)/160);
+            const native=nativeSnow&&liquid?0:solid?1:-1;
+            const score=.60*thermal+.30*terrain+.10*native;
+            let phase=score>.38?'snow':score<-.38?'rain':'mix';
+            if(wet>=2.4)phase='rain';
+            // A sub-zero valley under a deep warm layer can have liquid
+            // precipitation. Never manufacture an ice warning or erase one.
+            const phases=aligned?families(skyIds.map((id,k)=>{
+                if(!group[k]||comparison.hourly_units['snowfall_'+id]!=='cm')return null;
+                const cm=m['snowfall_'+id]?.[j];
+                if(cm>0)return 1;
+                return cm===0&&['rain','showers'].some(key=>comparison.hourly_units[key+'_'+id]==='mm'&&
+                    m[key+'_'+id]?.[j]>0)?0:null;
+            }),weights):[];
+            const water=phases.filter(p=>p.value===0).length;
+            const warmLayer=zero!==null&&zero>z+650&&(line===null||line>z+100);
+            if(!solid&&warmLayer&&liquid&&!phases.some(p=>p.value>0))phase='rain';
+            else if(!solid&&phase==='snow'){
+                if(warmLayer)continue;
+                if(line!==null&&line>z+180||line===null&&wet>0&&liquid&&water===phases.length)phase='mix';
+                else if(line===null&&zero===null&&wet>0)continue;
+            }
+            if(nativeSnow&&liquid&&wet>.35&&wet<1.9)phase='mix';
+            // Treat a lone low snowline cautiously in warm air when two
+            // other wet families explicitly predict only liquid water.
+            if(phase==='mix'&&wet>=1.5&&h.temperature_2m?.[i]>=3&&
+               h.time[i-1]===t-3600&&h.temperature_2m[i-1]>=3&&water>=2&&
+               phases.length-water<=1&&weighted(phases)<.5)phase='rain';
+            (h.localPhase??=[])[i]=phase;
+            if(phase==='rain'&&![51,53,55,61,63,65,80,81,82].includes(code)){
+                h.weather_code[i]=code===86?82:code===85?80:code===75?65:code===73?63:61;
+            }else if(phase==='snow'&&![71,73,75,85,86].includes(code)){
+                h.weather_code[i]=code===82?86:code>=80?85:code===65?75:code===63?73:71;
+            }
+        }
+    }
     function aligned(data,comparison){
         const h=data?.hourly,m=comparison?.hourly;
+        if(C.finite(data?.elevation)&&C.finite(comparison?.elevation)&&
+           Math.abs(data.elevation-comparison.elevation)>2)return false;
         if(!h?.time?.length||!Array.isArray(m?.time)||!m.time.length||!h.time.includes(m.time[0]))return false;
         const first=m.time[0];
         if(!C.finite(first))return typeof first==='string'&&h.time.every(t=>typeof t==='string');
         return !data.current||(data.current.time>=first-1800&&data.current.time<first+3600);
     }
-    function refine(data,comparison,observation,ends){
+    function refine(data,comparison,observation,ends,chosen){
         const h=data.hourly,m=comparison?.hourly,u=comparison?.hourly_units??{};
         if(!m)return;
         const first=m.time[0],offset=h.time.indexOf(first),numeric=C.finite(first);
@@ -200,12 +304,20 @@
             if(Math.abs(error)>6)return v;
             return v+Math.max(-2.5,Math.min(2.5,error))*Math.max(0,1-(j-elapsed)/6);
         }
-        for(let j=1;j<m.time.length&&j<=120;j++){
+        for(let j=1;j<m.time.length&&j<=336;j++){
             const i=j+offset;
             if(h.time[i]!==m.time[j]||(numeric&&m.time[j]!==first+j*3600))continue;
             const read=(key,id)=>m[key+'_'+id]?.[j];
             const valid=(key,id,unit)=>u[key+'_'+id]===unit&&C.finite(read(key,id));
             const weights=profile(j,ends);
+            // After the regional runs end, compare the remaining families
+            // only for the sky and precipitation phase. Keep the primary
+            // timeline and amounts instead of importing a distant shower.
+            if(j>120){
+                const covers=cloudReadings(m,u,j);
+                if(skyVote(h,i,m,u,j,covers,families(covers,weights),weights))changed.add(i);
+                continue;
+            }
             const priorities=[...(j<=48?[arome]:[]),...(j<=33?[ch1]:[]),ch2,icon];
             const validTemp=id=>valid('temperature_2m',id,'°C')&&Math.abs(read('temperature_2m',id))<=60;
             const base=h.temperature_2m?.[i];
@@ -233,6 +345,7 @@
                 valid('weather_code',id,'wmo code')&&Number.isInteger(read('weather_code',id))&&read('weather_code',id)<=99);
             const source=precipitationSource(h,i,read,complete,weights);
             if(source){
+                chosen[i]=source;
                 if(Array.isArray(h.sunshine_duration)){
                     const seconds=read('sunshine_duration',source);
                     h.sunshine_duration[i]=valid('sunshine_duration',source,'s')&&seconds>=0&&seconds<=3600?seconds:null;
@@ -280,11 +393,11 @@
             summarize('cloud_cover','cloud_cover_mean',(...v)=>Math.round(v.reduce((a,b)=>a+b,0)/v.length));
         });
     }
-    function url(points,unix=false){
+    function url(points,unix=false,hours=336){
         const q=new URLSearchParams({latitude:points.map(p=>p.lat).join(','),longitude:points.map(p=>p.lon).join(','),
-            timezone:'Europe/Paris',forecast_hours:121,models:[...skyIds,hd].join(','),hourly:[...fields,...extra].join(',')});
+            timezone:'Europe/Paris',forecast_hours:hours,models:[...skyIds,hd].join(','),hourly:[...fields,...extra].join(',')});
         if(unix)q.set('timeformat','unixtime');
-        return 'https://api.open-meteo.com/v1/forecast?'+q;
+        return 'https://api.open-meteo.com/v1/forecast?'+C.elevationQuery(q,points);
     }
     function dominant(total,low,mid,high){
         if(!percent(total)||!percent(low)||low>total+8)return null;
@@ -310,14 +423,16 @@
         delete h.sunThroughCloud;
         delete h.disputedRain;
         const ends=m&&horizons(m);
-        refine(data,comparison,observation,ends);
+        const chosen=[];
+        refine(data,comparison,observation,ends,chosen);
+        localPhase(data,comparison,ends,chosen);
         const modelTimes=new Map((Array.isArray(m?.time)?m.time:[]).map((t,i)=>[t,i]));
         h.lowAllowed=[];h.lowModelMask=[];h.stratusSignal=[];h.lowByModel=models.map(()=>[]);
         h.time.forEach((time,i)=>{
             const j=modelTimes.get(time),total=h.cloud_cover?.[i],low=h.cloud_cover_low?.[i];
             const base=middleDeck[i]&&total>=85?false:dominant(total,low,h.cloud_cover_mid?.[i],h.cloud_cover_high?.[i]);
             let mask=0,available=0,majority=false,damp=false,estimate=null;
-            if(j!==undefined&&j<=120){
+            if(j!==undefined&&j<=336){
                 const weights=profile(j,ends),u=comparison.hourly_units??{};
                 const covers=cloudReadings(m,u,j);
                 const readings=skyIds.map((id,k)=>{
@@ -355,15 +470,20 @@
         }
         return data;
     }
-    async function compare(points,fetchJSON,signal,unix=false){
+    async function compare(points,fetchJSON,signal,unix=false,hours=336){
         const result=new Map();
         if(!points.length)return result;
         try{
-            const response=await fetchJSON(url(points,unix),signal,10000);
+            const response=await fetchJSON(url(points,unix,hours),signal,points.length>1?16000:10000);
             const records=Array.isArray(response)?response:[response];
+            const specified=points.every(p=>C.finite(C.forecastAltitude(p)));
             records.forEach((r,i)=>{
                 const id=r?.location_id??i,p=points[id];
-                if(Number.isInteger(id)&&p&&Array.isArray(r?.hourly?.time))result.set(p.lat+','+p.lon,r);
+                if(!Number.isInteger(id)||!p||!Array.isArray(r?.hourly?.time))return;
+                if(r.location_id==null&&records.length!==points.length)return;
+                const z=specified?C.forecastAltitude(p):null;
+                if(C.finite(z)&&C.finite(r.elevation)&&Math.abs(z-r.elevation)>2)return;
+                result.set(p.lat+','+p.lon,r);
             });
         }catch{/* The primary model still supplies its own cloud layers. */}
         return result;

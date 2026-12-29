@@ -17,11 +17,29 @@ function forecastURL(points, daily) {
         latitude:points.map(p=>p[0]).join(','),longitude:points.map(p=>p[1]).join(','),elevation:points.map(p=>p[2]).join(',')});
     if(daily){
         q.set('daily','weather_code,temperature_2m_min,temperature_2m_max,snowfall_sum,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,wind_gusts_10m_max,sunshine_duration');
-        q.set('hourly','cloud_cover,cloud_cover_low,is_day,sunshine_duration');
+        q.set('hourly','temperature_2m,wet_bulb_temperature_2m,snowfall_height,freezing_level_height,relative_humidity_2m,weather_code,precipitation,rain,showers,snowfall,cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,is_day,sunshine_duration');
     }
     return 'https://api.open-meteo.com/v1/forecast?'+q;
 }
 const present=n=>Number.isFinite(n)&&n>=0;
+// The daily snow amount belongs to the original run. If it contradicts
+// the local phases, leave it unknown. A rainy afternoon does not cancel
+// snow in the morning. Use accumulation end times, including midnight.
+function forecastSnow({daily:d,hourly:h},i){
+    const cm=d.snowfall_sum?.[i];
+    if(!Number.isFinite(cm)||!h?.localPhase)return cm;
+    const start=d.time[i],end=d.time[i+1]??start+86400;
+    let rain=false,snow=false,possible=false;
+    for(let j=0;j<h.time.length;j++){
+        if(!(h.time[j]>start&&h.time[j]<=end))continue;
+        const phase=h.localPhase[j];
+        if(phase==='rain')rain=true;
+        else if(phase==='snow')snow=true;
+        else if(phase==='mix'||h.snowfall?.[j]>0)possible=true;
+    }
+    if(cm===0&&snow||cm>0&&rain&&!snow&&!possible)return null;
+    return cm;
+}
 const openCount=v=>present(v.total)&&v.total>0&&v.total>=v.open?number(v.open)+' / '+number(v.total):number(v.open);
 const stateLabels={open:'Ouvert',partial:'Partiellement ouvert',closed:'Fermé',planned:'Ouverture prévue',delayed:'Ouverture retardée',stopped:'À l’arrêt'};
 const routeLabels={open:'Ouverte',closed:'Fermée',planned:'Prévue',delayed:'Retardée',stopped:'À l’arrêt',unknown:'Non communiqué'};
@@ -89,7 +107,7 @@ function depthPair(data,sector){
     const top=point&&name&&data.find(p=>normalize(p.name||'')===name&&Number.isFinite(p.altitude)&&Math.abs(point[2]-p.altitude)<=100);
     return [data[0],top&&top!==data[0]?top:data.at(-1)];
 }
-function create({liveStations,$,C,storage,icon,weather,escape:esc,fetchJSON,catalog,service,isPinned,pinStation,goHome,observations,webcams,openWebcams}) {
+function create({liveStations,$,C,storage,icon,weather,weatherImage,escape:esc,fetchJSON,catalog,service,isPinned,pinStation,goHome,observations,webcams,openWebcams}) {
     function checkedLabel(r) {
         const t=Date.parse(r?.checked_at);
         return Number.isFinite(t)?'Dernière vérification le '+C.date(t/1000,zone,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+'.':'';
@@ -267,7 +285,12 @@ function create({liveStations,$,C,storage,icon,weather,escape:esc,fetchJSON,cata
         return task;
     }
     async function batchWeather(points, daily, signal) {
-        const response=await fetchJSON(forecastURL(points,daily),signal,16000);
+        // Only the opened five-day forecast needs a comparison, never
+        // the list of resorts. Every elevation belongs to its own point.
+        const sites=points.map(([lat,lon,ground])=>({lat,lon,ground}));
+        const check=daily&&root.ForecastClouds&&root.MeteoForecastModel;
+        const [response,peers]=await Promise.all([fetchJSON(forecastURL(points,daily),signal,16000),
+            check?root.ForecastClouds.compare(sites,fetchJSON,signal,true,121).catch(()=>new Map()):null]);
         const rows=Array.isArray(response)?response:[response];
         if(signal.aborted)return;
         const received=new Set();
@@ -286,8 +309,16 @@ function create({liveStations,$,C,storage,icon,weather,escape:esc,fetchJSON,cata
             if(currentValid(old?.value?.current)&&old.value.current.time>row.current.time)return;
             if(daily&&(!Array.isArray(row.daily?.time)||!Number.isFinite(row.daily.time[0])||
                 stampDay(row.daily.time[0]*1000)!==stampDay(Date.now())))return;
+            let outlook;
+            if(check&&row.hourly?.time?.length&&row.hourly.weather_code){
+                const F=root.MeteoForecastModel;
+                root.ForecastClouds.check(row,peers.get(lat+','+lon));
+                if(row.daily.snowfall_sum)row.daily.snowfall_sum=row.daily.time.map((_,n)=>forecastSnow(row,n));
+                const periods=F.summarize(row);
+                outlook=row.daily.time.map(t=>periods?.[F.civil(t).slice(0,10)+'/day']);
+            }
             // A summary refresh must not give an old five-day forecast a new timestamp.
-            const dayData=daily?{...row.daily,sky:row.daily.time.map((_,n)=>C.dailyClouds(row,n))}:old?.value?.daily;
+            const dayData=daily?{...row.daily,outlook,sky:row.daily.time.map((_,n)=>C.dailyClouds(row,n))}:old?.value?.daily;
             const value={current:row.current,daily:dayData,dailyAt:daily?Date.now():old?.value?.dailyAt};
             save(weatherCache,'point',key,value);
             received.add(i);
@@ -490,7 +521,10 @@ function create({liveStations,$,C,storage,icon,weather,escape:esc,fetchJSON,cata
             const lo=daily.temperature_2m_min?.[i],hi=daily.temperature_2m_max?.[i],cm=daily.snowfall_sum?.[i];
             const sky=daily.sky?.[i],code=daily.weather_code?.[i];
             const lowSky=[0,1,2,3].includes(code)&&C.hasLowCloudLayer(sky?.total,sky?.low);
-            const picture=weather(code,true,sky?.total,daily.precipitation_sum?.[i],
+            const forecast=daily.outlook?.[i];
+            const picture=weatherImage&&/^m74-\d{3}$/.test(forecast?.icon)?
+                '<img class="weather-icon" width="384" height="384" src="'+weatherImage(forecast.icon+'.webp')+'" alt="'+esc(forecast.label)+'">':
+                weather(code,true,sky?.total,daily.precipitation_sum?.[i],
                 {cloud_cover_low:lowSky?sky.low:null,sunnyBreaks:sky?.sunnyBreaks,snowfall:cm});
             const line='<span>'+picture+'<b>'+esc(formatter.format(t*1000))+'</b></span><span>'+number(lo)+'° / '+number(hi)+'°</span><span>'+number(cm)+(Number.isFinite(cm)?' cm':'')+'</span>';
             const extras=dailyExtras(daily,i);
@@ -716,7 +750,7 @@ function create({liveStations,$,C,storage,icon,weather,escape:esc,fetchJSON,cata
         const points=s.areas.flatMap(a=>a.points);
         if (!force && !weatherError && points.every(p=>{
             const entry=getWeather(p),v=entry?.value;
-            return recentWeather(entry)&&v.daily?.sky&&v.daily.precipitation_sum&&recent({at:v.dailyAt},20*minute);
+            return recentWeather(entry)&&v.daily?.sky&&(!root.ForecastClouds||v.daily.outlook)&&v.daily.precipitation_sum&&recent({at:v.dailyAt},20*minute);
         }))return;
         loadingWeather=true;weatherError=false;paintConditions();
         try{await batchWeather(points,true,signal);}
@@ -998,6 +1032,6 @@ function create({liveStations,$,C,storage,icon,weather,escape:esc,fetchJSON,cata
         },back
     };
 }
-const api={create,normalize,matches,forecastURL,freshBulletin,upperReading,hasOpenTrails};
+const api={create,normalize,matches,forecastURL,forecastSnow,freshBulletin,upperReading,hasOpenTrails};
 if(typeof module==='object'&&module.exports)module.exports=api;else root.MeteoSnow=api;
 })(globalThis);

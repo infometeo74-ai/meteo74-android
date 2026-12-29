@@ -1,3 +1,21 @@
+# Météo74 0.10.73
+
+29 décembre 2026 · Android 117
+
+## Pluie et neige à l’altitude du lieu
+
+Les requêtes de contrôle transmettent l’altitude des 279 communes du catalogue et des 74 points fixes de prévision. Les réponses d’Open-Meteo aux huit sites de l’essai du matin ont repris les huit hauteurs demandées, de 425 à 1 812 m.
+
+Le rejeu des mêmes données avec les calculs des versions 0.10.72 et 0.10.73 conserve les horaires et les quantités d’eau des 1 272 créneaux humides sur ces huit lieux. Le nombre de créneaux affichant de la neige seule au-dessus de 3 °C passe de 82 à 0 sur ce lot. Ce repère sert à examiner des cas, sans imposer un seuil de température sèche. Les tests incluent des vallées de même altitude sous des conditions différentes et une inversion thermique. À Morillon, pour le 31 décembre, la nouvelle version indique de la pluie faible à 699 m et de la neige à 2 118 m. Les essais artificiels de contradiction du cumul en station vérifient les deux sens et la conservation des chutes d’une partie de la journée.
+
+## Ciel et prévisions par lieu
+
+Les 192 résumés communs aux fiches et à la carte concordent. Les contrôles couvrent un court brouillard matinal, une couverture nocturne, un ciel durablement bouché et des scénarios divergents. Le lot EC46 de 24 lieux, de J15 à J20, donne 70 tendances variables, 61 journées avec nuages et éclaircies, 10 tendances nuageuses et 3 humides. Des points dans une même maille peuvent encore avoir la même tendance. Ce rejeu vérifie le comportement du calcul. Le gain de précision météorologique demande une comparaison ultérieure aux observations.
+
+## Vérifications Android
+
+Les 770 tests automatisés passent. Les ressources extraites de l’APK signé ont été testées en Chromium mobile avec des réponses enregistrées et des cas simulés, notamment une mise à jour depuis la 0.10.72, une comparaison indisponible, sept vues zoomées et plusieurs altitudes de station. Aucun essai sur téléphone physique. Les 280 ressources web correspondent aux sources. La signature v2 et v3 est valide avec le certificat de la 0.10.72.
+
 # Météo74 0.10.72
 
 28 décembre 2026 · Android 116

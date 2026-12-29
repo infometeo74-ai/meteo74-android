@@ -1,7 +1,7 @@
 /* One in-flight forecast per location. Keep the last usable response on failure. */
 (function(root){
 'use strict';
-const minute=60000, ttl=15*minute, review=9;
+const minute=60000, ttl=15*minute, review=10;
 function readable(C,data){
     if(!C.validForecast(data)||!data.hourly.time.length||!data.daily.time.length)return false;
     const daily=data.daily;
@@ -13,7 +13,7 @@ function timely(data,now){
     const time=data.current.time*1000;
     return time<=now+minute&&now-time<45*minute;
 }
-function create({C,clouds,storage,fetchJSON,reading,online=()=>navigator.onLine,now=()=>Date.now()}){
+function create({C,clouds,storage,fetchJSON,reading,ground,online=()=>navigator.onLine,now=()=>Date.now()}){
     const active=new Map(),memory=new Map(),errors=new Map();
     function cached(place){
         const key=C.placeKey(place);
@@ -45,16 +45,18 @@ function create({C,clouds,storage,fetchJSON,reading,online=()=>navigator.onLine,
     }
     function ensureWeather(place,force=false){
         const key=C.placeKey(place),old=cached(place);
+        const z=C.forecastAltitude({...place,ground:ground?.(place)});
         if(active.has(key))return active.get(key).task;
-        if(!force&&fresh(old)&&!errors.has(key))return Promise.resolve(old);
+        if(!force&&fresh(old)&&!errors.has(key)&&(!C.finite(z)||!C.finite(old.data.elevation)||Math.abs(old.data.elevation-z)<30))return Promise.resolve(old);
         const controller=new AbortController(),{signal}=controller;
         const task=Promise.resolve().then(async()=>{
             if(!online())throw Error('Sans réseau');
-            const point={lat:place.latitude,lon:place.longitude};
+            const point={lat:place.latitude,lon:place.longitude,ground:z};
             const regional=point.lat>44.5&&point.lat<47.8&&point.lon>4&&point.lon<9;
-            const [data,checks]=await Promise.all([fetchJSON(C.forecastURL(place),signal),
-                regional?clouds.compare([point],fetchJSON,signal,true):new Map()]);
+            const [data,checks]=await Promise.all([fetchJSON(C.forecastURL({...place,ground:z}),signal),
+                regional?clouds.compare([point],fetchJSON,signal,true,240):new Map()]);
             if(signal.aborted)return old;
+            if(C.finite(z)&&C.finite(data?.elevation)&&Math.abs(z-data.elevation)>2)throw Error('Altitude de prévision incorrecte');
             if(!readable(C,data)||!timely(data,now())||!C.finite(data.current.temperature_2m)||
                 !C.finite(data.current.weather_code)||old&&timely(old.data,now())&&data.current.time<old.data.current.time)
                 throw Error('Prévisions incomplètes ou dépassées');
