@@ -113,3 +113,12 @@ test('A nearby town outside the department cannot cover a local marker or a cont
  const rows=api.layout(map,[neighbour,point,other,mountain],[[290,130,340,185]],touches,measure,(lat,lon)=>lon!==6.1293);
  assert.deepEqual(Array.from(rows,t=>t.name),['Annecy']);
 });
+test('A repeated older quarter retains the favourite’s comparison only for an identical sky',async()=>{
+ const quarter=start/1000-900;
+ const c={...row(1,quarter),is_day:0,cloud_cover:46,cloud_cover_low:46};
+ for(const [delta,label] of [[{},/Peu nuageux/],[{time:start/1000},/Nuages bas épars/],[{cloud_cover_low:45},/Nuages bas épars/]]){
+  const s=setup({cards:()=>new Map([['45.8993,6.1294',{...c,lowAllowed:false}]]),response:()=>({current:{...c,...delta}})});
+  s.draw([point]);await s.tick();
+  assert.equal(s.calls.length,1);assert.match(s.markers[0].el.title,label);
+ }
+});

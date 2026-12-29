@@ -183,8 +183,55 @@ async function request(href,signal,a,stamp){
 async function lastMask(signal){
     return catalog(await request(capabilities(false),signal),Date.now()/1000,false).clm;
 }
-async function readMask(area,time,signal){
-    return pixels(await request(url(area,'clm',time),signal,area,time),area);
+// Keep only the two alternating MSG slots and the latest FCI image.
+// The files cover the same fixed region on every device. No coordinates,
+// model values or inferred conditions are persisted here.
+const skyStore='meteo74-current-scenes-1';
+const skySlot=(layer,time)=>layer==='clm'?'msg'+(time/cadence%2):'fci';
+const skyKey=slot=>'https://appassets.androidplatform.net/satellite/current/'+slot;
+async function saveScene(blob,layer,time){
+    if(!root.caches)return;
+    const disk=await root.caches.open(skyStore),key=skyKey(skySlot(layer,time));
+    const old=await disk.match(key);
+    if(old&&Number(old.headers.get('x-scan'))>=time)return;
+    await disk.put(key,new Response(blob,{headers:{'x-layer':layer,'x-scan':String(time)}}));
+}
+async function restoreSky(a,now){
+    if(!root.caches)return [];
+    const disk=await root.caches.open(skyStore);
+    const saved=await Promise.all(['msg0','msg1','fci'].map(async slot=>{
+        const res=await disk.match(skyKey(slot));
+        if(!res)return;
+        const layer=res.headers.get('x-layer'),time=Number(res.headers.get('x-scan'));
+        if(!['clm','rgb_cloudtype','rgb_fog'].includes(layer)||!Number.isInteger(time)||
+           time%period(layer)||skySlot(layer,time)!==slot||time>now||
+           now-time>=(layer==='clm'?50:40)*60)return;
+        return {layer,time,rgba:await pixels(await res.blob(),a)};
+    }));
+    return saved.filter(Boolean).sort((a,b)=>b.time-a.time);
+}
+async function observed(a,layer,time,signal){
+    const blob=await request(url(a,layer,time),signal,a,time);
+    const data=await pixels(blob,a);
+    if(!signal.aborted)saveScene(blob,layer,time).catch(()=>{});
+    return data;
+}
+function readMask(area,time,signal){
+    return observed(area,'clm',time,signal);
+}
+// MTG-I and MSG are different spacecraft, with different scan times.
+// In particular, never infer an FCI timestamp from the MSG cloud mask.
+async function lastScene(area,signal){
+    const times=catalog(await request(capabilities(true),signal),Date.now()/1000,true);
+    for(const layer of ['rgb_fog','rgb_cloudtype']){
+        const time=times[layer];
+        if(!time)continue;
+        const light=root.RadarCloudField.daylight({...area,width:1,height:1},time);
+        if((light.weight[0]<64)===(layer==='rgb_fog'))return {time,layer};
+    }
+}
+function readScene(area,scene,signal){
+    return observed(area,scene.layer,scene.time,signal);
 }
 function engine(emit){
     let job;
@@ -472,6 +519,6 @@ function engine(emit){
         }
     };
 }
-root.RadarClouds={catalog,timeline,area,url,compose,pair,engine,cadence,products,period,maskTime,lastMask,readMask};
+root.RadarClouds={catalog,timeline,area,url,compose,pair,engine,cadence,products,period,maskTime,lastMask,readMask,lastScene,readScene,restoreSky};
 if(typeof module==='object'&&module.exports)module.exports=root.RadarClouds;
 })(globalThis);

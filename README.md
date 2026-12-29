@@ -1,6 +1,6 @@
 # Météo74 pour Android
 
-Version 0.10.79 · 29 décembre 2026 · `fr.meteo74.android`
+Version 0.10.80 · 29 décembre 2026 · `fr.meteo74.android`
 
 Sur la fiche d’un lieu, le nom et l’heure apparaissent en haut à gauche, à côté des commandes. La température est suivie de sa variation sur une heure, par exemple « +1,2 °C en 1 h ». L’icône météo agrandie apparaît en bas à gauche de la photo, face aux prévisions minimale et maximale. La description du ciel reste accessible au lecteur d’écran. Le bandeau sous la photo réunit le ressenti, le vent, l’humidité et l’altitude.
 
@@ -185,7 +185,9 @@ Les pictogrammes des villes et des stations tiennent compte de la nébulosité. 
 
 Les pictogrammes de **Temps actuel** partent de l’estimation Open-Meteo au dernier quart d’heure. Touchez une icône pour lire le nom complet de la commune, le temps, l’heure et l’altitude. Zoomez pour voir d’autres communes. Les localités de Haute-Savoie ont priorité quand les repères se chevaucheraient.
 
-Sur l’accueil, les fiches, la carte et les stations de montagne, l’application vérifie les risques de faux brouillard et de nuages bas dans la région. Deux images Meteosat consécutives doivent indiquer un ciel dégagé aux alentours. La visibilité, l’humidité, les autres couches nuageuses et l’ensoleillement récent estimés doivent aussi le permettre. Quand ce contrôle modifie le pictogramme, l’infobulle de la carte précise l’heure de la dernière image. Un brouillard très local peut échapper au satellite. Si les images manquent ou sont trop anciennes, l’estimation initiale reste affichée. Le contrôle ne modifie ni les relevés ni les prévisions.
+Sur l’accueil, les fiches, la carte et les stations de montagne, l’application vérifie les risques de faux brouillard et de nuages bas dans la région. Elle compare le masque nuageux de Meteosat avec une image du satellite de troisième génération MTG. Elle utilise le visible de jour et l’infrarouge au crépuscule et la nuit. L’absence de soleil récent n’empêche plus la vérification. La visibilité, l’humidité, les autres couches nuageuses et les précipitations estimées restent prises en compte.
+
+Quand le contrôle modifie un pictogramme, l’infobulle de la carte indique les heures des images utilisées. Les trois dernières images régionales restent disponibles au redémarrage tant qu’elles sont assez récentes. Si le produit MTG manque, deux masques successifs et de l’ensoleillement récent peuvent encore confirmer une éclaircie. Faute de données suffisantes, l’estimation initiale reste affichée. Un brouillard très local peut échapper au satellite. Le contrôle ne modifie ni les relevés ni les prévisions.
 
 La carte réutilise les conditions récentes d’une fiche au même point. Pour les autres communes visibles, elle regroupe les demandes par lots de douze au maximum en séparant les lieux avec et sans altitude connue. L’heure de validité est affichée sous la carte. Si une actualisation échoue, les valeurs précédentes sont signalées et les pictogrammes disparaissent dès que les données ont 30 minutes. Un tiret indique une valeur indisponible.
 

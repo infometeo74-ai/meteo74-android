@@ -97,7 +97,7 @@ test('All points share the same two regional masks and reuse the newest one next
  for(let i=0;i<rgba.length;i+=4){rgba[i+1]=192;rgba[i+3]=255;}
  const service=S.create({now:()=>clock,online:()=>true,changed(){redraws++;},
   source:{async lastMask(){checks++;return clock-1500;},async readMask(area,t){calls.push(t);return rgba;}}});
- assert.equal(service.at(fog,...meg),fog);
+ const freezing={...fog,weather_code:48};assert.equal(service.at(freezing,...meg),freezing);
  assert.equal(checks,0);
  for(const point of [meg,sal,mag])assert.equal(service.at(current,...point),current);
  await settle();
@@ -115,4 +115,101 @@ test('Offline, unavailable satellite and cancellation all preserve original data
  online=true;service.at(current,...meg);service.suspend();assert.ok(signal.aborted);
  await settle();service.at(current,...meg);await settle();
  assert.equal(service.at(current,...meg),current);assert.equal(queries,2);assert.equal(redraws,0);
+});
+function pixels(r,g,b){
+ const rgba=new Uint8Array(4*640*640);
+ for(let i=0;i<rgba.length;i+=4){rgba[i]=r;rgba[i+1]=g;rgba[i+2]=b;rgba[i+3]=255;}
+ return rgba;
+}
+const slot=time+1800,clock=slot+340;
+const scans=()=>({latest:frame(slot-900),previous:frame(slot-1800)});
+const fci=(r=114,g=13,b=151)=>({time:slot-1500,layer:'rgb_fog',rgba:pixels(r,g,b)});
+const afterSunset={...fog,time:slot,is_day:0,relative_humidity_2m:87,weather_code:1,
+ cloud_cover:88,cloud_cover_low:88,visibility:4700,sunHour:0,sunPrior:145.23};
+test('17:15 CET · no minimum sunshine, model cloud ceiling, or specific town required for the infrared check',()=>{
+ const pair=scans(),scene=fci();
+ for(const [coords,delta] of [[meg,{visibility:2060,relative_humidity_2m:97,cloud_cover:46,cloud_cover_low:46,sunHour:477.19}],
+   [sal,{cloud_cover:22,cloud_cover_low:21,cloud_cover_mid:2,weather_code:2,relative_humidity_2m:85,sunHour:228.07}],
+   [mag,{}],[[45.91,6.52],{cloud_cover:94,cloud_cover_low:92}]]){
+  const c=Object.freeze({...afterSunset,...delta});
+  assert.ok(S.candidate(c,...coords,clock));
+  assert.equal(S.resolve(c,...coords,pair,clock),c);
+  const next=S.resolve(c,...coords,pair,clock,scene);
+  assert.equal(label(next),'Nuit dégagée');
+  assert.equal(next.fciTime,slot-1500);assert.equal(next.fciNight,true);
+  assert.equal(next.clearMaskTime,slot-900);
+  assert.equal(next.cloud_cover,delta.cloud_cover_mid??(delta.cloud_cover===94?2:0));
+  assert.equal(c.fciTime,undefined);
+ }
+});
+test('MTG independently rejects stratus even if the two coarser masks and sunshine favour clearing',()=>{
+ const c={...afterSunset,weather_code:2,cloud_cover:66,cloud_cover_low:66,sunHour:1600};
+ const pair=scans();
+ assert.equal(label(S.resolve(c,...mag,pair,clock)),'Nuit dégagée');
+ for(const scene of [fci(149,152,126),fci(148,185,130),fci(0,0,0),fci(255,255,255),fci(211,20,0)]){
+  assert.equal(S.resolve(c,...mag,pair,clock,scene),c);
+ }
+ const edge=fci();edge.rgba[4*(640*306+339)+1]=185;
+ assert.equal(S.resolve(c,...mag,pair,clock,edge),c);
+ assert.equal(label(S.resolve(c,...sal,pair,clock,edge)),'Nuit dégagée');
+});
+test('A clear infrared neighbourhood never overrules recent cloud, protected weather or incomplete visibility',()=>{
+ const pair=scans(),scene=fci();
+ for(const delta of [{visibility:null},{visibility:1000},{visibility:1999},{weather_code:48},{weather_code:45,relative_humidity_2m:97},
+   {weather_code:71},{weather_code:95},{relative_humidity_2m:98},{precipitation:.1},{rain:.01},{showers:.1},{snowfall:.1},
+   {cloud_cover_mid:23},{cloud_cover_high:50}]){
+  const c={...afterSunset,...delta};
+  assert.equal(S.resolve(c,...mag,pair,clock,scene),c);
+ }
+ assert.equal(S.resolve(afterSunset,...mag,null,clock,scene),afterSunset);
+ pair.previous.clear[640*306+337]=0;
+ assert.equal(S.resolve(afterSunset,...mag,pair,clock,scene),afterSunset);
+ pair.previous=null;
+ assert.equal(label(S.resolve(afterSunset,...mag,pair,clock,scene)),'Nuit dégagée');
+ pair.latest.clear[640*306+337]=0;
+ assert.equal(S.resolve(afterSunset,...mag,pair,clock,scene),afterSunset);
+});
+test('No forecast, invalid timestamp or missing image can substitute for a fresh FCI scan',()=>{
+ const pair=scans(),scene=fci();
+ for(const delta of [{time:slot+900},{time:slot-1},{time:slot-2700},{layer:'ir108'},{rgba:new Uint8Array(8)}]){
+  assert.equal(S.resolve(afterSunset,...mag,pair,clock,{...scene,...delta}),afterSunset);
+ }
+ assert.equal(S.resolve(afterSunset,...mag,pair,slot+900,scene),afterSunset);
+ assert.equal(S.resolve(afterSunset,...mag,pair,slot+899,scene).fciTime,scene.time);
+});
+test('Daytime uses the visible scene and retains the sun symbol without assigning it after sunset',()=>{
+ const day={...afterSunset,is_day:1};
+ const pair=scans();
+ const visible={...fci(41,49,85),layer:'rgb_cloudtype'};
+ const yes=S.resolve(day,...mag,pair,clock,visible);
+ assert.equal(label(yes),'Ciel dégagé');assert.equal(yes.fciNight,false);
+ for(const rgba of [pixels(51,168,173),pixels(10,4,0),pixels(12,180,13)]){
+  assert.equal(S.resolve(day,...mag,pair,clock,{...visible,rgba}),day);
+ }
+});
+test('Current screen can retry immediately and refresh the FCI image while MSG times are unchanged',async()=>{
+ let timeNow=clock,scan=slot-1500,queries=0,images=0,redraws=0;
+ const green=pixels(0,192,0);
+ const service=S.create({now:()=>timeNow,online:()=>true,changed(){redraws++;},source:{
+  async lastMask(){return slot-900;},async readMask(){images++;return green;},
+  async lastScene(){queries++;return {time:scan,layer:'rgb_fog'};},
+  async readScene(){if(queries===1)throw Error('timeout');return queries===2?fci().rgba:pixels(141,199,127);}
+ }});
+ const read=()=>service.at(afterSunset,...mag);
+ read();await settle();assert.equal(read(),afterSunset);
+ service.retry();read();await settle();
+ assert.equal(label(read()),'Nuit dégagée');assert.equal(images,2);assert.equal(queries,2);
+ timeNow+=190;scan+=600;read();await settle();
+ assert.equal(read(),afterSunset);assert.equal(images,2);assert.equal(redraws,3);
+});
+test('A restart can reuse a recent regional scan with no network. A later cloud or expiry cancels the effect',async()=>{
+ const mask=pixels(0,192,0),archive=[{time:slot-900,layer:'clm',rgba:mask},fci(),{time:slot-1800,layer:'clm',rgba:mask}];
+ let instant=clock,online=false;
+ const service=S.create({now:()=>instant,online:()=>online,source:{
+  async restoreSky(){return archive;},async lastMask(){return slot;},async readMask(){return pixels(255,255,255);}
+ }});
+ const read=()=>service.at(afterSunset,...mag);
+ read();await settle();assert.equal(label(read()),'Nuit dégagée');
+ instant=slot+910;assert.equal(read(),afterSunset);
+ instant=clock;online=true;read();await settle();assert.equal(read(),afterSunset);
 });

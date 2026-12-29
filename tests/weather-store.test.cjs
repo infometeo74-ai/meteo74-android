@@ -140,3 +140,37 @@ test('Le dernier cumul de la fiche inclut le minuit suivant et conserve dix jour
     assert.equal(row.data.hourly.time.length,241);
     assert.equal(row.data.daily.precipitation_sum[9],.6);
 });
+test('Concurrent cards share three forecast slots and let satellite calls through immediately',async()=>{
+    const {limitForecasts}=require('../app/src/main/assets/web/weather-store.js');
+    const tasks=[],releases=[];
+    const get=limitForecasts((url,signal,timeout)=>{
+        tasks.push([url,timeout]);
+        return new Promise(resolve=>releases.push(resolve));
+    });
+    const base='https://api.open-meteo.com/v1/forecast?latitude=';
+    const ctl=new AbortController();
+    const jobs=[1,2,3,4,5,6].map(i=>get(base+i,i===4?ctl.signal:null,12345));
+    assert.equal(tasks.length,3);
+    const parallel=get('https://view.eumetsat.int/geoserver/wms');
+    assert.equal(tasks.length,4);
+    const cancelled=assert.rejects(jobs[3],{name:'AbortError'});
+    ctl.abort();await cancelled;
+    releases[0]('ok');await jobs[0];
+    assert.deepEqual(tasks[4],[base+5,12345]);
+    releases[1]('ok');await jobs[1];
+    assert.deepEqual(tasks[5],[base+6,12345]);
+    releases.slice(2).forEach(done=>done('ok'));
+    await Promise.all([...jobs.filter((_,i)=>i!==3),parallel]);
+    assert.equal(tasks.length,6);
+});
+test('A 429 releases its slot without retry and an aborted request never starts',async()=>{
+    const {limitForecasts}=require('../app/src/main/assets/web/weather-store.js');
+    let calls=0;
+    const url='https://api.open-meteo.com/v1/forecast?x=1';
+    const get=limitForecasts(async()=>{if(++calls===1)throw Object.assign(Error('limited'),{status:429});return true;});
+    const cancelled=new AbortController();cancelled.abort();
+    await assert.rejects(get(url,cancelled.signal),{name:'AbortError'});
+    const results=await Promise.allSettled([get(url),get(url),get(url),get(url)]);
+    assert.equal(calls,4);assert.equal(results[0].reason.status,429);
+    assert.ok(results.slice(1).every(r=>r.value===true));
+});

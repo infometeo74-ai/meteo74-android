@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 123,
-  "versionName": "0.10.79",
-  "file": "Meteo74-0.10.79.apk",
+  "versionCode": 124,
+  "versionName": "0.10.80",
+  "file": "Meteo74-0.10.80.apk",
   "size": 12561394,
-  "sha256": "dc88b5a3e308165d4a14bcc15bd3bfa075285ad70c9762ba0c7fe873381f843d",
-  "notes": "La carte et les fiches croisent deux images Meteosat récentes avec la visibilité, l’humidité et l’ensoleillement estimés pour limiter les faux brouillards et nuages bas.",
-  "sourceCommit": "9694185041ca3b6552f8ed5d1fa17f9599786a6b"
+  "sha256": "c56329d7759d2c6433b88a4f6b54f8fc124f19799325be4582bcb8dd4ccf1534",
+  "notes": "La carte et les fiches utilisent aussi les images infrarouges au crépuscule et la nuit pour mieux distinguer un ciel dégagé des nuages bas. Chargement des favoris plus fiable.",
+  "sourceCommit": "5e32894debdf88d6542de5de85df02ce0cc3d0ed"
 }

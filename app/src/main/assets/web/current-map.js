@@ -56,7 +56,13 @@ function create({map,$,storage,fetchJSON,currentSkies=()=>new Map(),stamp,escape
  let sites=[],timer,job,active=false,laidOut=false,forceNext=false,retryAt=0;
  const retry=new Map();
  function keep(key,c){
-  if(!usable(c,Date.now())||cache.get(key)?.time>c.time)return;
+  const prior=cache.get(key);
+  if(!usable(c,Date.now())||prior?.time>c.time)return;
+  // A short map batch omits the hourly model comparison available on
+  // the card. Only retain it if this is still the identical sky estimate.
+  if(c.lowAllowed===undefined&&typeof prior?.lowAllowed==='boolean'&&
+     ['time','weather_code','cloud_cover','cloud_cover_low','cloud_cover_mid','cloud_cover_high','precipitation']
+      .every(k=>prior[k]===c[k]))c={...c,lowAllowed:prior.lowAllowed};
   cache.delete(key);cache.set(key,c);
   while(cache.size>96)cache.delete(cache.keys().next().value);
  }
@@ -64,7 +70,8 @@ function create({map,$,storage,fetchJSON,currentSkies=()=>new Map(),stamp,escape
   const c=skyAt(cache.get(lat+','+lon),lat,lon);
   if(!usable(c,Date.now()))return job||timer?'Chargement…':'Temps indisponible';
   return '<b>'+escape(C.condition(...current(c)).label)+'</b><small>Estimation Open-Meteo · '+escape(stamp(c.time*1000))+'</small>'+
-   (c.clearMaskTime?'<small>Meteosat · '+C.clock(c.clearMaskTime,'Europe/Paris')+'</small>':'');
+   (c.clearMaskTime?'<small>Meteosat · '+C.clock(c.clearMaskTime,'Europe/Paris')+'</small>':'')+
+   (c.fciTime?'<small>'+(c.fciNight?'Infrarouge':'Visible')+' MTG · '+C.clock(c.fciTime,'Europe/Paris')+'</small>':'');
  }
  function paint(){
   if(!active)return;

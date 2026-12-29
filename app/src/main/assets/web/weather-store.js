@@ -2,6 +2,40 @@
 (function(root){
 'use strict';
 const minute=60000, ttl=15*minute, review=14;
+// Cards request both the point forecast and its model comparison. Share
+// the same three network slots with maps and resorts. Do not retry a 429
+// or make radar, station and satellite requests wait behind this queue.
+function limitForecasts(request){
+    const queue=[];
+    let active=0;
+    function pump(){
+        while(active<3&&queue.length){
+            const item=queue.shift();
+            item.signal?.removeEventListener('abort',item.cancel);
+            active++;
+            (async()=>{
+                try{item.resolve(await request(...item.args));}
+                catch(error){item.reject(error);}
+                finally{active--;pump();}
+            })();
+        }
+    }
+    return (...args)=>{
+        const [url,signal]=args;
+        if(!String(url).startsWith('https://api.open-meteo.com/v1/forecast?'))return request(...args);
+        return new Promise((resolve,reject)=>{
+            const item={args,signal,resolve,reject};
+            item.cancel=()=>{
+                const index=queue.indexOf(item);
+                if(index>=0)queue.splice(index,1);
+                reject(signal.reason??new Error('Annulé'));
+            };
+            if(signal?.aborted)return item.cancel();
+            signal?.addEventListener('abort',item.cancel,{once:true});
+            queue.push(item);pump();
+        });
+    };
+}
 function readable(C,data){
     if(!C.validForecast(data)||!data.hourly.time.length||!data.daily.time.length)return false;
     const daily=data.daily;
@@ -100,6 +134,6 @@ function create({C,clouds,storage,fetchJSON,reading,ground,online=()=>navigator.
     }
     return {cached,fresh,ensureWeather,errors,suspend};
 }
-const api={create};
+const api={create,limitForecasts};
 if(typeof module==='object'&&module.exports)module.exports=api;else root.MeteoWeatherStore=api;
 })(globalThis);

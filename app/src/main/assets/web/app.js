@@ -1,4 +1,4 @@
-/* Météo74 · Android 0.10.79 · Interface embarquée, données publiques en ligne. */
+/* Météo74 · Android 0.10.80 · Interface embarquée, données publiques en ligne. */
 (()=>{'use strict';
 const C=window.MeteoCore,$=id=>document.getElementById(id);
 const PRESETS=['Reignier-Ésery','Annecy','Annemasse','Thonon-les-Bains','Chamonix','Sallanches']
@@ -123,6 +123,7 @@ function pinStation(id){
     toast(station.name+(remove?' retiré de l’accueil':' ajouté à l’accueil'));
 }
 const homeNodes=new Map();
+const fetchJSON=MeteoWeatherStore.limitForecasts?.(requestJSON)??requestJSON;
 const terrain=globalThis.MeteoTerrain;
 terrain?.init(fetchJSON);
 // Forecast keys round the coordinates to three decimals. On a slope even
@@ -503,7 +504,7 @@ $('favorites-list').onclick=e=>{
     if(state.view==='now')loadHome();
     if(!homeEntries().length)closeDialog($('places-dialog'));
 };
-async function fetchJSON(url,signal,timeout=30000,headers){const ctl=new AbortController(),abort=()=>ctl.abort();if(signal?.aborted)ctl.abort();else signal?.addEventListener('abort',abort,{once:true});const timer=setTimeout(abort,timeout);try{const r=await fetch(url,{headers,cache:'no-store',signal:ctl.signal,credentials:'omit',referrerPolicy:'no-referrer'});if(!r.ok)throw Object.assign(Error(r.status===429?'Le service est très sollicité. Réessayez dans quelques instants.':'Le service météo ne répond pas.'),{status:r.status});const data=await r.json();if(data.error)throw Error('Données indisponibles pour cette commune.');return data;}finally{clearTimeout(timer);signal?.removeEventListener('abort',abort);}}
+async function requestJSON(url,signal,timeout=30000,headers){const ctl=new AbortController(),abort=()=>ctl.abort();if(signal?.aborted)ctl.abort();else signal?.addEventListener('abort',abort,{once:true});const timer=setTimeout(abort,timeout);try{const r=await fetch(url,{headers,cache:'no-store',signal:ctl.signal,credentials:'omit',referrerPolicy:'no-referrer'});if(!r.ok)throw Object.assign(Error(r.status===429?'Le service est très sollicité. Réessayez dans quelques instants.':'Le service météo ne répond pas.'),{status:r.status});const data=await r.json();if(data.error)throw Error('Données indisponibles pour cette commune.');return data;}finally{clearTimeout(timer);signal?.removeEventListener('abort',abort);}}
 async function loadHome(force=false) {
     updateHeight(force);
     const seq=++refreshSequence,shown=cardEntries(),primary=homeEntries()[0];
@@ -1156,7 +1157,10 @@ function currentSkies(){
     for(const {place} of entries()){
         if(!regional(place))continue;
         const row=cached(place);
-        if(!forecasts.fresh(row))continue;
+        // The map checks freshness independently and re-fetches at the
+        // quarter hour. Until then keep the same model comparison as the
+        // card, including a previous quarter on a slow connection.
+        if(!row?.data?.current)continue;
         const z=C.forecastAltitude(place);
         if(C.finite(z)&&C.finite(row.data.elevation)&&Math.abs(row.data.elevation-z)>2)continue;
         skies.set(place.latitude+','+place.longitude,C.skyNow(row.data));
@@ -1234,6 +1238,7 @@ function finishManualRefresh(){
 }
 function refresh(force=false){
     if(paused||document.hidden)return;
+    if(force)currentSky?.retry();
     notice('');
     switch(state.view){
         case 'radar':return force?radar.refresh():radar.resume();

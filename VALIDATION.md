@@ -1,4 +1,26 @@
-# Météo74 0.10.79
+# Météo74 0.10.80
+
+29 décembre 2026 · Android 124
+
+## Nuages bas après le coucher du soleil
+
+À 17 h 15, les trois favoris ouverts dans la version 0.10.79 ne déclenchaient aucune requête satellite. La sélection des points à vérifier dépendait de la nébulosité, de l’humidité et des minutes de soleil estimées dans l’heure précédente. À Magland, cette durée était déjà nulle. Un essai en HTTPS avec l’origine de la WebView a permis de reproduire le problème et de vérifier que les deux services satellite répondaient.
+
+La version 0.10.80 consulte aussi le produit visible Cloud Type ou le produit infrarouge Night Microphysics de l’imageur FCI. Les deux satellites ont des cadences différentes. L’application consulte leurs catalogues séparément. Elle examine les pixels aux alentours du lieu et conserve le ciel du modèle si un signal exploitable contredit le dégagement. La couleur d’une image composite n’est pas une mesure de visibilité au sol. Le brouillard givrant, les précipitations et les très faibles visibilités restent protégés.
+
+| Commune | Affichage reproduit en 0.10.79 à 17 h 15 | Relecture en 0.10.80 à 17 h 15 | Essai en direct en 0.10.80 à 17 h 30 |
+|---|---|---|---|
+| Megève | Peu nuageux | Nuit dégagée | Nuit dégagée |
+| Sallanches | Éclaircies | Nuit dégagée | Nuit dégagée |
+| Magland | Nuages bas | Nuit dégagée | Nuit dégagée |
+
+Les horaires sont ceux de Paris. À 17 h 15, la relecture utilise les masques de 16 h 45 et 17 h, et l’image infrarouge de 16 h 50. Annecy, Genève, Thonon-les-Bains et Reignier-Ésery gardent leurs nuages bas. À 17 h 30, les deux derniers produits effectivement reçus pour le ciel datent de 17 h. Les trois pictogrammes sont concordants sur les favoris, les fiches et la carte. Ces essais vérifient l’affichage et les échanges réseau. Ils ne constituent pas une observation au sol dans chaque commune.
+
+Pendant les essais, une requête pour Sallanches a reçu le statut HTTP 429 lors de l’ouverture simultanée des trois favoris. L’application limite désormais à trois les requêtes simultanées vers le service de prévision. À 17 h 30, les six réponses Open-Meteo et les cinq réponses satellite ont toutes reçu le statut 200. Les autres services étaient isolés pendant cet essai. Les images régionales en cache sont réutilisées au démarrage et expirent indépendamment des prévisions. Quand une requête de carte ramène encore la même estimation, elle conserve le résultat de la comparaison des modèles de la fiche.
+
+Les 862 tests Node, les 12 scénarios de navigation cartographique et les 10 scénarios de disponibilité des images passent. Les relectures des données de 16 h 45 et 17 h confirment la transition du soleil à la lune dans les trois communes, sans changement des températures ni des prévisions. L’alignement et les signatures Android v2 et v3 de l’APK ont été contrôlés. Les essais mobiles ont été réalisés sous Chromium avec l’interface extraite de l’APK signé. Aucun essai sur téléphone physique.
+
+## Météo74 0.10.79
 
 29 décembre 2026 · Android 123
 
