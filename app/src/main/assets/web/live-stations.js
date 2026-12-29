@@ -82,6 +82,12 @@ function resolve(point,current,rows,dem,now=Date.now(),spatial=Field){
 function refreshAfter(data){
     return data?.missing?.length||data?.rainMissing?.length?minute:fresh;
 }
+// Classify the displayed tenth, symmetrically around zero.
+function trend(delta,kind,sites=[]){
+    const tenths=Math.round(Math.abs(delta)*10+1e-8);
+    const level=tenths>=20?3:tenths>=10?2:tenths>=3?1:0;
+    return {delta:tenths?Math.sign(delta)*tenths/10:0,level:level?Math.sign(delta)*level:0,kind,sites};
+}
 function reconcile(next,old,at){
     // Retain a recent official reading across a partial network outage only.
     // Never resurrect a thermometer explicitly excluded in the new snapshot.
@@ -226,7 +232,33 @@ function create({storage,fetchJSON,service,now=()=>Date.now(),online=()=>navigat
             return resolve(point,current,snapshot?.stations,terrain.wide,now(),Wide);
         return resolve(point,current,snapshot?.stations,local,now());
     }
-    return {peek:()=>snapshot,get,suspend,temperature,prepare,radarStations,onRadarChange};
+    function hourTrend(result,data){
+        const at=now(),end=data?.current?.time;
+        if(!finite(result?.temperature)||!finite(end)||!recent(end*1000,30*minute,at))return null;
+        // Pair each reference with itself before averaging. A change of station
+        // or altitude must never produce a spurious warming or cooling signal.
+        let sum=0,total=0;
+        const sites=[];
+        for(const {site,reference,weight} of result.sites){
+            if(!reference||!recent(site.time,20*minute,at))continue;
+            const prev=history.get(site.id+'/'+(site.time-60*minute));
+            if(prev?.tempUse!=='reference'||prev.lat!==site.lat||prev.lon!==site.lon||
+                prev.alt!==site.alt||prev.source!==site.source)continue;
+            sites.push(site);
+            sum+=weight*(site.values.temp-prev.values.temp);
+            total+=weight;
+        }
+        if(total>0)return trend(sum/total,result.kind,sites);
+
+        // The model's two endpoints come from the same uncorrected series.
+        // Never subtract a model value from a thermometer reading.
+        const series=data.minutely_15,values=series?.temperature_2m;
+        if(!Array.isArray(series?.time)||!Array.isArray(values))return null;
+        const i=series.time.indexOf(end);
+        if(i<4||series.time[i-4]!==end-3600||!finite(values[i])||!finite(values[i-4]))return null;
+        return trend(values[i]-values[i-4],'model');
+    }
+    return {peek:()=>snapshot,get,suspend,temperature,hourTrend,prepare,radarStations,onRadarChange};
 }
 const api={create,resolve,region,refreshAfter};
 if(typeof module==='object'&&module.exports)module.exports=api;else root.MeteoLiveStations=api;

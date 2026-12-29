@@ -35,6 +35,9 @@ test('Forecast URL preserves place and requests Unix time with explicit units',(
  const u=new URL(C.forecastURL({name:'Reignier-Ésery',latitude:46.13333,longitude:6.26667}));
  assert.equal(u.searchParams.get('latitude'),'46.13333');assert.equal(u.searchParams.get('timeformat'),'unixtime');
  assert.equal(u.searchParams.get('forecast_days'),'10');assert.equal(u.searchParams.get('wind_speed_unit'),'kmh');
+ assert.equal(u.searchParams.get('minutely_15'),'temperature_2m');
+ assert.equal(u.searchParams.get('past_minutely_15'),'4');
+ assert.equal(u.searchParams.get('forecast_minutely_15'),'1');
  assert.throws(()=>C.forecastURL({name:'Bad',latitude:999,longitude:0}));
 });
 test('Hourly series uses epoch boundaries, keeps nulls and excludes expired dates',()=>{

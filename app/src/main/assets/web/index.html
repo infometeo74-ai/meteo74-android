@@ -247,8 +247,19 @@
  <template id="weather-card">
   <article class="weather-hero">
    <div class="weather-scene"><div class="hero-top"><div class="card-heading"><small data-field="following" hidden>⌖ Ma position</small><h2 data-field="town"></h2></div><span data-field="date"></span></div>
-   <div class="hero-main"><div><div class="temperature" data-field="temperature">—</div><h3 data-field="condition">Chargement…</h3><p class="feels" data-field="feels"></p></div><div class="hero-symbol" data-field="symbol"></div></div>
+   <div class="hero-main">
+    <div class="hero-symbol" data-field="symbol"></div>
+    <div class="temperature" data-field="temperature">—</div>
+    <div class="hour-trend" data-field="trend" role="img" hidden>
+     <b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-7-7 7 7-7 7"/></svg><span data-field="change"></span></b>
+     <span data-field="trend-label"></span><span data-field="trend-period"></span>
+    </div>
+   </div>
+   <div class="hero-summary">
+    <h3 data-field="condition">Chargement…</h3>
+    <p class="feels" data-field="feels"></p>
     <span class="hero-range" data-field="bounds" hidden></span>
+   </div>
    </div>
    <div class="hero-stats"><div><span data-icon="wind"></span><span><b data-field="wind">—</b><small>Vent</small></span></div><div><span data-icon="drop"></span><span><b data-field="humidity">—</b><small>Humidité</small></span></div><div><span data-icon="mountain"></span><span><b data-field="range">—</b><small>Altitude</small></span></div></div>
   </article>
@@ -311,7 +322,7 @@
      <label><input type="radio" name="app-theme" value="dark"><span>Sombre</span></label>
     </div>
    </fieldset>
-   <img src="assets/brand.webp" alt="Météo74" class="about-logo"><p><strong>Votre météo en Haute-Savoie.</strong><br>Version Android 0.10.75</p>
+   <img src="assets/brand.webp" alt="Météo74" class="about-logo"><p><strong>Votre météo en Haute-Savoie.</strong><br>Version Android 0.10.76</p>
    <a id="app-update" class="update-button" href="meteo74://updates">
     <span data-icon="refresh"></span>
     <span>

@@ -1,6 +1,14 @@
-# Météo74 0.10.75
+# Météo74 0.10.76
 
-29 décembre 2026 · Android 119
+29 décembre 2026 · Android 120
+
+## Fiches des lieux et variation sur une heure
+
+Les 835 tests Node passent, y compris les seuils dans les deux sens, le changement d’heure, la conservation de la mesure de référence après redémarrage, la révocation ou le déplacement d’un poste, la pondération par station et l’absence de deux températures comparables. Sur la requête de Reignier-Ésery, les cinq valeurs au quart d’heure vont de H−1 à H et la réponse conserve 264 pas horaires et 11 jours avant la découpe des prévisions.
+
+Contrôle dans Chromium mobile avec les fichiers extraits de l’APK signé, sur neuf scénarios en thèmes clair et sombre de 320 à 768 px. Les sept niveaux ont des inclinaisons et des couleurs distinctes. Les essais incluent un nom long, une valeur négative à deux chiffres, le retour à l’accueil, le modèle, un relevé direct, une station voisine et une série manquante. À 412 px de large, la partie illustrée de Reignier-Ésery passe de 308 à 229 px de haut. Ces essais de l’interface ne remplacent pas un essai sur appareil physique.
+
+## Météo74 0.10.75 · Android 119
 
 ## Contrôle des prévisions avant observation · 29 décembre 2026
 

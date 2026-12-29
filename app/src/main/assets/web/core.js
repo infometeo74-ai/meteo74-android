@@ -149,6 +149,7 @@ function elevationQuery(params,points){
 function forecastURL(p,includeMidnight=false){
  if(!validPlace(p))throw Error('Coordonnées incorrectes');
  const q=new URLSearchParams({latitude:p.latitude,longitude:p.longitude,timezone:'auto',timeformat:'unixtime',forecast_days:includeMidnight?11:10,temperature_unit:'celsius',wind_speed_unit:'kmh',precipitation_unit:'mm',
+ minutely_15:'temperature_2m',past_minutely_15:4,forecast_minutely_15:1,
  current:'temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,rain,showers,snowfall,weather_code,cloud_cover,cloud_cover_low,direct_normal_irradiance,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m',
  hourly:'temperature_2m,wet_bulb_temperature_2m,snowfall_height,freezing_level_height,relative_humidity_2m,precipitation_probability,precipitation,rain,showers,snowfall,weather_code,cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,sunshine_duration,visibility,wind_speed_10m,wind_gusts_10m,is_day,cape',
  daily:'weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,wind_gusts_10m_max'});

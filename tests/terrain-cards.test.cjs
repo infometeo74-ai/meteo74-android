@@ -51,7 +51,7 @@ function setup({favorites=[first,second],position,overview=false,hourly}={}){
         MeteoWeatherStore:{create:()=>store},MeteoObservations:module,MeteoRadar:module,MeteoSnow:module,
         MeteoWebcams:module,MeteoWebcamCatalog:{},MeteoStationsPanel:module,MeteoForecastMap:module,
         MeteoLocation:{create({onPosition}){move=onPosition;return {resume(){},pause(){},start(){}};}},
-        MeteoLiveStations:{region:Live.region,create:()=>({get:async()=>null,peek:()=>null,suspend(){},
+        MeteoLiveStations:{region:Live.region,create:()=>({get:async()=>null,peek:()=>null,suspend(){},hourTrend:()=>null,
             temperature:(p,current)=>Live.resolve(p,current,[station],dem,now)})},
         MeteoTerrain:{
             init(fn){assert.equal(typeof fn,'function');initialized++;},

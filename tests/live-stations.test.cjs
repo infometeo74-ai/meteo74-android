@@ -194,3 +194,78 @@ test('Une source manquante ou une actualisation forcée en échec déclenche une
     assert.equal(live.peek().stations[0].values.temp,4);
     assert.equal(Live.refreshAfter({rainMissing:['Météo-France']}),minute);
 });
+
+function modelHour(from,to,time=current.time){
+    return {current:{...current,time},minutely_15:{
+        time:[-4,-3,-2,-1,0].map(n=>time+n*900),temperature_2m:[from,null,null,null,to]}};
+}
+test('La flèche sur une heure distingue sept niveaux et suit le dixième affiché dans les deux sens',()=>{
+    const {live}=client(),temp=at();
+    for(const [delta,expected] of [[0,0],[.2,0],[.25,1],[.3,1],[.9,1],[1,2],[1.9,2],[2,3],[3.6,3]]){
+        for(const sign of [-1,1]){
+            const value=live.hourTrend(temp,modelHour(-1.3,-1.3+sign*delta));
+            assert.equal(value.kind,'model');
+            assert.equal(value.level,expected?sign*expected:0);
+            assert.equal(value.delta,delta?sign*Math.round(delta*10)/10:0);
+        }
+    }
+});
+test('La tendance mesurée utilise le même poste à H et H−1, y compris à 0 °C et après redémarrage',async()=>{
+    const {live,advance,next,cache}=client();
+    await live.get();
+    advance(60*minute);next.retrievedAt+=60*minute;
+    next.stations=[site('mf-1',-1.6,0,484,-54)];
+    await live.get(true);
+    const later=now+60*minute,data=modelHour(-5,5,current.time+3600);
+    const restored=client(new Map(JSON.parse(JSON.stringify([...cache]))),later);
+    await restored.live.prepare();
+    for(const view of [live,restored.live]){
+        const temp=view.temperature(point,data.current),value=view.hourTrend(temp,data);
+        assert.equal(value.kind,'reading');assert.equal(value.level,-2);assert.equal(value.delta,-1.6);
+        assert.equal(value.sites[0].id,'mf-1');
+    }
+});
+test('Une station déplacée, révoquée ou décalée ne produit pas de variation mesurée',async()=>{
+    for(const mismatch of [{id:'mf-2'},{time:now-5*minute},{lat:46},{lon:6.25},{alt:481},
+        {source:'Autre'},{tempUse:'excluded'},{values:{temp:null}}]){
+        const {live,next,advance}=client();
+        next.stations=[{...site('mf-1',2),...mismatch}];
+        await live.get();
+        advance(60*minute);next.retrievedAt+=60*minute;
+        next.stations=[site('mf-1',4,0,484,-54)];await live.get(true);
+        const data=modelHour(1,0,current.time+3600),temp=live.temperature(point,data.current);
+        assert.equal(temp.kind,'reading');
+        assert.equal(live.hourTrend(temp,{current:data.current}),null);
+        const value=live.hourTrend(temp,data);
+        assert.equal(value.kind,'model');assert.equal(value.delta,-1);
+    }
+});
+test('Les stations proches contribuent par leurs écarts, sans mélanger les thermomètres',async()=>{
+    const {live,next,advance}=client();
+    next.stations=[site('mf-a',2,1.5),site('mf-b',-2,1.5)];
+    await live.get();
+    advance(60*minute);next.retrievedAt+=60*minute;
+    next.stations=[site('mf-a',3,1.5,484,-54),site('mf-b',0,1.5,484,-54),site('mf-c',9,1,484,-54)];
+    await live.get(true);
+    const data=modelHour(2,0,current.time+3600),temp=live.temperature(point,data.current);
+    const value=live.hourTrend(temp,data);
+    assert.equal(value.kind,'local');assert.equal(value.delta,1.5);
+    assert.deepEqual(value.sites.map(s=>s.id),['mf-a','mf-b']);
+});
+test('Aucune flèche pour une heure incomplète ou périmée, même avec une prévision future',()=>{
+    const {live,advance}=client(),temp=at(),data=modelHour(2,3);
+    for(const row of [{current},modelHour(null,0),modelHour(1,null),modelHour(1,NaN),
+        modelHour(1,2,current.time+3600),modelHour(1,2,current.time-3600)])
+        assert.equal(live.hourTrend(temp,row),null);
+    data.minutely_15.time[0]+=900;
+    assert.equal(live.hourTrend(temp,data),null);
+    advance(30*minute);
+    assert.equal(live.hourTrend(temp,modelHour(1,2)),null);
+});
+test('Au retour à l’heure d’hiver, deux heures locales identiques restent séparées de 3 600 secondes',()=>{
+    const time=Date.parse('2026-10-25T01:15Z')/1000;
+    const {live}=client(new Map(),time*1000);
+    const data=modelHour(2,1.7,time);
+    data.minutely_15.time.push(time+3600);data.minutely_15.temperature_2m.push(8);
+    assert.equal(live.hourTrend(at(),data).delta,-.3);
+});

@@ -1,7 +1,7 @@
 /* One in-flight forecast per location. Keep the last usable response on failure. */
 (function(root){
 'use strict';
-const minute=60000, ttl=15*minute, review=12;
+const minute=60000, ttl=15*minute, review=13;
 function readable(C,data){
     if(!C.validForecast(data)||!data.hourly.time.length||!data.daily.time.length)return false;
     const daily=data.daily;

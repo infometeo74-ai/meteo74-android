@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 119,
-  "versionName": "0.10.75",
-  "file": "Meteo74-0.10.75.apk",
-  "size": 12548964,
-  "sha256": "b46ea82ff9d55cfbee603cfdb533be81e66065d984c690234d6fd41dd09a1f6c",
-  "notes": "Météo74 apprend des écarts entre prévisions et relevés locaux. Les températures sont ajustées selon le relief et l’heure quand les tests montrent un gain.",
-  "sourceCommit": "48f55e642802780a0641ed8c8bea20dad1123669"
+  "versionCode": 120,
+  "versionName": "0.10.76",
+  "file": "Meteo74-0.10.76.apk",
+  "size": 12553060,
+  "sha256": "dabc062322b677fc62eac70af438a8e31bb344d41af92210f6767724a4b5fcd6",
+  "notes": "La fiche remonte le nom du lieu et l’heure, avec l’icône météo à gauche de la température. Une flèche colorée indique la variation sur la dernière heure, son intensité et si elle provient de relevés ou d’une estimation.",
+  "sourceCommit": "2043b520fe78624615fa1b65daac506bf9b468fe"
 }
