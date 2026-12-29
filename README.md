@@ -1,6 +1,6 @@
 # Météo74 pour Android
 
-Version 0.10.74 · 29 décembre 2026 · `fr.meteo74.android`
+Version 0.10.75 · 29 décembre 2026 · `fr.meteo74.android`
 
 Le logo est centré entre les boutons d’actualisation et de réglages. Par défaut, l’accueil présente une grande carte pour le lieu principal, les autres favoris en tuiles puis le radar local. La fiche conserve le résumé et le graphique horaires. L’alerte de précipitations à 30 minutes repose exclusivement sur les échos radar récents et leur déplacement. Le délai est affiché à la minute. La température locale et les données du modèle servent uniquement à estimer la forme des précipitations. Elle fonctionne au premier plan sur l’accueil et la fiche, sans notification système.
 
@@ -13,6 +13,14 @@ Un appui long sur une tuile ou le bouton **Modifier** ouvre l’éditeur. Le bou
 Faites glisser une tuile. Le cadre en pointillés indique sa future place et les autres tuiles se déplacent sous vos yeux. Relâchez pour enregistrer. Revenir au point de départ avant de relâcher conserve la disposition initiale. La poignée bleue ajuste sa hauteur verticalement et sa largeur horizontalement. Un toucher permet de choisir **Gauche**, **Droite** ou **Toute la largeur**, puis de régler la hauteur et la répartition des deux colonnes de l’accueil. Lorsque deux bords sont proches, la poignée cale la hauteur sur la tuile voisine. Un trait bleu marque l’alignement. Pour deux tuiles côte à côte de hauteurs différentes, **Aligner les hauteurs** étend la plus courte. Les dimensions minimales dépendent de la largeur de l’écran et du contenu. Deux petites tuiles peuvent ainsi tenir à côté d’une grande. La flèche de retour dans la barre d’édition annule la dernière modification. Les modifications sont enregistrées sur l’appareil à chaque changement. **Terminé** revient à la consultation.
 
 Le bouton **−** retire seulement la tuile. Dans le menu **•••**, **Lieux favoris** permet de modifier la liste des lieux et de choisir le premier lieu utilisé par le radar local et la tuile facultative **Alerte précipitations**. Les alertes intégrées à chaque commune restent indépendantes de ce choix. **Rétablir l’accueil par défaut** conserve les favoris. Sans lieu, le radar est centré sur la Haute-Savoie.
+
+## Correction locale des prévisions
+
+Chaque jour, Météo74 confronte les prévisions archivées à 24 et 72 heures aux mesures horaires validées de Haute-Savoie. Les températures futures sont ajustées dans les seuls secteurs où les essais récents montrent un gain. À 24 heures, une correction peut rester limitée à la nuit ou au jour. L’ajustement maximal est de 1 °C et diminue avec la distance et la différence d’altitude. Le téléphone utilise le relief embarqué pour éviter de reporter le réglage de l’autre côté d’une crête. Les observations actuelles et le radar conservent leur traitement distinct.
+
+Le service `meteo74-learning` recalcule les résultats à partir de 28 jours glissants, jusqu’à J−2 UTC. Premier essai à 7 h 30 UTC, reprise à 15 h 30 si nécessaire. Une panne laisse les prévisions habituelles disponibles. L’application consulte le rapport régional en arrière-plan toutes les six heures au plus en fonctionnement normal. Un rapport de plus de cinq jours est écarté. La position du téléphone reste locale pour sélectionner la correction.
+
+La [note de météorologie locale](METEO_LOCALE.md) détaille les particularités régionales, les critères et les limites du calcul. Les résultats des essais figurent dans [VALIDATION.md](VALIDATION.md).
 
 ## Photos et prévisions
 
@@ -62,7 +70,7 @@ Les cartes d’observations utilisent une seule grille de 300 × 300 cellules, d
 
 ## Installation et mises à jour
 
-[Télécharger Météo74 0.10.74 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.74.apk)
+[Télécharger Météo74 0.10.75 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.75.apk)
 
 Pour une première installation sur Android 7 ou plus récent, ouvre le lien depuis le téléphone, puis ouvre le fichier APK téléchargé et confirme l’installation. Si tu utilises Météo74 0.3.3 ou une version antérieure, installe cet APK par-dessus l’application pour conserver tes favoris.
 

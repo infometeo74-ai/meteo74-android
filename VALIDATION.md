@@ -1,3 +1,30 @@
+# Météo74 0.10.75
+
+29 décembre 2026 · Android 119
+
+## Prévisions archivées et contrôles ultérieurs
+
+Le rejeu porte sur 59 journées UTC du 31 octobre au 28 décembre 2026. Pour 33 postes de Haute-Savoie, les températures horaires validées de Météo-France sont appariées aux prévisions Open-Meteo Previous Runs émises à échéance constante, à la latitude, longitude et altitude du poste. Les mesures manquantes ou non validées sont exclues. Les comparaisons portent sur les heures pour lesquelles toutes les familles nécessaires sont disponibles.
+
+Chaque journée cible du 25 novembre au 28 décembre inclus est contrôlée avec un calcul arrêté quatre jours avant la cible à 24 h et six jours avant à 72 h. Aucune observation du jour cible n’entre dans la construction de ses coefficients. Les 34 journées cibles comportent chacune une part des lieux sans correction. Ce rejeu rétrospectif ne mesure ni les températures effectivement affichées par une ancienne installation ni les performances de la prochaine saison. La maille suisse de référence des archives est CH2. La prévision en direct peut aussi faire intervenir CH1. Les comparaisons précèdent l’arrondi de l’écran.
+
+| Échéance | Heures-stations comparées | Heures-stations ajustées | Erreur absolue moyenne de référence | Après ajustement |
+| --- | ---: | ---: | ---: | ---: |
+| 24 h | 25 973 | 14 111 | 1,7205 °C | 1,5470 °C |
+| 72 h | 25 973 | 11 980 | 1,8691 °C | 1,7338 °C |
+
+À 24 h, 27 postes progressent, quatre sont inchangés et deux régressent légèrement. À 72 h, 23 progressent, six sont inchangés et quatre régressent légèrement. La hausse maximale de l’erreur moyenne est de 0,021 °C à Bloye à 72 h. Voir le [détail par poste](validation/2026-12-29-temperature.csv). À Sallanches, l’erreur à 24 h passe de 2,27 à 2,18 °C et à Combloux de 1,16 à 1,04 °C. L’inversion du 26 décembre reste plus marquée que la correction autorisée. Une amélioration moyenne ne signifie pas que chaque inversion est détectée.
+
+La séparation jour et nuit à 24 h améliore légèrement le score global par rapport au réglage commun de 1,554 à 1,547 °C. À 72 h, le gain moyen supplémentaire était inférieur à 0,003 °C avec des régressions locales. Le réglage commun a été conservé à cette échéance. L’outil de [rejeu](validation/replay-learning.mjs) et les [critères de sélection](METEO_LOCALE.md) permettent d’évaluer de futures modifications selon le même protocole.
+
+## Exploitation et application
+
+L’initialisation a chargé les 27 journées du 30 novembre au 26 décembre. Le traitement du 27 décembre lancé via le mécanisme de production a complété les 28 jours et publié le rapport. Le rapport du 27 comporte 35 postes, dont 17 ajustements à 24 h, huit à 72 h et 29 postes exploitables pour les scores de précipitations. Les trois profils qui distinguent le jour de la nuit concernent Bonneville, Servoz et Vacheresse. Le calcul répété sans nouvelle journée est resté sans effet. Lecture régionale avec la configuration publique vérifiée, écriture publique refusée. Les accès directs des rôles clients aux deux tables sont fermés.
+
+Les 804 tests Node passent. Sous Chromium en affichage mobile, les fichiers extraits de l’APK signé ont passé 46 parcours couvrant notamment les caches 0.10.74, la reprise après réponse partielle, l’absence du service, les stations, le radar, les deux périodes du jour et le refus d’ARPÈGE. Le profil de production donne les mêmes extrêmes sur la carte et la fiche d’Annecy pendant dix jours. La traversée d’une crête à 626 m a bloqué une correction entre deux points proches de 450 m. Il ne s’agit pas d’un essai sur téléphone physique.
+
+Le certificat des signatures Android v2 et v3 est identique à celui de 0.10.74. Le fichier publié sur la branche de téléchargement a été relu au commit immuable et comparé octet par octet. Son empreinte SHA-256 est `b46ea82ff9d55cfbee603cfdb533be81e66065d984c690234d6fd41dd09a1f6c`.
+
 # Météo74 0.10.74
 
 29 décembre 2026 · Android 118

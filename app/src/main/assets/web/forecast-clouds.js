@@ -5,6 +5,7 @@
     const fields=['cloud_cover','cloud_cover_low','cloud_cover_mid','cloud_cover_high','relative_humidity_2m'];
     const percent=v=>C.finite(v)&&v>=0&&v<=100;
     const [arome,icon,gfs]=models,ch1='meteoswiss_icon_ch1',ch2='meteoswiss_icon_ch2',ifs='ecmwf_ifs025';
+    const arpege='meteofrance_arpege_europe';
     const skyIds=[...models,ch1,ch2,ifs],hd='meteofrance_arome_france_hd';
     const extra=['wet_bulb_temperature_2m','snowfall_height','freezing_level_height','sunshine_duration','temperature_2m','precipitation','weather_code','snowfall','rain','showers','wind_speed_10m','wind_gusts_10m','cape'];
     // Never mix the timing, phase or amount of a shower between models.
@@ -421,7 +422,7 @@
         if(!C.finite(first))return typeof first==='string'&&h.time.every(t=>typeof t==='string');
         return !data.current||(data.current.time>=first-1800&&data.current.time<first+3600);
     }
-    function refine(data,comparison,observation,ends,chosen){
+    function refine(data,comparison,observation,ends,chosen,local){
         const h=data.hourly,m=comparison?.hourly,u=comparison?.hourly_units??{};
         if(!m)return;
         const first=m.time[0],offset=h.time.indexOf(first),numeric=C.finite(first);
@@ -469,7 +470,14 @@
                 const temps=families(values,weights);
                 if(temps.length>=2){
                     const strength=ramp(j,108,120);
-                    const value=weighted(temps,3);
+                    let value=weighted(temps,3);
+                    if(local&&j>8&&j<94){
+                        // Exactly one archived member per family. Preserve
+                        // the finer CH1 contribution in the underlying blend.
+                        const fr=j<48?(tempIds[0]===hd?values[0]:null):
+                            validTemp(arpege)?read('temperature_2m',arpege):null;
+                        value=root.MeteoLearning.adjust(local,j,value,[fr,values[1],values[2],values[4],values[5]],m.time[j]);
+                    }
                     h.temperature_2m[i]=Math.round((base+strength*Math.max(-5,Math.min(5,value-base)))*10)/10;
                     changed.add(i);
                 }
@@ -533,9 +541,11 @@
             summarize('cloud_cover','cloud_cover_mean',(...v)=>Math.round(v.reduce((a,b)=>a+b,0)/v.length));
         });
     }
-    function url(points,unix=false,hours=336){
+    function url(points,unix=false,hours=336,regional=true){
+        const ids=[...skyIds,hd];
+        if(regional&&hours>50&&root.MeteoLearning?.needsArpege(points,C.forecastAltitude))ids.push(arpege);
         const q=new URLSearchParams({latitude:points.map(p=>p.lat).join(','),longitude:points.map(p=>p.lon).join(','),
-            timezone:'Europe/Paris',forecast_hours:hours,models:[...skyIds,hd].join(','),hourly:[...fields,...extra].join(',')});
+            timezone:'Europe/Paris',forecast_hours:hours,models:ids.join(','),hourly:[...fields,...extra].join(',')});
         if(unix)q.set('timeformat','unixtime');
         return 'https://api.open-meteo.com/v1/forecast?'+C.elevationQuery(q,points);
     }
@@ -566,7 +576,7 @@
         const chosen=[];
         // Preserve matching temperature / wet-bulb pairs for validation.
         const primary={...h,temperature_2m:h.temperature_2m?.slice(),wet:h.time.map((_,i)=>C.wetHour(h,i))};
-        refine(data,comparison,observation,ends,chosen);
+        refine(data,comparison,observation,ends,chosen,m&&root.MeteoLearning?.match(site,data.elevation));
         dryIntervals(data);
         convection(data,comparison,ends);
         localPhase(data,comparison,ends,chosen,landform(site,data.elevation),primary);
@@ -618,8 +628,19 @@
         const result=new Map();
         if(!points.length)return result;
         try{
+            root.MeteoLearning?.refresh();
             const terrain=root.MeteoTerrain;
-            const [response]=await Promise.all([fetchJSON(url(points,unix,hours),signal,points.length>1?16000:10000),
+            const query=url(points,unix,hours),timeout=points.length>1?16000:10000;
+            const models=async()=>{
+                try{return await fetchJSON(query,signal,timeout);}
+                catch(error){
+                    // An unsupported optional column must not turn off
+                    // the seven existing model series. Respect rate limits.
+                    if(!query.includes(arpege)||signal?.aborted||![400,422].includes(error?.status))throw error;
+                    return fetchJSON(url(points,unix,hours,false),signal,timeout);
+                }
+            };
+            const [response]=await Promise.all([models(),
                 terrain?.load&&points.some(p=>terrain.inArea?.(p.lat,p.lon))?terrain.load().catch(()=>false):null]);
             const records=Array.isArray(response)?response:[response];
             const specified=points.every(p=>C.finite(C.forecastAltitude(p)));

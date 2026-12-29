@@ -318,7 +318,7 @@ function create({liveStations,$,C,storage,icon,weather,weatherImage,escape:esc,f
                 outlook=row.daily.time.map(t=>periods?.[F.civil(t).slice(0,10)+'/day']);
             }
             // A summary refresh must not give an old five-day forecast a new timestamp.
-            const dayData=daily?{...row.daily,outlook,forecastReview:2,sky:row.daily.time.map((_,n)=>C.dailyClouds(row,n))}:old?.value?.daily;
+            const dayData=daily?{...row.daily,outlook,forecastReview:3,sky:row.daily.time.map((_,n)=>C.dailyClouds(row,n))}:old?.value?.daily;
             const value={current:row.current,daily:dayData,dailyAt:daily?Date.now():old?.value?.dailyAt};
             save(weatherCache,'point',key,value);
             received.add(i);
@@ -750,7 +750,7 @@ function create({liveStations,$,C,storage,icon,weather,weatherImage,escape:esc,f
         const points=s.areas.flatMap(a=>a.points);
         if (!force && !weatherError && points.every(p=>{
             const entry=getWeather(p),v=entry?.value;
-            return recentWeather(entry)&&v.daily?.sky&&(!root.ForecastClouds||v.daily.outlook&&v.daily.forecastReview===2)&&v.daily.precipitation_sum&&recent({at:v.dailyAt},20*minute);
+            return recentWeather(entry)&&v.daily?.sky&&(!root.ForecastClouds||v.daily.outlook&&v.daily.forecastReview===3)&&v.daily.precipitation_sum&&recent({at:v.dailyAt},20*minute);
         }))return;
         loadingWeather=true;weatherError=false;paintConditions();
         try{await batchWeather(points,true,signal);}

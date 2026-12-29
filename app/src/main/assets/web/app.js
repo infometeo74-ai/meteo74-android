@@ -1,4 +1,4 @@
-/* Météo74 · Android 0.10.74 · Interface embarquée, données publiques en ligne. */
+/* Météo74 · Android 0.10.75 · Interface embarquée, données publiques en ligne. */
 (()=>{'use strict';
 const C=window.MeteoCore,$=id=>document.getElementById(id);
 const PRESETS=['Reignier-Ésery','Annecy','Annemasse','Thonon-les-Bains','Chamonix','Sallanches']
@@ -188,6 +188,7 @@ async function updateHeight(force=false,requested=false){
     ground.set(key,{value,at:Date.now()});
     repaintHeight(current);
 }
+window.MeteoLearning?.init({storage,fetchJSON,service:MeteoService});
 const liveStations=MeteoLiveStations.create({storage,fetchJSON,service:MeteoService});
 const sourceNames={reading:'Relevé',local:'Stations locales',region:'Stations régionales',model:'Open-Meteo'};
 function explainTemperature(result,entry,height,modelAltitude){
@@ -1221,6 +1222,7 @@ function pause(){
     winter.suspend();webcams.suspend();forecastMap.leave();
 }
 function resume(){
+    window.MeteoLearning?.refresh();
     if(document.hidden||!paused)return;
     paused=false;timer=setInterval(tick,60000);
     stationsPanel.refresh();locationWatch.resume();if(state.following&&!state.geoDenied)locationWatch.start();
