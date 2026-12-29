@@ -269,3 +269,22 @@ test('Au retour à l’heure d’hiver, deux heures locales identiques restent s
     data.minutely_15.time.push(time+3600);data.minutely_15.temperature_2m.push(8);
     assert.equal(live.hourTrend(at(),data).delta,-.3);
 });
+test('Vent partagé entre liste et carte, sans altérer les températures ni restaurer un lot périmé',async()=>{
+    const cache=new Map(),storage={get:k=>cache.get(k),set:(k,v)=>cache.set(k,v)};
+    let hits=0,clock=now;
+    const wind={id:'owm-184',name:'La Ferme',source:'OpenWindMap',lat:46.13121,lon:6.52601,time:now,values:{wind:2.25,gust:5}};
+    const next={mode:'wind',retrievedAt:now,stations:[wind]};
+    const live=Live.create({storage,service:{base:'service/'},online:()=>true,now:()=>clock,fetchJSON:async url=>{
+        hits++;assert.equal(url,'service/meteo74-observations?mode=wind');return structuredClone(next);
+    }});
+    const [a,b]=await Promise.all([live.getWind(),live.getWind(true)]);
+    assert.equal(a,b);assert.equal(hits,1);assert.equal(live.peekWind(),a);
+    assert.equal(live.peek(),null);assert.deepEqual(live.radarStations(),[]);
+    assert.equal(live.temperature(point,current).kind,'model');
+    clock+=2*minute;await live.getWind();assert.equal(hits,1);
+    clock+=3*minute;await assert.rejects(live.getWind());assert.equal(live.peekWind(),a);
+    next.retrievedAt=clock;next.stations=[site('mf-1',4)];
+    await assert.rejects(live.getWind(true));assert.equal(live.peekWind(),a);
+    next.stations=[];next.missing=['OpenWindMap'];await assert.rejects(live.getWind(true));
+    assert.deepEqual(cache.get('obs-wind-v1').stations,[wind]);
+});

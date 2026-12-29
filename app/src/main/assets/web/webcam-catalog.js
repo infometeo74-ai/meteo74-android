@@ -122,7 +122,7 @@ const rows=[
     ["Samoëns", "Col de Joux Plane", "Giffre et Grand Massif", 46.133, 6.711, "giffre", "vallee-haut-giffre_joux-plane", "small_vallee-haut-giffre_joux-plane", ["fond-haut-giffre"]],
     ["Samoëns", "Tête des Saix", "Giffre et Grand Massif", 46.0311, 6.6974, "massif", "grand-massif_samoens-tete-des-saix", "small_grand-massif_samoens-tete-des-saix", ["samoens"]],
     ["Sixt-Fer-à-Cheval", "Cirque du Fer-à-Cheval", "Giffre et Grand Massif", 46.075, 6.838, "giffre", "vallee-du-haut-giffre_sixt-fer-a-cheval", "small_vallee-du-haut-giffre_sixt-fer-a-cheval", ["sixt-fer-a-cheval", "fond-haut-giffre"]],
-    ["Sommand", "Départ des pistes", "Giffre et Grand Massif", 46.162, 6.557, "sommand", "praz_lys_sommand_parking", "small_praz_lys_sommand_parking", ["praz-de-lyssommand"]],
+    ["Sommand", "Départ des pistes", "Giffre et Grand Massif", 46.162, 6.557, "sommand", "praz_lys_sommand_parking", "small_praz_lys_sommand_parking", ["sommand"]],
     ["Annecy", "Vue sur le lac", "Lac d’Annecy", 45.899, 6.129, "annecy", "annecy", "small_annecy"],
     ["Doussard", "Plage du Bout-du-Lac", "Lac d’Annecy", 45.79317, 6.21699, "annecy", "skaping:2gUqi-p9lYX-Jbt5V-5LJfy"],
     ["La Sambuy", "Panorama du massif", "Lac d’Annecy", 45.6985, 6.27211, "annecy", "skaping:igESl-UDKJP-5ATS5-0H6VY"],

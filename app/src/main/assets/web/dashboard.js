@@ -8,19 +8,25 @@ const local=['place','hourly','daily','sun'];
 const single=['radar','alert'];
 const make=(kind,ref='',size='m')=>({kind,ref,size,id:kind+'|'+ref});
 const named=s=>typeof s==='string'&&s.length>0&&s.length<=512;
-function restore(raw){
+function restore(raw,entries=[]){
     if(!Array.isArray(raw?.tiles))return null;
+    // A standalone ski pin can become a place. Keep its saved size, order and
+    // visibility, without redirecting the separate snow tile or a GPS fix.
+    const paired=new Map(entries.filter(e=>e.place&&e.station&&e.key!=='location')
+        .map(e=>['ski:'+e.station.id,e.key]));
+    const placeRef=ref=>paired.get(ref)||ref;
     const tiles=[],seen=new Set();
     for(const t of raw.tiles){
         if(!kinds.includes(t?.kind))continue;
         if(!single.includes(t.kind)&&!named(t.ref))continue;
-        const row=make(t.kind,single.includes(t.kind)?'':t.ref,sizes.includes(t.size)?t.size:'m');
+        const ref=local.includes(t.kind)?placeRef(t.ref):t.ref;
+        const row=make(t.kind,single.includes(t.kind)?'':ref,sizes.includes(t.size)?t.size:'m');
         if(Number.isFinite(t.height))Object.assign(row,dimensions(row.size==='s',t.height,t.side));
         else if(row.size==='s'&&sideOf(t))row.side=t.side;
         if(!seen.has(row.id))tiles.push(row);
         seen.add(row.id);
     }
-    const hidden=Array.isArray(raw.hidden)?[...new Set(raw.hidden.filter(named))]:[];
+    const hidden=Array.isArray(raw.hidden)?[...new Set(raw.hidden.filter(named).map(placeRef))]:[];
     const board={tiles,hidden:hidden.filter(ref=>!seen.has('place|'+ref))};
     if(Number.isFinite(raw.split))board.split=clamp(Math.round(raw.split),30,70);
     return board;
@@ -174,7 +180,7 @@ function create(ctx){
     const pickerEl=$('tile-picker'),list=$('picker-list'),input=$('picker-input'),menu=$('tile-menu');
     const radar=$('local-radar');
     const units=new Map();
-    let layout=restore(storage.get(key,null)),editing=false,visible=[],selection=0,preview=false;
+    let layout=restore(storage.get(key,null),ctx.allEntries()),editing=false,visible=[],selection=0,preview=false;
     let rows=[],layoutFrame=0;
     const history=[];
     function remember(){
@@ -483,7 +489,7 @@ function create(ctx){
             for(const s of [...ctx.stationsById.values()].sort((a,b)=>a.name.localeCompare(b.name,'fr'))){
                 const entry=entries.find(e=>e.station?.id===s.id&&e.key!=='location');
                 options.push({name:s.name,symbol:s.kind==='fond'?'tracks':'mountain',
-                    sub:[s.kind==='fond'?'Ski de fond':'Ski alpin',s.region].filter(Boolean).join(' · '),
+                    sub:[s.kind==='fond'?'Ski de fond':'Ski alpin',s.locality||s.region].filter(Boolean).join(' · '),
                     on:kind==='snow'?has(kind,s.id):entry&&installed('place',entry.key),
                     action(){
                         if(kind==='snow')add('snow',s.id);

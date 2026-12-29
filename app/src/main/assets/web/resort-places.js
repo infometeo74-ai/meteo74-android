@@ -5,7 +5,7 @@
 // Single localities outside the commune index. Require the full name and a
 // nearby ski departure. Never infer an identity from a domain, sector or prefix.
 const departures={
-    FR:['avoriaz','flaine','les-carroz-daraches','le-semnoz','romme',
+    FR:['avoriaz','flaine','les-carroz-daraches','le-semnoz','romme','praz-de-lyssommand','sommand',
         'notre-dame-de-bellecombe','la-giettaz','la-rosiere-1850','les-arcs-bourg-st-maurice',
         'la-plagne','tignes','sainte-foy-tarentaise','courchevel','pralognan-la-vanoise',
         'menthieres','les-rousses','espace-alpin-bellefontaine'],
@@ -44,6 +44,7 @@ function create({C,catalog,photos}){
             if(!code||station.areas.length!==1)continue;
             const [latitude,longitude]=station.areas[0].points[0];
             place={name:station.name,longitude,latitude,country:countries[code][0],country_code:code};
+            if(station.locality)place.elevation=station.areas[0].points[0][2];
             if(!C.validPlace(place))continue;
         }
         const match={town,station,place};

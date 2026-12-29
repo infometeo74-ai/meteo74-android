@@ -6,11 +6,14 @@ const normalize=text=>C.normalizeSearch(text).replace(/^ste /,'sainte ').replace
 const towns=data.items.concat(data.extra.filter(item=>!item.stationId));
 const byName=new Map(towns.map(item=>[normalize(item.name),item]));
 const stations=new Map(data.extra.filter(item=>item.stationId).map(item=>[item.stationId,item]));
+// The local album covers the municipality of Mieussy, not the opposite slope.
+// Use its photo only, never its position or its identity for Sommand.
+stations.set('sommand',byName.get('mieussy'));
 // Nordic departures sharing their village or alpine sector. A sector is never
 // selected just because it happens to be the closest photo to the phone.
 for(const [id,source] of Object.entries({
  'bellevaux-les-mouilles':'Bellevaux','plaine-joux-les-brasses':'les-brasses',
- 'megeve-la-livraz':'Megève','morzineavoriaz':'Morzine','praz-de-lyssommand':'praz-de-lyssommand',
+ 'megeve-la-livraz':'Megève','morzineavoriaz':'Morzine','praz-de-lyssommand':'praz-de-lyssommand','sommand':'sommand',
  'le-semnoz':'le-semnoz','les-saisies':'les-saisies','la-feclaz':'savoie-grand-revard',
  'les-rousses':'les-rousses','champex-lac':'champex-lac'
 }))stations.set('fond-'+id,stations.get(source)||byName.get(normalize(source)));

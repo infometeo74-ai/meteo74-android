@@ -8,7 +8,7 @@ const station={id:'ski',name:'Station',kind:'alpin',region:0,domain:'Domaine',re
     areas:[{name:'Secteur',landmark:'Village',summit:'Pic',points:[[46,6,1000],[46.1,6.1,2000]]}]};
 const base='snow.point.46,6,1000';
 
-function setup(){
+function setup(catalog={stations:[station],regions:['Alpes'],summitSources:{}}){
     const state={now:Date.UTC(2026,11,20,10),requests:[],mounts:0,depth:30};
     class Clock extends Date{static now(){return state.now;}}
     const store=new Map(),nodes=new Map();
@@ -34,7 +34,7 @@ function setup(){
     async function fetchJSON(url,signal){
         const q=new URL(url).searchParams;
         const kind=q.has('mode')?'list':q.has('station')?'report':q.has('daily')?'detail':'preview';
-        state.requests.push({kind,signal});
+        state.requests.push({kind,signal,q});
         if(state.pending)return state.pending;
         if(kind==='report')return report();
         if(kind==='list')return {reports:state.empty?[]:[report()]};
@@ -42,7 +42,7 @@ function setup(){
         return kind==='detail'?[weather(1,time),weather(0,time)]:weather(0,time);
     }
     const view=context.MeteoSnow.create({$,C,storage:{get:(k,d)=>store.get(k)??d,set:(k,v)=>store.set(k,v)},
-        catalog:{stations:[station],regions:['Alpes'],summitSources:{}},service:{base:'https://test.invalid/'},
+        catalog,service:{base:'https://test.invalid/'},
         fetchJSON,icon:()=>'',weather:C.weatherSymbol,escape:v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;'),isPinned:()=>false,
         observations:{resorts(){state.mounts++;},leave(){},refresh(){}}});
     return {view,state,$,store};
@@ -265,4 +265,23 @@ test('Les pistes sont décomptées par couleur et le cumul annoncé est séparé
     assert.match(html,/Vertes.*1 \/ 2/);
     assert.match(html,/Saison annoncée du 12 déc. 2026 au 10 avr. 2027/);
     assert.match(html,/Cumul annoncé · Pré Richard.*30 cm.*Neige à.*22 cm/);
+});
+
+test('La fiche de Sommand garde ses coordonnées du pied au sommet, le bulletin commun reste en cache au Praz',async()=>{
+    const catalog=require('../app/src/main/assets/web/snow-stations.js');
+    const {view,state:s,$}=setup({...catalog,summitSources:{}});
+    view.enter('sommand');await flush();
+    assert.equal($('snow-name').textContent,'Sommand');
+    assert.equal($('snow-domain').textContent,'Bulletin commun · Praz de Lys–Sommand');
+    assert.equal($('snow-domain').hidden,false);
+    assert.equal($('snow-area-wrap').hidden,true);
+    assert.match($('snow-current').innerHTML,/Télésiège du Col de Sommand/);
+    const forecasts=()=>s.requests.filter(r=>r.kind==='detail').map(({q})=>['latitude','longitude','elevation'].map(k=>q.get(k)));
+    assert.deepEqual(forecasts(),[['46.16156,46.15255','6.5566,6.57103','1425,1800']]);
+    view.enter('praz-de-lyssommand');await flush();
+    assert.equal($('snow-name').textContent,'Praz de Lys');
+    assert.match($('snow-current').innerHTML,/Télésiège du Haut Fleury/);
+    assert.deepEqual(forecasts()[1],['46.14793,46.1479','6.58427,6.5635','1482,1980']);
+    assert.deepEqual(s.requests.filter(r=>r.kind==='report').map(r=>r.q.get('station')),['praz-de-lyssommand']);
+    assert.match($('snow-report').innerHTML,/4 \/ 7/);
 });

@@ -86,7 +86,9 @@ export async function collectFeeds(feeds,previous,at){
             return [name,{stations,next:at+3*minute}];
         }catch(error){
             const stations=(old?.stations||[]).filter(s=>recent(s.time,at));
-            const delay=error?.status===429?10:1;
+            // Leave a full minute after a failed OpenWindMap request,
+            // including the time spent loading the station catalogue.
+            const delay=error?.status===429?10:name==='OpenWindMap'?2:1;
             return [name,{stations,missing:true,next:at+delay*minute}];
         }
     }));

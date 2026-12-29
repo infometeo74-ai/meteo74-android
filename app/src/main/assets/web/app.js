@@ -1,4 +1,4 @@
-/* Météo74 · Android 0.10.80 · Interface embarquée, données publiques en ligne. */
+/* Météo74 · Android 0.10.81 · Interface embarquée, données publiques en ligne. */
 (()=>{'use strict';
 const C=window.MeteoCore,$=id=>document.getElementById(id);
 const PRESETS=['Reignier-Ésery','Annecy','Annemasse','Thonon-les-Bains','Chamonix','Sallanches']
@@ -1206,11 +1206,11 @@ if(nearby)$('near-alert').onclick=()=>{
     const place=activeEntry()?.place;
     if(place)switchView('radar',null,{radarPlace:place});
 };
-const stationsPanel=MeteoStationsPanel.create({$,C,escape,icon,liveStations,openDialog,locate(station){
+const stationsPanel=MeteoStationsPanel.create({$,C,escape,icon,liveStations,openDialog,locate(station,metric){
     if(state.view!=='map')switchView('map');
-    if(!observations.focusStation(station))toast('Ce relevé n’est plus disponible sur la carte.');
+    if(!observations.focusStation(station,metric))toast('Ce relevé n’est plus disponible sur la carte.');
 }});
-$('map-stations').onclick=()=>stationsPanel.open();
+$('map-stations').onclick=()=>stationsPanel.open(null,observations.inWind());
 $('temp-near').onclick=()=>stationsPanel.open(activeEntry()?.place);
 $('stations-dialog').addEventListener('close',()=>{
     if(paused)return;

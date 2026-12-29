@@ -5,6 +5,9 @@ import { ffvl, nearbySnow, meteoFrance, validDay, collectGauge, hourlyGauge, res
 
 import { datalakes } from "./datalakes.mjs";
 import { airports, outdoorSensors, collectFeeds, readFeeds } from "./quick-feeds.mjs";
+import { deferredReports, reportQuery } from "./deferred.mjs";
+import { nivose } from "./nivose.mjs";
+import { openWindMap } from "./openwindmap.mjs";
 import { frenchRegionalSites, frenchRegionalLive, frenchSynop } from "./france-extra.mjs";
 import { swissStations, supplementSnow } from "./swiss.mjs";
 import { sharedInfoclimat } from "./infoclimat.mjs";
@@ -41,21 +44,30 @@ async function json(url:string){
     return res.json();
 }
 const networks=createNetworks(json,memo,territory);
+const ffvlSites=()=>memo("ff-sites",86400000,()=>json(resource+"8d795154-9145-4ab2-99de-6768a36f31ea"));
 const feeds=[
     ["CREA Mont-Blanc",()=>{const now=Date.now();return networks.thermometers(now-90*60000,now+60000);}],
     ["FFVL",async()=>{const [sites,obs]=await Promise.all([
-        memo("ff-sites",86400000,()=>json(resource+"8d795154-9145-4ab2-99de-6768a36f31ea")),
-        json(resource+"047b2ab9-627f-4e5f-9d68-5b948433c61d")]);return ffvl(sites,obs,territory,Date.now());}],
+        ffvlSites(),json(resource+"047b2ab9-627f-4e5f-9d68-5b948433c61d")]);
+        return ffvl(sites.filter((s:any)=>s?.station_type!=="OPENWINDMAP"),obs,territory,Date.now());}],
     ["Sensor.Community",()=>outdoorSensors(territory)],
     ["METAR",()=>airports(territory)]
 ] as const;
-async function quickStations(){
+const windFeeds=[["OpenWindMap",()=>openWindMap(territory,ffvlSites())]] as const;
+const allFeeds=[...feeds,...windFeeds] as const;
+async function quickStations(windOnly=false){
     const at=Date.now();
+    // One shared lease even on simultaneous screen refreshes. If the lease
+    // service fails, never let each phone trigger a worldwide wind request.
     const payload=await sharedCache("live-feeds",Math.floor(at/60000)*60000,
-        previous=>collectFeeds(feeds,previous,at),
+        (previous,_,leased)=>collectFeeds(leased?allFeeds:feeds,previous,at),
         p=>p?.feeds&&p.checkedAt>=Date.now()-20*60000,
-        p=>feeds.every(([name])=>p.feeds?.[name]?.next>at));
-    return readFeeds(feeds,payload,Date.now());
+        p=>allFeeds.every(([name])=>p.feeds?.[name]?.next>at));
+    return readFeeds(windOnly?windFeeds:feeds,payload,Date.now());
+}
+async function wind(){
+    const data=await quickStations(true);
+    return {mode:"wind",retrievedAt:Date.now(),...data,attribution:"© contributeurs OpenWindMap",url:"https://openwindmap.org"};
 }
 const staticKey=Deno.env.get("INFOCLIMAT_API_TOKEN");
 const staticSites=Deno.env.get("INFOCLIMAT_SITES");
@@ -122,22 +134,30 @@ async function regionalStations(){
     const now=Date.now(),period=6*60000;
     // A single lease across phones, even when several application screens refresh.
     const cycle=Math.floor(now/period)*period+88;
-    return sharedCache("stations",cycle,async previous=>{
+    return sharedCache("stations",cycle,async (previous,_,leased)=>{
         const prior=previous?.schema>=3?previous:null;
         // Six-minute observations in Haute-Savoie, twelve minutes for the
         // larger batch. A missed full run is always made up on next access.
         const localOnly=!!(prior?.fullAt>=Math.floor(now/(2*period))*2*period);
         const eligible=!!(staticKey&&staticSites);
         const swissSnow:any[]=[];
+        const swissOptions={hourlyRain:true,snow:swissSnow};
         const synopHour=Math.floor((now-600000)/3600000)*3600000;
-        const [extra,fr,ch,lake,synop,ic]=await Promise.allSettled([
+        // The two hourly alpine thermometers have no six-minute feed.
+        // Query them once for everyone. Stop after the current hour is covered.
+        const hour=Math.floor(now/3600000)*3600000;
+        const caughtUp=["mf-74056405","mf-74056421"].every(id=>
+            prior?.stations?.some((s:any)=>s.id===id&&s.time>=hour&&Number.isFinite(s.values?.temp)));
+        const readNivose=leased&&!caughtUp&&(!prior?.nivoseAt||now-prior.nivoseAt>=15*60000);
+        const [extra,fr,ch,lake,synop,ic,mountain]=await Promise.allSettled([
             localOnly&&!prior.alps?.missing?.length?prior.alps:alpineNetworks(territory,memo,prior?.alps,now),
             fetchFrench(prior,localOnly),
-            localOnly&&!prior.missing?.includes("MétéoSuisse")?null:swissStations(territory,memo,{hourlyRain:true,snow:swissSnow}),
+            localOnly&&!prior.missing?.includes("MétéoSuisse")?null:swissStations(territory,memo,swissOptions),
             datalakes(territory),
             prior?.synopAt===synopHour?[]:frenchSynop(territory,now),
             eligible&&(!prior?.staticAt||now-prior.staticAt>=15*60000)?
-                sharedInfoclimat({token:staticKey,sites:staticSites,nonCommercial:Deno.env.get("INFOCLIMAT_NON_COMMERCIAL")==="true",area:territory,signal:AbortSignal.timeout(11500)}):null
+                sharedInfoclimat({token:staticKey,sites:staticSites,nonCommercial:Deno.env.get("INFOCLIMAT_NON_COMMERCIAL")==="true",area:territory,signal:AbortSignal.timeout(11500)}):null,
+            readNivose?nivose(now):[]
         ]);
         const alps=extra.status==="fulfilled"?extra.value:{snow:prior?.alps?.snow||[],fresh:prior?.alps?.fresh||[],live:[],missing:["Réseaux alpins"]};
         const missing=[...(alps.liveMissing??alps.missing)];
@@ -160,12 +180,14 @@ async function regionalStations(){
         const forecast=fr.status==="fulfilled"?fr.value.forecast:prior?.forecast;
         // Merge on the national station identifier. A duplicate hourly
         // bulletin cannot strip wind or rain from a live report of the same age.
-        const hourly=synop.status==="fulfilled"?synop.value:[];
+        const hourly=[...(synop.status==="fulfilled"?synop.value:[]),
+            ...(mountain.status==="fulfilled"?mountain.value:[])];
         const latest=mergeSites(old,rows,Date.now());
         const stations=mergeSites(hourly,latest,Date.now()).map(s=>attachModel(s,forecast));
         if(!stations.length)throw Error("Aucun réseau disponible");
         const rainMissing=fr.status==="fulfilled"&&fr.value.rainPartial?["Météo-France · LiveStation"]:[];
-        return {schema:5,retrievedAt:Date.now(),synopAt:hourly.length?synopHour:prior?.synopAt,fullAt:localOnly?prior.fullAt:now,stations,missing,rainMissing,supplementalMissing,forecast,
+        return {schema:5,retrievedAt:Date.now(),synopAt:synop.status==="fulfilled"&&synop.value.length?synopHour:prior?.synopAt,
+            nivoseAt:readNivose?now:prior?.nivoseAt,fullAt:localOnly?prior.fullAt:now,stations,missing,rainMissing,supplementalMissing,forecast,
             readings:fr.status==="fulfilled"?fr.value.readings:prior?.readings||{},
             swissSnow:swissSnow.length?swissSnow:(prior?.swissSnow||[]),alps:{...alps,live:[]},
             retry:fr.status==="fulfilled"?fr.value.retry:prior?.retry||{},staticAt:eligible&&(ic.status==="rejected"||ic.value)?now:prior?.staticAt};
@@ -209,6 +231,12 @@ async function hourlySnow(dept="74",size=200){
     const stations=dept==="74"?meteoFrance(body.data,territory):nearbySnow(body.data,territory,dept);
     if(!stations.length)throw Error("Hauteurs horaires indisponibles");
     return {stations};
+}
+async function deferred(){
+    const body=await json(await hourlyTable()+reportQuery);
+    if(!Array.isArray(body?.data))throw Error("Table départementale absente");
+    const now=Date.now();
+    return {mode:"deferred",retrievedAt:now,stations:deferredReports(body.data,territory,now)};
 }
 async function hourly(){
     const url=await hourlyTable();
@@ -338,8 +366,10 @@ Deno.serve(async req=>{
     if(req.method!=="GET")return reply({error:"Méthode inconnue"},405);
     const params=new URL(req.url).searchParams;
     const mode=params.get("mode")||"live";
-    if(mode!=="live"&&mode!=="hourly"&&mode!=="daily"&&mode!=="field"&&mode!=="snow"&&mode!=="fresh")return reply({error:"Mode inconnu"},400);
+    if(mode!=="live"&&mode!=="wind"&&mode!=="deferred"&&mode!=="hourly"&&mode!=="daily"&&mode!=="field"&&mode!=="snow"&&mode!=="fresh")return reply({error:"Mode inconnu"},400);
     try {
+        if(mode==="deferred")return reply(await memo("deferred",3600000,deferred),200,1800);
+        if(mode==="wind")return reply(await memo("mode-wind",45000,wind),200);
         if(mode==="fresh")return reply(await memo("fresh-24h-"+Math.floor(Date.now()/3600000),300000,freshSurface),200,0);
         if(mode==="snow")return reply(await memo("snow-neighbours-v6-"+parisDay(Date.now()),600000,snowSurface),200,0);
         if(mode==="field"){

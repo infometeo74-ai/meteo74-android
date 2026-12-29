@@ -225,7 +225,39 @@ function create({storage,fetchJSON,service,now=()=>Date.now(),online=()=>navigat
         active={controller,task};
         return task;
     }
-    function suspend(){active?.controller.abort();active=null;}
+    // Four-minute wind observations have no temperature and must never
+    // enter the history used for radar, lapse rates or hourly changes.
+    function supplement(mode,ttl,lifetime,valid){
+        const key='obs-'+mode+'-v1';
+        let latest=storage.get(key,null),job=null;
+        if(latest?.mode!==mode||!Array.isArray(latest.stations)||!latest.stations.every(valid)||
+            !recent(latest.retrievedAt,lifetime,now()))latest=null;
+        function get(force=false){
+            if(job)return job.task;
+            if(!force&&latest&&recent(latest.retrievedAt,latest.missing?.length?minute:ttl,now()))return Promise.resolve(latest);
+            if(!online())return Promise.reject(Error('Sans réseau'));
+            const controller=new AbortController(),{signal}=controller;
+            const task=Promise.resolve().then(async()=>{
+                const next=await fetchJSON(service.base+'meteo74-observations?mode='+mode,signal,25000,service.headers);
+                if(signal.aborted||next?.mode!==mode||!Array.isArray(next.stations)||!recent(next.retrievedAt,ttl+minute,now())||
+                    latest&&latest.retrievedAt>next.retrievedAt||!next.stations.every(valid)||
+                    !next.stations.length&&next.missing?.length)throw Error('Mesures indisponibles');
+                latest=next;
+                storage.set(key,next);
+                return latest;
+            }).finally(()=>{if(job?.controller===controller)job=null;});
+            job={controller,task};
+            return task;
+        }
+        return {peek:()=>latest,get,stop(){job?.controller.abort();job=null;}};
+    }
+    const wind=supplement('wind',fresh,90*minute,s=>s?.source==='OpenWindMap'&&/^owm-[0-9]+$/.test(s.id));
+    const deferred=supplement('deferred',60*minute,24*60*minute,s=>
+        s?.source==='Météo-France'&&/^mf-74[0-9]{6}$/.test(s.id)&&Array.isArray(s.readings));
+    function suspend(){
+        active?.controller.abort();active=null;
+        wind.stop();deferred.stop();
+    }
     function temperature(point,current){
         const local=terrain?.local||terrain;
         if(terrain?.wide&&point&&!(local[Field.indexAt(point.longitude,point.latitude)]&32768))
@@ -258,7 +290,8 @@ function create({storage,fetchJSON,service,now=()=>Date.now(),online=()=>navigat
         if(i<4||series.time[i-4]!==end-3600||!finite(values[i])||!finite(values[i-4]))return null;
         return trend(values[i]-values[i-4],'model');
     }
-    return {peek:()=>snapshot,get,suspend,temperature,hourTrend,prepare,radarStations,onRadarChange};
+    return {peek:()=>snapshot,peekWind:wind.peek,getWind:wind.get,peekDeferred:deferred.peek,getDeferred:deferred.get,
+        get,suspend,temperature,hourTrend,prepare,radarStations,onRadarChange};
 }
 const api={create,resolve,region,refreshAfter};
 if(typeof module==='object'&&module.exports)module.exports=api;else root.MeteoLiveStations=api;

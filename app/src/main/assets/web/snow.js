@@ -8,7 +8,9 @@ const number = value => Number.isFinite(value) ? value.toLocaleString('fr-FR',{m
 const normalize = (root.MeteoCore || require('./core.js')).normalizeSearch;
 function matches(station, region, query) {
     const terms = normalize(query).split(' ').filter(Boolean);
-    const haystack = normalize([station.name,region,station.domain,...station.areas.flatMap(a=>[a.name,a.landmark,a.summit])].join(' '));
+    // Searching one slope must not return its neighbour via the shared domain.
+    if(station.reportId&&normalize(station.domain)===terms.join(' '))return true;
+    const haystack = normalize([station.name,region,station.locality||station.domain,...station.areas.flatMap(a=>[a.name,a.landmark,a.summit])].join(' '));
     return terms.every(t=>haystack.includes(t) || haystack.replace(/ /g,'').includes(t));
 }
 function forecastURL(points, daily) {
@@ -74,6 +76,10 @@ function openings(r){
         return [{key,title,value,planned,listed:item.listed,open:item.open,total:item.total}];
     });
 }
+// Ski pins, cameras and weather stay local. Only the bulletin and its cache
+// are shared, under a separate ID for alpine and cross-country skiing.
+const reportId = s => s.reportId||s.id;
+const commonBulletin = s => 'Bulletin commun · '+s.domain;
 const pointKey = p => p.join(',');
 const minute=60000;
 const recent = (entry,ms) => Number.isFinite(entry?.at) && Date.now()-entry.at>=0 && Date.now()-entry.at<ms &&
@@ -151,7 +157,7 @@ function create({liveStations,skyAt=c=>c,$,C,storage,icon,weather,weatherImage,e
         }
         return '';
     }
-    const getReport=s=>getCache(reportCache,'report2',s.id);
+    const getReport=s=>getCache(reportCache,'report2',reportId(s));
     function resetRequests(){
         lifetime?.abort();
         lifetime=new AbortController();
@@ -193,7 +199,7 @@ function create({liveStations,skyAt=c=>c,$,C,storage,icon,weather,weatherImage,e
         return depths?depths.shared(station,report,id=>byId.has(id)&&stationReport(byId.get(id))):report;
     }
     function stationReport(station){
-        const list=summary?.value?.[station.id],local=getReport(station)?.value;
+        const list=summary?.value?.[reportId(station)],local=getReport(station)?.value;
         return newerReport(list,local)?withSnow(list,local):withSnow(local,list);
     }
     function loadSummaries(force=false){
@@ -228,8 +234,20 @@ function create({liveStations,skyAt=c=>c,$,C,storage,icon,weather,weatherImage,e
             (complete?'<progress aria-hidden="true" max="'+Number(stat.total)+'" value="'+stat.open+'"></progress>':'')+
             (stat.planned?'<small>'+esc(stat.planned).replace(' ','\n')+'</small>':'')+'</span>';
     }
-    function compactDepth(r,cur,s){
+    // A domain's unnamed snow depths and fresh totals are not local readings.
+    // Present all of them in the shared bulletin, only named sites on the cards.
+    function localMeasurements(s,r){
         const points=measurements(r);
+        if(!s.reportId)return points;
+        return points.filter(p=>root.MeteoSnowDepths?.locate(s,p,root.MeteoSnowPosts||{}));
+    }
+    function readingName(p){
+        const owner=selected.reportId&&byId.get(selected.reportId);
+        const post=owner&&root.MeteoSnowDepths?.locate(owner,p,root.MeteoSnowPosts||{});
+        return post?.[4]?.display||p.name;
+    }
+    function compactDepth(r,cur,s){
+        const points=localMeasurements(s,r);
         const point=upperReading(points);
         const estimated=!point&&depthAt(s.areas[0].points[0],cur);
         if(!point&&!estimated)return '<span class="ski-depth ski-empty">—</span>';
@@ -261,6 +279,7 @@ function create({liveStations,skyAt=c=>c,$,C,storage,icon,weather,weatherImage,e
         else if(summaryError)notes.push(r?.date?'Bulletin enregistré du '+formatDate(r.date):'Bulletin indisponible');
         else if(!counts.length&&!state&&!notes.length&&!summaryRequest)notes.push(
             r?.date&&!today?'Bulletin du '+formatDate(r.date):s.report?'État non communiqué':'Bulletin non publié');
+        if(s.reportId)notes.unshift(commonBulletin(s));
         const nordicLabel=state&&(labelFor({partial:'Partiel',planned:'Prévu',delayed:'Retardé'},r.areaStatus)||state);
         const status=nordic?'<span class="ski-state'+(state?' snow-'+r.areaStatus:'')+'" role="img" aria-label="'+
             esc(state||'État non communiqué')+'">'+esc(nordicLabel||'—')+'</span>':compactStat(stat('lifts'));
@@ -268,22 +287,22 @@ function create({liveStations,skyAt=c=>c,$,C,storage,icon,weather,weatherImage,e
             (notes.length?'<small class="ski-notice">'+esc(notes.join(' · '))+'</small>':'');
     }
     async function bulletin(s, signal, force=false) {
-        const cache=getReport(s);
-        if (!force && recent(cache,reportTTL(cache)) && !newerReport(summary?.value?.[s.id],cache.value)) return cache;
-        const pending=pendingReports.get(s.id);
+        const id=reportId(s),cache=getReport(s);
+        if (!force && recent(cache,reportTTL(cache)) && !newerReport(summary?.value?.[id],cache.value)) return cache;
+        const pending=pendingReports.get(id);
         if (pending && !pending.signal.aborted) return pending.task;
-        const task=fetchJSON(service.base+'meteo74-neige?station='+encodeURIComponent(s.id),signal,15000,service.headers)
+        const task=fetchJSON(service.base+'meteo74-neige?station='+encodeURIComponent(id),signal,15000,service.headers)
             .then(data=>{
                 if (!Array.isArray(data.snow)) throw Error('Bulletin illisible');
                 if (signal.aborted) return cache;
                 if(newerReport(cache?.value,data)){
                     const combined=withSnow(cache.value,data);
-                    if(combined!==cache.value)save(reportCache,'report2',s.id,combined);
+                    if(combined!==cache.value)save(reportCache,'report2',id,combined);
                     throw Error('Bulletin antérieur');
                 }
-                return save(reportCache,'report2',s.id,withSnow(data,cache?.value));
-            }).finally(()=>{if(pendingReports.get(s.id)?.task===task)pendingReports.delete(s.id);});
-        pendingReports.set(s.id,{task,signal});
+                return save(reportCache,'report2',id,withSnow(data,cache?.value));
+            }).finally(()=>{if(pendingReports.get(id)?.task===task)pendingReports.delete(id);});
+        pendingReports.set(id,{task,signal});
         return task;
     }
     async function batchWeather(points, daily, signal) {
@@ -605,7 +624,7 @@ function create({liveStations,skyAt=c=>c,$,C,storage,icon,weather,weatherImage,e
         const date=snowDate(r),day=date===stampDay(Date.now())?'':' · '+formatDate(date);
         const rows=depthPair(data,selected.areas[area]).map(pt=>{
             const alt=Number.isFinite(pt.altitude)?number(pt.altitude)+' m':'';
-            return '<div><span>'+icon('snowflake')+esc(pt.name||'Neige au sol')+'</span><small>'+alt+'</small><strong>'+number(pt.cm)+' cm</strong></div>';
+            return '<div><span>'+icon('snowflake')+esc(readingName(pt)||'Neige au sol')+'</span><small>'+alt+'</small><strong>'+number(pt.cm)+' cm</strong></div>';
         }).join('');
         return '<section class="snow-block snow-depth-preview"><h3>Neige au sol<button class="text-button" data-snow-page="depth">'+
             esc(label+day)+icon('chevron')+'</button></h3><div class="snow-depths">'+rows+'</div></section>';
@@ -619,7 +638,7 @@ function create({liveStations,skyAt=c=>c,$,C,storage,icon,weather,weatherImage,e
             return [cm,date?formatDate(date):''].filter(Boolean).join(' · ');
         }
         const measurementsHTML=data.map(pt=>{
-            const name=[pt.name,Number.isFinite(pt.altitude)?number(pt.altitude)+' m':''].filter(Boolean).join(' · ');
+            const name=[readingName(pt),Number.isFinite(pt.altitude)?number(pt.altitude)+' m':''].filter(Boolean).join(' · ');
             const last=snowfall(pt);
             const details=[pt.quality,present(pt.freshCm)?number(pt.freshCm)+' cm en 24 h':''].filter(Boolean);
             return '<div><span>'+esc(name||'Neige au sol')+(details.length?'<small>'+esc(details.join(' · '))+'</small>':'')+
@@ -762,7 +781,7 @@ function create({liveStations,skyAt=c=>c,$,C,storage,icon,weather,weatherImage,e
     async function loadReport(s,signal,force) {
         if (!s.report) return;
         const cache=getReport(s);
-        if(!force&&!reportError&&recent(cache,reportTTL(cache))&&!newerReport(summary?.value?.[s.id],cache.value))return;
+        if(!force&&!reportError&&recent(cache,reportTTL(cache))&&!newerReport(summary?.value?.[reportId(s)],cache.value))return;
         loadingReport=true;reportError=false;paintReport();
         try{await bulletin(s,signal,true);}
         catch{if(!signal.aborted)reportError=true;}
@@ -787,7 +806,7 @@ function create({liveStations,skyAt=c=>c,$,C,storage,icon,weather,weatherImage,e
         $('snow-webcams').hidden=!openWebcams||!cameras?.views.length;
         webcams?.stationPreview(cameras);
         $('snow-directory').hidden=true;$('snow-detail').hidden=false;
-        $('snow-name').textContent=s.name;$('snow-domain').textContent=s.domain;
+        $('snow-name').textContent=s.name;$('snow-domain').textContent=s.reportId?commonBulletin(s):s.domain;
         $('snow-domain').hidden=s.areas.length>1||!s.domain||s.domain===s.name;
         $('snow-area-wrap').hidden=s.areas.length<2;
         $('snow-area').innerHTML=s.areas.map((a,i)=>'<option value="'+i+'">'+esc(a.name)+'</option>').join('');
@@ -864,11 +883,11 @@ function create({liveStations,skyAt=c=>c,$,C,storage,icon,weather,weatherImage,e
     const homeWeatherErrors=new Set(),homeReportErrors=new Set();
     // A town already has its own forecast. Read the mountain bulletin without
     // substituting a ski lift's temperature, sky, forecast or elevation.
-    function homeInfo(s){
+    function homeInfo(s,{includeScope=true}={}){
         const base=s.areas[0].points[0],r=bestReport(s);
         const snowCurrent=snowDate(r)===stampDay(Date.now())&&
             !delayed({stale:r.snowStale??r.stale,checked_at:snowCheckedAt(r)});
-        const points=snowCurrent?measurements(r):[];
+        const points=snowCurrent?localMeasurements(s,r):[];
         const distance=p=>Number.isFinite(p.altitude)?Math.abs(p.altitude-base[2]):Infinity;
         const point=points.reduce((best,p)=>!best||distance(p)<distance(best)?p:best,null);
         const estimated=point?null:depthAt(base,getWeather(base)?.value?.current)?.cm??null;
@@ -879,7 +898,7 @@ function create({liveStations,skyAt=c=>c,$,C,storage,icon,weather,weatherImage,e
         // from another level is not a substitute for this point's reading.
         const end=point?.freshEnd;
         const timely=end==null||Number.isFinite(end)&&end<=Date.now()&&end>Date.now()-90*minute;
-        const cm=point?.freshCm??(points.some(p=>present(p.freshCm))?null:r?.freshCm);
+        const cm=point?.freshCm??(s.reportId||points.some(p=>present(p.freshCm))?null:r?.freshCm);
         const fresh=snowCurrent&&timely&&present(cm)?number(cm)+' cm':null;
         let opening=null;
         if(todayReport(r)){
@@ -889,6 +908,7 @@ function create({liveStations,skyAt=c=>c,$,C,storage,icon,weather,weatherImage,e
             else if(present(r.km?.open))opening=count(r.km,'km');
             else if(present(r.lifts?.open))opening=count(r.lifts,'remontée');
             else opening=labelFor(stateLabels,r.areaStatus)||null;
+            if(opening&&s.reportId&&includeScope)opening='Domaine commun · '+opening;
         }
         return {depth,where,fresh,opening};
     }
@@ -896,7 +916,7 @@ function create({liveStations,skyAt=c=>c,$,C,storage,icon,weather,weatherImage,e
         const field=k=>node.querySelector('[data-field="'+k+'"]');
         const base=s.areas[0].points[0], cur=skyAtPoint(base);
         const r=bestReport(s),today=todayReport(r);
-        const measured=measurements(r).sort((a,b)=>Math.abs((a.altitude??base[2])-base[2])-Math.abs((b.altitude??base[2])-base[2]))[0];
+        const measured=localMeasurements(s,r).sort((a,b)=>Math.abs((a.altitude??base[2])-base[2])-Math.abs((b.altitude??base[2])-base[2]))[0];
         field('town').textContent=s.name;field('following').hidden=false;
         field('following').textContent=s.kind==='fond'?'Ski de fond':'Ski alpin';
         const cached=homeWeatherErrors.has(s.id)||!currentValid(cur);
@@ -918,8 +938,9 @@ function create({liveStations,skyAt=c=>c,$,C,storage,icon,weather,weatherImage,e
         stat('wind',depthLabel,Number.isFinite(depth)?number(depth)+' cm':'—','drop');
         const current=today&&openings(r).find(x=>x.value);
         const status=today&&labelFor(stateLabels,r.areaStatus);
-        const label=current?current.key==='km'?'Km ouverts':current.key==='trails'?'Pistes ouvertes':'Remontées':status?'Domaine':homeReportErrors.has(s.id)||delayed(r)?'Bulletin ancien':'Ouverture';
-        stat('humidity',label,current?openCount(r[current.key]):status||'—','calendar');
+        const label=current?current.key==='km'?'Km ouverts':current.key==='trails'?'Pistes ouvertes':'Remontées':status?'Domaine':homeReportErrors.has(reportId(s))||delayed(r)?'Bulletin ancien':'Ouverture';
+        const sharedLabel=s.reportId&&current&&({km:'Km du domaine',trails:'Pistes du domaine',lifts:'Remontées du domaine'})[current.key];
+        stat('humidity',sharedLabel||label,current?openCount(r[current.key]):status||'—','calendar');
         const top=s.kind==='alpin'?s.areas.reduce((b,a)=>a.points[1][2]>b.points[1][2]?a:b):null;
         stat('range',top?(top.reference==='osm'?'Point haut':'Sommet'):'Altitude',top?number(top.points[1][2])+' m':number(base[2])+' m','mountain');
         node.querySelector('.card-hit').setAttribute('aria-label','Ouvrir la fiche de '+s.name+' · '+field('following').textContent);
@@ -962,23 +983,30 @@ function create({liveStations,skyAt=c=>c,$,C,storage,icon,weather,weatherImage,e
                 }
             }
         }
-        let at=0;
+        const groups=new Map();
+        for(const station of reports){
+            const id=reportId(station);
+            if(!groups.has(id))groups.set(id,[]);
+            groups.get(id).push(station);
+        }
+        const queue=groups.entries();
         async function counts(){
-            while(at<reports.length&&!signal.aborted){
-                const s=reports[at++];
+            for(const [id,members] of queue){
+                if(signal.aborted)return;
+                const s=members[0];
                 try{
-                    const refresh=force||homeReportErrors.has(s.id);
-                    const listed=summary?.value?.[s.id];
+                    const refresh=force||homeReportErrors.has(id);
+                    const listed=summary?.value?.[id];
                     const covered=recent(summary,15*minute)&&todayReport(listed)&&
                         (liveCounts(listed)||snowDate(listed)===stampDay(Date.now())&&measurements(listed).length);
                     if(s.report&&(refresh||!covered))
                         await bulletin(s,signal,refresh);
-                    if(!signal.aborted)homeReportErrors.delete(s.id);
-                }catch{if(!signal.aborted)homeReportErrors.add(s.id);}
-                if(!signal.aborted)request.update?.(s);
+                    if(!signal.aborted)homeReportErrors.delete(id);
+                }catch{if(!signal.aborted)homeReportErrors.add(id);}
+                if(!signal.aborted)members.forEach(station=>request.update?.(station));
             }
         }
-        if(rows.some(s=>!measurements(bestReport(s)).length))
+        if(rows.some(s=>!localMeasurements(s,bestReport(s)).length))
             observations?.cardDepths?.(signal,()=>rows.forEach(s=>request.update?.(s)));
         request.task=Promise.all([temps(),counts(),counts()]);
         try{await request.task;}finally{if(homeRequest===request)homeRequest=null;}

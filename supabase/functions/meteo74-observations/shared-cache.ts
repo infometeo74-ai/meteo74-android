@@ -6,7 +6,7 @@ async function api(path:string,opts:RequestInit={}){
     if(!r.ok){await r.body?.cancel();throw Error("Cache indisponible");}
     return r;
 }
-type Loader=(previous:any,rateLimited:(retryAfter:string|null)=>void)=>Promise<any>;
+type Loader=(previous:any,rateLimited:(retryAfter:string|null)=>void,leased:boolean)=>Promise<any>;
 // The existing SQL lease already prevents concurrent workers from claiming
 // the same row. A future lease with no owner marks a quota pause, not a job
 // to wait for. Keep both the last successful cycle and its data intact.
@@ -14,7 +14,7 @@ const paused=(row:any)=>row?.lease_cycle===null&&Date.parse(row.lease_until)>Dat
 export async function sharedCache(name:string,cycle:number,load:Loader,usable:(value:any)=>boolean,complete?:(value:any)=>boolean){
     const row="meteo74_map_cache?name=eq."+name;
     const read=async()=>(await (await api(row+"&select=cycle,payload,lease_cycle,lease_until")).json())[0];
-    let previous,claimed;
+    let previous,claimed:boolean|undefined;
     try{
         previous=await read();
         // The model can be complete for the whole three-hour cycle, or usable
@@ -53,7 +53,7 @@ export async function sharedCache(name:string,cycle:number,load:Loader,usable:(v
         }catch{/* Serve the completed response if persistent storage is unavailable. */}
     }
     try{
-        const next=await load(previous?.payload,rateLimited);
+        const next=await load(previous?.payload,rateLimited,claimed===true);
         await save({cycle,payload:next});
         return next;
     }catch(error){

@@ -1,4 +1,22 @@
-# Météo74 0.10.80
+# Météo74 0.10.81
+
+29 décembre 2026 · Android 125
+
+## Sommand, Praz de Lys et stations météo
+
+Les essais mobiles sous Chromium avec les fichiers de l’APK signé ont vérifié la migration du favori vers Praz de Lys, l’ajout de Sommand, le redémarrage, la recherche en alpin et en fond, le tableau de bord personnalisé et l’affectation des webcams. Les quatre fiches réutilisent deux bulletins communs, un par pratique. L’illustration de Sommand est la photo de Mieussy. Les essais de navigation sur 320, 390 et 412 pixels utilisent des réponses météo simulées.
+
+À 22 h 18 et à 22 h 23, le service de production a livré 64 températures de moins de 90 minutes dans le département. Le détail comprend 34 Météo-France, 12 FFVL, 10 CREA Mont-Blanc et 8 Sensor.Community. Le lot régional a signalé un retour partiel de LiveStation. Au contrôle suivant à 22 h 24, le service a livré les 64 températures sans réseau manquant. Ces effectifs dépendent de la fraîcheur des observations.
+
+Les deux températures horaires de [Nivôse](https://www.data.gouv.fr/datasets/donnees-dobservation-du-reseau-sol) datent de 22 h locales lors de ces contrôles. Les valeurs publiées par Météo Nord-Pas-de-Calais aux [Aiguilles Rouges](https://www.meteo-npdc.fr/observations-meteo/74056405) et au [Couvercle](https://www.meteo-npdc.fr/observations-meteo/74056421) ont aussi été comparées au fichier départemental des observations horaires. Les quatorze valeurs entre minuit et 6 h locales concordent avec les heures UTC correspondantes. Le contrôle automatique dépend du format de la page et écarte les horaires ambigus.
+
+Le lot OpenWindMap a renvoyé 26 balises distinctes aux deux contrôles. Les dates ont évolué entre les appels. Pour Marlens et la pointe de Pelluaz, les coordonnées du registre FFVL ont suppléé une localisation GPS non confirmée. La sélection sur la carte de vent et de rafales, la recherche par commune, le filtre départemental, le retour aux thermomètres et le déroulement des mesures différées ont été testés sur 320 et 412 pixels avec les réponses capturées en production.
+
+Les 14 postes en différé proviennent du [fichier horaire Météo-France](https://www.data.gouv.fr/datasets/6569b4473bedf2e7abad3b72). Aucun ne contribue au temps actuel. Les 20 nouveaux liens Weather Underground ont été contrôlés le 29 décembre entre 22 h 05 et 22 h 10. Les positions des capteurs sont cohérentes avec les communes annoncées et les altitudes IGN à 13 m près. La qualité des capteurs privés et l’unicité des sites entre réseaux ne sont pas garanties.
+
+Les 883 tests Node passent. La vérification Deno des fonctions d’observation, d’audit et de mise à jour passe également.
+
+## Météo74 0.10.80
 
 29 décembre 2026 · Android 124
 

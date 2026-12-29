@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 124,
-  "versionName": "0.10.80",
-  "file": "Meteo74-0.10.80.apk",
-  "size": 12561394,
-  "sha256": "c56329d7759d2c6433b88a4f6b54f8fc124f19799325be4582bcb8dd4ccf1534",
-  "notes": "La carte et les fiches utilisent aussi les images infrarouges au crépuscule et la nuit pour mieux distinguer un ciel dégagé des nuages bas. Chargement des favoris plus fiable.",
-  "sourceCommit": "5e32894debdf88d6542de5de85df02ce0cc3d0ed"
+  "versionCode": 125,
+  "versionName": "0.10.81",
+  "file": "Meteo74-0.10.81.apk",
+  "size": 12549106,
+  "sha256": "12095cf5b7e2a263a3088c93076a104cae5f6d100a4efad95bdfebce7ab9100b",
+  "notes": "Sommand et Praz de Lys ont chacun leurs fiches et favoris. Dans Carte → Stations, retrouve les balises de vent, deux nouveaux thermomètres en altitude, les relevés différés et le filtre Haute-Savoie.",
+  "sourceCommit": "bc3617842b1a634e06a8810c94218e44bd73ac2e"
 }

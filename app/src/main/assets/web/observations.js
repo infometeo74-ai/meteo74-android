@@ -100,6 +100,11 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations,currentSki
  let gauges=storage.get('obs-fresh-gauges',null);
  if(!Array.isArray(gauges?.stations))gauges=null;
  const inSnow=()=>metric==='snow';
+ const inWind=()=>metric==='wind'||metric==='gust';
+ const windCredit='© <a href="https://openwindmap.org" rel="noreferrer">contributeurs OpenWindMap</a>';
+ function windSites(){
+  return (liveStations?.peekWind?.()?.stations||[]).filter(s=>readable(s,metric)&&recent(s.time,30*minute));
+ }
  let fresh=storage.get('obs-snow-fresh',false)===true;
  const inFresh=()=>inSnow()&&fresh;
  const snowCm=v=>fresh?Math.round(v*10)/10:Math.round(v);
@@ -333,7 +338,34 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations,currentSki
   return root.MeteoTerrain?.sample(lat,lng,level)?.z??spatial.snowTerrain?.(field?.dem||terrain,lng,lat);
  }
  // Anchor labels in map coordinates so a pan never moves them downhill.
+ // Four-minute wind readings are drawn at their actual coordinates.
+ // Never interpolate a ridge gust into the model field for an entire valley.
+ function windLabels(labels,occupied,touches){
+  const boxes=[],size=map.getSize(),key=metric;
+  const sites=windSites().sort((a,b)=>a.id.localeCompare(b.id));
+  for(const s of sites){
+   const pos=L.latLng(s.lat,s.lon),{x,y}=map.latLngToContainerPoint(pos);
+   const v=s.values[key],txt=formatter.format(Math.round(v*10)/10);
+   const dir=s.values.dir,arrow=Number.isFinite(dir)&&dir>=0&&dir<=360&&v>0;
+   const width=Math.max(26,txt.length*7+10+(arrow?12:0));
+   const box=[x-width/2-2,y-13,x+width/2+2,y+13];
+   if(box[0]<0||box[1]<0||box[2]>size.x||box[3]>size.y||occupied.some(b=>touches(box,b)))continue;
+   const tag=document.createElement('b');
+   if(arrow){
+    // Wind direction describes its origin. Point downwind.
+    const tip=document.createElement('i');tip.style.transform='rotate('+dir+'deg)';tag.append(tip);
+   }
+   tag.append(txt);
+   const title=s.name+' · '+metrics[key].label+' '+txt+' km/h';
+   const glyph=L.divIcon({className:'wind-reading',iconSize:[width,22],html:tag});
+   L.marker(pos,{pane:'townNames',icon:glyph,title,alt:title,bubblingMouseEvents:false})
+    .addTo(labels).on('click',()=>{if(metric===key)focusStation(s,key,false);});
+   boxes.push(box);occupied.push(box);
+  }
+  return {boxes};
+ }
  function depthLabels(labels,occupied,touches){
+  if(active&&!suspended&&inWind())return windLabels(labels,occupied,touches);
   if(!active||!inSnow()||!showDepth||!field?.inside||!terrain)return;
   const {min,max}=map.getPixelBounds(),points=[],placed=[],boxes=[];
   const level=Number(layer?.getElement?.()?.dataset?.level)||9;
@@ -487,6 +519,14 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations,currentSki
  }
  function stationLabel(site){
   const alt=Number.isFinite(site.alt)?' · '+formatter.format(site.alt)+' m':'';
+  if(inWind()){
+   const w=root.MeteoStationsPanel.windText(site.values),owm=site.source==='OpenWindMap';
+   const town=site.town&&!site.name.includes(site.town)?'<br>'+escape(site.town):'';
+   return '<strong>'+escape(site.name||site.id)+'</strong>'+town+alt+'<br>Vent moyen <b>'+w.mean+'</b>'+
+    (w.from?' · '+w.from:'')+(w.peak?'<br>'+w.peak:'')+(owm?' · sur 4 min':'')+
+    '<br>'+readingTime(site)+'<br>'+(owm?windCredit:escape(site.source))+
+    (site.positionSource==='FFVL'?'<br>Position FFVL':'');
+  }
   const use=Field.tempUse(site);
   const note=use==='local'?' · capteur local':use==='reference'?'':' · indicatif';
   return '<strong>'+escape(site.name||site.id)+'</strong>'+alt+'<br><b>'+formatter.format(site.values.temp)+' °C</b> · '+readingTime(site)+'<br>'+escape(site.source||'Station météo')+note;
@@ -495,30 +535,34 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations,currentSki
   if(thermometer)map.removeLayer(thermometer);
   thermometer=null;selectedSite=null;
  }
- function readable(site){
-  return Number.isFinite(site?.lat)&&Math.abs(site.lat)<=90&&Number.isFinite(site.lon)&&Math.abs(site.lon)<=180&&Number.isFinite(site.values?.temp)&&
-   Math.abs(site.values.temp)<=55&&Field.tempUse(site)!=='excluded'&&recent(site.time,90*minute);
+ function readable(site,key='temp'){
+  if(!Number.isFinite(site?.lat)||Math.abs(site.lat)>90||!Number.isFinite(site.lon)||Math.abs(site.lon)>180||
+     !Number.isFinite(site.values?.[key])||!recent(site.time,90*minute))return false;
+  if(key==='wind'||key==='gust')return site.values[key]>=0&&site.values[key]<=400&&Number.isFinite(site.values.wind);
+  return key==='temp'&&Math.abs(site.values.temp)<=55&&Field.tempUse(site)!=='excluded';
  }
  function updateStation(){
   if(!thermometer)return;
-  const next=snapshot?.stations?.find(s=>s.id===selectedSite.id);
+  const data=selectedSite.source==='OpenWindMap'?liveStations?.peekWind?.():snapshot;
+  const next=data?.stations?.find(s=>s.id===selectedSite.id);
   if(next&&next.time>=selectedSite.time)selectedSite=next;
-  const label=readable(selectedSite)?stationLabel(selectedSite):escape(selectedSite.name||selectedSite.id)+'<br>Relevé récent indisponible';
+  const label=readable(selectedSite,metric)?stationLabel(selectedSite):escape(selectedSite.name||selectedSite.id)+'<br>Relevé récent indisponible';
   if(thermometer.getPopup()?.getContent()!==label)thermometer.setPopupContent(label);
  }
- function focusStation(site){
-  if(!active||!map||resortStations||!readable(site))return false;
+ function focusStation(site,key='temp',zoom=true){
+  if(!active||!map||resortStations||!readable(site,key))return false;
   clearStation();map.closePopup();
-  if(metric!=='temp'){
-   cancel('rain');metric='temp';storage.set('obs-metric',metric);filterBar();
+  if(metric!==key){
+   cancel('rain');metric=key;storage.set('obs-metric',metric);filterBar();
   }
   refresh();
-  $('obs-filters').scrollLeft=0;
+  if(key==='temp')$('obs-filters').scrollLeft=0;
+  else $('obs-filters').querySelector?.('[aria-pressed=true]')?.scrollIntoView?.({block:'nearest',inline:'nearest'});
   const pos=[site.lat,site.lon];
-  map.setView(pos,11,{animate:false});
+  if(zoom)map.setView(pos,11,{animate:false});
   selectedSite=site;
   thermometer=L.circleMarker(pos,{pane:'markerPane',radius:8,color:'#fff',weight:3,fillColor:'#14547e',fillOpacity:1,bubblingMouseEvents:false})
-    .addTo(map).bindPopup(stationLabel(site),{maxWidth:215,offset:[0,-4]}).openPopup();
+    .addTo(map).bindPopup(stationLabel(site),{maxWidth:215,offset:[0,-4],autoPanPaddingTopLeft:[6,66],autoPanPaddingBottomRight:[6,16]}).openPopup();
   return true;
  }
  // Home previews share the buffers, but never instantiate a second Leaflet map.
@@ -677,7 +721,13 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations,currentSki
    $('obs-method').textContent=count+(count===1?' station utilisée':' stations utilisées')+
     (pending.live?' · Actualisation…':'');
   }
+  if(inWind()){
+   const count=windSites().length;
+   $('obs-method').innerHTML=count+' balise'+(count===1?'':'s')+' · '+windCredit+
+    (count?' · '+(metric==='gust'?'maximum':'moyenne')+' sur 4 min':pending.wind?' · Actualisation…':'');
+  }
   const warnings=[];
+  if(inWind()&&(failed.wind||liveStations?.peekWind?.()?.missing?.length))warnings.push('Balises de vent partiellement disponibles.');
   if(model?.region?.reserve)warnings.push('Grille régionale de secours.');
   else if(!model?.reserve&&(model?.region===null||(model?.region&&R&&!R.hasModel(metric,model.region))))warnings.push('Couverture régionale partielle.');
   if(geometryError)warnings.push('Fond départemental indisponible.');
@@ -974,6 +1024,13 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations,currentSki
   }
   const started=fieldTime();
   const jobs=[geometry(),loadField(force)];
+  if(inWind()&&liveStations?.getWind){
+   refreshNames?.();
+   jobs.push(load('wind',async signal=>{
+    await liveStations.getWind(force);
+    if(!signal.aborted&&inWind())refreshNames?.();
+   }));
+  }
   jobs.push(inFresh()?loadGauges(force):loadStations(force));
   if(inSnow()&&!inFresh())jobs.push(loadLevels());else cancel('levels');
   if(inSnow())jobs.push(snowRelief());
@@ -1069,9 +1126,9 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations,currentSki
   const b=e.target.closest('[data-metric]');if(!b||b.dataset.metric===metric)return;
   cancel('rain');cancel('daily');clearStation();metric=b.dataset.metric;storage.set('obs-metric',metric);map.closePopup();
   for(const item of $('obs-filters').children)item.setAttribute('aria-pressed',String(item===b));
-  b.scrollIntoView({block:'nearest',inline:'nearest'});refresh();
+  b.scrollIntoView({block:'nearest',inline:'nearest'});refreshNames?.();refresh();
  };
- return {depths,cardDepths,enter,resorts,focusStation,leave,previews,stopPreviews,selectMap,suspend:stop,
+ return {depths,cardDepths,enter,resorts,focusStation,inWind,leave,previews,stopPreviews,selectMap,suspend:stop,
   repaintSky(){if(active&&showingSky&&!suspended)sky?.paint();},
   refresh(force=false){if(active)schedule();return refresh(force);}};
 }

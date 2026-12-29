@@ -56,3 +56,20 @@
  #stations-dialog[open]{display:block;overflow:auto;overscroll-behavior:contain}
  #stations-list{overflow:visible}
 }
+.stations-mode button{flex:1 0 auto;padding:0 6px}
+.stations-mode #stations-wind{min-width:52px}
+#stations-context a{color:var(--blue)}
+.stations-value{white-space:nowrap}
+@media(max-width:345px){
+ .stations-mode button{padding:0 3px;font-size:12px}
+ .stations-value{font-size:16px}
+}
+#stations-period:not([hidden]){display:flex;gap:12px;margin:-6px var(--gutter) 8px}
+#stations-period button{min-height:36px;font-size:14px;color:var(--muted);border-bottom:2px solid transparent}
+#stations-period button[aria-pressed=true]{color:var(--blue);border-color:currentColor;font-weight:650}
+.stations-history+.stations-history{border-top:1px solid var(--line)}
+.stations-history summary{cursor:pointer;list-style:none}
+.stations-history summary::-webkit-details-marker{display:none}
+.stations-history[open] .icon{transform:rotate(90deg)}
+.stations-history>div{max-height:225px;overflow:auto;background:var(--soft);border-radius:8px;margin:0 10px 10px}
+#stations-rows .stations-history p{padding:7px 12px;display:flex;justify-content:space-between}

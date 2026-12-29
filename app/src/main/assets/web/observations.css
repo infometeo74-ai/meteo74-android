@@ -160,3 +160,12 @@ html[data-theme=dark] .obs-sky-pin img{filter:drop-shadow(0 1px 3px #020e1a)}
 .obs-sky-tip>b{font-size:15px;margin-top:3px}
 .obs-sky-tip small{font-size:11px}
 .current-map .leaflet-popup-close-button{color:var(--ink)}
+#obs-method a{color:var(--blue)}
+#obs-map .wind-reading{cursor:pointer;pointer-events:auto}
+.wind-reading b{
+ display:flex;align-items:center;justify-content:center;gap:3px;height:100%;
+ font:650 12px/1 system-ui;font-variant-numeric:tabular-nums;border:1px solid #fff9;
+ color:white;background:#143b58;border-radius:11px;box-shadow:0 1px 3px #0f243752
+}
+.wind-reading i{width:9px;height:12px;background:#95e0ff;clip-path:polygon(0 0,50% 20%,100% 0,50% 100%)}
+.wind-reading:focus-visible b{outline:2px solid #ef9c10}

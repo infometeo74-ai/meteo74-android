@@ -71,7 +71,7 @@ function create(ctx){
             '<div class="dw-length">'+Math.floor(minutes/60)+' h '+String(minutes%60).padStart(2,'0')+' de jour</div>';
     }
     function snow(station){
-        const {depth,where,fresh,opening}=ctx.winter.homeInfo(station)||{};
+        const {depth,where,fresh,opening}=ctx.winter.homeInfo(station,{includeScope:false})||{};
         if(!depth&&!fresh&&!opening)return missing('Bulletin indisponible');
         return '<div class="dw-report">'+
             (depth?'<div class="dw-depth"><b>'+esc(depth)+'</b><span>Au sol'+(where?' · '+esc(where):'')+'</span></div>':'')+
@@ -90,11 +90,12 @@ function create(ctx){
     }
     function render(node,tile){
         const {kind,ref}=tile,size=['s','m','l'].includes(tile.size)?tile.size:'m';
-        const [glyph,label]=headings[kind];
+        let [glyph,label]=headings[kind];
         let name,body,state='',saved=false;
         if(kind==='snow'){
             const station=ctx.stationsById.get(ref);
             name=station?.name;
+            if(station?.reportId)label='Domaine commun';
             body=station?snow(station):missing('Station indisponible');
         }else if(kind==='alert'){
             const primary=ctx.primary();

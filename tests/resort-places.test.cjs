@@ -50,7 +50,7 @@ test('Un ancien favori ou un nom abrégé retrouve la commune malgré les écart
 
 test('Une photo ou un domaine partagé ne suffit pas à fusionner deux lieux',()=>{
     for(const s of catalog.stations.filter(s=>s.kind==='fond'||!s.report))assert.equal(placeFor(s),null);
-    for(const id of ['praz-de-lyssommand','bellevaux-la-chevrerie','bellevaux-hirmentaz','villars-gryon','passy-plaine-joux'])
+    for(const id of ['bellevaux-la-chevrerie','bellevaux-hirmentaz','villars-gryon','passy-plaine-joux'])
         assert.equal(placeFor(station(id)),null,id);
     for(const name of ['Bellevaux','Passy','Mégevette','Contamine-sur-Arve','Annecy','Reignier-Ésery'])
         assert.equal(stationFor(town(name)),null,name);
@@ -101,4 +101,34 @@ test('Les anciens favoris distants gardent leurs coordonnées, leur rang et leur
     assert.deepEqual(result.stationIds,['fond-les-gets','fond-champex-lac']);
     assert.deepEqual(result.order,[C.placeKey(p),C.placeKey(r),C.placeKey(q),'ski:fond-les-gets','ski:fond-champex-lac']);
     assert.deepEqual(reconcile(result,C,resorts,byId),result);
+});
+
+test('Praz de Lys et Sommand conservent leurs points, leurs anciens favoris et leurs deux sports',()=>{
+    const {reconcile,ordered,visible}=require('../app/src/main/assets/web/home.js');
+    const {forEntry}=require('../app/src/main/assets/web/places-photo.js');
+    const {restore,sync}=require('../app/src/main/assets/web/dashboard.js');
+    const byId=new Map(catalog.stations.map(s=>[s.id,s]));
+    const praz='praz-de-lyssommand',sommand='sommand',a=placeFor(station(praz)),b=placeFor(station(sommand));
+    assert.deepEqual([a.name,a.latitude,a.longitude,a.elevation],['Praz de Lys',46.14793,6.58427,1482]);
+    assert.deepEqual([b.name,b.latitude,b.longitude,b.elevation],['Sommand',46.16156,6.5566,1425]);
+    assert.equal(stationFor({...a,name:'Sommand'}),null);
+    assert.equal(stationFor({...b,name:'Praz de Lys'}),null);
+    assert.equal(stationFor(town('Mieussy')),null);
+    assert.equal(stationFor(town('Taninges')),null);
+    const photo=id=>forEntry({station:station(id),place:placeFor(station(id))});
+    assert.notEqual(photo(praz),photo(sommand));
+    for(const id of [praz,sommand])assert.equal(photo(id),photo('fond-'+id));
+    const old={favorites:[],stationIds:[praz,'fond-'+praz],order:['ski:'+praz,'ski:fond-'+praz]};
+    const migrated=reconcile(old,C,resorts,byId);
+    assert.deepEqual(migrated,{favorites:[a],stationIds:['fond-'+praz],order:[C.placeKey(a),'ski:fond-'+praz]});
+    const both=reconcile({...migrated,stationIds:[...migrated.stationIds,sommand,'fond-sommand']},C,resorts,byId);
+    assert.deepEqual(reconcile(both,C,resorts,byId),both);
+    const entries=ordered([...both.favorites.map(p=>({key:C.placeKey(p),place:p,station:stationFor(p)})),
+        ...both.stationIds.map(id=>({key:'ski:'+id,station:station(id)}))],both.order);
+    assert.deepEqual(visible(entries,C).map(e=>[e.station.id,e.nordic.id]),[[praz,'fond-'+praz],[sommand,'fond-sommand']]);
+    const raw={tiles:[{kind:'place',ref:'ski:'+praz,size:'l'},{kind:'snow',ref:praz,size:'m'}],hidden:['ski:fond-'+praz]};
+    const board=sync(restore(raw,entries),entries.slice(0,2));
+    assert.deepEqual(board.tiles.map(t=>[t.id,t.size]),[['place|'+C.placeKey(a),'l'],['snow|'+praz,'m']]);
+    assert.deepEqual(board.hidden,['ski:fond-'+praz]);
+    assert.deepEqual(restore({tiles:[],hidden:['ski:'+praz]},entries).hidden,[C.placeKey(a)]);
 });

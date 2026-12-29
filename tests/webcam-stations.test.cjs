@@ -8,9 +8,9 @@ const src=fs.readFileSync(require.resolve('../app/src/main/assets/web/webcams.js
 const station=id=>stations.find(s=>s.id===id);
 const views=id=>catalog.forStation(station(id)).views;
 
-test('Les 114 fiches utilisent uniquement les rattachements explicites du catalogue',()=>{
-    assert.equal(stations.length,114);
-    assert.equal(stations.filter(s=>views(s.id).length).length,96);
+test('Les 116 fiches utilisent uniquement les rattachements explicites du catalogue',()=>{
+    assert.equal(stations.length,116);
+    assert.equal(stations.filter(s=>views(s.id).length).length,97);
     for(const c of catalog.cameras){
         assert.equal(new Set(c.stationIds).size,c.stationIds.length);
         for(const id of c.stationIds)assert.ok(station(id),id);
@@ -42,7 +42,8 @@ test('Les caméras routières et les vues hors domaine restent dans la galerie g
 });
 
 test('Les domaines composés et les pistes de fond ouvrent leur point de vue précis',()=>{
-    assert.deepEqual([...new Set(views('praz-de-lyssommand').map(c=>c.town))],['Praz de Lys','Sommand']);
+    assert.deepEqual(views('praz-de-lyssommand').map(c=>c.town),Array(5).fill('Praz de Lys'));
+    assert.deepEqual(views('sommand').map(c=>[c.town,c.title]),[['Sommand','Départ des pistes']]);
     assert.deepEqual(views('fond-les-confins').map(c=>c.title),['Plateau des Confins']);
     assert.deepEqual(views('fond-megeve-la-livraz').map(c=>c.title),['La Livraz']);
     assert.equal(views('chamonix-mont-blanc')[0].title,'Le Brévent');
@@ -51,7 +52,7 @@ test('Les domaines composés et les pistes de fond ouvrent leur point de vue pr�
     assert.deepEqual(views('fond-plaine-joux-les-brasses').map(c=>c.town),['Les Brasses']);
     assert.deepEqual(views('passy-plaine-joux').map(c=>c.town),['Passy','Passy']);
     assert.deepEqual(views('abondance').map(c=>c.title),['Télécabine de l’Essert']);
-    for(const id of ['fond-praz-de-lyssommand','fond-orange','lullin-col-du-feu','mont-saxonnex','fond-val-de-tamie'])
+    for(const id of ['fond-praz-de-lyssommand','fond-sommand','fond-orange','lullin-col-du-feu','mont-saxonnex','fond-val-de-tamie'])
         assert.deepEqual(views(id),[]);
 });
 

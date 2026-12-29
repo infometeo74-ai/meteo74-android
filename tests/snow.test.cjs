@@ -5,14 +5,16 @@ const {matches, forecastURL} = require('../app/src/main/assets/web/snow.js');
 const feeds = require('../supabase/functions/meteo74-neige/feeds.json');
 
 test('The two ski directories have stable distinct keys and Haute-Savoie forecast points', () => {
-    assert.equal(stations.filter(s=>s.region<6&&s.kind==='alpin').length,40);
-    assert.equal(stations.filter(s=>s.region<6&&s.kind==='fond').length,22);
-    assert.equal(new Set(stations.map(s=>s.id)).size,114);
+    assert.equal(stations.filter(s=>s.region<6&&s.kind==='alpin').length,41);
+    assert.equal(stations.filter(s=>s.region<6&&s.kind==='fond').length,23);
+    assert.equal(new Set(stations.map(s=>s.id)).size,116);
     for(const station of stations) {
         assert.ok(regions[station.region]);
         assert.ok(!('url' in station) && !('widget' in station));
-        if(station.report)assert.ok(feeds[station.id].url.startsWith('https://'));
-        assert.equal(station.report,Object.hasOwn(feeds,station.id));
+        const id=station.reportId||station.id;
+        if(station.report)assert.ok(feeds[id].url.startsWith('https://'));
+        assert.equal(station.report,Object.hasOwn(feeds,id));
+        assert.equal(stations.find(s=>s.id===id).kind,station.kind);
         for(const area of station.areas) {
             assert.equal(area.points.length,station.kind==='fond'?1:2);
             for(const [lat,lon,alt] of area.points) {
@@ -33,7 +35,18 @@ test('Accents, apostrophes and sector names find their stations', () => {
     assert.ok(found('chamonix-mont-blanc','argentiere'));
     assert.ok(found('fond-plateau-des-glieres','glières'));
     assert.ok(found('les-carroz-daraches','daraches'));
-    assert.ok(found('praz-de-lyssommand','sommand'));
+    for(const prefix of ['','fond-']){
+        const praz=prefix+'praz-de-lyssommand',sommand=prefix+'sommand';
+        for(const q of ['Praz de Lys','Taninges']){
+            assert.ok(found(praz,q));
+            assert.ok(!found(sommand,q));
+        }
+        for(const q of ['Sommand','Mieussy']){
+            assert.ok(found(sommand,q));
+            assert.ok(!found(praz,q));
+        }
+        assert.ok(found(praz,'Praz de Lys–Sommand')&&found(sommand,'Praz de Lys–Sommand'));
+    }
     assert.equal(found('fond-les-confins','zzz'),false);
 });
 
