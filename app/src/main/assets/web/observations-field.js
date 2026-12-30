@@ -37,7 +37,7 @@ const metrics={
 };
 Object.assign(metrics,{
  fresh:{...metrics.snow,label:'Neige fraîche sur 24 h',stops:[0,.2,1,2,5,10,20,30,40,50,60],ticks:[0,1,2,5,10,20,40,60]},
- forecastSnow:{...metrics.snow,label:'Neige prévue après fonte',stops:[0,.2,1,2,5,10,20,40,60,100,150],ticks:[0,1,2,5,10,20,40,60,100,150]},
+ forecastSnow:{...metrics.snow,label:'Neige prévue après fonte et tassement',stops:[0,.2,1,2,5,10,20,40,60,100,150],ticks:[0,1,2,5,10,20,40,60,100,150]},
  minTemp:{...metrics.temp,label:'Température minimale',brief:'T° mini'},
  maxTemp:{...metrics.temp,label:'Température maximale',brief:'T° maxi'},
  rainDay:{...metrics.rain,label:'Précipitations sur 24 h',brief:'Pluie 24 h',stops:[0,1,5,10,20,40,70,120],colors:['#e6eeef','#b7e5e6','#78d0d8','#3eadd0','#3a80c6','#5e5cbd','#9146a6','#c33578'],ticks:[0,5,10,20,40,70,120]},

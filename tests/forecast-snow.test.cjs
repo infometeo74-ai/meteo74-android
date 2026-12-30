@@ -20,15 +20,33 @@ function write(row,id='',mm=1,wet=-3,snow=mm*.7){
     return row;
 }
 const cm=(r,h=24,z=1200)=>S.depth(S.atHour(r,h),z);
+// Separate the exact amount deposited from the retained thickness.
+// Check total stock and each term at the model point as well as aloft.
+const ledger=new WeakMap();
+function track(row,peers,now=start,z=row.elevation){
+    let input=0,settled=0,melted=0;
+    const history=[];
+    const result=S.series(row,peers,now,null,(i,state,packs)=>{
+        input+=S.depth(state.cm,z);
+        const j=Math.floor(z/25),q=z/25-j;
+        const at=key=>packs[j][key]*(1-q)+packs[j+1][key]*q;
+        settled+=at('settled');melted+=at('meltCm');
+        assert.ok(Math.abs(input-settled-melted-at('cm'))<1e-7);
+        history[i]={input:+input.toFixed(6),settled,melted,ice:at('ice'),liquid:at('liquid')};
+    });
+    ledger.set(result,history);
+    return result;
+}
+const gross=(r,h=24)=>ledger.get(r)[h].input;
 test('Les 240 cumuls intègrent les heures terminées après le début du créneau, sans doublons',()=>{
     for(const t of [start,Date.UTC(2026,2,28,21),Date.UTC(2026,9,24,21)]){
         const r=write(base(258,t-7*hour));
         r.hourly.precipitation[7]=180;r.hourly.snowfall[7]=126;
         r.hourly.snow_depth=r.hourly.time.map(()=>3);
-        const forecast=S.series(r,null,t+hour-1);
+        const forecast=track(r,null,t+hour-1);
         assert.equal(forecast.start,t/1000);
-        for(let h=1;h<=240;h++)assert.equal(cm(forecast,h),Math.round(h*.7*100)/100);
-        assert.equal(cm(S.series(r,null,t+hour),24),16.8);
+        for(let h=1;h<=240;h++)assert.equal(gross(forecast,h),Math.round(h*.7*100)/100);
+        assert.equal(gross(track(r,null,t+hour),24),16.8);
     }
 });
 test('Une lacune interrompt le cumul, un zéro de précipitations reste une heure sèche',()=>{
@@ -39,7 +57,7 @@ test('Une lacune interrompt le cumul, un zéro de précipitations reste une heur
     assert.equal(cm(s,6),0);
     assert.equal(S.atHour(s,12),null);
     assert.ok(Number.isNaN(cm(s,240)));
-    assert.equal(cm(S.series(r,write(base(),fr,1),start),6),4.2);
+    assert.equal(gross(track(r,write(base(),fr,1),start),6),4.2);
     r.hourly.time[4]+=60;
     assert.equal(S.atHour(S.series(r,null,start),6),null);
     const bad=write(base());
@@ -58,7 +76,8 @@ test('Un secteur sans précipitations reste sec en altitude, la pluie en vallée
     assert.equal(cm(s,24,800),0);
     assert.ok(cm(s,24,1200)>0&&cm(s,24,1200)<16.8);
     assert.ok(cm(s,24,1500)>30&&cm(s,24,1500)<33.6);
-    assert.equal(cm(s,24,1700),33.6);
+    assert.equal(gross(track(r,null,start,1700)),33.6);
+    assert.ok(cm(s,24,1700)<33.6&&cm(s,24,1700)>30);
     assert.equal(cm(S.series(write(base(),'',0,-8),null,start),24,4500),0);
     assert.equal(cm(S.series(write(base(),'',2,7,0),null,start),24,1500),0);
     assert.ok(S.valid(S.atHour(s,240)));
@@ -72,7 +91,7 @@ test('Chaque modèle porte sa phase. Un scénario froid et sec ne transforme pas
     assert.ok(cm(s,24,3000)>0);
     assert.equal(cm(S.series(write(base()),write(base(),us,0),start)),0);
     peers.elevation=635;
-    assert.equal(cm(S.series(write(base()),peers,start)),16.8);
+    assert.equal(gross(track(write(base()),peers)),16.8);
 });
 test('Les grilles suisses partagent leur poids, les modèles régionaux expirent et un extrême isolé reste borné',()=>{
     const r=write(base(),'',0);
@@ -80,8 +99,9 @@ test('Les grilles suisses partagent leur poids, les modèles régionaux expirent
     const s=S.series(r,peers,start);
     assert.deepEqual(S.series(r,write(peers,ch1,2),start),s);
     assert.equal(s.support[240],240);
-    const one=S.series(r,write(base(),fr,1),start);
-    assert.equal(cm(one,48),cm(one,240));
+    const one=track(r,write(base(),fr,1));
+    assert.equal(gross(one,48),gross(one,240));
+    assert.ok(cm(one,240)<cm(one,48));
     const spike=S.series(r,write(write(write(base(),fr,60),de,1),ec,1),start);
     assert.ok(cm(spike,6)<12);
     assert.ok(cm(S.series(r,write(base(),fr,2),start))>cm(one));
@@ -94,7 +114,7 @@ test('La prévision de secours garde la phase locale et les comparaisons utilise
     assert.equal(cm(S.series(row,other,start)),cm(S.series(row,null,start)));
     const midnight=write(base(260,start-10*hour),'',0);
     midnight.current.time=start/1000;
-    assert.equal(cm(S.series(midnight,write(base(),de,2),start)),33.6);
+    assert.equal(gross(track(midnight,write(base(),de,2))),33.6);
 });
 test('Le rendu applique le même profil au relief local, écarte les données absentes et respecte le bord de carte',()=>{
     const files=['towns','thermal-points','region'].flatMap(f=>require(w+'assets/forecast/'+f+'.json'));
@@ -123,15 +143,16 @@ function thaw(temp,mm=0){
     return row;
 }
 test('Le redoux sec fait fondre, la pluie douce accélère la perte et la même perturbation enneige la montagne',()=>{
-    const cold=S.series(thaw(-4),null,start),dry=S.series(thaw(5),null,start),rain=S.series(thaw(5,3),null,start);
-    for(const s of [cold,dry,rain])assert.equal(cm(s,6),8.4);
-    assert.equal(cm(cold,240),8.4);
+    const cold=track(thaw(-4),null),dry=track(thaw(5),null),rain=track(thaw(5,3),null);
+    for(const s of [cold,dry,rain])assert.equal(gross(s,6),8.4);
+    assert.ok(cm(cold,240)<cm(cold,6));
+    assert.equal(ledger.get(cold)[240].melted,0);
     assert.ok(cm(dry,11)<cm(cold,11)&&cm(rain,11)<cm(dry,11));
-    assert.equal(cm(dry,11,2200),8.4);
+    assert.equal(ledger.get(track(thaw(5),null,start,2200))[11].melted,0);
     assert.ok(cm(rain,11,2200)>8.4);
-    // Starting at hour 8 after the temperature transition, check dry
-    // loss in mm of water converted using this snow's own density.
-    assert.ok(Math.abs(cm(dry,7)-cm(dry,11)-4*5*3/24*.7)<.011);
+    // Once warmed to zero, dry heat removes the expected mass.
+    const book=ledger.get(dry);
+    assert.ok(Math.abs(book[10].ice-book[13].ice-3*5*3/24)<.011);
 });
 test('La fonte cesse à zéro. Un regel ne recrée pas la neige et une nouvelle chute peut tenir',()=>{
     const r=thaw(12),h=r.hourly;
@@ -144,10 +165,11 @@ test('La fonte cesse à zéro. Un regel ne recrée pas la neige et une nouvelle 
     assert.equal(cm(s,28),0);
     assert.equal(cm(s,37),0);
     assert.equal(cm(s,38),4);
-    assert.equal(cm(s,240),4);
-    assert.equal(cm(s,38,4500),12.4);
-    const mild=S.series(thaw(0),null,start);
-    assert.equal(cm(mild,240),8.4);
+    assert.ok(cm(s,240)>2&&cm(s,240)<4);
+    assert.equal(gross(track(r,null,start,4500),38),12.4);
+    assert.ok(cm(s,38,4500)>11);
+    const mild=track(thaw(0),null);
+    assert.equal(ledger.get(mild)[240].melted,0);
 });
 test('Les températures des modèles alimentent aussi les heures sèches, une lacune générale arrête le bilan',()=>{
     const a=thaw(6),m=write(base(),de,0,-6,0);
@@ -155,13 +177,13 @@ test('Les températures des modèles alimentent aussi les heures sèches, une la
         m.hourly['precipitation_'+de][i]=2;
         m.hourly['snowfall_'+de][i]=1.4;
     }
-    assert.equal(cm(S.series(a,m,start),50),8.4);
+    assert.equal(ledger.get(track(a,m))[50].melted,0);
     m.hourly['temperature_2m_'+de][12]=null;
     assert.ok(cm(S.series(a,m,start),12)<8.4);
     a.hourly.temperature_2m[12]=null;
-    const s=S.series(a,m,start);
+    const s=track(a,m);
     assert.equal(s.hours,11);
-    assert.equal(cm(s,11),8.4);
+    assert.equal(gross(s,11),8.4);
     assert.equal(S.atHour(s,12),null);
     assert.equal(S.atHour(s,13),null);
 });
@@ -179,7 +201,12 @@ test('La série compacte restitue chaque profil, y compris les longues périodes
     }
     const zero=S.series(write(base(),'',0),null,start);
     assert.equal(Object.keys(zero.retained).length,1);
-    assert.equal(cm(S.series(write(base(),'',3.5,-4,5),null,start),240),1200);
+    const deep=track(write(base(),'',3.5,-4,5),null);
+    assert.equal(gross(deep,240),1200);
+    assert.ok(cm(deep,240)<1200&&cm(deep,240)>300);
+    const huge=S.series(write(base(36),'',35,-10,50),null,start);
+    assert.ok(cm(huge,36)>540);
+    assert.equal(cm(JSON.parse(JSON.stringify(huge)),36),cm(huge,36));
 });
 test('À neige initiale identique, la durée, la température et le débit de pluie modulent chacun la fonte',()=>{
     function remaining(temp,rain,n=6){
@@ -191,11 +218,11 @@ test('À neige initiale identique, la durée, la température et le débit de pl
         }
         h.temperature_2m[7]=0;h.wet_bulb_temperature_2m[7]=-1;
         h.localPhase=h.time.map((_,i)=>i>=8?'rain':'snow');
-        const s=S.series(r,null,start);
-        assert.equal(cm(s,7),28);
+        const s=track(r,null);
+        assert.equal(gross(s,7),28);
         return cm(s,7+n);
     }
-    assert.equal(remaining(0,0),28);
+    assert.ok(remaining(0,0)<28&&remaining(0,0)>remaining(2,0));
     assert.ok(remaining(2,0)>remaining(6,0));
     assert.ok(remaining(6,0,2)>remaining(6,0,6));
     assert.ok(remaining(6,0)>remaining(6,.5));
@@ -296,7 +323,7 @@ test('Le poids relatif d’AROME décroît et IFS devient plus influent à moyen
         for(const key of [fr,de,us,ch1,ch2,ec])write(peers,key,1,-7,1);
         peers.hourly['precipitation_'+id][lead]=2;
         peers.hourly['snowfall_'+id][lead]=2;
-        return cm(S.series(write(base()),peers,start),lead)-lead;
+        return gross(track(write(base()),peers),lead)-lead;
     }
     assert.ok(contribution(fr,12)>contribution(ec,12));
     assert.ok(contribution(ec,72)>contribution(de,72));
@@ -344,7 +371,7 @@ test('Les averses peuvent être incluses dans la neige. Une pluie verglaçante r
     assert.equal(cm(S.series(row,null,start),72,1010),0);
     column(row,'rain',0,'mm');
     column(row,'snowfall',1.4,'cm');
-    assert.equal(cm(S.series(row,null,start),72,1010),100.8);
+    assert.equal(gross(track(row,null,start,1010),72),100.8);
     column(row,'weather_code',67,'wmo code');
     const freezing=S.series(row,null,start);
     assert.equal(cm(freezing,72,1010),0);
@@ -372,17 +399,17 @@ function event(hours,amount=12,keys=ids){
             peers.hourly['snowfall_'+key][h]=.7*amount;
         }
     });
-    return S.series(write(base(24),'',0),peers,start);
+    return track(write(base(24),'',0),peers);
 }
 test('Un décalage entre modèles conserve un épisode commun, sans avancer ni répéter les chutes',()=>{
     const together=event(ids.map(()=>[6])),spread=event([[4],[5],[6],[7],[7],[8]]);
     assert.equal(cm(spread,3),0);
     assert.ok(cm(spread,4)>0&&cm(spread,4)<cm(spread,8));
-    assert.equal(cm(spread,8),8.4);
-    assert.equal(cm(spread),cm(together));
-    assert.equal(cm(event(ids.map(()=>[5,7]))),16.8);
-    assert.equal(cm(event([[6]],12,[fr])),8.4);
-    assert.equal(cm(event([[6],[6]],12,[ch1,ch2])),8.4);
+    assert.equal(gross(spread,8),8.4);
+    assert.equal(gross(spread),gross(together));
+    assert.equal(gross(event(ids.map(()=>[5,7]))),16.8);
+    assert.equal(gross(event([[6]],12,[fr])),8.4);
+    assert.equal(gross(event([[6],[6]],12,[ch1,ch2])),8.4);
     assert.ok(cm(event([[],[],[],[6],[6],[]]))<.5);
     assert.ok(cm(event([[6],[],[],[],[],[]]))<.5);
 });
@@ -616,8 +643,8 @@ test('La confirmation d’une neige isolée s’atténue avant l’expiration de
     for(const [regional,end] of [[fr,48],[ch2,120]]){
         const peers=base();
         for(const id of [de,us,ec,regional])write(peers,id,4,-3,id===de||id===regional?2.8:0);
-        const s=S.series(write(base()),peers,start);
-        const gain=i=>cm(s,i)-cm(s,i-1);
+        const s=track(write(base()),peers);
+        const gain=i=>gross(s,i)-gross(s,i-1);
         assert.ok(gain(end-9)>gain(end-1));
         assert.ok(Math.abs(gain(end-1)-gain(end))<.2);
         assert.ok(gain(end)>0);
@@ -628,10 +655,10 @@ test('Une trace arrondie avec précipitations nulles ne crée pas de neige et ne
     row.hourly.snowfall[42]=.02;
     row.hourly.precipitation[46]=2;
     row.hourly.snowfall[46]=1.4;
-    const snow=S.series(row,null,start);
+    const snow=track(row,null);
     assert.equal(snow.hours,72);
     assert.equal(cm(snow,45),0);
-    assert.equal(cm(snow,72),1.4);
+    assert.equal(gross(snow,72),1.4);
     row.hourly.snowfall[42]=.7;
     assert.equal(S.series(row,null,start).hours,41);
 });
@@ -686,13 +713,13 @@ function remaining(opts,n=6){
 }
 test('En plaine, le vent accélère la fonte sous la pluie douce persistante, sans changer les chutes',()=>{
     for(const wind of [0,10,16,20,25]){
-        assert.equal(remaining({wind},0),20);
-        assert.equal(remaining({wind},1),19.19);
+        assert.equal(gross(track(rainOnSnow({wind}),null),2),20);
+        assert.equal(remaining({wind},1),remaining({wind:0},1));
     }
-    assert.equal(remaining({wind:0}),15.16);
+    assert.equal(remaining({wind:0}),15.02);
     assert.ok(remaining({wind:10})>remaining({wind:16}));
     assert.ok(remaining({wind:16})>remaining({wind:20}));
-    assert.equal(remaining({wind:20}),13.69);
+    assert.equal(remaining({wind:20}),13.61);
     assert.equal(remaining({wind:20},22),0);
     assert.equal(remaining({wind:20,mm:0}),0);
     assert.ok(remaining({wind:0,mm:10})-remaining({mm:10})<.7);
@@ -739,6 +766,6 @@ test('La pluie sur une nouvelle chute ne réutilise pas le redoux qui a fait dis
     h.snowfall[16]=20;h.precipitation[16]=25;
     const s=S.series(r,null,start);
     assert.equal(cm(s,13,550),0);
-    assert.equal(cm(s,17,550),20);
+    assert.equal(cm(s,17,550),remaining({},0));
     assert.equal(cm(s,18,550),remaining({},1));
 });

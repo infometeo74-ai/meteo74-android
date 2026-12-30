@@ -3,6 +3,8 @@
 (function(root){
 'use strict';
 const node=typeof module==='object'&&module.exports;
+const Pack=node?require('./forecast-pack.js'):root.ForecastPack;
+const Sun=node?require('./forecast-sun.js'):root.ForecastSun;
 const {snowTransition,skyIds,horizons,profile,families,aligned,landform,valleyCooling,valleyEffects}=(node?require('./forecast-clouds.js'):root.ForecastClouds).snowGuidance;
 const maxHours=240,levels=201,step=25,thawCeiling=1150;
 const finite=Number.isFinite;
@@ -85,7 +87,10 @@ function member(row,i,id,z,shape,lead,hd){
     // Convective precipitation can overlap the reported solid amount.
     // Use showers to confirm liquid water only when there is no snow.
     const allRain=snow===0&&((rain??0)+(showers??0)>=mm*.95||[51,53,55,61,63,65,80,81,82].includes(code));
-    const fraction=finite(snow)?clamp(snow/(.7*mm),0,1):null;
+    // Each amount may have been rounded independently to 0.01.
+    // Normalize only the standard conversion when rain is absent.
+    const standard=snow>0&&!(rain>0)&&Math.abs(snow-.7*mm)<=.005+.7*.005+1e-10;
+    const fraction=standard?1:finite(snow)?clamp(snow/(.7*mm),0,1):null;
     const mixed=snow>0&&fraction<1&&(rain>0||showers>0||rain===null||snow<.5*mm);
     const warmLayer=finite(zero)&&zero>z+650&&!(finite(native)&&native<=z);
     const fine=hd?.mm>0?hd:null;
@@ -113,7 +118,7 @@ function member(row,i,id,z,shape,lead,hd){
     else if(snow>0&&(!finite(wet)||wet<2)){
         line=Math.min(line,z+(rain>0?40:-100));
     }else if(snow===0&&finite(wet)&&wet>1.5)line=Math.max(line,z+130);
-    const ratio=!mixed&&snow>0&&rain===0?clamp(snow/mm,.5,1.8):.7;
+    const ratio=!standard&&!mixed&&snow>0&&rain===0?clamp(snow/mm,.5,1.8):.7;
     // Open-Meteo's standard 0.7 cm/mm is a conversion of solid water.
     // Adapt Vionnet et al. (2012), Eq. 1, for fresh, cold snow only.
     const density=finite(wind)&&finite(temp)&&Math.abs(ratio-.7)<.001?
@@ -172,6 +177,8 @@ function prepare(g,run,share,z,floor){
         g.cm[k]+=mm*f*ratio;
         g.solid[k]+=mm*f;
         if(finite(run.temp)){
+            g.solidHeat[k]+=mm*f*run.temp;
+            g.solidMass[k]+=mm*f;
             g.heat[k]+=mm*(1-f)*run.temp;
             g.liquid[k]+=mm*(1-f);
             if(breeze&&k*step<thawCeiling){
@@ -189,10 +196,10 @@ function frame(runs,weights,z,floor,slot){
         if(g.value){
             // A slot is reused only after its hour leaves the five-hour
             // window. Avoid allocating four buffers on every wet hour.
-            const p=slot[g.index]??={solid:column(),cm:column(),heat:column(),liquid:column(),breeze:column()};
+            const p=slot[g.index]??={solid:column(),cm:column(),heat:column(),solidHeat:column(),solidMass:column(),liquid:column(),breeze:column()};
             g.solid=p.solid.fill(0);g.cm=p.cm.fill(0);
             g.heat=p.heat.fill(0);g.liquid=p.liquid.fill(0);
-            g.breeze=p.breeze.fill(0);
+            g.breeze=p.breeze.fill(0);g.solidHeat=p.solidHeat.fill(0);g.solidMass=p.solidMass.fill(0);
         }
         if(g.index===3){
             const share=runs[3]&&runs[4]?weights.ch1:runs[3]?1:0;
@@ -252,7 +259,11 @@ function accumulate(state,g){
         }
         state.cm[k]+=solid*g.cm[k];
         state.water[k]+=solid*g.solid[k];
-        state.rain[k]+=w*Math.max(0,g.value-g.solid[k]);
+        state.solidHeat[k]+=solid*g.solidHeat[k];
+        state.solidMass[k]+=solid*g.solidMass[k];
+        // The cap limits the solid share of the accepted water. Retain
+        // its complement as liquid, without inventing warm or windy runs.
+        state.rain[k]+=Math.max(0,w*g.value-solid*g.solid[k]);
         state.wetHeat[k]+=w*g.heat[k];
         state.wetMass[k]+=w*g.liquid[k];
         state.breeze[k]+=w*g.breeze[k];
@@ -280,7 +291,7 @@ function melt(temp,rain,ground,cover,cooling=0,airShield=0){
     // Shallow, discontinuous snow is exposed to the surrounding warm
     // ground. Reduce conductive heat under an insulating layer instead
     // of discarding all sub-centimetre values after an arbitrary delay.
-    const exposure=1-smooth(cover/2);
+    const exposure=1/(1+cover*cover*cover);
     return air*(1+exposure*(.55+.45*smooth(rain)))+
         exposure*.075*clamp(ground,0,8)*smooth((temp+5)/4);
 }
@@ -345,7 +356,9 @@ function atHour(s,lead){
     recent.set(rows,{code,values});
     return values;
 }
-function series(data,comparison,ms,site){
+// Optional diagnostic callback receives live per-level inputs and state
+// synchronously. None of this extra state goes into the phone's cache.
+function series(data,comparison,ms,site,trace){
     const start=hour(ms),z=data?.elevation,h=data?.hourly;
     const result={start,hours:0,retained:{},support:[0]};
     if(!finite(z)||z<0||z>=5000||!Array.isArray(h?.time))return result;
@@ -354,7 +367,9 @@ function series(data,comparison,ms,site){
     const m=aligned(data,comparison)?comparison.hourly:null;
     const offset=m?.time.indexOf(start)??-1,ends=m&&horizons(m);
     const net=column(),water=column(),recentRain=column();
-    const shape=landform(site,z);
+    const shape=landform(site,z),aspect=Sun.profile(site);
+    const packs=Array.from(net,()=>new Pack());
+    const slope=Float64Array.from(net,(_,k)=>1-(1-(aspect?.up??1))*(1-smooth(Math.abs(k*step-z)/500)));
     // ForecastClouds already adjusts the local hourly temperatures. Rebuild
     // the unadjusted reference here so that the anomaly is only applied at
     // valley-floor elevations, once, including during precipitation.
@@ -368,7 +383,7 @@ function series(data,comparison,ms,site){
     // by this depth or read forecast snow_depth back into its own balance.
     const before=surfaceInput(data,'snow_depth',first,'m',0,15);
     const old=Float64Array.from(floor,x=>x*(before??0)*100);
-    const state={cm:column(),water:column(),rain:column(),wetHeat:column(),wetMass:column(),breeze:column(),floor};
+    const state={cm:column(),water:column(),rain:column(),solidHeat:column(),solidMass:column(),wetHeat:column(),wetMass:column(),breeze:column(),floor};
     const initial=soil(data,first);
     let ground=initial,contact=0;
     // At refresh, use only a contiguous, elapsed surface history.
@@ -418,7 +433,7 @@ function series(data,comparison,ms,site){
     for(let lead=1;lead<=maxHours;lead++){
         state.temp=state.mass=state.precipTemp=state.precipMass=state.wetFamilies=0;
         state.quiet=state.depression=state.sun=state.sunMass=0;
-        state.cm.fill(0);state.water.fill(0);state.rain.fill(0);
+        state.cm.fill(0);state.water.fill(0);state.solidHeat.fill(0);state.solidMass.fill(0);state.rain.fill(0);
         state.wetHeat.fill(0);state.wetMass.fill(0);state.breeze.fill(0);
         const i=first+lead;
         if(h.time[i]!==start+lead*3600)break;
@@ -452,6 +467,10 @@ function series(data,comparison,ms,site){
         const sunshine=surfaceInput(data,'sunshine_duration',i,'s',0,3600);
         const sun=sunshine??0;
         const light=clamp((state.sun+(1-state.sunMass)*(sunshine??1800))/3600,0,1);
+        // Contrast with a flat surface. Never use the default cloud
+        // assumption as evidence for sunshine. Hours end in Unix time.
+        const bright=clamp((state.sun+(1-state.sunMass)*sun)/3600,0,1);
+        const solar=bright?Sun.factor(aspect,h.time[i])*bright:0;
         const pool=((coolingByHour[i-1]??0)+(coolingByHour[i]??0))/2;
         const ice=[56,57,66,67].includes(surfaceInput(data,'weather_code',i,'wmo code',0,99));
         const cooling=state.depression*(1-light);
@@ -479,7 +498,10 @@ function series(data,comparison,ms,site){
         result.hours=lead;
         result.support[lead]=multi;
         for(let k=0;k<levels;k++){
-            if(!water[k]&&!state.water[k]&&!old[k])continue;
+            if(!water[k]&&!state.water[k]&&!old[k]){
+                if(trace)packs[k].step(0,0,state.rain[k],0,0);
+                continue;
+            }
             // A protected local freezing-rain code must survive even if
             // another grid predicts snow. Keep the snow profile aloft.
             if(ice&&k<=Math.ceil(z/step)){
@@ -499,8 +521,13 @@ function series(data,comparison,ms,site){
             const extraRain=rainShare*(1-falling*wetShare);
             const flushing=extraRain*smooth(rain/2)*smooth((wet-temp)/1.5);
             const localShift=.006*dz-pool*floor[k]*(1-flushing);
+            // The amount falling as snow is conditioned on a colder subset
+            // of runs. Weight its temperature by the retained solid water.
+            // Phase uncertainty decreases the influence of this correction.
+            const snowAdjustment=state.wetFamilies>=2&&state.solidMass[k]>0?
+                clamp(temp-state.solidHeat[k]/state.solidMass[k],0,2):0;
             const air=temp+localShift+extraRain*clamp(wet-temp,0,4)*smooth(rain/.45)
-                -(1-rainShare)*wetAdjustment*falling;
+                -(1-rainShare)*Math.max(wetAdjustment,snowAdjustment)*falling;
             const soilWeight=1-smooth(Math.abs(dz)/650);
             const soilTemp=soilWeight*(ground+.006*dz)+(1-soilWeight)*air
                 -floor[k]*contact*(1-smooth(rain/1.5));
@@ -509,7 +536,12 @@ function series(data,comparison,ms,site){
             // Shelter slows turbulent melt, never the direct heat of
             // rain. Taper along the same vertical band as the cold pool.
             const airShield=.6*shelter*floor[k]*smooth((3.5-air)/2.5)*(1-rainShare*smooth(rain/.6));
-            let loss=melt(air,rain,soilTemp,cover,cooling,airShield);
+            // Shade only reduces the ambient component, never rain or
+            // ground heat. A sunny slope can warm a slightly subzero pack.
+            const contrast=solar*(1-smooth(Math.abs(dz)/500));
+            const shadeShield=(1-airShield)*.65*Math.max(0,-contrast);
+            let loss=melt(air,rain,soilTemp,cover,cooling,airShield+shadeShield);
+            loss+=.55*Math.max(0,contrast)*smooth((air+4)/4);
             // Positive thermal input from a mild, rainy scenario cannot
             // be cancelled by subzero dry ones. Weight it by the retained
             // rain rate, without adding a second melt or ground flux.
@@ -522,13 +554,13 @@ function series(data,comparison,ms,site){
                 if((!rain&&state.water[k])||(ice&&k<=Math.ceil(z/step)))recentRain[k]=0;
                 else loss+=confidence*wetThaw(recentRain,k,temp+localShift,wet+localShift,rain,rainShare,
                     state.wetMass[k]?state.breeze[k]/state.wetMass[k]:0,water[k]);
-                if(loss>=water[k])recentRain[k]=0;
             }
-            if(old[k])old[k]=Math.max(0,old[k]-.4*Math.max(0,loss-water[k]));
-            const left=water[k]?Math.max(0,1-loss/water[k]):0;
-            net[k]=(net[k]+state.cm[k])*left;
-            water[k]*=left;
+            const p=packs[k].step(state.water[k],state.cm[k],rain,air,loss,slope[k]);
+            if(old[k])old[k]=Math.max(0,old[k]-.4*p.remaining);
+            net[k]=p.cm;water[k]=p.ice;
+            if(!p.ice)recentRain[k]=0;
         }
+        if(trace)trace(lead,state,packs);
         const after=encode(net);
         if(after!==remaining)result.retained[lead]=remaining=after;
     }

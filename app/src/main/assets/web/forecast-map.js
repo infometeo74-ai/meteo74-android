@@ -3,7 +3,7 @@
     const F = root.MeteoForecastModel;
     const T = root.ForecastTemperature, area = T.bounds, home = T.home||area;
     const freshFor = 3600000, keepFor = 24*3600000;
-    const summaryVersion = 26;
+    const summaryVersion = 27;
     const keyOf = town => town.lat+','+town.lon;
     const overlap = (a,b) => a[0]<b[2] && b[0]<a[2] && a[1]<b[3] && b[1]<a[3];
     function create({$,fetchJSON,storage,C,cardRecords=()=>new Map(),onPeriod,onMode}) {
@@ -109,7 +109,7 @@
                     supported.length&&Math.max(...supported)===0?'Prévision à source unique':
                     supported.some(n=>n<duration)?'Comparaison partielle des modèles':'Prévision multimodèle';
                 const resolution=met.some(r=>r.coarseFrom&&r.coarseFrom<=duration)?' · Intervalles de 6 h interpolés':'';
-                $('fm-snow-info').textContent=ready?sources+resolution+(duration>72?' · incertitude accrue':'')+' · Hors neige déjà au sol':'';
+                $('fm-snow-info').textContent=ready?sources+resolution+(duration>72?' · incertitude accrue':'')+' · Après fonte et tassement, hors neige déjà au sol':'';
                 $('fm-snow-play').disabled=!ready;
                 if(!ready&&playing)stopSnow();
                 if(!ready&&reserve?.loading)message('Chargement de la prévision de secours…');
@@ -141,7 +141,7 @@
         }
         function snowTip(box,point,name){
             const {z,label}=snowAt(point),heading=document.createElement('strong'),date=document.createElement('div'),amount=document.createElement('div');
-            heading.textContent=(name||'Neige après fonte')+(C.finite(z)?' · '+Math.round(z).toLocaleString('fr-FR')+' m':'');
+            heading.textContent=(name||'Neige restante')+(C.finite(z)?' · '+Math.round(z).toLocaleString('fr-FR')+' m':'');
             date.className='fm-tip-period';date.textContent=snowSpan();
             amount.className='fm-snow-amount';amount.textContent=label;
             box.replaceChildren(heading,amount,date);

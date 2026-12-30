@@ -1,3 +1,43 @@
+# Météo74 0.10.101
+
+30 décembre 2026 · Android 145
+
+## Hauteur de neige restante
+
+Dans Prévisions, chaque heure de la carte Neige cumulée représente la neige tombée depuis le départ de la simulation et encore présente après fonte et tassement. Les centimètres peuvent diminuer même par temps froid. Dans un essai à −6 °C sans apport de chaleur, une chute initiale de 11,76 cm donne 8,34 cm après cinq jours. Les 10 mm d’eau restent dans la neige.
+
+Le modèle mobile s’inspire de [Vionnet et al., 2012, Crocus](https://doi.org/10.5194/gmd-5-773-2012), sections 3.4, 3.9 et 3.10. Il simplifie le manteau en deux couches. Chaque heure, un douzième de la couche récente rejoint le fond. Une nouvelle chute après trois heures sèches enfouit toute la couche précédente. La masse de glace et d’eau liquide, l’épaisseur et le contenu en froid suivent ces transferts. Le tassement dépend de la charge, de la pente, de la densité, du froid et de l’eau liquide. Le réchauffement précède la fonte. L’eau retenue peut regeler sans créer de hauteur. L’excédent traverse la couche inférieure puis s’écoule.
+
+La pente locale et l’horizon dans 36 directions modulent le soleil direct aux points de prévision. Le calcul utilise trois positions du soleil par heure, d’après les [équations NOAA](https://gml.noaa.gov/grad/solcalc/solareqns.PDF). L’effet dépend de l’ensoleillement fourni et s’annule à 500 m de dénivelé. Les profils sont ensuite interpolés sur la carte. La température interne évolue de façon approchée. Les échanges d’énergie complets, la transformation des grains et le transport par le vent restent hors du calcul.
+
+Le partage pluie-neige conserve le volume d’eau accepté après limitation des pics entre modèles. La conversion standard de la neige tolère l’arrondi des données. Quand plusieurs familles annoncent des précipitations, les températures des scénarios neigeux sont pondérées par leur apport solide pendant la chute. La protection des fonds de vallée reste locale et évolue avec la météo.
+
+### Résultats face à la version 0.10.100
+
+Erreur absolue moyenne en centimètres. Les périodes peuvent se chevaucher.
+
+| Données fournies au calcul | Durée | Périodes | 0.10.100 | 0.10.101 |
+| --- | ---: | ---: | ---: | ---: |
+| Météo observée, 11 postes | 24 h | 141 | 1,86 | 1,82 |
+| Météo observée, 11 postes | 120 h | 249 | 3,52 | 2,53 |
+| Modèles archivés, Chamonix et Vacheresse | 24 h | 561 | 0,422 | 0,424 |
+| Modèles archivés, Chamonix et Vacheresse | 48 h | 181 | 0,397 | 0,398 |
+| Modèles archivés, Chamonix et Vacheresse | 72 h | 180 | 0,564 | 0,579 |
+| Modèles archivés, Chamonix et Vacheresse | 96 h | 169 | 0,757 | 0,772 |
+| Modèles archivés, Chamonix et Vacheresse | 120 h | 174 | 0,917 | 0,927 |
+
+**Météo mesurée.** Du 1er janvier 2025 au 28 décembre 2026, 11 postes de 452 à 1 611 m. Départ à 06 UTC sur sol nu, six heures d’historique, mesures horaires complètes de hauteur, température et précipitations, au moins 2 mm d’eau et température pondérée par les précipitations au plus égale à +3 °C. Le calcul utilise le vent et l’humidité disponibles. La hauteur observée sert au contrôle. Sur 92 périodes de cinq jours sans chevauchement au même poste, l’erreur passe de 3,21 à 2,57 cm. Ce résultat mesure l’évolution de la neige quand on connaît la météo de la période.
+
+**Prévisions archivées.** Les séries horaires assemblent plusieurs simulations successives. Elles ne mesurent pas directement la qualité d’une prévision émise cinq jours auparavant. À 24 h, la référence est la neige fraîche. Au-delà, on compare la hauteur finale à partir d’un sol nu. Parmi les 174 périodes à cinq jours, les 23 avec neige observée à la fin donnent 9,22 cm mesurés en moyenne pour 7,20 cm de chute simulée avant pertes, puis 4,38 cm restants contre 4,58 cm auparavant. Certaines chutes sont donc déjà sous-estimées avant la fonte. En ne gardant que 58 périodes sans chevauchement par poste, dont neuf enneigées à l’arrivée, l’erreur passe de 0,82 à 0,79 cm. Le sens de la variation dépend de la sélection. Aucun gain général de précision des prévisions n’est établi.
+
+Sources du contrôle du 30 décembre 2026, observations [horaires](https://www.data.gouv.fr/datasets/donnees-climatologiques-de-base-horaires) et [quotidiennes](https://www.data.gouv.fr/datasets/donnees-climatologiques-de-base-quotidiennes) de Météo-France sous Licence Ouverte 2.0 et [archives Open-Meteo](https://open-meteo.com/en/docs/historical-forecast-api) sous CC BY 4.0, adaptées par Météo74.
+
+### Vérifications techniques
+
+- Sur 34 profils de 240 heures et 201 altitudes, aucun stock négatif. L’écart maximal du bilan d’eau des couches reste inférieur à 0,000001 mm par pas avant encodage.
+- Les tests du dépôt se lancent avec `node --test tests/*.test.cjs`. Ils couvrent notamment le tassement sans perte d’eau, la pluie, le regel, les ombres, les changements d’heure et le remplacement des séries enregistrées.
+- Sous Chromium mobile à 320 et 390 px, les essais couvrent un démarrage sans données, une migration depuis la version précédente, un refus HTTP 429 et une réouverture hors ligne. Les 24 repères s’affichent à +24 h. La lecture avance à +25 h et le curseur atteint la dernière heure disponible. Le secours régional calcule ses 93 profils par petits groupes pour laisser la carte répondre aux gestes.
+
 # Météo74 0.10.100
 
 30 décembre 2026 · Android 144

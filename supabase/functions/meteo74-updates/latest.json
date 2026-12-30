@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 144,
-  "versionName": "0.10.100",
-  "file": "Meteo74-0.10.100.apk",
-  "size": 12549223,
-  "sha256": "9849ffe00b4faf060f6cd9b2a99257126d54c81e23b5726a49c73d410cc384a9",
-  "notes": "Neige cumulée · Les couleurs vont désormais jusqu’à 150 cm et plus. En basse altitude, la neige fond plus vite pendant un redoux durable avec pluie et vent. Les quantités de neige qui tombent restent inchangées.",
-  "sourceCommit": "332567826ec031c2bf45b02890fc592b6903fe3e"
+  "versionCode": 145,
+  "versionName": "0.10.101",
+  "file": "Meteo74-0.10.101.apk",
+  "size": 12553464,
+  "sha256": "65b199c80502c44f7b9836a601f683bc095dfa82379fd1b8a702c511c0a2726a",
+  "notes": "Neige cumulée · La carte distingue la fonte et le tassement de la neige. Le calcul tient compte du regel, de l’humidité de la couche, du soleil et de l’ombre des reliefs.",
+  "sourceCommit": "e66b584559661e572f86a39f5d7cb1290123f575"
 }

@@ -6,10 +6,10 @@ const key=p=>p.lat+','+p.lon, hour=3600;
 const maxAge=12*hour;
 function create({S,C,cache,notify,fetchJSON,service}){
     const cycles=new Map();
-    let db,met,regional=new Map(),regionalStart,loading=false,nextTry=0,dirty=false;
+    let db,met,regional=new Map(),regionalStart,building,loading=false,nextTry=0,dirty=false;
     const valid=(r,now)=>{
         const s=r?.snow;
-        return [24,25,26].includes(r?.version)&&Number.isFinite(r.time)&&r.time<=now&&now-r.time<maxAge*1000&&
+        return [24,25,26,27].includes(r?.version)&&Number.isFinite(r.time)&&r.time<=now&&now-r.time<maxAge*1000&&
             Number.isInteger(s?.start)&&s.start===S.hour(r.time)&&S.hour(now)-s.start<maxAge&&
             Number.isInteger(s.hours)&&s.hours>0&&s.hours<=S.maxHours;
     };
@@ -72,17 +72,41 @@ function create({S,C,cache,notify,fetchJSON,service}){
     }catch{/* Storage disabled. */}
     function build(points,now){
         if(!met||!root.ForecastBackup||regionalStart===S.hour(now))return;
-        regionalStart=S.hour(now);regional.clear();
+        const start=S.hour(now),packet=met,next=new Map();
+        regionalStart=start;building=next;
         const sites=points.map(p=>({...p,z:C.forecastAltitude(p)}));
-        const rows=root.ForecastBackup.profiles(met,sites,now);
-        for(const point of sites){
-            const k=key(point),row=rows.get(k);
-            if(!row)continue;
-            try{
-                const snow=S.series(row,null,now,point);
-                if(snow?.hours)regional.set(k,{snow,values:{},elevation:point.z,met:row.updated,coarseFrom:row.coarseFrom});
-            }catch{/* Isolate a malformed profile. */}
+        // Computing all 93 snow balances in one task freezes the WebView.
+        // Yield between short groups and swap the complete map only once.
+        let rows,i=0;
+        function stale(){
+            if(building!==next)return true;
+            const t=Date.now();
+            if(met===packet&&S.hour(t)===start&&t>=packet.fetchedAt&&t-packet.fetchedAt<18*3600000)return false;
+            building=null;regionalStart=null;notify();
+            return true;
         }
+        function batch(){
+            if(stale())return;
+            if(!rows){
+                try{rows=root.ForecastBackup.profiles(packet,sites,now);}
+                catch{building=null;notify();return;}
+                setTimeout(batch,0);return;
+            }
+            const end=Math.min(i+4,sites.length),until=performance.now()+10;
+            while(i<end){
+                const point=sites[i++],k=key(point),row=rows.get(k);
+                if(!row)continue;
+                try{
+                    const snow=S.series(row,null,now,point);
+                    if(snow?.hours&&snow.start===start)next.set(k,{snow,values:{},elevation:point.z,met:row.updated,coarseFrom:row.coarseFrom});
+                }catch{/* Isolate a malformed profile. */}
+                if(performance.now()>=until)break;
+            }
+            if(i<sites.length){setTimeout(batch,0);return;}
+            if(stale())return;
+            regional=next;building=null;notify();
+        }
+        setTimeout(batch,0);
     }
     async function recover(){
         const now=Date.now();
@@ -125,12 +149,12 @@ function create({S,C,cache,notify,fetchJSON,service}){
                 if(rows.size>selection.rows.size){selection.start=stamp;selection.rows=rows;}
             }
         }
-        if(met&&now-met.fetchedAt<18*3600000){
+        if(met&&start===S.hour(now)&&now>=met.fetchedAt&&now-met.fetchedAt<18*3600000){
             build(points,now);
             const combined=new Map(live);
             for(const p of points){
                 const k=key(p),r=regional.get(k);
-                if(!combined.has(k)&&r&&now-r.met<18*3600000&&validFor(r,p))combined.set(k,r);
+                if(!combined.has(k)&&r?.snow.start===start&&now-r.met<18*3600000&&validFor(r,p))combined.set(k,r);
             }
             if(combined.size>selection.rows.size||selection.start===start||start-selection.start>=3*hour&&combined.size===selection.rows.size){
                 selection.start=start;selection.rows=combined;
@@ -138,7 +162,7 @@ function create({S,C,cache,notify,fetchJSON,service}){
         }
         return selection;
     }
-    return {remember,save,select,recover,get loading(){return loading;}};
+    return {remember,save,select,recover,get loading(){return loading||!!building;}};
 }
 // If the WebView's small synchronous storage fills up, retain the first
 // hours at ALL sites ahead of a few complete profiles at the start of a list.
