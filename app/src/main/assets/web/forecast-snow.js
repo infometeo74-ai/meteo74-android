@@ -3,7 +3,7 @@
 (function(root){
 'use strict';
 const node=typeof module==='object'&&module.exports;
-const {skyIds,horizons,profile,families,aligned}=(node?require('./forecast-clouds.js'):root.ForecastClouds).snowGuidance;
+const {skyIds,horizons,profile,families,aligned,landform,valleyCooling,valleyDrop}=(node?require('./forecast-clouds.js'):root.ForecastClouds).snowGuidance;
 const maxHours=240,levels=201,step=25;
 const finite=Number.isFinite;
 const hour=ms=>Math.floor(ms/3600000)*3600;
@@ -24,32 +24,6 @@ function snowWeights(j,ends,z){
     base.weights=early.map((x,k)=>x*near+(1-near)*(middle[k]*alpine+late[k]*(1-alpine)));
     return base;
 }
-// Require opposing high sides AND a valley floor. A single hillside,
-// ridge or poor terrain coverage is not evidence of trapped cold air.
-function shelter(site,z){
-    const {lat,lon}=site||{},terrain=root.MeteoTerrain;
-    if(!terrain?.sample||![lat,lon,z].every(finite))return 0;
-    const dx=1/(111.2*Math.cos(lat*Math.PI/180)),dy=1/111.2;
-    const local=terrain.sample(lat,lon,9)?.z;
-    if(!finite(local)||Math.abs(local-z)>130)return 0;
-    let rim=0,floor=local,enclosure=0;
-    for(let n=0;n<6;n++){
-        const x=dx*Math.cos(n*Math.PI/6),y=dy*Math.sin(n*Math.PI/6);
-        let sides=0;
-        for(const km of [1,2.5,4]){
-            const a=terrain.sample(lat+y*km,lon+x*km,9)?.z;
-            const b=terrain.sample(lat-y*km,lon-x*km,9)?.z;
-            if(!finite(a)||!finite(b))continue;
-            sides=Math.max(sides,Math.min(a,b)-local);
-            if(km===1)floor=Math.min(floor,a,b);
-        }
-        // A single pair of off-axis peaks is weaker evidence than a
-        // valley enclosed in several directions. Missing sectors stay open.
-        rim=Math.max(rim,sides);
-        enclosure+=smooth((sides-170)/450);
-    }
-    return smooth((rim-170)/450)*smooth(1-(local-floor)/180)*(.4+.6*smooth(enclosure/4));
-}
 function surfaceInput(row,k,i,unit,min,max){
     const a=row.hourly[k],v=a?.[i];
     if(row.hourly_units?.[k]!==unit||!finite(v)||v<min||v>max)return null;
@@ -66,12 +40,14 @@ function soil(row,i){
     // Keep a hot exposed surface from overpowering the slower soil layer.
     return skin===null?shallow:shallow===null?skin:shallow+.65*clamp(skin-shallow,-8,8);
 }
-function member(row,i,id,z,basin){
+function member(row,i,id,z,basin,lead,hd){
     const h=row.hourly,units=row.hourly_units,suffix=id?'_'+id:'';
     function get(key,unit,min,max,mean=false){
-        const name=key+suffix,a=h[name],v=a?.[i];
+        const name=key+suffix,a=h[name];
+        const raw=j=>!id&&key==='temperature_2m'&&finite(a?.[j])?a[j]+(h.valleyCooling?.[j]??0):a?.[j];
+        const v=raw(i);
         if(units?.[name]!==unit||!finite(v)||v<min||v>max)return null;
-        const prev=a[i-1];
+        const prev=raw(i-1);
         return mean&&finite(prev)&&prev>=min&&prev<=max?(v+prev)/2:v;
     }
     const mm=get('precipitation','mm',0,400),snow=get('snowfall','cm',0,400);
@@ -106,7 +82,9 @@ function member(row,i,id,z,basin){
     const fraction=finite(snow)?clamp(snow/(.7*mm),0,1):null;
     const mixed=snow>0&&fraction<1&&(rain>0||showers>0||rain===null||snow<.5*mm);
     const warmLayer=finite(zero)&&zero>z+650&&!(finite(native)&&native<=z);
-    const liquid=phase==='rain'||[56,57,66,67].includes(code)||
+    const fine=hd?.mm>0?hd:null;
+    const lowering=valleyDrop(row,i,id,z,basin,lead,fine?.wind??wind,wet,fine?.temp??temp,native,zero,mm,snow,code);
+    const liquid=phase==='rain'||(!snow&&lowering>0)||[56,57,66,67].includes(code)||
         (allRain&&(phase!=='mix'||warmLayer||finite(native)&&native>z||finite(wet)&&wet>1));
     // Protect both bracketing levels: interpolation must keep a purely
     // liquid hour liquid at the exact site, even between two grid levels.
@@ -129,23 +107,6 @@ function member(row,i,id,z,basin){
     // Adapt Vionnet et al. (2012), Eq. 1, for fresh, cold snow only.
     const density=finite(wind)&&finite(temp)&&Math.abs(ratio-.7)<.001?
         109+26*Math.sqrt(wind/3.6):null;
-    // Cooling by melting in persistent precipitation is conditional on
-    // this same wet member. Never turn a warm nose or freezing rain into snow.
-    let lowering=0;
-    if(basin>0&&!liquid&&!allRain&&!warmLayer&&finite(wet)&&finite(temp)&&
-       temp<2.8&&wet<1.6&&wet>-.8&&snow>0){
-        // Do not carry cooling across a lull, a time gap, a spell of
-        // plain rain or a change of model. Ease into the full correction.
-        let sustained=mm,persistence=0;
-        for(let j=1;j<=3&&i>=j;j++){
-            const prev=h['precipitation'+suffix]?.[i-j],solid=h['snowfall'+suffix]?.[i-j];
-            if(h.time[i]-h.time[i-j]!==3600*j||!finite(prev)||prev<=0||prev>400||
-                !finite(solid)||solid<=0||solid>400)break;
-            sustained=Math.min(sustained,prev);
-            persistence+=(j===1 ? .5 : .25)*smooth(sustained/1.6);
-        }
-        lowering=110*basin*(mixed?smooth(fraction/.35):1)*smooth((1.6-wet)/.9)*persistence;
-    }
     return {ratio,density,line,mm,temp,wind,lowering,depression,sun};
 }
 // The finer AROME grid often supplies total water but no phase fields.
@@ -166,13 +127,11 @@ function prepare(g,run,share,z,floor){
     if(!run||!share)return;
     const w=g.weight*share;
     if(finite(run.temp)){g.temp+=w*run.temp;g.mass+=w;}
-    if(finite(run.wind)){g.wind+=w*run.wind;g.windMass+=w;}
     g.depression+=w*run.depression;
     if(finite(run.sun)){g.sun+=w*run.sun;g.sunMass+=w;}
     if(!run.mm)return;
     const mm=share*run.mm;
-    // Apply ventilation after AROME HD has refined the local wind.
-    const lowering=finite(run.wind)&&run.temp<2.8?run.lowering*smooth((18-run.wind)/13):0;
+    const lowering=run.lowering;
     for(let k=0;k<levels;k++){
         const f=smooth((k*step-run.line+lowering*floor[k]+150)/300);
         let ratio=run.ratio;
@@ -192,7 +151,7 @@ function prepare(g,run,share,z,floor){
 function frame(runs,weights,z,floor,slot){
     const group=families(runs.map(r=>r?.mm??null),weights);
     for(const g of group){
-        g.temp=g.mass=g.wind=g.windMass=g.depression=g.sun=g.sunMass=0;
+        g.temp=g.mass=g.depression=g.sun=g.sunMass=0;
         if(g.value){
             // A slot is reused only after its hour leaves the five-hour
             // window. Avoid allocating four buffers on every wet hour.
@@ -241,7 +200,6 @@ function limit(total,second){
 }
 function accumulate(state,g){
     state.temp+=g.temp;state.mass+=g.mass;
-    state.wind+=g.wind;state.windMass+=g.windMass;
     state.depression+=g.depression;state.sun+=g.sun;state.sunMass+=g.sunMass;
     if(!g.value)return;
     const w=g.weight*(g.cap??1);
@@ -323,7 +281,15 @@ function series(data,comparison,ms,site){
     const m=aligned(data,comparison)?comparison.hourly:null;
     const offset=m?.time.indexOf(start)??-1,ends=m&&horizons(m);
     const net=column(),water=column();
-    const basin=shelter(site,z);
+    const {basin}=landform(site,z);
+    // ForecastClouds already adjusts the local hourly temperatures. Rebuild
+    // the unadjusted reference here so that the anomaly is only applied at
+    // valley-floor elevations, once, including during precipitation.
+    const coolingByHour=h.valleyCooling??valleyCooling(data,m?comparison:null,basin,start);
+    const rawTemp=i=>{
+        const t=surfaceInput(data,'temperature_2m',i,'°C',-65,55);
+        return finite(t)?t+(h.valleyCooling?.[i]??0):null;
+    };
     const floor=Float64Array.from(net,(_,k)=>smooth(1-Math.abs(k*step-z)/260));
     // Initial snow only insulates the ground, never increase the forecast
     // by this depth or read forecast snow_depth back into its own balance.
@@ -331,27 +297,28 @@ function series(data,comparison,ms,site){
     const old=Float64Array.from(floor,x=>x*(before??0)*100);
     const state={cm:column(),water:column(),rain:column(),wetHeat:column(),wetMass:column(),floor};
     const initial=soil(data,first);
-    let ground=initial,cold=0;
+    let ground=initial;
     for(let j=Math.max(first-6,0);j<=first;j++){
         const t=surfaceInput(data,'temperature_2m',j,'°C',-65,55);
         if(!finite(t)||h.time[j]!==start-(first-j)*3600)continue;
         if(!finite(ground))ground=t;
         if(initial===null)ground+=.28*(t-ground);
-        cold=.7*cold+.3*smooth((1-t)/2);
     }
     const frames=[],slots=Array.from({length:5},()=>[]);
     const scratch={peak:column(),second:column(),totals:Array.from({length:5},column)};
     function models(lead){
         const j=offset+lead,end=start+lead*3600;
         if(offset<0||m.time[j]!==end||m.time[j-1]!==end-3600)return [];
-        const runs=skyIds.map(id=>member(comparison,j,id,z,basin));
+        const hd=j<ends.fr&&m['precipitation_'+skyIds[0]]?.[j]>0?
+            member(comparison,j,skyIds[0]+'_hd',z,0,lead):null;
+        const runs=skyIds.map((id,k)=>member(comparison,j,id,z,basin,lead,k?null:hd));
         if(j>=ends.one)runs[3]=null;
-        if(j<ends.fr&&runs[0]?.mm)refineArome(runs[0],member(comparison,j,skyIds[0]+'_hd',z,basin));
+        if(hd)refineArome(runs[0],hd);
         return frame(runs,snowWeights(j,ends,z),z,floor,slots[lead%5]);
     }
     let multi=0,remaining;
     for(let lead=1;lead<=maxHours;lead++){
-        state.temp=state.mass=state.wind=state.windMass=0;
+        state.temp=state.mass=0;
         state.depression=state.sun=state.sunMass=0;
         state.cm.fill(0);state.water.fill(0);state.rain.fill(0);
         state.wetHeat.fill(0);state.wetMass.fill(0);
@@ -367,13 +334,12 @@ function series(data,comparison,ms,site){
             episode(group,frames.slice(Math.max(1,lead-2),lead+3),scratch);
             for(const g of group)accumulate(state,g);
         }else{
-            const fallback=member(data,i,'',z,basin);
+            const fallback=member(data,i,'',z,basin,lead);
             if(!fallback)break;
             accumulate(state,frame([fallback],{weights:[1]},z,floor,slots[lead%5])[0]);
         }
         // A missing thermal hour breaks the continuous balance.
-        const local=surfaceInput(data,'temperature_2m',i,'°C',-65,55);
-        const prior=surfaceInput(data,'temperature_2m',i-1,'°C',-65,55);
+        const local=rawTemp(i),prior=rawTemp(i-1);
         const point=finite(local)?(local+(prior??local))/2:null;
         let temp=state.mass?state.temp/state.mass:point;
         if(!finite(temp))break;
@@ -383,18 +349,13 @@ function series(data,comparison,ms,site){
             const share=.35+.30*smooth((132-lead)/24);
             temp+=share*clamp(point-temp,-3,3);
         }
-        const wind=state.windMass?state.wind/state.windMass:null;
-        const quiet=finite(wind)?smooth((18-wind)/13):0;
+
         const predictedSoil=soil(data,i);
         const sunshine=surfaceInput(data,'sunshine_duration',i,'s',0,3600);
         const sun=sunshine??0;
         const light=clamp((state.sun+(1-state.sunMass)*(sunshine??1800))/3600,0,1);
-        // Sun and ventilation erode a pre-existing pool. An unknown
-        // sunshine duration is not evidence that the valley has cleared.
-        const bright=clamp((state.sun+(1-state.sunMass)*sun)/3600,0,1);
-        const sheltered=basin*quiet*smooth((3-temp)/2)*smooth((120-lead)/48);
-        const pool=.75*sheltered*cold*(1-.65*bright);
-        cold=(.75*cold+.25*smooth((1-temp)/2))*(.4+.6*quiet)*(1-.4*bright);
+        const pool=((coolingByHour[i-1]??0)+(coolingByHour[i]??0))/2;
+        const ice=[56,57,66,67].includes(surfaceInput(data,'weather_code',i,'wmo code',0,99));
         const cooling=state.depression*(1-light);
         // When the provider omits soil temperatures, retain the thermal
         // history of recent hours and allow sunshine to warm exposed soil.
@@ -404,14 +365,20 @@ function series(data,comparison,ms,site){
         result.support[lead]=multi;
         for(let k=0;k<levels;k++){
             if(!water[k]&&!state.water[k]&&!old[k])continue;
+            // A protected local freezing-rain code must survive even if
+            // another grid predicts snow. Keep the snow profile aloft.
+            if(ice&&k<=Math.ceil(z/step)){
+                state.rain[k]+=state.water[k];
+                state.cm[k]=state.water[k]=0;
+            }
             water[k]+=state.water[k];
             const dz=z-k*step,rain=state.rain[k];
             // A cold but dry run must not protect snow against another
             // model's warm rain. Only liquid contributors carry rain heat.
             const wet=state.wetMass[k]?state.wetHeat[k]/state.wetMass[k]:temp;
-            // A warm liquid influx also erodes the shelter, especially
-            // when the wet models are milder than the dry ones.
-            const flushing=smooth(rain/2)*smooth(wet/1.5);
+            // The common timeline already accounts for warm rain. Only
+            // add ventilation for a warmer, minority wet scenario here.
+            const flushing=smooth(rain/2)*smooth((wet-temp)/1.5);
             const localShift=.006*dz-pool*floor[k]*(1-flushing);
             const air=temp+localShift+clamp(wet-temp,0,4)*smooth(rain/.45);
             const soilWeight=1-smooth(Math.abs(dz)/650);

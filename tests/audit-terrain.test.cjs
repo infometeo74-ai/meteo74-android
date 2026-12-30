@@ -24,7 +24,7 @@ test('Audit météo · les altitudes des postes H_74 restent distinctes du relie
     assert.equal(sample(peak.lat + 0.00001, peak.lon, 9), null);
 });
 
-test('Audit météo · les 450 lectures du moteur concordent avec le relief embarqué', async t => {
+test('Audit météo · les 882 lectures du moteur concordent avec le relief embarqué', async t => {
     const {sites, sample} = await import(file);
     const pack = fs.readFileSync(require.resolve('../app/src/main/assets/web/assets/alps.bin'));
     assert.ok(fs.readFileSync(require.resolve(file), 'utf8').includes(sha256(pack)), 'Régénérer terrain.mjs');
@@ -40,11 +40,10 @@ test('Audit météo · les 450 lectures du moteur concordent avec le relief emba
     }};
     for (const site of sites) {
         const count = heights.length;
-        globalThis.MeteoTerrain.sample(site.lat, site.lon, 9);
         clouds.check({elevation: site.z, hourly: {time: []}}, null, null, site);
-        assert.equal(heights.length - count, 25);
+        assert.equal(heights.length - count, 49);
     }
     // Recorded from terrain-grid.js with the 16 original WebP tiles, in
     // decimetres. Run build-audit-terrain.cjs --check for full precision.
-    assert.equal(sha256(JSON.stringify(heights)), '3777e02c005b1f4608b0147d3b8ba714f7e6b84d3c89ea4d3c708dab8ff72304');
+    assert.equal(sha256(JSON.stringify(heights)), '6e297d19b1f438d566904068afed34afab624702b63f5515fc624dd891346d29');
 });

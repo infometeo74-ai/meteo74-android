@@ -83,9 +83,8 @@ async function build() {
     try {
         for (const site of sites) {
             const count = cells.size;
-            collect(site.lat, site.lon, 9);
             clouds.check({elevation: site.z, hourly: {time: []}}, null, null, site);
-            if (cells.size !== count + 25) throw Error('Géométrie de prévision modifiée à ' + site.id);
+            if (cells.size !== count + 49) throw Error('Géométrie de prévision modifiée à ' + site.id);
         }
     } finally {
         globalThis.MeteoTerrain = previous;
@@ -120,6 +119,6 @@ if (require.main === module) {
         } else {
             fs.writeFileSync(output, code);
         }
-        console.log(sites.length + ' postes, ' + sites.length * 25 + ' points de relief');
+        console.log(sites.length + ' postes, ' + sites.length * 49 + ' points de relief');
     }).catch(error => {console.error(error); process.exitCode = 1;});
 }

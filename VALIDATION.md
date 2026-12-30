@@ -1,4 +1,34 @@
-# Météo74 0.10.92
+# Météo74 0.10.93
+
+30 décembre 2026 · Android 137
+
+## Neige et redoux en fond de vallée
+
+Les essais suivants utilisent le relief embarqué et des scénarios horaires synthétiques identiques pour les six grilles. Ils vérifient la réaction de la prévision à un changement de conditions. Les références sur Passy-2015 et l’isothermie citées en 0.10.92 motivent les mécanismes. Les amplitudes et les durées choisies restent à valider sur des épisodes observés.
+
+### Abaissement en cours de précipitations
+
+On impose +1,6 °C, une température humide de +1,3 °C, un vent de 2 km/h et 2 mm/h dont 20 % solides. La limite du modèle est à 80 m au-dessus du village, son isotherme zéro à 310 m au-dessus. On relève le premier niveau du profil, par pas de 25 m, où le gain net atteint 0,05 cm en une heure. Cet indicateur de tenue après fonte diffère de l’altitude des premiers flocons.
+
+| Profil | Première heure | Sixième heure en 0.10.92 | Sixième heure en 0.10.93 |
+|---|---:|---:|---:|
+| Sallanches | 600 m | 575 m | 500 m |
+| Magland | 550 m | 525 m | 450 m |
+| Chamonix-Mont-Blanc | 1 075 m | 1 050 m | 975 m |
+
+À Sallanches avec 30 km/h de vent, ce niveau reste à 600 m à la sixième heure. Dans un essai distinct, une pluie soutenue peut précéder le mélange. Une interruption ou un signal de pluie verglaçante bloque la progression. La pluie seule sous vent fort reste liquide même sans comparaison et avec une limite annoncée 1 m sous le point.
+
+### Redoux
+
+À Sallanches (555 m), les six premières heures sont à −4 °C. Puis les grilles passent à +2 °C, sans soleil ni pluie. Avec 2 km/h de vent, la température prévue au village passe à −0,9 °C à la première heure du redoux, −0,5 °C à la troisième, +0,1 °C à la sixième et +1,4 °C à la douzième. Avec 30 km/h elle atteint immédiatement +2 °C. Les témoins de Cordon et de Thonon-les-Bains restent à +2 °C.
+
+Dans la variante avec 10 mm d’eau sous forme de neige la première heure froide et un redoux à +4 °C, la perte à Sallanches sur les six premières heures du redoux atteint 1,37 cm par vent calme et 2,17 cm par vent fort. La version précédente donnait 2,17 cm dans les deux cas.
+
+### Contrôles de régression
+
+Sur douze localités, sept scénarios sans apport neigeux au village ont été rejoués pendant douze heures avec et sans comparaison, ainsi que sur les grilles brutes. Aucun des 3 024 contrôles horaires n’a détecté de faux cumul. Le fichier `tests/forecast-valley-air.test.cjs` vérifie aussi le changement de jour, les lacunes horaires, le relief, les précipitations liquides et verglaçantes et la dissipation du froid. Le contrôle automatisé utilise désormais 49 points de relief pour chacun de ses 18 postes. Les observations actuelles et les relevés de neige restent inchangés.
+
+## Météo74 0.10.92
 
 30 décembre 2026 · Android 136
 

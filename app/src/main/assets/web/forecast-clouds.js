@@ -175,20 +175,136 @@
         const distance=id=>Math.abs(read('precipitation',id)-typical);
         return complete.filter(liquid).reduce((a,b)=>distance(b)<distance(a)?b:a,source);
     }
-    // Sample the same offline terrain as the map, at a constant zoom. Two
-    // opposing flanks distinguish an enclosed valley or a crest from a
-    // single nearby slope. Never apply a second lapse rate to model data.
+    const smooth=x=>x<=0?0:x>=1?1:x*x*(3-2*x);
+    // Keep the existing relief metric for the regional blend. Only a
+    // floor with opposing, higher flanks can retain a cold air mass.
     function landform(site,z){
         const {lat,lon}=site||{},terrain=root.MeteoTerrain;
-        if(!terrain?.sample||![lat,lon,z].every(C.finite))return 0;
+        const none={relief:0,basin:0};
+        if(!terrain?.sample||![lat,lon,z].every(C.finite))return none;
         const unit=111.2*Math.cos(lat*Math.PI/180);
-        let relief=0;
-        for(const km of [2,4])for(let n=0;n<6;n++){
-            const dy=km*Math.sin(n*Math.PI/6)/111.2,dx=km*Math.cos(n*Math.PI/6)/unit;
-            const a=terrain.sample(lat+dy,lon+dx,9)?.z,b=terrain.sample(lat-dy,lon-dx,9)?.z;
-            if(C.finite(a)&&C.finite(b))relief=Math.max(relief,Math.min(a,b)-z,z-Math.max(a,b));
+        const local=terrain.sample(lat,lon,9)?.z;
+        let floor=local,rim=0,enclosure=0,relief=0;
+        for(let n=0;n<6;n++){
+            let sides=0;
+            for(const km of [1,2,2.5,4]){
+                const dy=km*Math.sin(n*Math.PI/6)/111.2,dx=km*Math.cos(n*Math.PI/6)/unit;
+                const a=terrain.sample(lat+dy,lon+dx,9)?.z,b=terrain.sample(lat-dy,lon-dx,9)?.z;
+                if(!C.finite(a)||!C.finite(b))continue;
+                if(km===2||km===4)relief=Math.max(relief,Math.min(a,b)-z,z-Math.max(a,b));
+                if(km!==2)sides=Math.max(sides,Math.min(a,b)-local);
+                if(km===1)floor=Math.min(floor,a,b);
+            }
+            rim=Math.max(rim,sides);
+            enclosure+=smooth((sides-170)/450);
         }
-        return Math.max(0,Math.min(1,(relief-150)/550));
+        const basin=C.finite(local)&&Math.abs(local-z)<=130?
+            smooth((rim-170)/450)*smooth(1-(local-floor)/180)*(.4+.6*smooth(enclosure/4)):0;
+        return {relief:Math.max(0,Math.min(1,(relief-150)/550)),basin};
+    }
+
+    // Only the lag of a pre-existing, sheltered cold layer is modelled.
+    // Charge it in sub-zero hours. Keep a lagged floor temperature and
+    // erode the layer during warming, especially in wind, sun or warm rain.
+    // A cold but steady forecast gets no further temperature subtraction.
+    function valleyCooling(data,comparison,basin,start,site,past){
+        const h=data.hourly,u=data.hourly_units,m=comparison?.hourly,mu=comparison?.hourly_units;
+        const out=[];
+        if(!basin||!C.finite(start)||u?.temperature_2m!=='°C')return out;
+        const first=h.time.indexOf(start);
+        if(first<0)return out;
+        const offset=m?h.time.indexOf(m.time[0]):-1,ends=m&&horizons(m);
+        const valid=(v,min,max)=>C.finite(v)&&v>=min&&v<=max;
+        // A new civil day starts with an empty primary history. Reuse
+        // only contiguous, elapsed inputs at exactly this point and height.
+        // Never feed back a corrected forecast or a future temperature.
+        const key=site&&[site.lat,site.lon,data.elevation].join(',');
+        const prior=key&&past?.key===key&&Array.isArray(past.rows)?past.rows.slice(-13):[];
+        const rows=[];
+        let lag=null,reserve=0;
+        function advance(i,t,mixing){
+            const lead=i-first;
+            if(lead<=0)rows.push([start+lead*3600,t,mixing]);
+            if(lag===null||t<lag)lag=t;
+            const survival=(1-mixing)*(1-.55*smooth((t-2)/6));
+            const gap=Math.min(3.5,Math.max(0,t-lag));
+            const delta=basin*reserve*survival*gap*ramp(lead,72,120);
+            if(lead>0&&delta>0)out[i]=Math.round(delta*10)/10;
+            const charge=smooth(-t/2);
+            reserve=survival*(charge*(.27+.73*reserve)+(1-charge)*.92*reserve);
+            lag+=Math.max(0,t-lag)*(.10+.90*mixing);
+        }
+        for(let i=first-12;i<h.time.length&&i<=first+120;i++){
+            const stamp=start+(i-first)*3600;
+            if(i<0){
+                const r=prior.find(v=>Array.isArray(v)&&v[0]===stamp);
+                if(r&&valid(r[1],-65,55)&&valid(r[2],0,1))advance(i,r[1],r[2]);
+                else {lag=null;reserve=0;}
+                continue;
+            }
+            const t=h.temperature_2m?.[i],j=i-offset;
+            if(h.time[i]!==stamp||!valid(t,-65,55)){lag=null;reserve=0;continue;}
+            const read=(key,unit,limit)=>u[key]===unit&&valid(h[key]?.[i],0,limit)?h[key][i]:null;
+            let wind=read('wind_speed_10m','km/h',320);
+            if(m&&offset>=0&&j>=0&&m.time[j]===h.time[i]){
+                const speeds=skyIds.map(id=>{
+                    if(id===ch1&&j>=ends.one)return null;
+                    const key='wind_speed_10m_'+id,fine=key+'_hd';
+                    if(id===arome&&mu?.[fine]==='km/h'&&valid(m[fine]?.[j],0,320))return m[fine][j];
+                    return mu?.[key]==='km/h'&&valid(m[key]?.[j],0,320)?m[key][j]:null;
+                });
+                const group=families(speeds,profile(j,ends));
+                if(group.length)wind=Math.max(wind??0,weighted(group,6));
+            }
+            if(wind===null){lag=null;reserve=0;continue;}
+            const quiet=smooth((18-wind)/13);
+            const sun=(read('sunshine_duration','s',3600)??0)/3600;
+            const rain=read('rain','mm',400)??0;
+            const wash=smooth(rain/2)*smooth(t/2.5);
+            const mixing=1-quiet*(1-.65*sun)*(1-.8*wash);
+            advance(i,t,mixing);
+        }
+        if(key&&rows.length)data.valleyHistory={key,rows};
+        return out;
+    }
+
+    // Falling snow can cool the melting layer while it is still raining
+    // at ground level. Follow each wet member independently for up to
+    // three previous hours. Never bridge a gap, warm nose or ice signal.
+    function valleyDrop(row,i,id,z,basin,lead,wind,wet,temp,line,zero,mm,snow,code){
+        if(!basin||!C.finite(lead)||lead<=0||lead>=120||!C.finite(wind)||wind>=18||!C.finite(temp)||temp>=2.8||
+           !C.finite(wet)||wet<=-.8||wet>=1.8||!C.finite(mm)||mm<=.2||mm>400||
+           !C.finite(snow)||snow<0||snow>400||[56,57,66,67,77,95,96,99].includes(code)||
+           C.finite(zero)&&zero>z+600||C.finite(line)&&line>z+350)return 0;
+        const h=row.hourly,u=row.hourly_units,suffix=id?'_'+id:'';
+        function at(k,key,unit,min,max){
+            const name=key+suffix,v=h[name]?.[k];
+            return u?.[name]===unit&&C.finite(v)&&v>=min&&v<=max?v:null;
+        }
+        let rate=mm,persistence=0;
+        for(let n=1;n<=3&&n<=i;n++){
+            const j=i-n,prev=at(j,'precipitation','mm',0,400);
+            const tw=at(j,'wet_bulb_temperature_2m','°C',-65,55),speed=at(j,'wind_speed_10m','km/h',0,320);
+            const freezing=at(j,'freezing_level_height','m',-500,7000);
+            const base=at(j,'snowfall_height','m',-1500,6500);
+            if(h.time[i]-h.time[j]!==3600*n||!(prev>.2)||tw===null||tw>1.8||speed===null||speed>=18||
+                [56,57,66,67,77,95,96,99].includes(at(j,'weather_code','wmo code',0,99))||
+                freezing!==null&&freezing>z+600||base!==null&&base>z+350)break;
+            if(!(at(j,'snowfall','cm',0,400)>0)&&(base===null||base>z+250||freezing===null||freezing>z+500))break;
+            rate=Math.min(rate,prev);
+            persistence+=[0,.45,.33,.22][n]*smooth((rate-.2)/1.8)*smooth((18-speed)/13);
+        }
+        const support=smooth((18-wind)/13)*smooth((1.8-wet)/.8)*ramp(lead,72,120);
+        if(!snow){
+            // Purely liquid amounts need additional vertical evidence and
+            // sustained heavy precipitation before admitting even a mix.
+            if(!(wet>0&&wet<1.2&&temp>0&&C.finite(line)&&line<=z+160&&C.finite(zero)&&
+                zero>=z&&zero<=z+420&&rate>2&&persistence>.78))return 0;
+            return 135*basin*support*smooth(wet/.5)*smooth((1.2-wet)/.5)*
+                smooth((rate-2)/1.5)*smooth((persistence-.78)/.22);
+        }
+        const fraction=snow/(.7*mm);
+        return (170+55*smooth((rate-1)/2))*basin*support*persistence*smooth(fraction/.24);
     }
 
     // The automatic series can be ICON itself. It must not confirm its
@@ -271,7 +387,7 @@
     // The WMO code and snow amount can refer to model terrain far from
     // the village. Diagnose the phase only for an existing wet interval.
     // Keep liquid equivalent and native component amounts intact.
-    function localPhase(data,comparison,ends,chosen,relief,primary){
+    function localPhase(data,comparison,ends,chosen,relief,primary,basin){
         const h=data.hourly,z=data.elevation,m=comparison?.hourly;
         if(!C.finite(z)||z<=0||z>=5000)return;
         const first=m?.time?.[0],offset=m?h.time.indexOf(first):-1;
@@ -296,7 +412,17 @@
             // An isotherm is not a snowfall height. Reject a spurious
             // near-ground snow line in distinctly warm, humid valley air.
             if(line!==null&&wet!==null&&((wet>2.3&&line<z+70)||(wet<-.7&&line>z+300)))line=null;
-            return {wet,line,zero};
+            const key=field=>field+(id?'_'+id:'');
+            let speed=read('wind_speed_10m','km/h',0,320);
+            if(id===arome){
+                const fine=key('wind_speed_10m')+'_hd',w=series[fine]?.[i];
+                if(units?.[fine]==='km/h'&&bounded(w,0,320)&&series[key('precipitation')+'_hd']?.[i]>0)speed=w;
+            }
+            const amount=(k,unit)=>units?.[key(k)]===unit?series[key(k)]?.[i]:null;
+            const lead=(series.time[i]-Math.floor((cutoff??first)/3600)*3600)/3600;
+            const drop=valleyDrop({hourly:series,hourly_units:units},i,id,z,basin,lead,speed,wet,temp,line,zero,
+                amount('precipitation','mm'),amount('snowfall','cm'),amount('weather_code','wmo code'));
+            return {wet,line,zero,drop};
         };
         for(let i=0;i<h.time.length;i++){
             const t=h.time[i],code=h.weather_code?.[i];
@@ -352,7 +478,9 @@
                 const bound=margin*(1-.45*relief);
                 return j>120||relief>0?Math.max(anchor-bound,Math.min(anchor+bound,vote)):vote;
             }
-            const wet=consensus('wet',1.25),line=consensus('line',200),zero=consensus('zero',300);
+            let wet=consensus('wet',1.25),line=consensus('line',200);
+            const zero=consensus('zero',300);
+            const drop=basin?consensus('drop',75)??0:0;
             const nativeSnow=h.snowfall?.[i]>0;
             // Convective water can be part of the snow total. Rain is
             // explicit, but a shower field by itself has no liquid phase.
@@ -362,6 +490,14 @@
             // Snow can reach the ground at positive air temperatures.
             // Weight the near-surface wet bulb more heavily than either a
             // single precipitation code or the interpolated snow line.
+            // One local temperature correction, conditional on actual wet
+            // members. Trapped cold air alone does not turn rain into snow.
+            const warmNose=zero!==null&&zero>z+600;
+            if(!warmNose){
+                const retained=nativeSnow?Math.min(1,h.valleyCooling?.[i]??0):0;
+                wet-=Math.max(retained,.006*drop);
+                if(line!==null)line-=drop;
+            }
             const thermal=clamp((1.1-wet)/1.1);
             const terrain=line===null?thermal:clamp((z-line)/(160+80*relief));
             const native=nativeSnow&&liquid?0:solid?1:-1;
@@ -405,6 +541,11 @@
             if(phase==='mix'&&wet>=1.5&&h.temperature_2m?.[i]>=3&&
                h.time[i-1]===t-3600&&h.temperature_2m[i-1]>=3&&water>=2&&
                phases.length-water<=1&&weighted(phases)<.5)phase='rain';
+            // A cold surface beneath entirely liquid precipitation is
+            // insufficient evidence of snowfall. In particular a missing
+            // vertical profile cannot establish a melting layer.
+            if(basin&&!drop&&liquid&&h.snowfall?.[i]===0&&!phases.some(p=>p.value>0))phase='rain';
+            if(drop>0&&!nativeSnow&&liquid&&!warmNose&&phase==='snow')phase='mix';
             (h.localPhase??=[])[i]=phase;
             if(phase==='rain'&&![51,53,55,61,63,65,80,81,82].includes(code)){
                 h.weather_code[i]=code===86?82:code===85?80:code===75?65:code===73?63:61;
@@ -424,7 +565,7 @@
     }
     function refine(data,comparison,observation,ends,chosen,local){
         const h=data.hourly,m=comparison?.hourly,u=comparison?.hourly_units??{};
-        if(!m)return;
+        if(!m)return new Set();
         const first=m.time[0],offset=h.time.indexOf(first),numeric=C.finite(first);
         const changed=new Set();
         // Compare an actual nearby reading with each run at the observation
@@ -514,7 +655,11 @@
                 changed.add(i);
             }
         }
+        return changed;
+    }
+    function dailySummary(data,changed){
         if(!changed.size)return;
+        const h=data.hourly,numeric=C.finite(h.time[0]);
         data.regionalForecast=true;
         const d=data.daily;
         if(!Array.isArray(d?.time))return;
@@ -556,7 +701,7 @@
         if(percent(mid)&&mid>=85&&mid>=low-8)return false;
         return low>=78||Math.max(percent(mid)?mid:0,percent(high)?high:0)<=low+8;
     }
-    function check(data,comparison,observation,site){
+    function check(data,comparison,observation,site,past){
         const h=data?.hourly;
         if(!Array.isArray(h?.time))return data;
         if(!aligned(data,comparison))comparison=null;
@@ -576,10 +721,22 @@
         const chosen=[];
         // Preserve matching temperature / wet-bulb pairs for validation.
         const primary={...h,temperature_2m:h.temperature_2m?.slice(),wet:h.time.map((_,i)=>C.wetHour(h,i))};
-        refine(data,comparison,observation,ends,chosen,m&&root.MeteoLearning?.match(site,data.elevation));
+        const {relief,basin}=landform(site,data.elevation);
+        const changed=refine(data,comparison,observation,ends,chosen,m&&root.MeteoLearning?.match(site,data.elevation));
+        const start=Math.floor((data.current?.time??m?.time[0])/3600)*3600;
+        const cooling=valleyCooling(data,comparison,basin,start,site,past);
+        if(cooling.length){
+            h.valleyCooling=cooling;
+            cooling.forEach((v,i)=>{
+                if(!v)return;
+                h.temperature_2m[i]=Math.round((h.temperature_2m[i]-v)*10)/10;
+                changed.add(i);
+            });
+        }
+        dailySummary(data,changed);
         dryIntervals(data);
         convection(data,comparison,ends);
-        localPhase(data,comparison,ends,chosen,landform(site,data.elevation),primary);
+        localPhase(data,comparison,ends,chosen,relief,primary,basin);
         const modelTimes=new Map((Array.isArray(m?.time)?m.time:[]).map((t,i)=>[t,i]));
         h.lowAllowed=[];h.lowModelMask=[];h.stratusSignal=[];h.lowByModel=models.map(()=>[]);
         h.time.forEach((time,i)=>{
@@ -655,6 +812,6 @@
         }catch{/* The primary model still supplies its own cloud layers. */}
         return result;
     }
-    const api={url,check,compare,names,snowGuidance:{skyIds,horizons,profile,families,aligned}};
+    const api={url,check,compare,names,snowGuidance:{skyIds,horizons,profile,families,aligned,landform,valleyCooling,valleyDrop}};
     if(typeof module==='object'&&module.exports)module.exports=api;else root.ForecastClouds=api;
 })(globalThis);

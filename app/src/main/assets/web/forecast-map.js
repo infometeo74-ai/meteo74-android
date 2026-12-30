@@ -3,7 +3,7 @@
     const F = root.MeteoForecastModel;
     const T = root.ForecastTemperature, area = T.bounds, home = T.home||area;
     const freshFor = 3600000, keepFor = 24*3600000;
-    const summaryVersion = 19;
+    const summaryVersion = 20;
     const keyOf = town => town.lat+','+town.lon;
     const overlap = (a,b) => a[0]<b[2] && b[0]<a[2] && a[1]<b[3] && b[1]<a[3];
     function create({$,fetchJSON,storage,C,cardRecords=()=>new Map(),onPeriod}) {
@@ -816,11 +816,12 @@
                             // models load. Keep the final input untouched.
                             if(!comparisons)row=typeof root.structuredClone==='function'?
                                 root.structuredClone(row):JSON.parse(JSON.stringify(row));
-                            root.ForecastClouds.check(row,comparisons?.get(keyOf(town)),null,town);
+                            root.ForecastClouds.check(row,comparisons?.get(keyOf(town)),null,town,cache.get(keyOf(town))?.valleyHistory);
                         }
                         const values=extended?F.ensembleSummary(row):F.summarize(row,stamp);
                         if(!values)return null;
                         const record={values,elevation:row.elevation,retrySky:!extended&&row.skyCompared===false};
+                        if(!extended&&row.valleyHistory)record.valleyHistory=row.valleyHistory;
                         // A broken optional snowfall column must not discard
                         // weather icons and temperatures for this location.
                         if(!extended&&comparisons&&S){

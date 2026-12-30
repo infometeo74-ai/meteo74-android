@@ -1,7 +1,7 @@
 /* One in-flight forecast per location. Keep the last usable response on failure. */
 (function(root){
 'use strict';
-const minute=60000, ttl=15*minute, review=14;
+const minute=60000, ttl=15*minute, review=15;
 // Cards request both the point forecast and its model comparison. Share
 // the same three network slots with maps and resorts. Do not retry a 429
 // or make radar, station and satellite requests wait behind this queue.
@@ -116,7 +116,7 @@ function create({C,clouds,storage,fetchJSON,reading,ground,online=()=>navigator.
             if(comparison&&reading){
                 try{observation=reading(place,data);}catch{/* Optional station network. */}
             }
-            clouds.check(data,comparison,observation,point);
+            clouds.check(data,comparison,observation,point,old?.data?.valleyHistory);
             data.cloudReview=review;
             const row={data,fetchedAt:now(),retrySky:regional&&data.skyCompared===false};
             save(key,row);errors.delete(key);
