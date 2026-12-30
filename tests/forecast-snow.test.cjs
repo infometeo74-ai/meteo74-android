@@ -464,3 +464,107 @@ test('À +0,5 °C la fonte reste faible en air sec et dépend de la température
     assert.equal(six(-1,0,0,.5,'K'),saturated);
     assert.equal(six(-1,0,0,3),six(3,0,0,3));
 });
+
+test('Huit profils de vallée aux coordonnées et altitudes communales, sans changer le fond thermique',async()=>{
+    const C=require(w+'core.js');
+    const files=['towns','thermal-points','region'].flatMap(f=>require(w+'assets/forecast/'+f+'.json'));
+    const extra=require(w+'assets/forecast/snow-valleys.json').map(t=>({...t,z:C.forecastAltitude(t)}));
+    assert.deepEqual(extra.map(t=>t.z),[505,693,1098,914,1084,923,1187,959]);
+    assert.equal(new Set([...files,...extra].map(t=>t.lat+','+t.lon)).size,82);
+    const bytes=Uint8Array.from(fs.readFileSync(w+'assets/forecast/altitudes.bin')).buffer;
+    const original=T.prepare(bytes,files);
+    const plan=await T.inSlices(S.terrainRows(original,extra,R));
+    assert.equal(original.points.length,74);
+    const rows=plan.points.map(()=>Array(201).fill(2));
+    function influence(at,name){
+        const index=plan.points.findIndex((p,i)=>(p.name??files[i]?.name)===name);
+        assert.ok(index>=0);
+        rows[index].fill(3);
+        const value=S.field(plan,rows,R).at(at.lon,at.lat,at.z??1000)-2;
+        rows[index].fill(2);
+        return value;
+    }
+    const distant={'Flumet':'Les Villards-sur-Thônes','La Giettaz':'Les Villards-sur-Thônes',
+        'Magland':'Samoëns','Abondance':"Saint-Jean-d'Aulps"};
+    for(const town of extra){
+        assert.ok(influence(town,town.name)>.9,town.name);
+        if(distant[town.name])assert.ok(influence(town,distant[town.name])<.01,town.name);
+    }
+    const praz={lat:45.837,lon:6.572};
+    assert.ok(influence(praz,'Flumet')+influence(praz,'Megève')>.75);
+    assert.ok(influence(praz,'Les Contamines-Montjoie')<.07);
+
+    // Loss of all new forecasts must keep the original coverage. If one
+    // isolated forecast survives instead, its layer fades before the edge.
+    const fallback=S.field(plan,rows.slice(0,files.length),R);
+    for(const {lat,lon,z} of extra)assert.ok(Math.abs(fallback.at(lon,lat,z)-2)<.00001);
+    for(const town of extra){
+        const dry=plan.points.map(p=>Array(201).fill(p.name===town.name?0:10));
+        assert.ok(S.field(plan,dry,R).at(town.lon,town.lat,town.z)<.05,town.name);
+    }
+    const only=S.field(plan,rows.map((r,i)=>i===files.length?r:null),R);
+    const {lat,lon,z}=extra[0],fade=km=>only.fade(lon+km/77.25,lat);
+    assert.ok(fade(0)>.99&&fade(0)>fade(14)&&fade(14)>fade(17)&&fade(17)<.15);
+    assert.ok(Number.isNaN(only.at(lon+20/77.25,lat,z)));
+});
+
+test('À distance égale, une crête isole la vallée et une pente continue reste accessible',async()=>{
+    const width=31,height=15,size=width*height;
+    const spatial={grid:{west:6,east:6.31,north:46.05,south:45.95,width,height},indexAt:()=>1};
+    const xy=[{lon:6.055,lat:46,z:600},{lon:6.255,lat:46,z:600}];
+    const plan={points:xy,dem:new Uint16Array(size).fill(600),indices:Int16Array.from({length:size*2},(_,i)=>i%2),
+        distance:new Float32Array(size*2).fill(60),weights:new Float32Array(size*2).fill(1)};
+    const testAt=async()=>{
+        const grid=await T.inSlices(S.terrainRows(plan,[],spatial));
+        return S.field(grid,[Array(201).fill(2),Array(201).fill(8)],spatial).at(6.155,46,600);
+    };
+    assert.ok(Math.abs(await testAt()-5)<.001);
+    for(let i=0;i<size;i++)if(i%width>=19&&i%width<=22)plan.dem[i]=1400;
+    assert.ok(await testAt()<3);
+    for(let i=0;i<size;i++)plan.dem[i]=600+Math.max(0,i%width-15)*4;
+    assert.ok(Math.abs(await testAt()-5)<.001);
+});
+
+test('En vallée, le refroidissement se construit avec les heures mixtes du même modèle et le vent AROME HD peut le couper',()=>{
+    const old=global.MeteoTerrain,site={lat:45.94,lon:6.63};
+    function forecast({wind,interruption=false,open=false}={}){
+        const a=write(base(6),fr,2,1,.42);
+        column(a,'rain_'+fr,1.4,'mm');
+        column(a,'temperature_2m_'+fr,1.3,'°C');
+        column(a,'wind_speed_10m_'+fr,2,'km/h');
+        if(interruption){
+            a.hourly['snowfall_'+fr][2]=0;
+            a.hourly['rain_'+fr][2]=2;
+        }
+        if(wind){
+            write(a,fr+'_hd',2,1,.42);
+            column(a,'temperature_2m_'+fr+'_hd',1.3,'°C');
+            column(a,'wind_speed_10m_'+fr+'_hd',wind,'km/h');
+        }
+        const data=write(base(6),'',0);
+        column(data,'soil_temperature_0cm',-1,'°C');
+        return S.series(data,a,start,open?null:site);
+    }
+    try{
+        global.MeteoTerrain={sample:(lat,lon)=>({z:lat===site.lat&&lon===site.lon?1200:1950})};
+        const calm=forecast(),breezy=forecast({wind:28});
+        assert.ok(cm(calm,6)>cm(breezy,6));
+        assert.equal(cm(breezy,6),cm(forecast({open:true,wind:28}),6));
+        assert.ok(cm(calm,6)>cm(forecast({interruption:true}),6));
+        assert.ok(cm(calm,3)-cm(calm,2)>cm(calm,1));
+        assert.equal(cm(calm,6,1800),cm(forecast({open:true}),6,1800));
+    }finally{
+        if(old===undefined)delete global.MeteoTerrain;
+        else global.MeteoTerrain=old;
+    }
+});
+
+test('Une forte chute isolée de l’autre côté du relief ne crée pas une pellicule persistante au village sec',()=>{
+    const spatial={grid:{west:6,east:7,north:47,south:46,width:2,height:2},indexAt:()=>0};
+    const plan={dem:[900,900,900,900],indices:[0,1,0,1,0,1,0,1],
+        distance:[0,25,0,25,0,25,0,25],weights:[.978,.022,.978,.022,.978,.022,.978,.022]};
+    const at=(a,b)=>S.field(plan,[a,b].map(n=>Array(201).fill(n)),spatial).at(6.5,46.5,900);
+    assert.ok(at(0,100)<.05);
+    assert.ok(at(.3,.3)>.29);
+    assert.ok(at(100,0)>97);
+});

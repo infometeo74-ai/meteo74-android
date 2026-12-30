@@ -32,18 +32,23 @@ function shelter(site,z){
     const dx=1/(111.2*Math.cos(lat*Math.PI/180)),dy=1/111.2;
     const local=terrain.sample(lat,lon,9)?.z;
     if(!finite(local)||Math.abs(local-z)>130)return 0;
-    let rim=0,floor=local;
+    let rim=0,floor=local,enclosure=0;
     for(let n=0;n<6;n++){
         const x=dx*Math.cos(n*Math.PI/6),y=dy*Math.sin(n*Math.PI/6);
+        let sides=0;
         for(const km of [1,2.5,4]){
             const a=terrain.sample(lat+y*km,lon+x*km,9)?.z;
             const b=terrain.sample(lat-y*km,lon-x*km,9)?.z;
             if(!finite(a)||!finite(b))continue;
-            rim=Math.max(rim,Math.min(a,b)-local);
+            sides=Math.max(sides,Math.min(a,b)-local);
             if(km===1)floor=Math.min(floor,a,b);
         }
+        // A single pair of off-axis peaks is weaker evidence than a
+        // valley enclosed in several directions. Missing sectors stay open.
+        rim=Math.max(rim,sides);
+        enclosure+=smooth((sides-170)/450);
     }
-    return smooth((rim-170)/450)*smooth(1-(local-floor)/180);
+    return smooth((rim-170)/450)*smooth(1-(local-floor)/180)*(.4+.6*smooth(enclosure/4));
 }
 function surfaceInput(row,k,i,unit,min,max){
     const a=row.hourly[k],v=a?.[i];
@@ -128,10 +133,18 @@ function member(row,i,id,z,basin){
     // this same wet member. Never turn a warm nose or freezing rain into snow.
     let lowering=0;
     if(basin>0&&!liquid&&!allRain&&!warmLayer&&finite(wet)&&finite(temp)&&
-       finite(wind)&&wind<18&&temp<2.8&&wet<1.6&&wet>-.8&&snow>0){
-        const prev=h['precipitation'+suffix]?.[i-1];
-        const sustained=finite(prev)&&prev>=0&&prev<=400?Math.min(mm,prev):0;
-        lowering=110*basin*(mixed?smooth(fraction/.35):1)*smooth((18-wind)/13)*smooth((1.6-wet)/.9)*smooth(sustained/1.6);
+       temp<2.8&&wet<1.6&&wet>-.8&&snow>0){
+        // Do not carry cooling across a lull, a time gap, a spell of
+        // plain rain or a change of model. Ease into the full correction.
+        let sustained=mm,persistence=0;
+        for(let j=1;j<=3&&i>=j;j++){
+            const prev=h['precipitation'+suffix]?.[i-j],solid=h['snowfall'+suffix]?.[i-j];
+            if(h.time[i]-h.time[i-j]!==3600*j||!finite(prev)||prev<=0||prev>400||
+                !finite(solid)||solid<=0||solid>400)break;
+            sustained=Math.min(sustained,prev);
+            persistence+=(j===1 ? .5 : .25)*smooth(sustained/1.6);
+        }
+        lowering=110*basin*(mixed?smooth(fraction/.35):1)*smooth((1.6-wet)/.9)*persistence;
     }
     return {ratio,density,line,mm,temp,wind,lowering,depression,sun};
 }
@@ -158,8 +171,10 @@ function prepare(g,run,share,z,floor){
     if(finite(run.sun)){g.sun+=w*run.sun;g.sunMass+=w;}
     if(!run.mm)return;
     const mm=share*run.mm;
+    // Apply ventilation after AROME HD has refined the local wind.
+    const lowering=finite(run.wind)&&run.temp<2.8?run.lowering*smooth((18-run.wind)/13):0;
     for(let k=0;k<levels;k++){
-        const f=smooth((k*step-run.line+run.lowering*floor[k]+150)/300);
+        const f=smooth((k*step-run.line+lowering*floor[k]+150)/300);
         let ratio=run.ratio;
         if(f&&run.density!==null){
             const t=run.temp+.006*(z-k*step);
@@ -370,13 +385,16 @@ function series(data,comparison,ms,site){
         }
         const wind=state.windMass?state.wind/state.windMass:null;
         const quiet=finite(wind)?smooth((18-wind)/13):0;
-        const sheltered=basin*quiet*smooth((3-temp)/2)*smooth((120-lead)/48);
-        const pool=.75*sheltered*cold;
-        cold=(.75*cold+.25*smooth((1-temp)/2))*(.4+.6*quiet);
         const predictedSoil=soil(data,i);
         const sunshine=surfaceInput(data,'sunshine_duration',i,'s',0,3600);
         const sun=sunshine??0;
         const light=clamp((state.sun+(1-state.sunMass)*(sunshine??1800))/3600,0,1);
+        // Sun and ventilation erode a pre-existing pool. An unknown
+        // sunshine duration is not evidence that the valley has cleared.
+        const bright=clamp((state.sun+(1-state.sunMass)*sun)/3600,0,1);
+        const sheltered=basin*quiet*smooth((3-temp)/2)*smooth((120-lead)/48);
+        const pool=.75*sheltered*cold*(1-.65*bright);
+        cold=(.75*cold+.25*smooth((1-temp)/2))*(.4+.6*quiet)*(1-.4*bright);
         const cooling=state.depression*(1-light);
         // When the provider omits soil temperatures, retain the thermal
         // history of recent hours and allow sunshine to warm exposed soil.
@@ -391,7 +409,10 @@ function series(data,comparison,ms,site){
             // A cold but dry run must not protect snow against another
             // model's warm rain. Only liquid contributors carry rain heat.
             const wet=state.wetMass[k]?state.wetHeat[k]/state.wetMass[k]:temp;
-            const localShift=.006*dz-pool*floor[k];
+            // A warm liquid influx also erodes the shelter, especially
+            // when the wet models are milder than the dry ones.
+            const flushing=smooth(rain/2)*smooth(wet/1.5);
+            const localShift=.006*dz-pool*floor[k]*(1-flushing);
             const air=temp+localShift+clamp(wet-temp,0,4)*smooth(rain/.45);
             const soilWeight=1-smooth(Math.abs(dz)/650);
             const soilTemp=soilWeight*(ground+.006*dz)+(1-soilWeight)*air;
@@ -434,26 +455,113 @@ function localWeights(plan,count){
     terrainWeights.set(plan,out);
     return out;
 }
+// Fixed geometry for the snow layer only. Keep the six original neighbours
+// as fallbacks even if a local profile ends early. Nearby valley points
+// enter progressively and never displace them. Build once, in short slices.
+function* terrainRows(plan,extra,spatial){
+    const {dem,mask}=plan,{grid}=spatial;
+    const {width,height,north,south,west,east}=grid;
+    const merc=y=>Math.asinh(Math.tan(y*Math.PI/180));
+    const top=merc(north),dy=(top-merc(south))/height,dx=(east-west)/width;
+    const points=plan.points.concat(extra);
+    const xy=points.map(p=>({x:(p.lon-west)/dx-.5,y:(top-merc(p.lat))/dy-.5}));
+    const size=dem.length,count=plan.indices.length/size;
+    const offsets=new Int32Array(size+1);
+    // Only store links in the visible area. The sparse layout also avoids
+    // extra work per pixel in the rest of the department during playback.
+    const kmX=77.25*dx,radius=18;
+    const latitudes=Array.from({length:height},(_,y)=>Math.atan(Math.sinh(top-(y+.5)*dy))*180/Math.PI);
+    const bands=latitudes.map(lat=>[]);
+    let capacity=0;
+    for(let i=0;i<size;i++)if(!mask||mask[i])capacity+=count;
+    for(let p=plan.points.length;p<points.length;p++){
+        const left=Math.max(0,Math.ceil(xy[p].x-radius/kmX));
+        const right=Math.min(width-1,Math.floor(xy[p].x+radius/kmX));
+        for(let y=0;y<height;y++){
+            const deltaY=(points[p].lat-latitudes[y])*111.2;
+            if(Math.abs(deltaY)>=radius||left>right)continue;
+            bands[y].push({p,left,right,dy2:deltaY*deltaY});capacity+=right-left+1;
+        }
+    }
+    const indices=new Int16Array(capacity),distance=new Float32Array(capacity),weights=new Float32Array(capacity);
+    function heightAt(x,y){
+        x=clamp(x,0,width-1);y=clamp(y,0,height-1);
+        const i=Math.min(width-2,Math.floor(x)),j=Math.min(height-2,Math.floor(y));
+        const k=j*width+i,u=x-i,v=y-j;
+        return (1-v)*((1-u)*dem[k]+u*dem[k+1])+v*((1-u)*dem[k+width]+u*dem[k+width+1]);
+    }
+    // A ridge above BOTH ends separates two low basins. Climbing one
+    // uninterrupted slope should not count as crossing a divide. Smooth
+    // the crest across a narrow corridor to allow small bends in a valley.
+    function connection(x,y,z,p,km){
+        if(km<=2||km>=35)return 1;
+        const level=Math.max(z,points[p].z);
+        const a=xy[p].x-x,b=xy[p].y-y,n=Math.ceil(km/1.6);
+        const ox=-b/km,oy=a/km;
+        let crest=level;
+        for(let q=1;q<n;q++){
+            const u=x+a*q/n,v=y+b*q/n;
+            const center=heightAt(u,v);
+            if(center<=crest)continue;
+            const low=Math.min(center,heightAt(u+ox,v+oy),heightAt(u-ox,v-oy));
+            crest=Math.max(crest,low);
+            if(crest>=level+430)break;
+        }
+        return 1-.88*smooth((km-2)/3)*smooth((35-km)/10)*smooth((crest-level-90)/340);
+    }
+    let next=0;
+    for(let y=0;y<height;y++){
+        for(let x=0;x<width;x++){
+            const i=y*width+x;
+            offsets[i]=next;
+            if(mask&&!mask[i])continue;
+            const z=dem[i];
+            function add(p,d,w){
+                const km=Math.sqrt(d),dz=points[p].z-z;
+                indices[next]=p;distance[next]=d;
+                weights[next++]=w*(.18+.82/(1+(dz/320)**2))*connection(x,y,z,p,km);
+            }
+            for(let j=i*count;j<(i+1)*count;j++){
+                if(plan.indices[j]>=0)add(plan.indices[j],plan.distance[j],plan.weights[j]);
+            }
+            for(const band of bands[y]){
+                const {p,left,right,dy2}=band;
+                if(x<left||x>right)continue;
+                const d=dy2+((xy[p].x-x)*kmX)**2;
+                if(d>=radius*radius)continue;
+                const km=Math.sqrt(d);
+                add(p,d,smooth((radius-km)/7)/((1+d)*(1+km/8)));
+            }
+        }
+        yield;
+    }
+    offsets[size]=next;
+    return {points,dem,mask,offsets,indices,distance,weights,extraFrom:plan.points.length,radius};
+}
 // Interpolate model profiles at one common altitude. The terrain raster
 // supplies the local altitude for each pixel, even on a steep slope.
 function field(plan,rows,spatial){
     const {grid,indexAt}=spatial,{width,height,north,south,east,west}=grid;
-    const {mask,dem,indices,distance}=plan;
+    const {mask,dem,indices,distance,offsets}=plan;
     const size=width*height,count=indices.length/size;
-    const weights=localWeights(plan,count);
+    const weights=offsets?plan.weights:localWeights(plan,count);
     const profiles=rows.map(a=>valid(a)?a:null);
     if(!profiles.some(Boolean))return null;
     const norm=new Float32Array(size),alpha=new Float32Array(size);
     for(let k=0;k<size;k++){
         if(mask&&mask[k]===0)continue;
-        let n=0,nearest=Infinity;
-        for(let l=k*count;l<(k+1)*count;l++)if(profiles[indices[l]]){
-            n+=weights[l];nearest=Math.min(nearest,distance[l]);
+        let n=0,nearest=Infinity,valley=Infinity;
+        for(let l=offsets?offsets[k]:k*count,end=offsets?offsets[k+1]:(k+1)*count;l<end;l++)if(profiles[indices[l]]){
+            n+=weights[l];
+            if(offsets&&indices[l]>=plan.extraFrom)valley=Math.min(valley,distance[l]);
+            else nearest=Math.min(nearest,distance[l]);
         }
         // A missing cluster must not let one distant station paint a valley.
-        const km=Math.sqrt(nearest);
-        if(km<35)norm[k]=n;
-        alpha[k]=(mask?.[k]??1)*clamp((35-km)/10,0,1);
+        // A lone local profile also needs a fade after normalization.
+        const regional=clamp((35-Math.sqrt(nearest))/10,0,1);
+        const local=valley===Infinity?0:smooth((plan.radius-Math.sqrt(valley))/7);
+        if(regional||local)norm[k]=n;
+        alpha[k]=(mask?.[k]??1)*Math.max(regional,local);
     }
     const merc=y=>Math.asinh(Math.tan(y*Math.PI/180));
     const top=merc(north),dy=height/(top-merc(south)),dx=width/(east-west);
@@ -469,7 +577,7 @@ function field(plan,rows,spatial){
             if(!norm[k])continue;
             const w=(r&1?u:1-u)*(r&2?v:1-v);
             let sum=0,support=0;
-            for(let l=k*count;l<(k+1)*count;l++){
+            for(let l=offsets?offsets[k]:k*count,end=offsets?offsets[k+1]:(k+1)*count;l<end;l++){
                 const a=profiles[indices[l]];
                 if(!a)continue;
                 const cm=a[b]+(a[b+1]-a[b])*t;
@@ -481,8 +589,12 @@ function field(plan,rows,spatial){
         if(!(mass>0))return NaN;
         // A distant snowy neighbour must not spread a persistent trace
         // over locally bare ground. Preserve a widespread light dusting.
-        const mean=total/mass;
-        return mean*(1-smooth(1-mean/1.5)*(1-smooth(covered/(.55*mass))));
+        const mean=total/mass,coverage=covered/mass;
+        const supported=smooth(coverage/.55);
+        // Even a large amount beyond a ridge should not override a
+        // locally dry forecast on the strength of a few percent of weight.
+        const signal=smooth(mean/1.5)*smooth(coverage/.30);
+        return mean*(supported+(1-supported)*signal);
     }
     return {at,dem,spatial,inside:(lon,lat)=>indexAt(lon,lat)>=0,
         fade(lon,lat){
@@ -490,6 +602,6 @@ function field(plan,rows,spatial){
             return k<0?0:norm[k]?alpha[k]:mask?.[k]??1;
         }};
 }
-const api={maxHours,hour,series,atHour,depth,valid,field};
+const api={maxHours,hour,series,atHour,depth,valid,terrainRows,field};
 if(node)module.exports=api;else root.ForecastSnow=api;
 })(globalThis);

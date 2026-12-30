@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 135,
-  "versionName": "0.10.91",
-  "file": "Meteo74-0.10.91.apk",
-  "size": 12569659,
-  "sha256": "5ba6a5ec0b1250ea5d2fe926fab16a1b8778143b44c4d6f12bb8ceb2b0098e6b",
-  "notes": "Prévisions · La neige cumulée tient mieux compte des épisodes décalés entre modèles, de la part de pluie et du vent. Près de 0 °C, la fonte varie aussi avec l’humidité de l’air, le soleil et la température du sol.",
-  "sourceCommit": "8e909662714af2d72fe09e4f927f6cc373627b3c"
+  "versionCode": 136,
+  "versionName": "0.10.92",
+  "file": "Meteo74-0.10.92.apk",
+  "size": 12532688,
+  "sha256": "643dfd96ed5e0a6ded1f6167d01ed4581f13140d9918ca741a08e418e8438d32",
+  "notes": "Prévisions · Neige cumulée. Huit points supplémentaires dans les vallées. Les crêtes limitent l’influence des vallées voisines. Le froid piégé évolue avec le vent, le soleil et la pluie. Les faibles traces de neige isolées s’atténuent.",
+  "sourceCommit": "40b5b66852cb18d236ff5f3139cc017c93e4407b"
 }

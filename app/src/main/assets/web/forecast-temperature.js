@@ -167,6 +167,6 @@
         }
         ctx.putImageData(pixels,0,0);return canvas.toDataURL('image/png');
     }
-    const api={home,fade,bounds,width,height,prepare,prepareAsync,withTerrain,withTerrainAsync,surface,image};
+    const api={home,fade,bounds,width,height,inSlices,prepare,prepareAsync,withTerrain,withTerrainAsync,surface,image};
     if(typeof module==='object'&&module.exports)module.exports=api;else root.ForecastTemperature=api;
 })(globalThis);

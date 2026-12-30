@@ -3,7 +3,7 @@
     const F = root.MeteoForecastModel;
     const T = root.ForecastTemperature, area = T.bounds, home = T.home||area;
     const freshFor = 3600000, keepFor = 24*3600000;
-    const summaryVersion = 18;
+    const summaryVersion = 19;
     const keyOf = town => town.lat+','+town.lon;
     const overlap = (a,b) => a[0]<b[2] && b[0]<a[2] && a[1]<b[3] && b[1]<a[3];
     function create({$,fetchJSON,storage,C,cardRecords=()=>new Map(),onPeriod}) {
@@ -208,13 +208,35 @@
             pendingSince=busy?Date.now():0;
             $('forecast-map').setAttribute('aria-busy',String(busy));
         }
+        // The neighbourhood depends only on the bundled relief. Build it
+        // once on demand and discard late results from the coarser grid.
+        async function prepareSnow(plan){
+            assets.preparing=plan;
+            let grid;
+            try{
+                grid=await T.inSlices(S.terrainRows(plan,assets.valleys,regional));
+            }catch{
+                // Retain the original six neighbours if refinement fails.
+                grid=plan;
+            }
+            if(assets.plan!==plan)return;
+            assets.snowGrid=grid;
+            assets.gridSource=plan;
+            if(snow&&active)paint();
+        }
         function drawSnow(){
             if(!assets?.plan)return;
-            const rows=assets.fieldSites.map(t=>S.atHour(entry(keyOf(t))?.snow,duration));
-            const samePlan=assets.plan===snowPlan;
+            if(assets.valleys.length&&assets.gridSource!==assets.plan){
+                markPending(true);
+                if(assets.preparing!==assets.plan)prepareSnow(assets.plan);
+                return;
+            }
+            const grid=assets.snowGrid??assets.plan;
+            const rows=assets.snowSites.map(t=>S.atHour(entry(keyOf(t))?.snow,duration));
+            const samePlan=grid===snowPlan;
             if(samePlan&&rows.every((r,i)=>r===snowRows[i]))return;
-            snowRows=rows;snowPlan=assets.plan;
-            snowField=S.field(assets.plan,rows,regional);
+            snowRows=rows;snowPlan=grid;
+            snowField=S.field(grid,rows,regional);
             markPending(!!snowField);
             if(snowField&&samePlan&&fieldLayer?.setField){
                 fieldLayer.setField(snowField);
@@ -371,7 +393,7 @@
                 return;
             }
             // Keep the last available map visible if every series stops early.
-            if(!assets?.fieldSites.some(t=>entry(keyOf(t))?.snow?.hours>duration))return stopSnow();
+            if(!assets?.snowSites?.some(t=>entry(keyOf(t))?.snow?.hours>duration))return stopSnow();
             showHour(duration+1);
             if(duration===S.maxHours)return stopSnow();
             playTimer=setTimeout(advance,800);
@@ -464,11 +486,16 @@
                 // the 90,000-cell interpolation plan.
                 async function prepareField(){
                     try {
-                        const [extra,bytes,outer]=await Promise.all([fetchJSON('assets/forecast/thermal-points.json'),
+                        const [extra,bytes,outer,valleys]=await Promise.all([fetchJSON('assets/forecast/thermal-points.json'),
                             fetch('assets/forecast/altitudes.bin').then(r=>{if(!r.ok)throw Error('Relief indisponible');return r.arrayBuffer();}),
-                            Promise.resolve(fetchJSON('assets/forecast/region.json')).catch(()=>[])]);
+                            Promise.resolve(fetchJSON('assets/forecast/region.json')).catch(()=>[]),
+                            Promise.resolve(fetchJSON('assets/forecast/snow-valleys.json')).catch(()=>[])]);
                         result.fieldSites=towns.concat(extra,outer);
-                        result.fieldByKey=new Map(result.fieldSites.map(t=>[keyOf(t),t]));
+                        result.valleys=valleys.map(t=>({...t,z:C.forecastAltitude(t)})).filter(t=>C.finite(t.z));
+                        result.snowSites=result.fieldSites.concat(result.valleys);
+                        // Fetch the internal valley profiles before the outer
+                        // margin, only in snow mode. Keep grid indices stable.
+                        result.fieldByKey=new Map(towns.concat(result.valleys,extra,outer).map(t=>[keyOf(t),t]));
                         result.plan=await (T.prepareAsync??T.prepare)(bytes,result.fieldSites);
                     }catch{result.terrainError=true;}
                 }

@@ -1,4 +1,36 @@
-# Météo74 0.10.91
+# Météo74 0.10.92
+
+30 décembre 2026 · Android 136
+
+## Prévision de neige dans les vallées
+
+La carte de neige utilise 82 profils au maximum. Les huit points ajoutés sont des prévisions aux coordonnées des communes. Les relevés des stations et la carte du manteau existant restent inchangés.
+
+### Vérification géographique
+
+Sur le relief embarqué `alps.bin`, tous les profils ont reçu une valeur témoin constante de 2 cm. On porte ensuite un seul profil à 3 cm et on mesure la variation au point visé. Les valeurs suivantes expriment l’influence de ce profil dans ce test. Elles ne mesurent ni la probabilité de neige ni l’erreur par rapport à une observation.
+
+| Lieu testé | Profil dont on augmente la valeur de 1 cm | 0.10.91 | 0.10.92 |
+|---|---|---:|---:|
+| Flumet | Les Villards-sur-Thônes | 33,90 % | 0,02 % |
+| La Giettaz | Les Villards-sur-Thônes | 42,45 % | 0,06 % |
+| Abondance | Saint-Jean-d’Aulps | 68,27 % | 0,13 % |
+| Magland | Samoëns | 23,95 % | 0,06 % |
+| Praz-sur-Arly | Les Contamines-Montjoie | 50,70 % | 0,46 % |
+
+À Praz-sur-Arly, Megève et Flumet pèsent ensemble 93,4 % dans ce test. À Sallanches, le profil local reste prédominant avec 95,44 %. Sur 68 972 points de coupe à altitude constante, autour de 43 localités, les profils synthétiques compris entre 3 et 13 cm n’ont produit aucune lacune. L’écart maximal entre deux points distants de 50 m atteint 0,18 cm. En retirant les huit nouveaux profils, une couche uniforme de 2 cm reste uniforme sur les 43 localités.
+
+### Contrôles de comportement
+
+Le calcul atténue les profils séparés par un relief supérieur de 90 à 430 m aux deux extrémités, sur un couloir étroit. La réduction atteint au maximum 88 %. Le poids varie continûment avec la distance et la hauteur de la crête. Les seuils restent à évaluer avec des observations de neige. La représentation du froid piégé s’appuie sur les mécanismes étudiés dans [la vallée de l’Arve pendant Passy-2015](https://doi.org/10.1002/qj.3776). Le refroidissement lié à la persistance des précipitations s’inspire de [l’explication de l’isothermie par MétéoSuisse](https://www.meteosuisse.admin.ch/dam/jcr%3A304a8b74-4f3e-4d03-a624-8028bec30eff/isothermie-ou-le-parcours-dun-flocon-de-neige.pdf). Ces sources ne fournissent pas les seuils choisis pour l’application.
+
+La simulation de pluie seule donne zéro au niveau des huit profils. Dans un scénario limite où seule La Giettaz reçoit de la neige et atteint 95,39 cm à H+240, la carte calcule 0,046 cm à Flumet, sous le seuil d’affichage. Une fine couche partagée reste visible. Une forte ventilation prévue par AROME HD peut couper la correction locale même si la grille AROME principale donne peu de vent. Les essais de fonte à +0,5 °C restent couverts dans `tests/forecast-snow.test.cjs`.
+
+### Vérification Android
+
+Les 963 tests automatisés passent. Seize scénarios sous Chromium mobile (320 et 412 px) couvrent notamment le glissement, la lecture, les réponses retardées, les profils isolés ou manquants, le changement de date et la réouverture hors ligne. La simulation complète conserve les 82 profils jusqu’à H+240. Dans le scénario d’accès direct, les points tiennent en sept lots par source. Un profil de vallée isolé s’estompe jusqu’à 18 km même si aucun autre profil ne répond. Les 285 ressources web du paquet et les signatures Android v2 et v3 ont été vérifiées. Ces simulations ne remplacent ni une installation physique ni des relevés de neige.
+
+## Météo74 0.10.91
 
 30 décembre 2026 · Android 135
 
