@@ -3,7 +3,7 @@
     const F = root.MeteoForecastModel;
     const T = root.ForecastTemperature, area = T.bounds, home = T.home||area;
     const freshFor = 3600000, keepFor = 24*3600000;
-    const summaryVersion = 16;
+    const summaryVersion = 17;
     const keyOf = town => town.lat+','+town.lon;
     const overlap = (a,b) => a[0]<b[2] && b[0]<a[2] && a[1]<b[3] && b[1]<a[3];
     function create({$,fetchJSON,storage,C,cardRecords=()=>new Map(),onPeriod}) {
@@ -758,7 +758,18 @@
             const current=()=>request===job&&!ctl.signal.aborted&&today===F.localNow().date&&(!snow||S.hour(Date.now())===job.start);
             const first=extended?periods.find(p=>p.extended).date:today;
             const stamp=new Date(),stale=new Set();
-            const read=points=>fetchJSON(extended?F.ensembleUrl(points,today):F.url(points),ctl.signal,18000);
+            const read=async points=>{
+                if(extended)return fetchJSON(F.ensembleUrl(points,today),ctl.signal,18000);
+                if(job.noSurface)return fetchJSON(F.url(points,false),ctl.signal,18000);
+                try{return await fetchJSON(F.url(points),ctl.signal,18000);}
+                catch(error){
+                    // An unsupported optional column must not hide Temps or
+                    // Températures. Never retry a quota response here.
+                    if(!current()||![400,422].includes(error?.status)||!navigator.onLine)throw error;
+                    job.noSurface=true;
+                    return fetchJSON(F.url(points,false),ctl.signal,18000);
+                }
+            };
             function recordsFor(response,points,comparisons){
                 // Resolve location_id in THIS request, including a partial
                 // retry. A bad row must not discard the other eleven towns.
@@ -786,7 +797,7 @@
                         // A broken optional snowfall column must not discard
                         // weather icons and temperatures for this location.
                         if(!extended&&comparisons&&S){
-                            try{record.snow=S.series(row,comparisons.get(keyOf(town)),stamp.getTime());}
+                            try{record.snow=S.series(row,comparisons.get(keyOf(town)),stamp.getTime(),town);}
                             catch{record.snow=null;}
                         }
                         return record;

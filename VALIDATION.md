@@ -1,4 +1,26 @@
-# Météo74 0.10.89
+# Météo74 0.10.90
+
+30 décembre 2026 · Android 134
+
+## Tenue des faibles chutes sur le relief
+
+Les 950 tests automatiques passent. Les ressources de l’APK signé ont été contrôlées dans Chromium sur des écrans mobiles simulés de 320 et 412 px. Les 17 scénarios incluent le geste tactile, la lecture, les données manquantes, le changement d’heure hors connexion, un épisode très humide et le chargement tardif du relief. Les 74 points restent exploitables sur 240 h dans le scénario de forte charge. Aucune requête météo supplémentaire pendant le balayage. Aucun essai sur appareil physique.
+
+### Rejeu des données conservées
+
+Les réponses du 30 décembre à 10 h pour Thonon, Plaine-Joux, les Brasses et Chamonix représentent 960 heures de prévision. Elles ne contiennent pas les nouvelles colonnes de température du sol. Le rejeu exerce donc le calcul de secours. La sauvegarde et la relecture conservent les 960 profils.
+
+À Thonon, le profil à 425 m conservait entre 0,1475 et 0,79 cm de H+82 à H+146 dans la version 0.10.89. Sur ces mêmes 65 heures, la version 0.10.90 calcule 61 zéros et 4 valeurs comprises entre 0,01 et 0,03 cm, sous le seuil d’affichage de 0,05 cm inchangé. Cette comparaison porte sur la prévision ponctuelle avant interpolation horizontale. Elle ne démontre pas à elle seule une amélioration par rapport à la neige réellement tombée.
+
+### Simulations avec température du sol et vent
+
+Dans le secteur de Plaine-Joux à 1 250 m, une même faible chute laisse 0,32 cm à H+7 puis H+18 sur sol froid. Sur sol doux ou après une pluie douce, le cumul redescend à zéro. Le scénario de sol doux conserve de la neige à 2 600 m et une nouvelle chute à 1 250 m peut tenir à H+20. À Chamonix, dans une simulation de précipitations mixtes sur le relief embarqué à 1 037 m, le calcul donne 7,87 cm après six heures par vent faible de 2 km/h et 5,46 cm avec 35 km/h. Un chargement du relief retardé de 6,2 secondes restitue les mêmes valeurs. Les tests complémentaires couvrent 126 combinaisons de température et de hauteur initiale, 35 profils de terrain et sept échéances de pondération.
+
+### Portée des comparaisons de modèles
+
+La [comparaison de précipitations du 30 novembre au 27 décembre](validation/2026-12-29-pluie.csv) porte sur 29 postes de 375 à 1 611 m. À +24 h, AROME a la plus petite erreur absolue moyenne de quantité des modèles individuels testés, à 0,101 mm/h. À +72 h, IFS a le meilleur indice de détection CSI individuel, à 0,407, tandis que GFS obtient la plus petite erreur de quantité à 0,128 mm/h. La médiane donne moins d’erreurs mais sous-estime les totaux. Les poids retenus sont des choix de calcul qui conservent les mailles régionales. Les archives ne classent pas la neige au sol, la fonte ni CH1. Les coefficients de sol et de vallée demandent encore une validation par observations.
+
+## Météo74 0.10.89
 
 30 décembre 2026 · Android 133
 

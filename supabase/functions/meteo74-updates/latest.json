@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 133,
-  "versionName": "0.10.89",
-  "file": "Meteo74-0.10.89.apk",
+  "versionCode": 134,
+  "versionName": "0.10.90",
+  "file": "Meteo74-0.10.90.apk",
   "size": 12565563,
-  "sha256": "a929da3e42d06b34a5b41b75df3472525e413fd0cc8c59f3bef4057a8b29c255",
-  "notes": "Prévisions · La neige cumulée tient compte des nouvelles chutes, de la pluie et du redoux. Faites glisser la barre heure par heure ou lancez la lecture automatique.",
-  "sourceCommit": "82f3f7314275a2f7f4258c13f3d2b4947ae14cb3"
+  "sha256": "dd0126dbfc01115b6e28214e19fab8cf7c627b2cc00259db208f2ce61590b615",
+  "notes": "Prévisions · Les faibles chutes tiennent compte de la température du sol, de la pluie et du vent en vallée. Le calcul suit le relief par pas de 25 m et adapte le poids des modèles à l’échéance.",
+  "sourceCommit": "05af6f31a721a3582b0db20490b06ed028b807ab"
 }

@@ -356,7 +356,7 @@ test('Prévisions ouvre Temps, même après une visite de la carte des températ
 
 test('Une seule carte de neige, lecture bornée, arrêt manuel et changement de date à Paris',async()=>{
     const now='2026-12-20T08:00:00Z';
-    const snow={start:Date.parse(now)/1000,hours:240,retained:{1:'s@@'},support:[]};
+    const snow={start:Date.parse(now)/1000,hours:240,retained:{1:String.fromCharCode(265,320)},support:[]};
     const {view,calls,$,playStep}=await fixture(now,[],null,{weather:true,snow});
     calls[0].resolve(report(3));await run();
     $('fm-snow').onclick();
@@ -390,7 +390,7 @@ test('Une seule carte de neige, lecture bornée, arrêt manuel et changement de 
 
 test('Une image retardée ne décale ni les quantités ni la date après un glissement rapide',async()=>{
     const now='2026-12-20T08:00:00Z',render=[];
-    const snow={start:Date.parse(now)/1000,hours:240,retained:{1:'s@@',25:'s\u00a4@',26:'s\u0108@'},support:[]};
+    const snow={start:Date.parse(now)/1000,hours:240,retained:{1:String.fromCharCode(265,320),25:String.fromCharCode(265,420),26:String.fromCharCode(265,520)},support:[]};
     const {calls,$,marker}=await fixture(now,[],null,{weather:true,snow,render});
     calls[0].resolve(report(3));await run();
     $('fm-snow').onclick();
@@ -408,4 +408,17 @@ test('Une image retardée ne décale ni les quantités ni la date après un glis
     assert.equal($('forecast-map')['aria-busy'],'false');
     assert.match(clock.textContent,/11:00/);
     assert.match(marker.title,/2 cm/);
+});
+
+test('Une colonne de sol refusée permet une seule reprise de la prévision essentielle',async()=>{
+    const {calls,marker}=await fixture();
+    const fields=i=>calls[i].url.searchParams.get('hourly').split(',');
+    for(const k of ['soil_temperature_0cm','soil_temperature_6cm','snow_depth','wind_speed_10m'])assert.ok(fields(0).includes(k));
+    calls[0].reject(Object.assign(Error('champ non disponible'),{status:422}));await run();
+    assert.equal(calls.length,2);
+    assert.ok(!fields(1).includes('soil_temperature_0cm'));
+    assert.ok(fields(1).includes('temperature_2m'));
+    calls[1].resolve(report(3));await run();
+    assert.match(marker.title,/Minimale 3°/);
+    assert.equal(calls.length,2);
 });

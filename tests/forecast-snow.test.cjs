@@ -47,7 +47,14 @@ test('Une lacune interrompt le cumul, un zéro de précipitations reste une heur
     assert.equal(S.series(bad,null,start).hours,0);
 });
 test('Un secteur sans précipitations reste sec en altitude, la pluie en vallée peut donner de la neige au-dessus',()=>{
-    const r=write(base(),'',2,1,0),s=S.series(r,null,start);
+    const r=write(base(),'',2,1,0);
+    // Explicit rain at the station, then a mixed-phase estimate at the
+    // same wet-bulb temperature. Neither rules out snow higher up.
+    const rain=S.series(r,null,start);
+    assert.equal(cm(rain,24,1200),0);
+    assert.ok(cm(rain,24,1700)>0);
+    r.hourly.localPhase=r.hourly.time.map(()=>'mix');
+    const s=S.series(r,null,start);
     assert.equal(cm(s,24,800),0);
     assert.ok(cm(s,24,1200)>0&&cm(s,24,1200)<16.8);
     assert.ok(cm(s,24,1500)>30&&cm(s,24,1500)<33.6);
@@ -196,4 +203,116 @@ test('À neige initiale identique, la durée, la température et le débit de pl
     assert.ok(remaining(6,2)>remaining(6,8));
     assert.ok(remaining(6,8,2)>remaining(6,8,6));
     assert.ok(remaining(2,8)>remaining(6,8));
+});
+
+function column(row,key,value,unit){
+    row.hourly[key]=row.hourly.time.map(()=>value);
+    row.hourly_units[key]=unit;
+}
+function dusting(soil,old=0){
+    const row=write(base(24),'',0,-2);
+    column(row,'soil_temperature_0cm',soil,'°C');
+    column(row,'soil_temperature_6cm',soil,'°C');
+    column(row,'snow_depth',old,'m');
+    row.hourly.precipitation[1]=1;
+    row.hourly.snowfall[1]=.7;
+    return row;
+}
+test('Un sol doux résorbe une trace, le gel la conserve et le manteau initial isole sans être ajouté',()=>{
+    const cold=S.series(dusting(-2),null,start),warm=S.series(dusting(4),null,start);
+    assert.equal(cm(cold,1),.7);
+    assert.equal(cm(cold,24),.7);
+    assert.ok(cm(warm,1)<cm(cold,1));
+    assert.equal(cm(warm,4),0);
+    assert.equal(cm(warm,4,2200),.7);
+    assert.equal(cm(S.series(dusting(4,.25),null,start),6),.7);
+    const bad=dusting(4);
+    bad.hourly_units.soil_temperature_0cm='K';
+    bad.hourly.soil_temperature_6cm.fill(1200);
+    assert.equal(cm(S.series(bad,null,start),6),.7);
+    const after=dusting(-1);
+    after.hourly.snow_depth.fill(.8,2);
+    for(const name of ['soil_temperature_0cm','soil_temperature_6cm'])after.hourly[name].fill(5,2);
+    assert.equal(cm(S.series(after,null,start),6),0);
+});
+test('Entre deux paliers, le calcul au niveau du lieu résiste à la contamination par la tranche supérieure',()=>{
+    const r=write(base(6,start,425),'',1,.9,.7);
+    r.hourly.localPhase=r.hourly.time.map(()=>'rain');
+    column(r,'soil_temperature_0cm',3,'°C');
+    const s=S.series(r,null,start);
+    assert.equal(cm(s,6,425),0);
+    assert.equal(cm(s,6,400),0);
+    assert.ok(cm(s,6,700)>0);
+});
+test('Un modèle sec et glacial ne peut pas neutraliser la fonte provoquée par une pluie douce',()=>{
+    const row=dusting(0),multi=write(write(base(24),us,0,-9,0),de,2,4,0);
+    for(const id of [us,de]){
+        multi.hourly['precipitation_'+id][1]=1;
+        multi.hourly['snowfall_'+id][1]=.7;
+        multi.hourly['rain_'+id][1]=0;
+        multi.hourly['temperature_2m_'+id].fill(-1,0,2);
+        multi.hourly['wet_bulb_temperature_2m_'+id].fill(-2,0,2);
+    }
+    const s=S.series(row,multi,start);
+    assert.equal(cm(s,1),.7);
+    assert.equal(cm(s,6),0);
+});
+test('Le fond encaissé et peu venté favorise une chute mixte soutenue. Vent, crête et pluie liquide limitent cet effet',()=>{
+    const site={lat:45.94,lon:6.63};
+    function forecast(form,wind,liquid=false){
+        const r=write(base(12),'',2,1,liquid?0:.42);
+        column(r,'temperature_2m',1.3,'°C');
+        column(r,'wind_speed_10m',wind,'km/h');
+        column(r,'rain',liquid?2:1.4,'mm');
+        column(r,'snowfall_height',liquid?1300:1245,'m');
+        column(r,'freezing_level_height',1460,'m');
+        column(r,'soil_temperature_0cm',-1,'°C');
+        global.MeteoTerrain={sample:(lat,lon)=>{
+            const local=lat===site.lat&&lon===site.lon;
+            return {z:local?1200:form==='valley'?1900:form==='ridge'?500:form==='slope'&&lon>site.lon?1900:1200};
+        }};
+        return S.series(r,null,start,site);
+    }
+    const before=global.MeteoTerrain;
+    try{
+        const open=forecast('plain',2),valley=forecast('valley',2);
+        assert.ok(cm(valley,6,1150)>cm(open,6,1150));
+        assert.equal(cm(open,6,1200),cm(forecast('valley',30),6,1200));
+        for(const shape of ['slope','ridge'])assert.equal(cm(open,6,1200),cm(forecast(shape,2),6,1200));
+        assert.equal(cm(forecast('valley',2,true),6),0);
+        assert.equal(cm(open,6,1800),cm(valley,6,1800));
+    }finally{
+        if(before===undefined)delete global.MeteoTerrain;
+        else global.MeteoTerrain=before;
+    }
+});
+test('Le poids relatif d’AROME décroît et IFS devient plus influent à moyenne échéance',()=>{
+    function contribution(id,lead){
+        const peers=base();
+        for(const key of [fr,de,us,ch1,ch2,ec])write(peers,key,1,-7,1);
+        peers.hourly['precipitation_'+id][lead]=2;
+        peers.hourly['snowfall_'+id][lead]=2;
+        return cm(S.series(write(base()),peers,start),lead)-lead;
+    }
+    assert.ok(contribution(fr,12)>contribution(ec,12));
+    assert.ok(contribution(ec,72)>contribution(de,72));
+    assert.equal(contribution(fr,72),0);
+    assert.equal(contribution(ch1,72),0);
+    assert.equal(contribution(ch2,144),0);
+});
+test('Le lissage reste fidèle à une fine couche partagée et réduit les traces isolées venant de loin',()=>{
+    const zero=S.atHour(S.series(write(base(2),'',0),null,start),2);
+    const light=zero.map(()=>.6),high=zero.map(()=>5);
+    const plan={dem:[400,400,400,400],points:[{z:400},{z:1650}],indices:[0,1,0,1,0,1,0,1],
+        distance:[0,121,0,121,0,121,0,121],weights:[.9,.1,.9,.1,.9,.1,.9,.1]};
+    const spatial={grid:{west:6,east:7,north:47,south:46,width:2,height:2},indexAt:()=>0};
+    const at=(a,b)=>S.field(plan,[a,b],spatial).at(6.5,46.5,425);
+    assert.ok(Math.abs(at(light,light)-.6)<.00001);
+    assert.ok(at(zero,high)<.05);
+    assert.ok(at(light,zero)>.5);
+    // Crossing zero on a slope must not suddenly restore the entire
+    // contribution of a snowy neighbour.
+    const film=zero.map(()=>.001),edge=zero.map(()=>.05);
+    assert.ok(Math.abs(at(zero,high)-at(film,high))<.003);
+    assert.ok(Math.abs(at(edge,edge)-.05)<.00001);
 });
