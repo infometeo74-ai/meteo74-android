@@ -1,4 +1,28 @@
-# Météo74 0.10.86
+# Météo74 0.10.87
+
+30 décembre 2026 · Android 131
+
+## Enneigement des versants sans relevé
+
+Les versions 0.10.86 et 0.10.87 sont comparées à données constantes, avec les fichiers des APK signés, le relief embarqué et la grille de 10 h, heure de Paris. Les coordonnées de la capture ne sont pas connues. Les trois points ci-dessous reproduisaient l’affichage de 2 cm sur la crête des Voirons. Les valeurs sont calculées à 1 345 m avec les données récupérées à 10 h 24 et les 100 bulletins du répertoire.
+
+| Latitude N | Longitude E | 0.10.86 | 0.10.87 |
+| --- | --- | ---: | ---: |
+| 46,22129° | 6,35460° | 2,4 cm | 9,5 cm |
+| 46,21788° | 6,35822° | 2,4 cm | 9,0 cm |
+| 46,21248° | 6,35977° | 2,3 cm | 8,9 cm |
+
+Le domaine indique 10 cm à Plaine-Joux (1 250 m) et 25 cm à la Chaîne d’Or (1 200 m) comme estimations. La pointe des Brasses figure à 40 cm à 1 503 m. Ces valeurs restent attachées à leur site. La carte et les fiches concordent à l’arrondi pour les 117 points d’altitude du département, dont neuf associés à un bulletin et 108 à la carte. Le calcul du voisinage ne dépend d’aucun nom de lieu.
+
+Avec les données de 10 h 05, sur 51 points des Voirons entre 1 335 et 1 355 m, la médiane passe de 2,05 à 7,85 cm. Sur les 114 345 points du contrôle départemental au pas d’environ 200 m, 1 417 hauteurs affichées augmentent. Aucun passage du seuil de 0,5 cm dans un sens ou dans l’autre. Aucun changement à l’arrondi sur les 65 085 points sous 1 100 m ni sur les 15 930 points de creux. Les 663 points entre 780 et 820 m près de Thonon et Évian restent sous 0,5 cm. Les 56 références récentes et précisément localisées, dont neuf zéros, sont conservées.
+
+Sur 462 profils verticaux de 42 niveaux, aucune baisse supplémentaire de plus de 0,1 cm par pas de 5 m. Sur 131 560 couples de points voisins séparés de 20 m de dénivelé au moins, quatre nouvelles baisses dépassent 1 cm en montant, avec un maximum de 1,58 cm. L’exposition et les obstacles changent aussi entre ces emplacements.
+
+Le contrôle par retrait successif de 32 groupes sur les données de 10 h 24 conserve une erreur absolue moyenne de 24,56 cm sur 54 références toutes altitudes confondues. Sept références positives restent sous 0,5 cm après retrait de leur groupe. Ce contrôle ne montre pas de gain global de précision. La hauteur réelle sur la crête sans capteur reste inconnue.
+
+Les 925 tests automatiques passent. Les essais sous Chromium mobile en 320 et 412 pixels avec les ressources signées couvrent les cartes et les fiches des Brasses et des Moises. Le toucher du premier point affiche 9 cm à 1 344 m sur le relief embarqué et précise qu’il s’agit d’une estimation sans relevé sur place. Les prévisions ponctuelles sont simulées. Aucun essai sur appareil physique.
+
+## Météo74 0.10.86
 
 30 décembre 2026 · Android 130
 

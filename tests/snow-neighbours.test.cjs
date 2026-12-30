@@ -157,3 +157,34 @@ test('Un bulletin daté de trois jours reste un indice local sans devenir une ob
  assert.equal(field([{...old,priorTime:time-72*3600000}],()=>1539).atOffset(0,1539),0);
  assert.ok(Number.isNaN(field([old],()=>1539,null).atOffset(0,1539)));
 });
+test('Plaine-Joux · un profil confirmé pèse dès les premiers 95 m de montée sur le relief voisin',()=>{
+ const {a,b,p,terrain}=shoulderFixture();
+ const flank=(x,y)=>x<2?Math.max(900,1345-120*Math.hypot(x,y)):terrain(x);
+ const f=field([a,b,p],flank),v=f.atOffset(0,1345);
+ const without=field([a,p],flank).atOffset(0,1345);
+ assert.ok(v>without+3&&v<20,v);
+ assert.equal(v,field([p,b,a],flank).atOffset(0,1345));
+ const rise=[1250,1300,1345,1400,1476].map(h=>f.atOffset(0,h));
+ assert.ok(rise.every((cm,i)=>!i||cm>=rise[i-1]),rise);
+ assert.equal(f.atOffset(6,1250),10);
+ assert.equal(f.atOffset(3,745),0);
+ assert.equal(field([a,b,p,site('zéro',0,1345,0)],flank).atOffset(0,1345),0);
+ for(const change of [{indicative:true},{approxLevel:true},{bulletinDay:'2026-12-29'}]){
+  assert.ok(field([a,b,{...p,...change}],flank).atOffset(0,1345)<v/2);
+ }
+});
+test('Deux postes indépendants concordants étayent un versant sans relevé supérieur',()=>{
+ const a=post('a',-4,1200,12,'est'),b=post('b',4,1250,10,'ouest');
+ const z=(x,y)=>Math.abs(x)>2?1250:Math.max(980,1345-120*Math.hypot(x,y));
+ const f=field([a,b],z),v=f.atOffset(0,1345);
+ assert.ok(v>5&&v<=10,v);
+ assert.equal(v,field([b,a],z).atOffset(0,1345));
+ assert.equal(f.atOffset(0,800),0);
+ assert.equal(f.atOffset(-4,1200),12);
+ assert.equal(f.atOffset(4,1250),10);
+ assert.equal(field([a,{...b,resortId:'est'}],z).atOffset(0,1345),0);
+ assert.ok(field([a,{...b,values:{snow:40}}],z).atOffset(0,1345)<v);
+ const estimates=[a,b].map(s=>({...s,source:'Estimation du domaine skiable'}));
+ assert.ok(field(estimates,z).atOffset(0,1345)<v);
+ assert.equal(field([a,b,site('sec',0,1345,0)],z).atOffset(0,1345),0);
+});

@@ -1,6 +1,6 @@
 # Météo74 pour Android
 
-Version 0.10.86 · 30 décembre 2026 · `fr.meteo74.android`
+Version 0.10.87 · 30 décembre 2026 · `fr.meteo74.android`
 
 Sur la fiche d’un lieu, le nom et l’heure apparaissent en haut à gauche, à côté des commandes. La température est suivie de sa variation sur une heure, par exemple « +1,2 °C en 1 h ». L’icône météo agrandie apparaît en bas à gauche de la photo, face aux prévisions minimale et maximale. La description du ciel reste accessible au lecteur d’écran. Le bandeau sous la photo réunit le ressenti, le vent, l’humidité et l’altitude.
 
@@ -277,7 +277,13 @@ Entre deux postes géolocalisés du même domaine et du même jour, un calcul co
 
 Sur un relief voisin où le modèle manque de neige, deux sources indépendantes récentes d’au moins 5 cm peuvent étayer une faible couche à une altitude comparable ou plus élevée. Météo74 retient la plus faible des deux contributions, avec un plafond de 8 cm pour cette première estimation. Son poids décroît avec la distance, le dénivelé, les crêtes et la profondeur du creux intermédiaire. Il s’annule à 21 km sur la grille de calcul.
 
-Si un même domaine publie le jour même une augmentation entre deux postes localisés à des altitudes différentes et qu’un autre poste indépendant confirme la neige, la carte utilise aussi la variation observée sur la pente. Le poste de confirmation doit être à au moins 1,2 km de chacun des deux autres. La progression se limite à 5 cm pour 100 m de montée et s’arrête à l’altitude du poste supérieur. Le calcul tient compte de la hauteur des deux côtés d’un vallon pour éviter d’y projeter la neige des sommets. L’estimation issue de ces voisins est plafonnée à 20 cm. Les mesures locales et les hauteurs plus importantes du modèle gardent la priorité. Ce complément ne sert jamais de mesure pour les autres secteurs ni pour la neige fraîche. Ces réglages ne fixent aucune altitude minimale commune au département.
+À moins de 12 km des deux postes sur la grille, deux hauteurs récentes et concordantes peuvent renforcer cette première estimation. Les points doivent appartenir à des sources distinctes et être espacés d’au moins 1,2 km. Le calcul part de la plus petite hauteur et réduit progressivement ce renfort jusqu’à l’annuler lorsque la plus grande atteint le double de la plus petite.
+
+Si un domaine publie le jour même une augmentation entre deux postes localisés à des altitudes différentes et qu’un autre poste indépendant confirme la neige, la carte utilise aussi la variation observée sur la pente. Le poste de confirmation doit être à au moins 1,2 km de chacun des deux autres. La progression se limite à 5 cm pour 100 m de montée et s’arrête à l’altitude du poste supérieur.
+
+Lorsque le troisième poste se trouve dans cette tranche d’altitude et que sa hauteur de neige ne dépasse pas celle du sommet, les deux hauteurs de départ sont projetées à l’altitude demandée. Leur moyenne harmonique donne plus de poids à la plus faible. Les deux nouveaux calculs exigent des bulletins du jour ou des mesures datant de six heures au plus par rapport à la grille. Au moins une valeur doit être distincte des estimations des domaines. Les prévisions, les coordonnées approximatives et les doublons ne constituent pas une confirmation.
+
+Le relief de part et d’autre du point et les crêtes voisines modulent le complément. Les contributions ne se cumulent pas. La hauteur issue des voisins est plafonnée à 20 cm. Les mesures sur place, les zéros publiés et les hauteurs plus importantes du modèle gardent la priorité. Cette estimation n’alimente ni les calculs des secteurs suivants ni la neige fraîche. Aucune altitude minimale commune au département n’est imposée.
 
 Une trace automatique de 1 cm ou moins reste localisée au capteur si le modèle donne moins de 0,5 cm et qu’aucun autre poste récent ne la confirme à moins de 4 km et à 100 m de dénivelé au maximum sur un relief continu. Elle ne sert alors ni à étendre le manteau dans la vallée ni à déplacer la limite de neige. Ce contrôle s’applique à toutes les altitudes.
 

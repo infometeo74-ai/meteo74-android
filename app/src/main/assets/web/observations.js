@@ -510,7 +510,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations,currentSki
    // also have different observation days, notably at a resort base.
    const nearby=Field.nearbySnow(field.stations,lng,lat,h,place,Date.now(),field.connected)||
     Field.nearbySnow(field.priors||[],lng,lat,h,place,Date.now(),field.connected);
-   if(!nearby)return Number.isFinite(v)?label+'<small>Aucun relevé proche à cette altitude</small>':label;
+   if(!nearby)return Number.isFinite(v)?label+'<small>Estimation sans relevé sur place</small>':label;
    if(nearby.s.priorDay){
     const {s}=nearby;
     return (Number.isFinite(v)?'Estimation · ':'')+label+'<small>'+escape(s.name||s.id)+' · '+formatter.format(s.alt)+

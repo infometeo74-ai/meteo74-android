@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 130,
-  "versionName": "0.10.86",
-  "file": "Meteo74-0.10.86.apk",
-  "size": 12553202,
-  "sha256": "c7f32e26b14ee28e4263cd55b97ce8316eb3631e5a58b179a36d6c87950be097",
-  "notes": "Neige au sol · Les hauteurs sur les montagnes voisines tiennent mieux compte du dénivelé entre les postes. Les fonds de vallée et les relevés à zéro restent prioritaires.",
-  "sourceCommit": "5e0be57e17dd8d3de021e0ee86df159b067ee1b6"
+  "versionCode": 131,
+  "versionName": "0.10.87",
+  "file": "Meteo74-0.10.87.apk",
+  "size": 12557298,
+  "sha256": "c26638ab2040d72cacc3270526a8477de67aeb30f61f46570c030a93778e55cd",
+  "notes": "Neige au sol · Les versants sans relevé tiennent mieux compte des hauteurs signalées à proximité, selon l’altitude et le relief.",
+  "sourceCommit": "bec674a9599f119de8fd6e8cba2a87e045e1251b"
 }
