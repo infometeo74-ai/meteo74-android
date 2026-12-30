@@ -59,3 +59,19 @@
 #fm-place .saved-slot{grid-column:1/-1;color:var(--warning);margin-top:4px}
 html[data-theme=dark] :is(#fm-place,.period-card) .fm-low{color:#82bfff}
 html[data-theme=dark] :is(#fm-place,.period-card) .fm-high{color:#ffa0a7}
+
+/* The snowfall key shares the map's palette and the app's period controls. */
+.fm-view-tabs button{min-width:0;padding:5px 2px;line-height:1.15;font-size:clamp(11px,3.35vw,14px)}
+.fm-view-tabs #fm-weather{flex:.75}
+.fm-view-tabs #fm-snow{flex:1.1}
+#fm-snow-key{padding:9px 2px 0;color:var(--ink)}
+.fm-snow-title{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:3px 6px;font-size:13px}
+#fm-snow-end,#fm-snow-info,.fm-snow-scale{font-size:11px;color:var(--muted)}
+#fm-snow-info{margin:0 0 5px;line-height:1.4}
+#fm-snow-ramp{height:8px;border-radius:6px;box-shadow:0 0 0 1px var(--line);margin:7px 0 3px}
+.fm-snow-scale>div:last-child{display:flex;justify-content:space-between;font-variant-numeric:tabular-nums;margin-bottom:5px}
+#fm-snow-hours button{min-height:35px;padding:5px 11px}
+.fm-glyph.fm-snow-cm{border:1px solid #6398b888;background:#10293eeb;color:#f2fbff;border-radius:7px;font-size:13px}
+.fm-glyph.fm-snow-cm.fm-zero{background:#193149ab;color:#d4e5ef;border-color:transparent}
+.fm-snow-amount{display:block;font-weight:750;font-size:17px;margin:3px 0;color:var(--ink)}
+#forecast-map .terrain-reading strong{color:var(--ink)}

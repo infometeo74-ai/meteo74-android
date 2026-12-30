@@ -10,7 +10,7 @@ const run=()=>new Promise(resolve=>setImmediate(resolve));
 async function fixture(start='2026-12-20T08:00:00Z',extra=[],terrain,options={}) {
     let now=Date.parse(start),layout,tick,popup;
     class Clock extends Date { constructor(){super(now);} static now(){return now;} }
-    const noop=()=>{},element=()=>({dataset:{},style:{},classList:{toggle:noop},setAttribute:noop,
+    const noop=()=>{},element=()=>({dataset:{},style:{},classList:{toggle:noop},setAttribute(k,v){this[k]=v;},
         append(...nodes){(this.children??=[]).push(...nodes);},replaceChildren(...nodes){this.children=nodes;},querySelector:()=>null,getContext:()=>({measureText:()=>({width:15})})});
     const nodes={},$=id=>nodes[id]??=element(),marker=element(),stored=new Map(),calls=[];
     const panes={},listeners={},positions=[];
@@ -42,6 +42,8 @@ async function fixture(start='2026-12-20T08:00:00Z',extra=[],terrain,options={})
     }
     const view=context.MeteoForecastMap.create({$,C,fetchJSON,cardRecords:options.cardRecords,storage:{get:(k,d)=>stored.get(k)??d,set:(k,v)=>stored.set(k,v)}});
     const enter=async(force=false)=>{await view.enter(force);await layout?.();layout=null;};
+    // These refresh tests exercise the thermal field and temperature labels.
+    if(!options.weather)$('fm-temperature').onclick();
     await enter();
     return {view,enter,marker,calls,stored,$,panes,listeners,positions,popup:()=>popup,network:context.navigator,advance:minutes=>{now+=minutes*60000;tick();}};
 }
@@ -314,4 +316,20 @@ test('Tous les lieux visibles après zoom disposent du relief à leurs coordonn�
         total++;
     }
     assert.ok(total>=1500);
+});
+
+test('Prévisions ouvre Temps, même après une visite de la carte des températures',async()=>{
+    const {view,$,calls,marker}=await fixture(undefined,[],undefined,{weather:true});
+    const selected=id=>$(id)['aria-pressed']==='true';
+    assert.ok(selected('fm-weather')&&!selected('fm-temperature')&&!selected('fm-snow'));
+    assert.equal($('fm-thermal-key').hidden,true);
+    calls[0].resolve(report(6));await run();
+    assert.doesNotMatch(marker.title,/Minimale/);
+    $('fm-temperature').onclick();
+    assert.match(marker.title,/Minimale 6°/);
+    assert.ok(selected('fm-temperature'));
+    await view.enter(true);
+    assert.ok(selected('fm-temperature'));
+    view.leave();await view.enter(false,true);
+    assert.ok(selected('fm-weather')&&!selected('fm-temperature'));
 });

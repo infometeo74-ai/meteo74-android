@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 131,
-  "versionName": "0.10.87",
-  "file": "Meteo74-0.10.87.apk",
-  "size": 12557298,
-  "sha256": "c26638ab2040d72cacc3270526a8477de67aeb30f61f46570c030a93778e55cd",
-  "notes": "Neige au sol · Les versants sans relevé tiennent mieux compte des hauteurs signalées à proximité, selon l’altitude et le relief.",
-  "sourceCommit": "bec674a9599f119de8fd6e8cba2a87e045e1251b"
+  "versionCode": 132,
+  "versionName": "0.10.88",
+  "file": "Meteo74-0.10.88.apk",
+  "size": 12561467,
+  "sha256": "bb0c478c4386e70d7f7cf9e177ec9ab5ed3bc373580ba8d0b52cd8d20e23e613",
+  "notes": "Prévisions · Temps en premier, puis Températures et Neige cumulée. Consultez les chutes prévues sur le relief de 6 h à 10 jours.",
+  "sourceCommit": "593fb920cf29f59b049abe47dfaa0f08ef047b0a"
 }

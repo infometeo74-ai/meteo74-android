@@ -1,4 +1,18 @@
-# Météo74 0.10.87
+# Météo74 0.10.88
+
+30 décembre 2026 · Android 132
+
+## Prévisions et cumuls de neige selon l’altitude
+
+Les 933 tests automatiques passent. Les nouveaux contrôles portent sur l’onglet initial, les huit durées de cumul, la première heure à inclure, les changements d’heure, la distinction entre zéro et absence de prévision, les unités, la phase de chaque modèle, les grilles suisses, l’expiration d’AROME, les extrêmes isolés et l’interpolation sur le relief embarqué.
+
+Les fichiers de l’APK signé ont été testés dans Chromium mobile en mode sombre à 412 pixels et en mode clair à 320 pixels. Les deux formats ouvrent Temps, y compris avec l’ancienne préférence pour les températures. Les essais couvrent les changements de carte et d’échéance, le zoom, le recentrage, les bulles de ville et de terrain et la réouverture hors ligne dans la même heure. Les valeurs sont conservées malgré l’absence des tuiles en ligne. Aucun essai sur appareil physique.
+
+À Plaine-Joux sur le relief embarqué à 1 256 m, le scénario simulé donne 20 cm sur 24 h. Une hausse de 80 % des précipitations des modèles comparés, à prévision principale inchangée, fait passer l’affichage à 36 cm. Le scénario sec donne 0 cm. En coupant seulement la comparaison, la prévision de secours donne 19 cm et porte la mention de source unique. La suppression de la quatrième heure partout rend le cumul indisponible. Ces chiffres sont des données de test.
+
+Les réponses horaires reçues pour Thonon, le plateau de Plaine-Joux, la pointe des Brasses et Chamonix à partir de 10 h, heure de Paris, ont aussi été rejouées sur le moteur signé. Les huit horizons étaient calculables aux quatre points, avec au moins deux familles sur les premières 24 heures de chaque série. Ce contrôle vérifie la lecture et la combinaison des modèles. La précision des cumuls futurs reste à confronter à la neige effectivement tombée.
+
+## Météo74 0.10.87
 
 30 décembre 2026 · Android 131
 

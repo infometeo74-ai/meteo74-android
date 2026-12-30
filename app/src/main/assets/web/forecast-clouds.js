@@ -39,7 +39,7 @@
         let sum=0;
         [fr,de,us,ch,eu].forEach((value,k)=>{
             const weight=profile.weights[k];
-            if(C.finite(value)&&weight>0){entries.push({value,weight});sum+=weight;}
+            if(C.finite(value)&&weight>0){entries.push({value,weight,index:k});sum+=weight;}
         });
         // Redistribute missing weights without letting a lone available
         // regional family drown out the others. Never count either grid twice.
@@ -655,6 +655,6 @@
         }catch{/* The primary model still supplies its own cloud layers. */}
         return result;
     }
-    const api={url,check,compare,names};
+    const api={url,check,compare,names,snowGuidance:{skyIds,horizons,profile,families,aligned}};
     if(typeof module==='object'&&module.exports)module.exports=api;else root.ForecastClouds=api;
 })(globalThis);

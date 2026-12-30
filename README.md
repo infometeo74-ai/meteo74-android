@@ -1,6 +1,6 @@
 # Météo74 pour Android
 
-Version 0.10.87 · 30 décembre 2026 · `fr.meteo74.android`
+Version 0.10.88 · 30 décembre 2026 · `fr.meteo74.android`
 
 Sur la fiche d’un lieu, le nom et l’heure apparaissent en haut à gauche, à côté des commandes. La température est suivie de sa variation sur une heure, par exemple « +1,2 °C en 1 h ». L’icône météo agrandie apparaît en bas à gauche de la photo, face aux prévisions minimale et maximale. La description du ciel reste accessible au lecteur d’écran. Le bandeau sous la photo réunit le ressenti, le vent, l’humidité et l’altitude.
 
@@ -130,7 +130,15 @@ La pluie, la bruine et la neige ont priorité sur les nuages bas pour les pictog
 
 ## Carte des prévisions
 
-Dans **Prévisions**, la vue **Températures** affiche les minimales en bleu et les maximales en rouge pour l’échéance choisie. Les boutons **Minimales** et **Maximales** choisissent la grandeur représentée par le fond. La palette est celle des observations. Les 24 repères de la vue générale correspondent à des localités. Le champ de température utilise également 50 points de prévision sur le relief et en bordure de la carte. **Temps sensible** affiche les pictogrammes. Les noms des villes principales apparaissent en majuscules, ceux des villes moyennes en gras et les autres en caractères ordinaires.
+La page **Prévisions** ouvre la carte **Temps** avec les pictogrammes. **Températures** vient en deuxième position et affiche les minimales en bleu et les maximales en rouge pour l’échéance choisie. Les boutons **Minimales** et **Maximales** choisissent la grandeur représentée par le fond. La palette est celle des observations. Les 24 repères de la vue générale correspondent à des localités. Les noms des villes principales apparaissent en majuscules, ceux des villes moyennes en gras et les autres en caractères ordinaires.
+
+Le troisième onglet, **Neige cumulée**, affiche les chutes prévues en centimètres à partir du début de l’heure courante. Il propose 6, 12, 24, 48 ou 72 heures et 5, 7 ou 10 jours. Le choix initial est de 24 heures. Les dates de début et de fin sont données en heure de Paris. Toucher la carte indique le cumul et l’altitude du point. Cette quantité de neige fraîche exclut le manteau initial, la fonte et le tassement. Les tendances de J11 à J20 restent accessibles dans les deux autres onglets.
+
+La carte de neige réutilise les réponses horaires de prévision des 24 localités et des 50 points de relief et de bordure. Le calcul associe chaque heure de précipitations à la température humide et à la limite pluie-neige du même modèle. L’isotherme zéro et la température de l’air servent de secours. La neige fournie en centimètres contribue à la phase et au rapport neige sur eau. Elle n’est jamais ajoutée une deuxième fois au total des précipitations. En l’absence de rapport exploitable, le calcul retient 0,7 cm par millimètre d’eau pour la fraction solide.
+
+Les contributions d’AROME, ICON, GFS, ICON CH1 et CH2 et ECMWF IFS suivent la disponibilité des séries et leur échéance. Les deux grilles suisses se partagent un même poids. Le calcul limite les extrêmes isolés. À défaut de comparaison exploitable, il se rabat sur la prévision horaire principale et signale les limites de couverture. Une heure manquante dans toutes les séries interrompt le cumul à ce point. Les durées plus courtes complètes restent disponibles.
+
+Chaque point de prévision fournit un profil vertical par pas de 100 m. La carte interpole les profils voisins à l’altitude de chaque pixel, avec le même relief et la même palette que la neige fraîche du volet Montagne. Le zoom affine le terrain. La résolution des précipitations reste celle des modèles et des points disponibles. Les détails d’un versant et les cumuls à plusieurs jours sont incertains.
 
 Les lieux visibles sont demandés en premier, par groupes de douze et deux groupes au maximum en parallèle. Si la comparaison des modèles prend du temps, une première estimation est affichée pendant le chargement. Seul le résultat final est conservé. Un créneau qui couvre le même lieu réutilise la prévision de la fiche récente, avec son ajustement de température éventuel. Le fond thermique et la préparation de la neige au sol utilisent des tâches en arrière-plan lorsque la WebView le permet.
 

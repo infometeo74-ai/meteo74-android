@@ -1,4 +1,4 @@
-/* Météo74 · Android 0.10.87 · Interface embarquée, données publiques en ligne. */
+/* Météo74 · Android 0.10.88 · Interface embarquée, données publiques en ligne. */
 (()=>{'use strict';
 const C=window.MeteoCore,$=id=>document.getElementById(id);
 const PRESETS=['Reignier-Ésery','Annecy','Annemasse','Thonon-les-Bains','Chamonix','Sallanches']
@@ -1052,7 +1052,7 @@ function switchView(view,stationId,options={}){
     });
     if(view==='radar')radar.enter(options.radarPlace);else radar.leave();
     if(view==='map')observations.enter();
-    if(view==='forecast')forecastMap.enter();
+    if(view==='forecast')forecastMap.enter(false,before!=='forecast');
     if(view==='now'){renderPlaces();loadHome();}else if(view==='detail'||view==='forecast')loadFocus();
     window.scrollTo(0,view==='now'&&before!=='now'?state.homeScroll:0);
     if(view==='snow'){
