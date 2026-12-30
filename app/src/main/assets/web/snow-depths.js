@@ -97,7 +97,7 @@ function create({catalog,posts,storage,fetchJSON,Field}){
   if(!coLocated.has(k))coLocated.set(k,[]);
   coLocated.get(k).push({s,post});
  }
- const batchKey='snow.levels.v1',mappedKey='snow.mapped.v3',nativeKey='snow.native.v1';
+ const batchKey='snow.levels.v1',mappedKey='snow.mapped.v4',nativeKey='snow.native.v1';
  const saved=storage.get(nativeKey,null),native={...saved},nextTry={};
  let cache=storage.get(batchKey,{})||{},mapped=storage.get(mappedKey,null);
  let provider,revision=0,retry=0;

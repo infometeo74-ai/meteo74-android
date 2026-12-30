@@ -102,6 +102,51 @@ test('Hermone · deux bulletins à 14 et 16 km peuvent étayer une faible couche
  assert.equal(f.atOffset(-10,1330),0);
  assert.equal(field([a,{...b,resortId:a.resortId}],terrain).atOffset(0,1330),0);
 });
+// A synthetic transect with the three reported heights of the Brasses
+// and Plaine-Joux on the far side of the valley. No measurement at x=0.
+function shoulderFixture(){
+ const a=post('chaîne',8,1200,25,'brasses'),b=post('pointe',10,1503,40,'brasses');
+ const p=post('plateau',6,1250,10,'plaine-joux');
+ const terrain=x=>x<2?1476:x<5?745:x<7?1250:x<8?1200:Math.min(1503,1200+(x-8)*151.5);
+ return {a,b,p,terrain};
+}
+test('Un dénivelé observé et un autre plateau enneigé étayent le sommet voisin sans combler la vallée',()=>{
+ const {a,b,p,terrain}=shoulderFixture();
+ const weak=field([a,p],terrain),f=field([a,b,p],terrain);
+ const high=f.atOffset(0,1476);
+ assert.ok(high>weak.atOffset(0,1476)+2&&high<p.values.snow,high);
+ assert.equal(high,field([p,b,a],terrain).atOffset(0,1476));
+ assert.equal(f.atOffset(3,745),0);
+ assert.equal(f.atOffset(0,1100),0);
+ assert.equal(f.atOffset(8,1200),25);
+ assert.equal(f.atOffset(10,1503),40);
+ assert.equal(f.atOffset(6,1250),10);
+ assert.equal(field([a,b,p,site('zéro',0,1476,0)],terrain).atOffset(0,1476),0);
+});
+test('Le renfort exige un profil récent, géolocalisé et indépendant du poste de confirmation',()=>{
+ const {a,b,p,terrain}=shoulderFixture();
+ const without=field([a,p],terrain).atOffset(0,1476);
+ for(const change of [{approxLevel:true},{bulletinDay:'2026-12-29'},{alt:1800}]){
+  const f=field([a,{...b,...change},p],terrain);
+  assert.ok(f.atOffset(0,1476)<=without+.01);
+ }
+ assert.equal(field([a,b],terrain).atOffset(0,1476),0);
+ const clone=site('copie',8.2,1200,25);
+ assert.equal(field([a,b,clone],terrain).atOffset(0,1476),field([a,clone],terrain).atOffset(0,1476));
+});
+test('Le relief à 200 m protège le creux à la latitude interrogée après transfert du calcul',()=>{
+ const {a,b,p,terrain}=shoulderFixture(),sample=(y,x)=>({z:terrain((x-lon)*77.25)});
+ const args=[bytes,dry,[a,b,p],now,sample,()=>1];
+ const prepared=structuredClone(R.localSnow(...args,{prepare:true}));
+ const n=1080,height=new Float32Array(n*n).fill(1000),level=new Float32Array(n*n);
+ const row=Math.round((lat-45.1)*111.2/.2);
+ prepared.slope={height,level};
+ const read=state=>R.localSnow(...args,{prepared:state,queryOnly:true}).at(lon,lat,1476);
+ const low=read({...prepared,relief:null}),high=read(prepared);
+ assert.ok(high>low+2);
+ for(const shift of [-8,8])height.fill(1780,(row+shift-3)*n,(row+shift+4)*n);
+ assert.equal(read(prepared),low);
+});
 test('Un bulletin daté de trois jours reste un indice local sans devenir une observation du jour',()=>{
  const old=site('ancien',0,1539,15,{time:undefined,priorTime:time-68*3600000,priorDay:'2026-12-27'});
  const f=field([old],()=>1539);

@@ -1113,13 +1113,19 @@ function floorAt(floor,elevation){
 // between two sites reduces their shared influence. The cached grid keeps
 // terrain sampling out of the per-pixel renderer.
 const passCache=new WeakMap();
+const maxShoulderDepth=20;
 // On an uninstrumented shoulder the model can be dry all the way to
 // the crest. Require two independent snowy sites at comparable or lower levels.
-// Track only the weaker of the two signals. Multiple lift elevations
-// in one bulletin must never provide their own corroboration.
-function shoulderCover(sites,h){
- let first=0,second=0,owner,open=1;
- for(const {s,pass,low,distance} of sites){
+// The weaker site sets the initial support. A rise measured at two
+// levels needs a separate, nearby snowy site before it can refine it.
+function snowSeparation2(a,b){
+ return ((a.lon-b.lon)*77.25)**2+((a.lat-b.lat)*111.2)**2;
+}
+function shoulderCover(sites,h,relief,k){
+ let first=0,second=0,owner,open=1,profile=false;
+ for(const cell of sites){
+  const {s,pass,low,distance}=cell;
+  cell.support=0;
   if(s.cm<.5){
    open=Math.min(open,1-ease((6-distance)/4)*ease((s.alt+220-h)/180));
    continue;
@@ -1132,6 +1138,8 @@ function shoulderCover(sites,h){
   const terrain=ease((650-(s.alt-low))/320)*ease((430-(pass-h))/330);
   const height=ease((rise+90)/170)*ease((750-rise)/300);
   const support=terrain*ease((21-distance)/16)*height*s.freshness;
+  cell.support=support;
+  if(s.survey&&rise>0&&support>0)profile=true;
   // Let a higher shoulder gain a little depth, without ever copying a
   // packed piste total to an unmeasured summit.
   const amount=Math.min(8,s.cm*(.4+.12*ease((rise-150)/250)))*support;
@@ -1140,6 +1148,27 @@ function shoulderCover(sites,h){
    first=amount;owner=s.owner;
   }else if(owner!==s.owner)second=Math.max(second,amount);
  }
+ if(!profile||!open||second<.5)return second*open;
+ let depth=second;
+ for(const {s,support} of sites){
+  const top=s.survey,rise=h-s.alt;
+  if(!top||!support||rise<=0)continue;
+  const span=top.alt-s.alt,climb=Math.min(span,rise);
+  const gradient=Math.min(.05,(top.cm-s.cm)/span);
+  const upper=ease((span+600-rise)/300);
+  if(!upper)continue;
+  for(const {s:p,support:w} of sites){
+   if(!w||s.owner===p.owner||p.alt>=h)continue;
+   // A second publication of a gauge at either lift is not evidence
+   // from another slope, even when the publisher has a different id.
+   if(snowSeparation2(s,p)<1.44||snowSeparation2(top,p)<1.44)continue;
+   const above=ease((h-Math.max(s.alt,p.alt))/260);
+   const level=Math.min(maxShoulderDepth,Math.min(s.cm,p.cm)+gradient*climb);
+   const estimate=level*Math.sqrt(support*w)*above*upper;
+   depth=Math.max(depth,estimate);
+  }
+ }
+ if(depth>second)relief[k]=(depth-second)*ease((second-.5)/1.5)*open;
  return second*open;
 }
 function terrainSnowBias(sites,elevation,model,sample){
@@ -1149,7 +1178,7 @@ function terrainSnowBias(sites,elevation,model,sample){
  passCache.set(sample,current);
  const levels=46,size=sx*sy*levels,stepZ=100;
  const sum=new Float32Array(size),weight=new Float32Array(size),largest=new Float32Array(size);
- const nearby=new Map(),cover=new Float32Array(size);
+ const nearby=new Map(),cover=new Float32Array(size),relief=new Float32Array(size);
  const dx=(grid.east-grid.west)/(sx-1),dy=(grid.north-grid.south)/(sy-1);
  for(const s of sites){
   const u=gx(s.lon),v=gy(s.lat),pad=Math.ceil(30/Math.min(dx*77.25,dy*111.2));
@@ -1206,7 +1235,26 @@ function terrainSnowBias(sites,elevation,model,sample){
  for(let y=0;y<sy;y++)for(let x=0;x<sx;x++){
   const i=(y*sx+x)*levels;
   const local=nearby.get(y*sx+x);
-  if(local?.length>=2)for(let j=0;j<levels;j++)cover[i+j]=shoulderCover(local,j*stepZ);
+  if(local?.length>=2){
+   for(let j=0;j<levels;j++){
+    const k=i+j;
+    cover[k]=shoulderCover(local,j*stepZ,relief,k);
+   }
+   // Smooth only the additional contribution, within its supported
+   // height range. A short shelf allows the upper model to catch up.
+   let prior=0;
+   for(let j=1;j<levels-1;j++){
+    const k=i+j,amount=relief[k];
+    if(amount>0)relief[k]=(prior+2*amount+relief[k+1])/4;
+    prior=amount;
+   }
+   for(let j=2;j<levels;j++){
+    const k=i+j;
+    const last=cover[k-1]+relief[k-1];
+    if(relief[k]>0&&last>=cover[k-2]+relief[k-2]-.01&&last>cover[k]+relief[k])
+     relief[k]=Math.min(last-cover[k],1.4*relief[k]);
+   }
+  }
   let active=false;
   for(let j=0;j<levels;j++)if(weight[i+j]>largest[i+j]){active=true;break;}
   if(!active)continue;
@@ -1227,7 +1275,27 @@ function terrainSnowBias(sites,elevation,model,sample){
    sum[i+j]=profile[j]-cm+blend*(total/mass-profile[j]);
   }
  }
- return {sum,cover};
+ return {sum,cover,relief};
+}
+// Reject the extra estimate inside a hollow. Interpolate the opposite
+// sides on the same 200 m terrain grid used for slope adjustments. The
+// transition follows the queried fine altitude, without a new DEM fetch.
+function shoulderExposure(height,lon,lat,h,elevation){
+ // With few stations the large slope grid is omitted. Check the same
+ // opposing directions against the bundled relief in this case too.
+ if(!height){
+  const wall=(dx,dy)=>Math.min(elevation(lon-dx/77.25,lat-dy/111.2),elevation(lon+dx/77.25,lat+dy/111.2));
+  const rim=Math.max(wall(1.6,0),wall(0,1.6),wall(1,1),wall(1,-1));
+  return Number.isFinite(rim)?ease((h+140-rim)/280):0;
+ }
+ const n=1080,x=(lon-5)*77.25/.2,y=(lat-45.1)*111.2/.2;
+ const i=Math.floor(x),j=Math.floor(y),u=x-i,v=y-j,k=i+j*n;
+ if(i<10||j<10||i>=n-11||j>=n-11)return 0;
+ const read=q=>(height[q]*(1-u)+height[q+1]*u)*(1-v)+(height[q+n]*(1-u)+height[q+n+1]*u)*v;
+ const side=q=>(read(q)+read(q+2)+read(q-2)+read(q+2*n)+read(q-2*n))/5;
+ const wall=d=>Math.min(side(k-d),side(k+d));
+ const rim=Math.max(wall(8),wall(8*n),wall(5*n+5),wall(5*n-5));
+ return ease((h+140-rim)/280);
 }
 function snowBiasAt(sum,minimum=false){
  const levels=46,stepZ=100;
@@ -1568,6 +1636,9 @@ function snowSupport(records,frame,now,inside,elevation,sample){
    if(clear&&(!s.upperSpan||dz<s.upperSpan)){
     s.pairedLevel=true;s.upperSpan=dz;
     s.upperTrend=Math.min(.025,(p.cm-s.cm)/dz);
+    s.survey=!s.approx&&!p.approx&&s.freshness===1&&p.freshness===1&&
+     d>=.35&&d<=4&&Math.abs(elevation(p.lon,p.lat)-p.alt)<=105&&Math.abs(elevation(s.lon,s.lat)-s.alt)<=105?
+     {lat:p.lat,lon:p.lon,alt:p.alt,cm:p.cm}:null;
    }
   }
   if(!s.profile||s.cm<=s.reference)continue;
@@ -1657,7 +1728,7 @@ function snowSupport(records,frame,now,inside,elevation,sample){
    }
  }
  const bias=calibration.length>=2?terrainSnowBias(calibration,elevation,base,sample):null;
- return {table,stations,bins,links,routes,bias:calibration.length>=3?bias.sum:null,cover:bias?.cover,calibration};
+ return {table,stations,bins,links,routes,bias:calibration.length>=3?bias.sum:null,cover:bias?.cover,relief:bias?.relief,calibration};
 }
 // Trace the intervening relief in both directions. A deep trough cuts
 // off two opposing slopes just as a crest separates two valley floors.
@@ -2117,14 +2188,20 @@ function snowField(dem,records,frame,now,outline,sample,options){
   state.slope=slopeAdjustment(rawAt,elevation,sample,inside,calibration,ease,bins);
  const slope=state.slope&&slopeAt(state.slope,bins);
  const cover=state.cover&&snowBiasAt(state.cover,true);
+ const relief=state.relief&&snowBiasAt(state.relief,true);
  if(!options?.prepared&&!frame?.fresh24)state.hills=hillsideProfiles(stations,elevation,now);
  function original(lon,lat,h){
   let cm=rawAt(lon,lat,h);
   if(slope&&Number.isFinite(cm))cm=slope(lon,lat,h,cm);
   // Apply once after all propagation passes. This estimate must never
   // seed a second propagation pass, fill a low valley or replace a post.
-  if(cover&&cm<8){
-   const nearby=cover(lon,lat,h);
+  if(cover&&cm<maxShoulderDepth){
+   let nearby=cover(lon,lat,h);
+   if(nearby>.5&&relief){
+    const gain=relief(lon,lat,h);
+    if(gain>0)nearby=Math.min(maxShoulderDepth,nearby+gain*ease((nearby-.5)/.5)*
+     shoulderExposure(state.slope?.height,lon,lat,h,elevation));
+   }
    if(nearby>cm){
     let confidence=1;
     for(const s of bins[Math.floor(gy(lat))*sx+Math.floor(gx(lon))]){

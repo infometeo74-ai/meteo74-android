@@ -1,4 +1,20 @@
-# Météo74 0.10.85
+# Météo74 0.10.86
+
+30 décembre 2026 · Android 130
+
+## Reliefs voisins et contrôle départemental
+
+Comparaison des versions signées 0.10.85 et 0.10.86 avec la grille de 10 h, heure de Paris, les 254 entrées du service neige récupérées à 10 h 05, les 100 bulletins et le relief embarqué. Aucun cache de prévisions propre à un téléphone. La comparaison porte sur des estimations et ne constitue pas un relevé de terrain.
+
+Au Signal des Voirons, par 46,230387° N et 6,3552221° E, le calcul à 1 476 m passe de 1,64 à 6,14 cm. À 1 479 m il passe de 1,64 à 6,21 cm. Le contrôle sous Chromium mobile montre 6 cm sur le relief de secours à 1 458 m et signale l’absence de mesure voisine à cette altitude. Les valeurs au mont Forchat et à la pointe de Brantaz passent respectivement de 4,76 à 13,77 cm et de 1,39 à 4,36 cm sur le relief embarqué.
+
+La grille dans le contour départemental comprend 114 345 points au pas de 0,0018° en latitude et 0,0026° en longitude. Les 942 changements de hauteur affichée sont des hausses. Aucun franchissement du seuil de 0,5 cm. Aucun chiffre modifié sur les 65 085 points sous 1 100 m, les 15 930 points encadrés de deux flancs au moins 170 m plus hauts à 1,5 km, ni les 35 462 points déjà à 20 cm ou davantage. Ces ensembles se recoupent. Les 663 points entre 780 et 820 m près de Thonon et Évian restent sous 0,5 cm.
+
+Sur 55 références récentes dédoublonnées dont 9 zéros, la carte conserve toutes les valeurs arrondies aux postes. Le contrôle distinct par retrait de 33 groupes donne une erreur absolue moyenne de 23,09 cm pour les deux versions, toutes altitudes confondues. Sept références positives restent sous le seuil de 0,5 cm quand leur groupe est retiré. Le test ne démontre donc aucun gain global de précision ce matin. Les estimations sur les crêtes sans capteur restent à confronter à des observations indépendantes.
+
+Les 923 tests automatiques passent. Les essais mobiles sur les ressources signées couvrent les cartes et les fiches en 320 et 412 pixels, avec les bulletins de 9 h et de 10 h, y compris les ouvertures non renseignées. Les prévisions ponctuelles sont simulées. Aucun essai sur appareil physique.
+
+## Météo74 0.10.85
 
 30 décembre 2026 · Android 129
 

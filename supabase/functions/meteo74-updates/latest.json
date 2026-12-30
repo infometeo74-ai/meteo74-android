@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 129,
-  "versionName": "0.10.85",
-  "file": "Meteo74-0.10.85.apk",
+  "versionCode": 130,
+  "versionName": "0.10.86",
+  "file": "Meteo74-0.10.86.apk",
   "size": 12553202,
-  "sha256": "a9d099bcc032544119be1b849b9cdcb02cb5ea691a20373384f8819de59a7ab8",
-  "notes": "La carte de neige au sol tient mieux compte de l’altitude et des montagnes voisines. Les traces isolées restent au poste de mesure. Aux Moises, les trois relevés sont affichés séparément avec leur altitude.",
-  "sourceCommit": "55d83196ca8e4c3efc102a9e07383aadf5c5d10e"
+  "sha256": "c7f32e26b14ee28e4263cd55b97ce8316eb3631e5a58b179a36d6c87950be097",
+  "notes": "Neige au sol · Les hauteurs sur les montagnes voisines tiennent mieux compte du dénivelé entre les postes. Les fonds de vallée et les relevés à zéro restent prioritaires.",
+  "sourceCommit": "5e0be57e17dd8d3de021e0ee86df159b067ee1b6"
 }
