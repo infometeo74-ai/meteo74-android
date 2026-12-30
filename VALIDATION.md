@@ -1,3 +1,59 @@
+# Météo74 0.10.97
+
+30 décembre 2026 · Android 141
+
+## Cumul de neige en basse et moyenne montagne
+
+Le calcul 0.10.96 comptait plusieurs fois le manque de confiance dans la phase. Une pluie classée comme telle par le modèle repoussait d’abord la limite au-dessus du village. Le déplacement partiel de cette limite pouvait ensuite ramener à presque zéro une fraction solide pourtant plausible. La version 0.10.97 applique la confiance à la proportion d’eau solide avant de la convertir en altitude. La densité change la hauteur obtenue pour cette eau. La chaleur d’un scénario pluvieux déjà incluse dans la température d’ensemble pèse moins une seconde fois quand d’autres modèles prévoient de la neige. Une pluie généralisée conserve sa fonte.
+
+### Même météo en entrée, même relief, même échéance
+
+Rejeu des 18 profils [Open-Meteo](https://open-meteo.com/en/docs) enregistrés pour la version précédente. Ils couvrent tous les poids de la carte aux deux emplacements. Heures de Paris, neige nouvelle restante après fonte au 4 janvier 2027 à midi.
+
+| Départ du 30 décembre | Lieu | Altitude | 0.10.96 | 0.10.97 |
+|---|---|---:|---:|---:|
+| 14 h | La Clusaz | 1 028 m | 23,40 cm | 39,18 cm |
+| 14 h | Chamonix | 1 036 m | 11,18 cm | 21,21 cm |
+| 15 h | La Clusaz | 1 028 m | 23,33 cm | 39,54 cm |
+| 15 h | Chamonix | 1 036 m | 10,95 cm | 20,89 cm |
+
+Les centièmes servent au contrôle. Les deux requêtes peuvent partager des sorties de modèles. Le profil de La Clusaz conserve 94,1 % du poids au village. Aucun montant ni seuil par commune ne cible les 40 cm. Le 4 janvier est encore à venir. À 14 h, les profils directs à 555 m à Sallanches, à 449 m à Annecy et à 451 m à Bonneville restent à zéro à cette échéance. Le profil de Megève monte de 49,77 à 68,64 cm. Une surestimation locale reste possible.
+
+### Contrôle sur des périodes passées
+
+Les [relevés quotidiens Météo-France](https://www.data.gouv.fr/datasets/donnees-climatologiques-de-base-quotidiennes) de Haute-Savoie, sous Licence Ouverte 2.0, ont été téléchargés le 30 décembre 2026. Deux postes ont une longue série de neige fraîche avec des zéros renseignés, CHAMONIX-OBS à 1 043 m et VACHERESSE AUXI à 790 m. Seuls les contrôles qualité 0 ou 1 sont retenus, aux coordonnées et à l’altitude du poste. Les absences restent inconnues.
+
+Le [descriptif Météo-France](https://static.data.gouv.fr/resources/donnees-climatologiques-de-base-quotidiennes/20260603-085232/climatologie-donnees-quotidiennes-descriptif-20260603.pdf) distingue la neige fraîche HNEIGEF du jour J, encore présente le lendemain à 06 UTC, de NEIGETOT06, hauteur totale le matin à 06 UTC. Pour le contrôle de cinq jours, le manteau total mesuré doit être nul au départ. On compare au manteau mesuré à la fin, sans additionner les relevés intermédiaires. Le tassement, les déplacements par le vent et les erreurs des modèles peuvent contribuer aux écarts.
+
+Les [archives horaires d’Open-Meteo](https://open-meteo.com/en/docs/historical-forecast-api) assemblent les premières heures de sorties successives. Ces essais évaluent le calcul du bilan au point, avec le relief embarqué, sans correction par station. Ils ne mesurent pas la fiabilité d’une prévision émise cinq jours auparavant. Les périodes peuvent se chevaucher et les deux postes subir la même perturbation. Les grilles suisses absentes début 2025 sont laissées manquantes.
+
+| Durée et sélection | Cas | Avec neige mesurée | Erreur absolue moyenne 0.10.96 | Erreur absolue moyenne 0.10.97 |
+|---|---:|---:|---:|---:|
+| 24 h, tous les jours | 561 | 75 | 0,476 cm | 0,434 cm |
+| 24 h, neige mesurée uniquement | 75 | 75 | 3,46 cm | 3,12 cm |
+| 24 h, contrôle séparé janvier à mars 2025 | 177 | 16 | 0,278 cm | 0,281 cm |
+| 120 h, tous les départs admissibles | 174 | 23 | 0,949 cm | 0,926 cm |
+| 120 h, Chamonix | 26 | 4 | 1,084 cm | 1,246 cm |
+| 120 h, Vacheresse | 148 | 19 | 0,925 cm | 0,869 cm |
+| 120 h, neige mesurée uniquement | 23 | 23 | 6,45 cm | 6,14 cm |
+
+Sur les 486 journées à zéro, trois simulations atteignent 1 cm ou plus dans chaque version. Sur les 151 périodes de cinq jours finissant à zéro, il y en a deux dans chaque version et leur hauteur augmente. Le biais moyen sur cinq jours passe de −0,65 à −0,52 cm. Seuls 10 des 23 cas positifs atteignent 1 cm prévu dans chaque version. À Vacheresse, 50 cm étaient mesurés le 21 novembre 2025, contre 14,2 puis 16,8 cm simulés depuis le 16. À Chamonix, le 30 mars 2026, 0 cm étaient mesurés, contre 8,9 puis 10,6 cm simulés depuis le 25. Le résultat moyen cache donc des sous-estimations persistantes et des excès, avec trop peu de cas pour conclure à un gain à Chamonix sur cinq jours ou extrapoler à toute la Haute-Savoie.
+
+### Reproduire le contrôle
+
+Utiliser Node, Python 3 et Pillow, le fichier Q_74_latest-2025-2026_autres-parametres.csv.gz et un fichier par mois de l’API Historical Forecast, en UTC. Les mois vont de janvier à mars 2025, de novembre 2025 à mars 2026 puis du 1er novembre au 28 décembre 2026 inclus. Les sorties de chaque mois couvrent du premier jour au premier jour du mois suivant inclus, sauf la dernière qui s’arrête le 28 décembre. Le script supprime les recouvrements et réserve deux heures après chaque fin de période pour le plafonnement de l’épisode.
+
+- latitude=45.923333,46.315333 et longitude=6.867333,6.673333, elevation=1043,790, timeformat=unixtime
+- models=meteofrance_arome_france,icon_seamless,gfs_seamless,meteoswiss_icon_ch1,meteoswiss_icon_ch2,ecmwf_ifs025,meteofrance_arome_france_hd,best_match
+- hourly=temperature_2m,precipitation,snowfall,rain,showers,weather_code,wind_speed_10m,snowfall_height,freezing_level_height,wet_bulb_temperature_2m,relative_humidity_2m,sunshine_duration,snow_depth,soil_temperature_0cm,soil_temperature_6cm
+
+Passer les fichiers JSON dans l’ordre chronologique. Les mêmes entrées servent aux deux versions, en changeant le chemin du répertoire web. Le répertoire de référence provient du commit 932c2022c79034e4395c6d99c429e8649dde0b16. Les archives peuvent évoluer.
+
+```sh
+node validation/replay-snow.cjs app/src/main/assets/web Q_74.csv.gz archives/*.json
+DAYS=5 node validation/replay-snow.cjs app/src/main/assets/web Q_74.csv.gz archives/*.json
+```
+
 # Météo74 0.10.96
 
 30 décembre 2026 · Android 140

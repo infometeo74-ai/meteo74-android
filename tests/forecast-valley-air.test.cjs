@@ -356,3 +356,44 @@ test('La confirmation du mélange respecte les familles, les heures et les profi
     assert.ok(snowTransition(early,weights,z));
     assert.equal(snowTransition(early,profile(33,{fr:48,one:33,two:120}),z),null);
 });
+test('La part de neige décroît progressivement près du zéro humide sous une couche de fusion mince',t=>{
+    valley(t);
+    const depth=(wet,wind=6)=>simulate(()=>({t:wet+.3,wet,mm:2,line:55,zero:100,wind}),
+        {n:1,compare:true}).depth(1);
+    const amounts=[.4,.5,.6,.7,.8,.9].map(w=>depth(w));
+    // Inspect the net layer after an hour of melt. The warm end may
+    // retain only a trace, while +0.6 °C must not be all rain.
+    assert.ok(amounts[0]<1.7&&amounts[2]>.3&&amounts.at(-1)>=0);
+    for(let i=1;i<amounts.length;i++){
+        assert.ok(amounts[i]<amounts[i-1]&&amounts[i-1]-amounts[i]<.4*amounts[0]);
+    }
+    assert.ok(depth(.2,24)<depth(.2,6));
+    assert.equal(depth(.2,38),0);
+});
+test('Une trace sans profil exige deux familles froides simultanées et une couche compatible',()=>{
+    const {snowTransition,profile,skyIds}=F.snowGuidance;
+    const wet={mm:2.5,wet:.2,temp:.6,snow:0,wind:4,code:63,native:null,zero:null,lowering:0};
+    const flakes={...wet,code:71,snow:.07};
+    const layer={...wet,wet:1.9,temp:2.1,zero:z+380};
+    const weights=profile(1,{fr:48,one:33,two:120});
+    const check=(a,b,c)=>snowTransition(skyIds.map((_,k)=>[a,b,c][k]??null),weights,z);
+    assert.ok(check(flakes,wet,layer)[1].strength>.5);
+    assert.equal(check(wet,wet,layer),null);
+    assert.equal(check(flakes,wet,null),null);
+    assert.equal(check(flakes,wet,{...layer,endZero:z+750}),null);
+    for(const delta of [{mm:0},{mm:.2},{wind:24},{code:67},{wet:null},{wet:.2,temp:5}]){
+        assert.equal(check(flakes,{...wet,...delta},layer),null);
+    }
+});
+test('Sur cinq jours deux épisodes froids se cumulent avant de fondre au redoux',t=>{
+    valley(t);
+    const run=mm=>simulate(i=>{
+        if(i>96)return {t:5,wet:4,zero:970,line:680,mm:3,wind:22};
+        if(i>=21&&i<=26||i>=68&&i<=73)return {t:.8,wet:.6,line:55,zero:100,mm,wind:4};
+        return {t:-2,wet:-2.2,mm:0,zero:0,line:-100};
+    },{n:120,compare:true});
+    const normal=run(2);
+    assert.ok(normal.depth(26)>2&&normal.depth(80)>normal.depth(26));
+    assert.ok(normal.depth(80)>run(1).depth(80));
+    assert.equal(normal.depth(120),0);
+});

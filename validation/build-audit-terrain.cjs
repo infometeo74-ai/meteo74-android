@@ -112,6 +112,8 @@ export function sample(lat, lon, level = 9) {
 `;
 }
 
+module.exports = {loadGrid};
+
 if (require.main === module) {
     build().then(code => {
         if (process.argv.includes('--check')) {

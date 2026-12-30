@@ -1,7 +1,7 @@
 /* One in-flight forecast per location. Keep the last usable response on failure. */
 (function(root){
 'use strict';
-const minute=60000, ttl=15*minute, review=18;
+const minute=60000, ttl=15*minute, review=19;
 // Cards request both the point forecast and its model comparison. Share
 // the same three network slots with maps and resorts. Do not retry a 429
 // or make radar, station and satellite requests wait behind this queue.

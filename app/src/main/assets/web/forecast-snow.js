@@ -9,6 +9,10 @@ const finite=Number.isFinite;
 const hour=ms=>Math.floor(ms/3600000)*3600;
 const clamp=(v,a,b)=>Math.max(a,Math.min(v,b));
 function smooth(t){return t<=0?0:t>=1?1:t*t*(3-2*t);}
+// Inverse of the vertical smoothstep centred on the transition level.
+function lineForShare(z,fraction){
+    return z+300*Math.sin(Math.asin(1-2*clamp(fraction,0,1))/3);
+}
 // Precipitation skill in the local 24 h and 72 h replays is not the
 // temperature ranking. Keep CH1/CH2 together and fade expiring runs.
 function snowWeights(j,ends,z){
@@ -100,7 +104,7 @@ function member(row,i,id,z,shape,lead,hd){
         // Invert the smooth vertical transition at the model point. A
         // small solid fraction is not a full snowfall. Warm, wet air or
         // a higher melting layer can further reduce surface accumulation.
-        const anchor=z+300*Math.sin(Math.asin(1-2*fraction)/3);
+        const anchor=lineForShare(z,fraction);
         if(warmLayer||finite(wet)&&wet>=2)line=Math.max(line,anchor);
         else line=finite(wet)?Math.max(anchor,z+(wet-1.6)/.006):anchor;
     }
@@ -145,6 +149,7 @@ function prepare(g,run,share,z,floor){
     }
     const mm=share*run.mm;
     const lowering=run.lowering;
+    const calm=run.density===null?0:smooth((3-run.wind/3.6)/2);
     for(let k=0;k<levels;k++){
         const f=smooth((k*step-run.line+lowering*floor[k]+150)/300);
         let ratio=run.ratio;
@@ -152,6 +157,13 @@ function prepare(g,run,share,z,floor){
             const t=run.temp+.006*(z-k*step);
             const dry=100/clamp(run.density+6*t,75,220);
             ratio+=.65*smooth((1-t)/3)*(dry-ratio);
+            // Sheltered, cold fresh snow can be lighter than the default.
+            // Blend Hedstrom & Pomeroy (1998), Eq. 13 in calm air. Bound
+            // the ratio, and keep water and nonstandard provider ratios.
+            if(calm&&t<1.5){
+                const fresh=100/clamp(67.92+51.25*Math.exp(t/2.59),85,180);
+                ratio+=calm*smooth((1.5-t)/1.5)*(fresh-ratio);
+            }
         }
         g.cm[k]+=mm*f*ratio;
         g.solid[k]+=mm*f;
@@ -344,10 +356,13 @@ function series(data,comparison,ms,site){
             if(layer)runs.forEach((a,k)=>{
                 const hint=layer[k];
                 if(!hint||!a.canMix)return;
-                // Soften the liquid-only cut-off, including traces of snow.
+                // Weight the solid fraction before converting to metres.
+                // Moving the artificial rain barrier by half the distance
+                // can erase almost all of a half-supported mixed phase.
+                const share=hint.strength*smooth((z+150-hint.level)/300);
+                const pad=(Math.ceil(z/step)*step-z)*(1-smooth(share/.05));
+                const adjusted=lineForShare(z,share)+pad;
                 // Keep the larger effect of the two diagnoses, never both.
-                const barrier=Math.ceil(z/step)*step+150;
-                const adjusted=barrier+hint.strength*(hint.level-barrier);
                 a.line=Math.min(a.line,adjusted+a.lowering);
             });
         }
@@ -397,8 +412,9 @@ function series(data,comparison,ms,site){
         // Dry runs already reduce the water input. Where two or more
         // wet families support snow, partially favour their temperature
         // for its survival during the fall. No effect during a dry thaw.
+        const wetShare=state.mass?clamp(state.precipMass/state.mass,0,1):0;
         const wetAdjustment=state.wetFamilies>=2&&state.mass>0?
-            clamp(temp-state.precipTemp/state.precipMass,0,2)*clamp(1-state.precipMass/state.mass,0,.5):0;
+            clamp(temp-state.precipTemp/state.precipMass,0,2)*clamp(1-wetShare,0,.5):0;
         // When the provider omits soil temperatures, retain the thermal
         // history of recent hours and allow sunshine to warm exposed soil.
         ground=predictedSoil??(finite(ground) ? .75*ground+.25*(temp+3*sun/3600) : temp);
@@ -418,16 +434,16 @@ function series(data,comparison,ms,site){
             // A cold but dry run must not protect snow against another
             // model's warm rain. Only liquid contributors carry rain heat.
             const wet=state.wetMass[k]?state.wetHeat[k]/state.wetMass[k]:temp;
-            // The common timeline already accounts for warm rain. Only
-            // add ventilation for a warmer, minority wet scenario here.
-            // These are alternative forecasts. A minority rainy member
-            // must not impose its full temperature on the snowy majority.
-            // A genuine rain-only thaw retains the full previous response.
             const rainShare=rain>0?rain/(rain+state.water[k]):0;
-            const flushing=rainShare*smooth(rain/2)*smooth((wet-temp)/1.5);
+            // The common temperature already contains the rainy runs.
+            // Retain extra rain heat when dry members dilute the mean or
+            // little snow falls. Never reduce the rain-only melt below.
+            const falling=smooth(state.water[k]/.3);
+            const extraRain=rainShare*(1-falling*wetShare);
+            const flushing=extraRain*smooth(rain/2)*smooth((wet-temp)/1.5);
             const localShift=.006*dz-pool*floor[k]*(1-flushing);
-            const air=temp+localShift+rainShare*clamp(wet-temp,0,4)*smooth(rain/.45)
-                -(1-rainShare)*wetAdjustment*smooth(state.water[k]/.3);
+            const air=temp+localShift+extraRain*clamp(wet-temp,0,4)*smooth(rain/.45)
+                -(1-rainShare)*wetAdjustment*falling;
             const soilWeight=1-smooth(Math.abs(dz)/650);
             const soilTemp=soilWeight*(ground+.006*dz)+(1-soilWeight)*air;
             const depth=net[k]+state.cm[k];

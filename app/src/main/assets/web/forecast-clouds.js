@@ -330,14 +330,16 @@
     }
     // Native precipitation categories can change abruptly between two
     // elevations in the same grid cell. Only soften that boundary when
-    // another wet family agrees and the vertical structure supports it.
+    // another wet family agrees, with vertical support or actual model
+    // snowfall in near-freezing, weakly ventilated precipitation.
     function snowTransition(runs,weights,z){
         let first=0,second=0,vertical=0;
-        const cold=[],proof=[],complete=[];
+        const cold=[],proof=[],complete=[],nearZero=[],flakes=[],layers=[];
         for(const a of runs){
             if(!a||!(a.mm>.2)||!C.finite(a.snow)||a.snow<0||a.snow>400||!C.finite(a.wet)||
                !C.finite(a.temp)||!C.finite(a.wind)||!C.finite(a.code)||a.code<0||a.code>99||protectedWeather(a.code)){
-                cold.push(null);proof.push(null);complete.push(null);continue;
+                cold.push(null);proof.push(null);complete.push(null);
+                nearZero.push(null);flakes.push(null);layers.push(null);continue;
             }
             // An average across an abrupt thaw can hide warm air
             // arriving at the end of the accumulation interval.
@@ -347,14 +349,22 @@
             const near=base===null?1:smooth((270-base)/140);
             // The phase can change near 0 °C even in moving air. Strong
             // ventilation weakens marginal evidence, not native snowfall.
-            const thermal=smooth((1.3-a.wet)/.8)*smooth((2.8-a.temp)/1.4)*
-                (1-smooth((a.wind-12)/12)*smooth((a.wet+.3)/.9));
+            const ventilation=smooth((a.wind-12)/12)*Math.max(smooth((a.wet+.1)/1.2),
+                smooth((a.wind-16)/14)*smooth((a.wet+.8)/.8));
+            const thermal=smooth((1.85-a.wet)/.85)*smooth((2.8-a.temp)/1.4)*(1-ventilation);
             const ok=thermal*shallow*near*smooth((a.mm-.2)/.6);
             const solid=smooth(a.snow/(.7*a.mm*.25));
             const aligned=top!==null&&base!==null&&base<=top?
-                smooth((200-base)/90)*smooth((190-top)/100)*smooth((.7-a.wet)/.4):0;
+                smooth((240-base)/100)*smooth((235-top)/100)*smooth((1.1-a.wet)/.55):0;
             const evidence=top===null?0:Math.max(solid,smooth((a.lowering-25)/95),aligned);
             cold.push(ok);proof.push(ok*evidence);complete.push(top===null?null:ok);
+            // Some wet grids retain a trace of solid water but supply
+            // neither vertical field. Require independent near-zero wet
+            // bulbs, appreciable rates, light wind and a compatible layer.
+            const rate=ok*smooth((a.mm-.5)/1.5)*smooth((.95-a.wet)/.65)*smooth((15-a.wind)/9);
+            nearZero.push(rate);
+            flakes.push(rate*smooth(a.snow/.07));
+            layers.push(top===null?null:shallow*near);
         }
         // CH1 and CH2 have a single vote. Discount a grid before it
         // expires, both for the second vote and for vertical evidence.
@@ -367,20 +377,26 @@
         }
         if(!second)return null;
         for(const v of votes(proof))vertical=Math.max(vertical,v);
-        if(!vertical)return null;
-        const support=Math.min(1,second*1.5)*Math.min(1,vertical*1.4);
-        // A member with no freezing level needs two other profiles.
-        // None of their timing or water is assigned to this member.
+        // The same humidity and rate enter several checks. Take the
+        // limiting confidence once, avoiding repeated attenuation.
+        const support=Math.min(1,second*1.5,vertical*1.4);
+        const pair=votes(nearZero).sort((a,b)=>b-a)[1]??0;
+        const trace=.85*Math.min(pair,Math.max(0,...votes(flakes)),Math.max(0,...votes(layers)));
+        if(!support&&!trace)return null;
+        // Outside the corroborated snowfall case, a missing freezing
+        // level still requires two other profiles.
         const profiles=votes(complete).sort((a,b)=>b-a);
         return cold.map((v,k)=>{
             if(!v)return null;
-            const a=runs[k],strength=v*support*(complete[k]===null?Math.min(1,(profiles[1]??0)*2):1);
+            const a=runs[k],profileSupport=complete[k]===null?(profiles[1]??0)*2:1;
+            const strength=Math.max(Math.min(trace,nearZero[k]),Math.min(v,support,profileSupport));
             if(!strength)return null;
-            // Centre the smooth transition between 0.3 and 0.8 °C wet
-            // bulb. Retain the member's own nearby snowline if present.
-            const line=z+(a.wet-.55)/.006;
+            // Empirical midpoint in wet-bulb °C, shifting gradually for
+            // heavier precipitation. Keep the member's own snowline.
+            const centre=.65+.35*smooth((a.mm-.3)/1.7);
+            const line=z+(a.wet-centre)/.006;
             const offset=C.finite(a.native)?Math.max(-200,Math.min(200,a.native-line)):0;
-            return {strength,level:Math.max(z-75,line+.35*offset)};
+            return {strength,level:Math.max(z-115,line+.30*offset)};
         });
     }
     function valleyEffects(row,i,id,z,shape,lead,wind,wet,temp,line,zero,mm,snow,code){

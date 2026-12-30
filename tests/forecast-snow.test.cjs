@@ -635,3 +635,30 @@ test('Une trace arrondie avec précipitations nulles ne crée pas de neige et ne
     row.hourly.snowfall[42]=.7;
     assert.equal(S.series(row,null,start).hours,41);
 });
+test('La température des scénarios pluvieux ne pénalise pas deux fois la neige des autres grilles',()=>{
+    function forecast(wet){
+        const row=write(base(24),'',0,-1),multi=base(24);
+        for(const id of [fr,de,us,ch1,ch2,ec]){
+            const rain=wet.includes(id);
+            write(multi,id,rain?2:.5,rain?2.85:0,rain?0:.35);
+            multi.hourly['temperature_2m_'+id].fill(rain?3:.2);
+            column(multi,'snowfall_height_'+id,rain?1590:1065,'m');
+            column(multi,'freezing_level_height_'+id,rain?1900:1245,'m');
+            column(multi,'wind_speed_10m_'+id,rain?5:4,'km/h');
+        }
+        return cm(S.series(row,multi,start),24);
+    }
+    const snow=forecast([]),one=forecast([ec]),two=forecast([us,ec]);
+    assert.ok(two>0&&two<one&&one<snow);
+    assert.equal(forecast([fr,de,us,ch1,ch2,ec]),0);
+});
+test('À zéro degré la neige fraîche est plus légère par temps calme, à quantité d’eau identique',()=>{
+    function snowfall(wind,temp){
+        const row=write(base(1),'',10,temp-1,7);
+        column(row,'wind_speed_10m',wind,'km/h');
+        return cm(S.series(row,null,start),1);
+    }
+    assert.ok(snowfall(2,0)>8&&snowfall(2,0)<8.6);
+    assert.ok(snowfall(2,0)>snowfall(7,0)&&snowfall(7,0)>snowfall(14,0));
+    assert.equal(snowfall(2,1.5),snowfall(14,1.5));
+});
