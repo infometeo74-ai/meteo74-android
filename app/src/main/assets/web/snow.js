@@ -111,7 +111,8 @@ function freshBulletin(r) {
 // A named sector can have its own upper measurement (for example Brévent).
 // Fall back to the resort's extremes, always showing where the snow was read.
 function depthPair(data,sector){
-    if(data.length<=2)return data;
+    // A middle post can be dry between two snowy but separate slopes.
+    if(data.length<=2||sector.points.length===1&&data.length===3)return data;
     const point=sector.points[1],name=normalize(sector.name||'');
     const top=point&&name&&data.find(p=>normalize(p.name||'')===name&&Number.isFinite(p.altitude)&&Math.abs(point[2]-p.altitude)<=100);
     return [data[0],top&&top!==data[0]?top:data.at(-1)];
@@ -240,6 +241,16 @@ function create({liveStations,skyAt=c=>c,$,C,storage,icon,weather,weatherImage,e
     // Present all of them in the shared bulletin, only named sites on the cards.
     function localMeasurements(s,r){
         const points=measurements(r);
+        // A Nordic bulletin can cover several remote trails. On the tile
+        // only use the reading at the actual starting point, never the
+        // nearest altitude on a different mountain.
+        if(s.kind==='fond'&&root.MeteoSnowPosts?.[s.id]&&root.MeteoSnowDepths){
+            const [lat,lon,z]=s.areas[0].points[0];
+            return points.filter(p=>{
+                const site=root.MeteoSnowDepths.locate(s,p,root.MeteoSnowPosts);
+                return site&&Math.abs(z-p.altitude)<=65&&Math.hypot((site[2]-lat)*111.2,(site[3]-lon)*77.25)<.75;
+            });
+        }
         if(!s.reportId)return points;
         return points.filter(p=>root.MeteoSnowDepths?.locate(s,p,root.MeteoSnowPosts||{}));
     }
@@ -441,7 +452,7 @@ function create({liveStations,skyAt=c=>c,$,C,storage,icon,weather,weatherImage,e
         watchVisible();
     }
     function updateDepths(){
-        if(!active||!selected&&mapMode||selected&&measurements(bestReport(selected)).length)return;
+        if(!active||!selected&&mapMode||selected&&localMeasurements(selected,bestReport(selected)).length)return;
         observations.cardDepths?.(lifetime.signal,()=>{
             if(selected)paintConditions();
             else visible.forEach(b=>{if(b.isConnected)paintPreview(b);});
@@ -629,7 +640,11 @@ function create({liveStations,skyAt=c=>c,$,C,storage,icon,weather,weatherImage,e
             return '<div><span>'+icon('snowflake')+esc(readingName(pt)||'Neige au sol')+'</span><small>'+alt+'</small><strong>'+number(pt.cm)+' cm</strong></div>';
         }).join('');
         return '<section class="snow-block snow-depth-preview"><h3>Neige au sol<button class="text-button" data-snow-page="depth">'+
-            esc(label+day)+icon('chevron')+'</button></h3><div class="snow-depths">'+rows+'</div></section>';
+            esc(label+day)+icon('chevron')+'</button></h3><div class="snow-depths">'+rows+'</div>'+localEstimate(r)+'</section>';
+    }
+    function localEstimate(r){
+        if(selected.kind!=='fond'||detailData?.source!=='Carte Météo74'||localMeasurements(selected,r).length)return '';
+        return note('Estimation à '+number(detailData.alt)+' m · '+number(detailData.cm)+' cm · '+detailData.source);
     }
     function snowConditions(r){
         const depthDate=snowDate(r),recent=freshBulletin({date:depthDate});
@@ -657,7 +672,7 @@ function create({liveStations,skyAt=c=>c,$,C,storage,icon,weather,weatherImage,e
                 fall.push(metric('Dernière chute',last));
         }
         let html='<h3>Neige au sol</h3>';
-        if(data.length)html+='<div class="snow-depths">'+measurementsHTML+'</div>';
+        if(data.length)html+=localEstimate(r)+'<div class="snow-depths">'+measurementsHTML+'</div>';
         if(fall.length)html+='<div class="snow-metrics snow-quality">'+fall.join('')+'</div>';
         if(data.length||fall.length)html+=caption(depthDate,r.snowPublisher??r.publisher,null,snowKind(r)==='consulted',snowPublishedAt(r));
         if(!data.length&&detailData){

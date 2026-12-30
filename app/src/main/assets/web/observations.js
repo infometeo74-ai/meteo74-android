@@ -508,8 +508,14 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations,currentSki
    const h=altitude??((field.dem||terrain)[k]&32767);
    // Compare like elevations. Stations almost sharing coordinates can
    // also have different observation days, notably at a resort base.
-   const nearby=Field.nearbySnow(field.stations,lng,lat,h,place,Date.now(),field.connected);
+   const nearby=Field.nearbySnow(field.stations,lng,lat,h,place,Date.now(),field.connected)||
+    Field.nearbySnow(field.priors||[],lng,lat,h,place,Date.now(),field.connected);
    if(!nearby)return Number.isFinite(v)?label+'<small>Aucun relevé proche à cette altitude</small>':label;
+   if(nearby.s.priorDay){
+    const {s}=nearby;
+    return (Number.isFinite(v)?'Estimation · ':'')+label+'<small>'+escape(s.name||s.id)+' · '+formatter.format(s.alt)+
+     ' m<br>Relevé du '+dayLabel(s.priorDay)+' · <strong>'+formatter.format(s.values.snow)+' cm</strong></small>';
+   }
    const {s,d}=nearby,source=s.bulletinDay?
     (s.source==='Estimation du domaine skiable'?'Domaine skiable · ':'Domaine skiable · bulletin du ')+dayLabel(s.bulletinDay):escape(s.source||'Météo-France')+' · '+readingTime(s);
    return label+'<small>'+escape(s.name||s.id)+' · '+(d<.1?'à proximité':formatter.format(d)+' km')+

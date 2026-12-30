@@ -1,6 +1,6 @@
 # Météo74 pour Android
 
-Version 0.10.84 · 30 décembre 2026 · `fr.meteo74.android`
+Version 0.10.85 · 30 décembre 2026 · `fr.meteo74.android`
 
 Sur la fiche d’un lieu, le nom et l’heure apparaissent en haut à gauche, à côté des commandes. La température est suivie de sa variation sur une heure, par exemple « +1,2 °C en 1 h ». L’icône météo agrandie apparaît en bas à gauche de la photo, face aux prévisions minimale et maximale. La description du ciel reste accessible au lecteur d’écran. Le bandeau sous la photo réunit le ressenti, le vent, l’humidité et l’altitude.
 
@@ -239,6 +239,8 @@ Dans **Montagne → Carte** et **Carte → Neige**, deux boutons permettent de c
 
 **Neige au sol** utilise les postes nommés du bulletin de chaque domaine à l’altitude publiée. Un poste partagé entre deux domaines compte une seule fois. Une hauteur sans altitude reste sur la fiche. Une position de secteur approximative reste identifiée comme telle. Pour les stations sans bulletin, Météo74 demande les mailles les plus proches à leur altitude native, avec un poids de deux tiers pour ICON-CH1 et un tiers pour ICON-D2 dans le complément au profil régional. Chaque maille distincte contribue une seule fois. La carte et les fiches utilisent ensuite ce profil corrigé par les relevés, évalué à l’altitude du point choisi. Les mailles sont réutilisées pendant six heures au maximum, en sélectionnant la valeur de l’heure correspondante. Les estimations n’entrent jamais dans la liste des mesures. Une mesure récente à altitude comparable dans la même vallée est prioritaire, y compris si elle indique zéro. Le relief intermédiaire limite les transferts entre versants.
 
+Sur les fiches nordiques, les postes voisins gardent leur nom, leur date et leur altitude. Un zéro publié compte comme un relevé. La proximité en altitude ne suffit pas pour attribuer une mesure au foyer. L’influence des anciens bulletins géolocalisés décroît et cesse au plus tard après 72 heures.
+
 Le calcul fonctionne également lors de l’ouverture directe d’une fiche. Si un modèle est indisponible, la carte utilise les autres données valides. Une prévision ponctuelle de secours sur la fiche ne fixe aucune hauteur sur un versant. Les mesures récentes prennent la priorité à leur altitude avec un raccord progressif. Les positions approximatives de domaine ont moins de poids près des capteurs. Deux vallées peuvent garder des hauteurs différentes à altitude égale. La carte atténue la couleur des très faibles épaisseurs avant l’arrondi au centimètre.
 
 Près de la limite de neige au sol, chaque point de la carte utilise l’altitude locale et les corrections des seize points voisins de la grille de 200 m. Météo74 atténue les apports venant de plus haut. Cet ajustement diminue entre 4 et 10 cm pour conserver le profil des couches épaisses.
@@ -270,6 +272,12 @@ Le modèle [MétéoSuisse ICON-CH1](https://open-meteo.com/en/docs/meteoswiss-ap
 Dans un fond de vallée encaissé, la carte suit les passages que le relief laisse ouverts autour du poste. Sur les versants attenants, elle part de l’altitude du relevé et cherche par paliers de 50 m un niveau où le modèle prévoit davantage de neige. Elle utilise l’altitude du terrain pour raccorder ces deux hauteurs. La montée finale ne compte plus une deuxième fois comme un obstacle. Le raccord s’arrête à la crête et ne se prolonge pas sur la pente opposée.
 
 Lorsque deux points d’un même bulletin du jour indiquent une hausse entre le fond de vallée et un versant accessible, la carte peut calculer la progression en centimètres par mètre de dénivelé entre ces deux points. Elle vérifie la continuité du terrain et limite ce raccord aux niveaux proches, espacés de 150 à 600 m en altitude. Une crête ou un autre domaine ne fournissent pas de second point par simple proximité.
+
+Entre deux postes géolocalisés du même domaine et du même jour, un calcul complémentaire suit l’altitude locale jusqu’à 4 km de distance et de 150 à 1 000 m de dénivelé. Une crête, un creux important ou une mesure intermédiaire contradictoire peuvent interrompre ce calcul. Les reliefs voisins tiennent compte des mesures concordantes et des postes à zéro.
+
+Sur un relief voisin où le modèle manque de neige, deux sources indépendantes récentes d’au moins 5 cm peuvent étayer une faible couche à une altitude comparable ou plus élevée. Météo74 retient la plus faible des deux contributions, avec un plafond de 8 cm pour ce seul complément. Son poids décroît avec la distance, le dénivelé, les crêtes et la profondeur du creux intermédiaire. Il s’annule à 21 km sur la grille de calcul. Une vallée peut donc rester sèche entre deux hauteurs enneigées. Cette correction ne peut pas se propager à son tour. Ces paramètres d’interpolation ne définissent aucune altitude minimale commune à tout le département.
+
+Une trace automatique de 1 cm ou moins reste localisée au capteur si le modèle donne moins de 0,5 cm et qu’aucun autre poste récent ne la confirme à moins de 4 km et à 100 m de dénivelé au maximum sur un relief continu. Elle ne sert alors ni à étendre le manteau dans la vallée ni à déplacer la limite de neige. Ce contrôle s’applique à toutes les altitudes.
 
 Aux Contamines-Montjoie, la carte distingue le village, l’Étape, le Signal et l’arrivée du télésiège de l’Aiguille Croche. Le [bulletin en direct](https://www.lescontamines.net/meteo.html) et l’[historique du domaine](https://www.lescontamines.net/meteo_neige.html) distinguent les mesures automatiques des estimations du village et du sommet. Les valeurs sont actualisées à partir du bulletin.
 

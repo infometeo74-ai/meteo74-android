@@ -97,7 +97,7 @@ function create({catalog,posts,storage,fetchJSON,Field}){
   if(!coLocated.has(k))coLocated.set(k,[]);
   coLocated.get(k).push({s,post});
  }
- const batchKey='snow.levels.v1',mappedKey='snow.mapped.v2',nativeKey='snow.native.v1';
+ const batchKey='snow.levels.v1',mappedKey='snow.mapped.v3',nativeKey='snow.native.v1';
  const saved=storage.get(nativeKey,null),native={...saved},nextTry={};
  let cache=storage.get(batchKey,{})||{},mapped=storage.get(mappedKey,null);
  let provider,revision=0,retry=0;
@@ -105,7 +105,7 @@ function create({catalog,posts,storage,fetchJSON,Field}){
  const mappedNow=(now=Date.now())=>mapped?.terrain&&mapped.hour===slot(now)&&mapped.at<=now&&now-mapped.at<ttl;
  function point(p,now){
   const k=key(p),row=cache[k],i=(slot(now)-row?.start)/hour;
-  const cur=provider?.getWeather(p)?.value?.current,cm=convert(cur?.snow_depth),time=cur?.time*1000;
+  const cur=provider?.getWeather?.(p)?.value?.current,cm=convert(cur?.snow_depth),time=cur?.time*1000;
   const batch=Number.isInteger(i)&&i>=0&&i<6&&valid(row.values?.[i])&&Number.isFinite(row.time)&&
    row.time<=now+900000&&slot(row.time)===row.start?{cm:row.values[i],time:i?slot(now):row.time}:null;
   if(valid(cm)&&slot(time)===slot(now)&&time<=now+900000&&(!batch||batch.time<=time))return {cm,time};
@@ -155,30 +155,39 @@ function create({catalog,posts,storage,fetchJSON,Field}){
   const sites=new Map(records.map(r=>[r.id,r])),priority=new Map(),needed=new Map();
   for(const s of catalog.stations){
    const report=provider?.bestReport(s),day=date(report),age=Field.bulletinAge(day,now);
-   const readings=(age===0||age===1)&&Array.isArray(report?.snow)?report.snow.filter(r=>valid(r?.cm)):[];
+   const readings=age>=0&&age<=3&&Array.isArray(report?.snow)?report.snow.filter(r=>valid(r?.cm)):[];
+   const published=Date.parse(report?.snowPublishedAt||(!report?.snowDate&&report?.publishedAt));
+   // Keep the bulletin's own day, never the date of the opening report
+   // or the last fetch. As on the card, date-only reports expire at noon UTC.
+   const issued=Number.isFinite(published)&&Field.parisDay(published)===day?published:Date.parse(day+'T12:00:00Z');
+   let located=false;
    for(const reading of readings){
     const place=locate(s,reading,posts);
     if(!place)continue;
     const [label,,lat,lon,meta]=place,owner=typeof meta==='string'?meta:s.id;
+    const approxLevel=!!meta?.regional&&['haut des pistes','bas des pistes'].includes(normalized(label));
+    if(age>1&&(approxLevel||now-issued>=72*hour))continue;
+    if(age<=1)located=true;
     const id='ski-'+owner+'-'+normalized(label).replaceAll(' ','-'),old=sites.get(id);
+    const oldDay=old?.bulletinDay||old?.priorDay;
     const rank=(owner===s.id?2:0)+(normalized(label)===normalized(reading.name)?1:0);
-    if(old&&(old.bulletinDay>day||old.bulletinDay===day&&
+    if(old&&(oldDay>day||oldDay===day&&
       (priority.has(id)?priority.get(id)>=rank:owner!==s.id||!(Date.parse(report.snowCheckedAt??report.checked_at)>retrievedAt))))continue;
     priority.set(id,rank);
-    const approxLevel=!!meta?.regional&&['haut des pistes','bas des pistes'].includes(normalized(label));
-    sites.set(id,{id,lat,lon,alt:reading.altitude,resortId:owner,bulletinDay:day,approxLevel,
+    const stamp=age>1?{priorDay:day,priorTime:issued}:{bulletinDay:day};
+    sites.set(id,{id,lat,lon,alt:reading.altitude,resortId:owner,...stamp,approxLevel,
      name:meta?.display||reading.name,source:meta?.estimated?'Estimation du domaine skiable':'Bulletin du domaine skiable',
      values:{snow:reading.cm}});
    }
    // Published heights remain attached to their own points. Only forecast
    // levels actually used as fallback by a card are candidates for the map.
-   if(!readings.length)for(const a of s.areas)for(const p of a.points)needed.set(key(p),p);
+   if(!located)for(const a of s.areas)for(const p of a.points)needed.set(key(p),p);
   }
   const all=[...sites.values()];
   // A generic top/bottom entry can describe the very same post as a
   // named report on the other side of a shared ski area. Count it once.
   const real=all.filter(s=>!s.approxLevel||!all.some(p=>{
-   if(p.approxLevel||p.indicative||Math.abs(p.alt-s.alt)>40)return false;
+   if(p.approxLevel||p.indicative||p.priorDay||Math.abs(p.alt-s.alt)>40)return false;
    const d=distance([p.lat,p.lon],s);
    if(p.resortId===s.resortId&&p.bulletinDay>=s.bulletinDay&&d<.35)return true;
    const day=p.bulletinDay||(Number.isFinite(p.time)&&Field.parisDay(p.time));

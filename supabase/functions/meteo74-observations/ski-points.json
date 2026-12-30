@@ -99,6 +99,12 @@
   "sixt-fer-a-cheval": [["Salvagny",760,46.045,6.76665,{"estimated":true,"regional":true,"display":"Salvagny"}]],
   "fond-plaine-joux-les-brasses": [["Station Plateau de Plaine-Joux",1250,46.19862,6.46408,{"estimated":true,"regional":true,"display":"Station Plateau de Plaine-Joux"}]],
   "fond-plateau-de-solaison": [["Station",1500,46.03279,6.42678,{"estimated":true,"regional":true,"display":"Plateau de Solaison"}]],
-  "fond-les-moises": [["Station des Moises (Foyer nordique)",1075,46.28561,6.46768,{"estimated":true,"regional":true,"display":"Station des Moises (Foyer nordique)"}],["Sommet Mont Forchat",1539,46.27373,6.48811,{"estimated":true,"regional":true,"display":"Sommet Mont Forchat"}]],
+  "les-haberes": [["Station des Habères (La Frastaz)",1100,46.239903,6.480004,{"display":"Les Habères · La Frastaz"}]],
+  "fond-les-moises": [
+    ["Station des Moises (Foyer nordique)",1075,46.26832,6.464777,{"display":"Les Moises · Foyer nordique"}],
+    ["Station des Habères (La Frastaz)",1100,46.239903,6.480004,"les-haberes"],
+    ["Station du Col du Feu (Trécout)",1200,46.29193,6.490773,{"display":"Col du Feu · Trécout"}],
+    ["Sommet Mont Forchat",1539,46.27373,6.48811,{"estimated":true,"regional":true,"display":"Sommet Mont Forchat"}]
+  ],
   "fond-plateau-de-beauregard": [["Station",1500,45.882,6.408,{"estimated":true,"regional":true,"display":"Plateau de Beauregard"}]]
 }

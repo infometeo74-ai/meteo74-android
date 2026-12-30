@@ -1,4 +1,20 @@
-# Météo74 0.10.84
+# Météo74 0.10.85
+
+30 décembre 2026 · Android 129
+
+## Neige au sol autour de Thonon et sur les versants voisins
+
+Comparaison des ressources des APK signés 0.10.84 et 0.10.85 sur les mêmes entrées du matin du 30 décembre. Grille ICON-CH1 de 9 h, heure de Paris, relevés récupérés à 9 h 36 et relief embarqué. Aucun cache de prévisions propre à un téléphone.
+
+Entre 46,27° et 46,43° N et 6,26° et 6,68° E, le maillage de contrôle retient 663 points entre 780 et 820 m. Le nombre d’estimations atteignant 0,5 cm passe de 171 à 0. Le centimètre d’Évian à 725 m subsiste au poste. Un essai distinct avec deux mesures concordantes conserve de la neige à basse altitude. Cette comparaison porte sur le calcul, sans observation indépendante à chacun des 663 points.
+
+Sur la montée de Chaîne d’Or à la Pointe des Brasses, le bulletin donne 25 cm à 1 200 m et 40 cm à 1 503 m. À 1 280, 1 336 et 1 387 m, les estimations passent de 31,6 / 21,9 / 33,1 cm à 29,0 / 31,8 / 34,3 cm. Aux Moises, le foyer à 1 075 m reste distinct des trois relevés du 27 décembre à La Frastaz, Trécout et au mont Forchat. La valeur de 0 cm de Trécout apparaît dans le résumé.
+
+Autour des Moises, entre 46,25° et 46,32° N et 6,41° et 6,56° E, le pas du contrôle est de 0,0015° en latitude et 0,002° en longitude. La comparaison porte sur les altitudes non arrondies du relief embarqué. Dans la tranche de 1 100 à moins de 1 200 m, les 549 points restent sous 0,5 cm. Entre 1 200 et moins de 1 300 m, 220 points sur 274 atteignent désormais ce seuil contre aucun auparavant. Entre 1 300 et moins de 1 400 m, le nombre passe de 0 à 115 sur 115. Avec les mêmes entrées, la hauteur estimée passe de 0 à 1,11 cm au mont d’Hermone, et de 0,41 à 1,61 cm au Signal des Voirons. Les essais synthétiques contrôlent une vallée sèche de 500 m de profondeur, une grande crête, deux relevés du même domaine, un zéro récent et un bulletin périmé.
+
+Les 920 tests automatiques passent. Essais de la carte et des fiches de l’APK signé sous Chromium mobile en 320 et 412 pixels, modes clair et sombre, avec bulletins rejoués et prévisions ponctuelles simulées. Aucun essai sur appareil physique.
+
+## Météo74 0.10.84
 
 30 décembre 2026 · Android 128
 

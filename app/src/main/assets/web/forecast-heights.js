@@ -1,4 +1,4 @@
-// Ground heights in metres for fixed public points only (2026-12-29).
+// Ground heights in metres for fixed public points only (2026-12-30).
 // Exact coordinates prevent picking a neighbouring slope by rounded name.
 (function(root){
 'use strict';
@@ -309,6 +309,7 @@ add([
     [45.97656,6.34946,1400],
     [46.08339,6.72697,703],
     [46.28561,6.46768,988],
+    [46.26832,6.464777,1074],
     [45.712166,6.315839,845],
     [45.755068,6.533152,1613],
     [45.685294,6.565901,1024],

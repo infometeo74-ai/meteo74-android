@@ -72,6 +72,8 @@ test('Le retour des webcams restaure le secteur, le sommet, les prévisions et l
 
 test('Le ski de fond conserve un seul point météo et exprime les ouvertures en kilomètres',()=>{
     const {$,click}=stationPage('fond');
+    const preview=$('snow-report').innerHTML.split('snow-depth-preview')[1].split('</section>')[0];
+    assert.match(preview,/3 relevés.*Village.*0 cm.*Brévent.*44 cm.*Balme.*65 cm/);
     assert.match($('snow-levels').innerHTML,/Site nordique/);
     assert.doesNotMatch($('snow-levels').innerHTML,/Sommet/);
     assert.match($('snow-report').innerHTML,/3,5 \/ 7 km/);

@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 128,
-  "versionName": "0.10.84",
-  "file": "Meteo74-0.10.84.apk",
-  "size": 12549106,
-  "sha256": "78c12e6a468c5f6ca6c39789632f164c7c8837ad62979559b7c101a8754c7d1f",
-  "notes": "Les Brasses affiche les deux hauteurs de neige et les ouvertures. Actualisation des bulletins par groupes de stations et correction de la boucle nordique de La Livraz.",
-  "sourceCommit": "75b090f37a4c73f9104526b8012720a001537e2d"
+  "versionCode": 129,
+  "versionName": "0.10.85",
+  "file": "Meteo74-0.10.85.apk",
+  "size": 12553202,
+  "sha256": "a9d099bcc032544119be1b849b9cdcb02cb5ea691a20373384f8819de59a7ab8",
+  "notes": "La carte de neige au sol tient mieux compte de l’altitude et des montagnes voisines. Les traces isolées restent au poste de mesure. Aux Moises, les trois relevés sont affichés séparément avec leur altitude.",
+  "sourceCommit": "55d83196ca8e4c3efc102a9e07383aadf5c5d10e"
 }

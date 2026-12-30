@@ -10,7 +10,7 @@ async function snowField(bytes,model,records,now,fine,overview){
  const sample=fine?MeteoTerrain.sample:null;
  const args=[bytes,model,records,now,sample,ForecastTemperature.fade,{prepare:true}];
  const snow=R.regionalSnow(...args)||R.localSnow(...args);
- const arrays=[snow.table,snow.bias,snow.slope?.height,snow.slope?.level,snow.slope?.edge,snow.slope?.mass];
+ const arrays=[snow.table,snow.bias,snow.cover,snow.slope?.height,snow.slope?.level,snow.slope?.edge,snow.slope?.mass];
  let background;
  if(overview){
   // Favourites need the observation profile only. Compute this raster

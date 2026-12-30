@@ -156,3 +156,15 @@ test('Les synthèses alpines et nordiques existantes restent distinctes, même h
     assert.equal(winter.homeInfo(alpin,{includeScope:false}).opening,'15/20 pistes');
     assert.equal(info(fond).opening,'Domaine commun · 8/40 km');
 });
+
+test('Le foyer des Moises ne récupère pas les 3 cm de La Frastaz malgré seulement 25 m de dénivelé',async()=>{
+    const s=resort('fond-les-moises'),{winter,state,info}=setup();
+    state.report={snow:[{name:'Station des Habères (La Frastaz)',altitude:1100,cm:3},
+        {name:'Station du Col du Feu (Trécout)',altitude:1200,cm:0},{name:'Sommet Mont Forchat',altitude:1539,cm:15}]};
+    await winter.loadHomeReports([s],true,()=>{});
+    assert.deepEqual(info(s),absent);
+    state.now+=60000;
+    state.report.snow.push({name:'Station des Moises (Foyer nordique)',altitude:1075,cm:0});
+    await winter.loadHomeReports([s],true,()=>{});
+    assert.deepEqual(info(s),{...absent,depth:'0 cm',where:'1 075 m'});
+});

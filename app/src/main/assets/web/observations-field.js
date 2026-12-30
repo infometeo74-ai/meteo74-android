@@ -912,9 +912,11 @@ function nearbySnow(stations,lng,lat,h,place,now,connected){
  let nearby;
  for(const s of stations){
   const dz=Math.abs(h-s.alt),d=Math.hypot((lat-s.lat)*111.2,(lng-s.lon)*77.25);
+  if(s.pointOnly&&(dz>=25||d>=.1))continue;
   if(dz>220||d>5||s.approxLevel||connected&&!connected(s,lng,lat,d))continue;
-  const age=s.bulletinDay?24*bulletinAge(s.bulletinDay,now):(now-s.time)/3600000;
-  if(!Number.isFinite(age)||age>=36||age< -1)continue;
+  const age=s.bulletinDay?24*bulletinAge(s.bulletinDay,now):(now-(s.priorDay?s.priorTime:s.time))/3600000;
+  if(!Number.isFinite(age)||age< -1||age>=(s.priorDay?72:36))continue;
+  if(s.priorDay&&(dz>120||d>1.9))continue;
   const local=town&&d<2&&dz<120&&(town===key(s.resortId)||town===key(s.name?.split(' · ')[0]));
   const score=(d/3)**2+(dz/220)**2+.15*(Math.max(0,age)/36)**2-(local?1:0);
   if(!nearby||score<nearby.score)nearby={s,d,score};
@@ -1111,6 +1113,35 @@ function floorAt(floor,elevation){
 // between two sites reduces their shared influence. The cached grid keeps
 // terrain sampling out of the per-pixel renderer.
 const passCache=new WeakMap();
+// On an uninstrumented shoulder the model can be dry all the way to
+// the crest. Require two independent snowy sites at comparable or lower levels.
+// Track only the weaker of the two signals. Multiple lift elevations
+// in one bulletin must never provide their own corroboration.
+function shoulderCover(sites,h){
+ let first=0,second=0,owner,open=1;
+ for(const {s,pass,low,distance} of sites){
+  if(s.cm<.5){
+   open=Math.min(open,1-ease((6-distance)/4)*ease((s.alt+220-h)/180));
+   continue;
+  }
+  const rise=h-s.alt;
+  if(rise<=-90||rise>=750||s.cm<5)continue;
+  // The valley between two high points need not itself have snow. Its
+  // depth attenuates the evidence separately from the height at the
+  // destination. A deep divide still cuts the connection entirely.
+  const terrain=ease((650-(s.alt-low))/320)*ease((430-(pass-h))/330);
+  const height=ease((rise+90)/170)*ease((750-rise)/300);
+  const support=terrain*ease((21-distance)/16)*height*s.freshness;
+  // Let a higher shoulder gain a little depth, without ever copying a
+  // packed piste total to an unmeasured summit.
+  const amount=Math.min(8,s.cm*(.4+.12*ease((rise-150)/250)))*support;
+  if(amount>first){
+   if(owner!==s.owner)second=first;
+   first=amount;owner=s.owner;
+  }else if(owner!==s.owner)second=Math.max(second,amount);
+ }
+ return second*open;
+}
 function terrainSnowBias(sites,elevation,model,sample){
  // The bundled level-9 DEM never changes during a session. Reuse
  // sight lines across weather updates, keeping only active stations.
@@ -1118,12 +1149,14 @@ function terrainSnowBias(sites,elevation,model,sample){
  passCache.set(sample,current);
  const levels=46,size=sx*sy*levels,stepZ=100;
  const sum=new Float32Array(size),weight=new Float32Array(size),largest=new Float32Array(size);
+ const nearby=new Map(),cover=new Float32Array(size);
  const dx=(grid.east-grid.west)/(sx-1),dy=(grid.north-grid.south)/(sy-1);
  for(const s of sites){
   const u=gx(s.lon),v=gy(s.lat),pad=Math.ceil(30/Math.min(dx*77.25,dy*111.2));
   const key=s.lon+'/'+s.lat,side=2*pad+1;
-  const cached=previous?.get(key),passes=cached||new Float64Array(side*side);
-  current.set(key,passes);
+  const cached=previous?.get(key),passes=cached?.passes||new Float64Array(side*side);
+  const lows=cached?.lows||new Float32Array(side*side).fill(Infinity);
+  current.set(key,{passes,lows});
   const strength=s.freshness*(s.approx ? .3 : s.bulletin ? .65 : 1);
   const limit=25+.5*s.reference;
   const residual=Math.max(-limit,Math.min(limit,s.cm-s.reference));
@@ -1139,8 +1172,14 @@ function terrainSnowBias(sites,elevation,model,sample){
      for(let i=1;i<steps;i++){
       const z=elevation(s.lon+(lon-s.lon)*i/steps,s.lat+(lat-s.lat)*i/steps);
       if(Number.isFinite(z))pass=Math.max(pass,z);
+      lows[index]=Number.isFinite(z)?Math.min(lows[index],z):-Infinity;
      }
      passes[index]=pass;
+    }
+    if(d2<21*21&&!s.approx&&(s.cm>=5||s.cm<.5)){
+     const cell=y*sx+x;
+     if(!nearby.has(cell))nearby.set(cell,[]);
+     nearby.get(cell).push({s,pass,low:lows[index],distance:Math.sqrt(d2)});
     }
     const w0=strength*(1-d2/900)**2/(1+d2/100);
     const start=Math.max(0,Math.floor((s.alt-900)/stepZ)),end=Math.min(levels-1,Math.ceil((s.alt+900)/stepZ));
@@ -1166,6 +1205,8 @@ function terrainSnowBias(sites,elevation,model,sample){
  const profile=new Float32Array(levels),original=new Float32Array(levels);
  for(let y=0;y<sy;y++)for(let x=0;x<sx;x++){
   const i=(y*sx+x)*levels;
+  const local=nearby.get(y*sx+x);
+  if(local?.length>=2)for(let j=0;j<levels;j++)cover[i+j]=shoulderCover(local,j*stepZ);
   let active=false;
   for(let j=0;j<levels;j++)if(weight[i+j]>largest[i+j]){active=true;break;}
   if(!active)continue;
@@ -1186,9 +1227,9 @@ function terrainSnowBias(sites,elevation,model,sample){
    sum[i+j]=profile[j]-cm+blend*(total/mass-profile[j]);
   }
  }
- return sum;
+ return {sum,cover};
 }
-function snowBiasAt(sum){
+function snowBiasAt(sum,minimum=false){
  const levels=46,stepZ=100;
  return (lon,lat,h,cm)=>{
   const x=gx(lon),y=gy(lat),z=Math.min(levels-1,h/stepZ);
@@ -1197,6 +1238,7 @@ function snowBiasAt(sum){
   const p=sum[a]+(sum[a+1]-sum[a])*t,q=sum[b]+(sum[b+1]-sum[b])*t;
   const r=sum[c]+(sum[c+1]-sum[c])*t,f=sum[d]+(sum[d+1]-sum[d])*t;
   const delta=(p+(q-p)*u)*(1-v)+(r+(f-r)*u)*v;
+  if(minimum)return delta;
   // Do not turn bare ground into snow on the strength of distant
   // resorts, or pile the entire residual into the snowline transition.
   const ramp=Math.max(0,Math.min(1,(h-1000)/550));
@@ -1423,6 +1465,21 @@ function slopeAt({height,level,edge,mass},bins){
  };
 }
 function ease(v){return v<=0?0:v>=1?1:v*v*(3-2*v);}
+// A single centimetre from a depth sensor can be within its uncertainty.
+// In dry surroundings keep it as point information. Another nearby
+// station can confirm it, but a second copy, a ridge or a summit cannot.
+function loneTrace(s,records,time,elevation,reference){
+ if(s.bulletinDay||!(s.values.snow>0&&s.values.snow<=1)||reference>=.5)return false;
+ const site={...s,start:elevation(s.lon,s.lat)};
+ return !records.some(p=>{
+  if(p===s||s.id&&p.id===s.id||p.indicative||p.approxLevel||!(p.values?.snow>=.5&&p.values.snow<=1000)||
+     !Number.isFinite(p.alt)||Math.abs(s.alt-p.alt)>100)return false;
+  const d2=((s.lon-p.lon)*77.25)**2+((s.lat-p.lat)*111.2)**2;
+  if(!(d2>.04&&d2<16))return false;
+  const age=p.bulletinDay?24*bulletinAge(p.bulletinDay,time):(time-p.time)/3600000;
+  return age>=-1&&age<=12&&connectedTerrain(elevation,site,p.lon,p.lat,d2)>.5;
+ });
+}
 // Keep the expensive terrain work separate from point queries. Only data
 // (including the path costs) crosses the worker boundary, never functions.
 function snowSupport(records,frame,now,inside,elevation,sample){
@@ -1459,6 +1516,12 @@ function snowSupport(records,frame,now,inside,elevation,sample){
   if(seen.has(key))continue;
   seen.add(key);
   const reference=base?.(lon,lat,alt),radius=!Number.isFinite(reference)?1.8:bulletinDay?2:3;
+  // Exclude the trace from the valley, slope and snowline passes. Even
+  // a narrow spot can otherwise seed several square kilometres of cover.
+  if(loneTrace(s,records,time,elevation,reference)){
+   stations.push({...s,pointOnly:true});
+   continue;
+  }
   const profile=Number.isFinite(reference)?upperProfile(base,lon,lat,alt,cm,reference):null;
   const paths=Number.isFinite(reference)?valleyPaths(elevation,lon,lat,alt,radius,!!sample,profile):null;
   const reach=paths?paths.reach:radius;
@@ -1466,6 +1529,7 @@ function snowSupport(records,frame,now,inside,elevation,sample){
   // a recent depth intact for six hours, then fade it to zero weight.
   const freshness=bulletinDay?1-Math.max(0,age)/36:1-Math.max(0,age-6)/30;
   const site={lon,lat,alt,cm,reference,radius,paths,reach,profile:paths&&profile,freshness};
+  site.owner=s.resortId||key;
   site.approx=!!s.approxLevel||!!s.indicative;site.bulletin=!!bulletinDay;
   // Automatic depth sensors are local corroboration only. They must
   // not set the snow line or calibrate neighbouring valleys.
@@ -1592,8 +1656,8 @@ function snowSupport(records,frame,now,inside,elevation,sample){
     routes.get(key).push(route);
    }
  }
- const bias=calibration.length>=3?terrainSnowBias(calibration,elevation,base,sample):null;
- return {table,stations,bins,links,routes,bias,calibration};
+ const bias=calibration.length>=2?terrainSnowBias(calibration,elevation,base,sample):null;
+ return {table,stations,bins,links,routes,bias:calibration.length>=3?bias.sum:null,cover:bias?.cover,calibration};
 }
 // Trace the intervening relief in both directions. A deep trough cuts
 // off two opposing slopes just as a crest separates two valley floors.
@@ -1638,13 +1702,85 @@ function modelConfidence(site,stations,elevation,now){
   // A post on another level already contributes to the vertical profile.
   // Limit its extra priority to the same elevation band (full to 45 m,
   // tapering to zero by 100 m) to avoid counting the same gauge twice.
-  if(d2>=6.25||dz>=100||p.approxLevel||p.indicative)continue;
+  if(d2>=6.25||dz>=100||p.approxLevel||p.indicative||p.pointOnly)continue;
   const age=p.bulletinDay?24*bulletinAge(p.bulletinDay,now):(now-p.time)/3600000;
   const recent=ease((36-age)/18);
   const strength=recent*ease((2.5-Math.sqrt(d2))/1.55)*ease((100-dz)/55);
   if(strength)weight=Math.min(weight,1-strength*connectedTerrain(elevation,site,p.lon,p.lat,d2));
  }
  return weight;
+}
+// A pair of dated posts on a single hillside can define a profile even
+// when the background grid is dry. Valley paths are deliberately more
+// restrictive and may stop partway up a steep slope.
+function hillsideProfiles(stations,elevation,now){
+ const groups=new Map(),cells=new Map();
+ for(const s of stations){
+  if(!s.resortId||s.approxLevel||s.indicative||bulletinAge(s.bulletinDay,now)!==0)continue;
+  if(!groups.has(s.resortId))groups.set(s.resortId,[]);
+  groups.get(s.resortId).push(s);
+ }
+ for(const group of groups.values())for(const a of group)for(const b of group){
+  const dz=b.alt-a.alt,dx=(b.lon-a.lon)*77.25,dy=(b.lat-a.lat)*111.2,len=Math.hypot(dx,dy);
+  if(dz<150||dz>1000||len<.35||len>4||b.values.snow<a.values.snow||!b.values.snow)continue;
+  // Follow the relief between the two posts. Reject a climb followed by
+  // a descent into another basin, even if both endpoints are at ski lifts.
+  const steps=Math.ceil(len/.1);
+  let peak=-Infinity,clear=true;
+  for(let i=0;i<=steps;i++){
+   const t=i/steps,z=elevation(a.lon+t*(b.lon-a.lon),a.lat+t*(b.lat-a.lat));
+   if(!Number.isFinite(z)||peak-z>90||Math.abs(z-a.alt-t*dz)>(i&&i<steps?185:105)){clear=false;break;}
+   peak=Math.max(peak,z);
+  }
+  if(!clear)continue;
+  // A third post between the two must define its own adjacent intervals.
+  const others=stations.filter(p=>p!==a&&p!==b&&!p.indicative&&!p.approxLevel&&!p.pointOnly&&
+   p.alt>=a.alt-150&&p.alt<=b.alt+150&&Math.hypot((p.lon-a.lon)*77.25,(p.lat-a.lat)*111.2)<len+2);
+  if(others.some(p=>{
+   const x=(p.lon-a.lon)*77.25,y=(p.lat-a.lat)*111.2,t=(x*dx+y*dy)/(len*len);
+   return t>.05&&t<.95&&Math.abs(x*dy-y*dx)<.5*len&&Math.abs(p.alt-a.alt-t*dz)<150;
+  }))continue;
+  const pair={a,b,dx,dy,len,dz,others};
+  const x1=gx(a.lon),x2=gx(b.lon),y1=gy(a.lat),y2=gy(b.lat);
+  for(let x=Math.max(0,Math.floor(Math.min(x1,x2))-1);x<=Math.min(sx-1,Math.floor(Math.max(x1,x2))+1);x++)
+   for(let y=Math.max(0,Math.floor(Math.min(y1,y2))-1);y<=Math.min(sy-1,Math.floor(Math.max(y1,y2))+1);y++){
+    const cell=y*sx+x;
+    if(!cells.has(cell))cells.set(cell,[]);
+    cells.get(cell).push(pair);
+   }
+ }
+ return cells;
+}
+function hillsideDepth(pairs,elevation,lon,lat,h,cm){
+ if(!pairs||!Number.isFinite(h))return cm;
+ let sum=0,mass=0,best=0;
+ for(const {a,b,dx,dy,len,dz,others} of pairs){
+  if(h<a.alt-70||h>b.alt+80)continue;
+  const x=(lon-a.lon)*77.25,y=(lat-a.lat)*111.2;
+  const t=Math.max(0,Math.min(1,(x*dx+y*dy)/(len*len)));
+  const u=t*dx-x,v=t*dy-y,d2=u*u+v*v;
+  if(d2>=1.44)continue;
+  // Interpolate in metres of climb. The horizontal projection only
+  // controls confidence and the transverse check for a spur or hollow.
+  let w=ease((1.2-Math.sqrt(d2))/.88)*ease((245-Math.abs(h-a.alt-t*dz))/130)*
+   ease((h-a.alt+70)/70)*ease((b.alt+80-h)/80);
+  if(!w)continue;
+  if(d2>.01){
+   const origin={lon:lon+u/77.25,lat:lat+v/111.2};
+   origin.start=elevation(origin.lon,origin.lat);
+   w*=connectedTerrain(elevation,origin,lon,lat,d2);
+  }
+  for(const p of others){
+   const r2=((lon-p.lon)*77.25)**2+((lat-p.lat)*111.2)**2+((h-p.alt)/160)**2;
+   w*=ease(r2/.64);
+  }
+  if(!w)continue;
+  const rise=Math.max(0,Math.min(1,(h-a.alt)/dz));
+  sum+=w*(a.values.snow+rise*(b.values.snow-a.values.snow));mass+=w;best=Math.max(best,w);
+ }
+ if(!mass)return cm;
+ if(!Number.isFinite(cm))return best>=.8?sum/mass:cm;
+ return cm+(sum/mass-cm)*best;
 }
 // The ski card's model value constrains only the surrounding terrain at
 // that altitude. It never enters the gauge calibration, valley network,
@@ -1654,12 +1790,21 @@ function depthReferences(rows,stations,inside,elevation,read,now){
  function add(s,kind){
   const {lon,lat,alt}=s,cm=s.values?.snow;
   if(![lon,lat,alt,cm].every(Number.isFinite)||cm<0||cm>1000||alt<0||alt>5000||!inside(lon,lat))return;
-  const model=kind==='model';
+  const model=kind==='model',prior=kind==='prior';
   if(model&&(!Number.isFinite(s.time)||Math.floor(s.time/3600000)!==Math.floor(now/3600000)||s.time>now+900000))return;
   const start=elevation(lon,lat);
-  const reach=model?length:.55;
+  const reach=model?length:prior?1.9:(s.pointOnly ? .1 : .55);
   const reference=read(lon,lat,alt);
-  const site={lon,lat,alt,cm,model,reach,start,reference,confidence:1};
+  const site={lon,lat,alt,cm,model,reach,start,reference,confidence:1,pointOnly:s.pointOnly};
+  if(prior){
+   const age=(now-s.priorTime)/3600000;
+   if(!(age>=0&&age<72)||!Number.isFinite(reference)||Math.abs(start-alt)>110)return;
+   // Only a weak local correction to an existing estimate. A dated
+   // bulletin cannot act as a gauge, fill missing data or seed a valley.
+   site.prior=true;
+   site.confidence=modelConfidence(site,stations,elevation,now)*Math.min(1/3,(90-age)/125)*ease((72-age)/6);
+   if(!site.confidence)return;
+  }
   if(model){
    // A gauge in this same valley takes priority, including an observed
    // zero. Never average a measured value with a forecast at its post.
@@ -1695,7 +1840,7 @@ function depthReferences(rows,stations,inside,elevation,read,now){
   if(!s.approxLevel&&!s.indicative&&(s.bulletinDay?bulletinAge(s.bulletinDay,now)===0:
     now-s.time<=6*3600000))add(s,'reading');
  }
- for(const s of rows)if(s.modelDepth)add(s,'model');
+ for(const s of rows)if(s.modelDepth)add(s,'model');else if(s.priorDay)add(s,'prior');
  return cells;
 }
 // Blend the model samples independently of measured posts. A gauge must
@@ -1705,9 +1850,24 @@ function depthAtReferences(cells,elevation,lon,lat,h,base){
  if(!sites||!Number.isFinite(h))return base;
  const known=Number.isFinite(base);
  let value=0,weight=0,influence=0,observed=0,measured=0,mass=0,hold=0;
+ let priorSum=0,priorMass=0,priorStrength=0;
  for(const s of sites){
   const dx=(s.lon-lon)*77.25,dy=(s.lat-lat)*111.2,dz=Math.abs(h-s.alt),d2=dx*dx+dy*dy;
-  if(d2>=s.reach*s.reach||!s.model&&dz>=65)continue;
+  if(d2>=s.reach*s.reach)continue;
+  if(s.prior){
+   if(!known||dz>=350)continue;
+   const reach=h<s.alt?Math.min(350,70+14*s.cm):300;
+   const support=s.confidence*ease(1-d2/(s.reach*s.reach))*ease(1-dz/reach);
+   if(!support)continue;
+   const w=support*localConnection(elevation,s,dx,dy,d2);
+   // A few centimetres from several days ago may have melted away.
+   // They can refine an existing layer but cannot establish it alone.
+   const cap=s.cm<5?Math.min(18,base):18;
+   const residual=Math.max(-Math.min(base,18),Math.min(cap,s.cm-s.reference));
+   priorSum+=w*residual;priorMass+=w;priorStrength=Math.max(priorStrength,w);
+   continue;
+  }
+  if(!s.model&&dz>=(s.pointOnly?25:65))continue;
   if(d2<1e-10&&dz<.01&&s.confidence===1&&(!s.model||!observed))return s.cm;
   const d=Math.sqrt(d2);
   // For thin model estimates use a taper in squared distance to avoid
@@ -1722,7 +1882,7 @@ function depthAtReferences(cells,elevation,lon,lat,h,base){
   if(!local)continue;
   const r2=.000001+d2+(dz/110)**2;
   if(!s.model){
-   const strength=local*ease((65-dz)/62),w=strength/r2;
+   const strength=local*(s.pointOnly?ease(1-dz/25):ease((65-dz)/62)),w=strength/r2;
    measured+=w*s.cm;mass+=w;
    observed=Math.max(observed,strength);
    // A bare gauge already sets the snow line in the underlying field.
@@ -1789,7 +1949,8 @@ function depthAtReferences(cells,elevation,lon,lat,h,base){
  }
  if(!known)return observed>=.98?measured/mass:influence>=.98?value/weight:NaN;
  const blended=weight?Math.max(0,base+(value/weight-base)*influence*(1-observed)):base;
- return hold?blended+(measured/mass-blended)*hold:blended;
+ const adjusted=priorMass?blended+priorStrength*(priorSum/priorMass)*(1-observed)*(1-influence):blended;
+ return hold?adjusted+(measured/mass-adjusted)*hold:adjusted;
 }
 function snowField(dem,records,frame,now,outline,sample,options){
  const inside=snowBoundary(dem,outline);
@@ -1799,7 +1960,7 @@ function snowField(dem,records,frame,now,outline,sample,options){
   const nativeSnow=records.filter(s=>s.modelDepth&&s.nativeModel&&Math.floor(s.time/3600000)===Math.floor(now/3600000));
   if(nativeSnow.length)frame={...frame,nativeSnow};
  }
- const state=options?.prepared||snowSupport(records.filter(s=>!s.modelDepth),frame,now,inside,elevation,sample);
+ const state=options?.prepared||snowSupport(records.filter(s=>!s.modelDepth&&!s.priorDay),frame,now,inside,elevation,sample);
  const {table,stations,bins,links,routes,calibration}=state;
  const base=table&&snowProfileAt(table,frame),bias=state.bias&&snowBiasAt(state.bias);
  // Interpolate terrain along the path, fading an observation if a ridge
@@ -1865,7 +2026,7 @@ function snowField(dem,records,frame,now,outline,sample,options){
    // Spread large residuals across more elevation bands. A deep
    // summit report should not disappear within one steep pixel.
    const widen=available&&Number.isFinite(s.reference)?Math.min(200,Math.max(0,Math.abs(s.cm-s.reference)-15)*3):0;
-   const dv=upper?Math.max(0,dz-rise)/(100+widen):Math.max(0,dz-30)/(span+widen*(h>=s.alt?1:ease(modeled/10)));
+   const dv=upper?Math.max(0,dz-rise)/(100+widen):Math.max(0,dz-30)/(span+widen*(!available||h>=s.alt?1:ease(modeled/10)));
    if(dv>=1)continue;
    const distance=paths?pathDistance(paths,dx,dy,d2):Math.sqrt(d2);
    if(distance>=limit-1e-6)continue; // Float32 sentinel for an unreachable cell
@@ -1955,9 +2116,26 @@ function snowField(dem,records,frame,now,outline,sample,options){
  if(!options?.prepared&&region&&state.floor&&calibration.length>5)
   state.slope=slopeAdjustment(rawAt,elevation,sample,inside,calibration,ease,bins);
  const slope=state.slope&&slopeAt(state.slope,bins);
+ const cover=state.cover&&snowBiasAt(state.cover,true);
+ if(!options?.prepared&&!frame?.fresh24)state.hills=hillsideProfiles(stations,elevation,now);
  function original(lon,lat,h){
-  const cm=rawAt(lon,lat,h);
-  return slope&&Number.isFinite(cm)?slope(lon,lat,h,cm):cm;
+  let cm=rawAt(lon,lat,h);
+  if(slope&&Number.isFinite(cm))cm=slope(lon,lat,h,cm);
+  // Apply once after all propagation passes. This estimate must never
+  // seed a second propagation pass, fill a low valley or replace a post.
+  if(cover&&cm<8){
+   const nearby=cover(lon,lat,h);
+   if(nearby>cm){
+    let confidence=1;
+    for(const s of bins[Math.floor(gy(lat))*sx+Math.floor(gx(lon))]){
+     const d2=((lon-s.lon)*77.25)**2+((lat-s.lat)*111.2)**2+((h-s.alt)/180)**2;
+     confidence=Math.min(confidence,ease(d2/2.25));
+    }
+    cm+=(nearby-cm)*confidence;
+   }
+  }
+  if(!state.hills?.size||!inside(lon,lat))return cm;
+  return hillsideDepth(state.hills.get(Math.floor(gy(lat))*sx+Math.floor(gx(lon))),elevation,lon,lat,h,cm);
  }
  if(!options?.prepared&&!frame?.fresh24)
   state.references=depthReferences(records.filter(s=>!s.nativeModel&&!s.gridForecast),stations,inside,elevation,original,now);
@@ -1969,6 +2147,7 @@ function snowField(dem,records,frame,now,outline,sample,options){
  }
  const result={at,inside,used:stations.length,stations,resorts:stations.filter(s=>s.bulletinDay).length,model:!!base,radar:false};
  if(!frame?.fresh24){
+  result.priors=records.filter(s=>s.priorDay);
   result.terrainProfile=!!base;
   result.supported=(lon,lat,alt)=>modelConfidence({lon,lat,alt,start:elevation(lon,lat)},stations,elevation,now)<.001;
   result.connected=(s,x,y,d)=>connectedTerrain(elevation,{lon:s.lon,lat:s.lat,start:elevation(s.lon,s.lat)},x,y,d*d)>.25;
