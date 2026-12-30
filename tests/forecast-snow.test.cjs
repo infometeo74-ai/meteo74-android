@@ -316,3 +316,151 @@ test('Le lissage reste fidèle à une fine couche partagée et réduit les trace
     assert.ok(Math.abs(at(zero,high)-at(film,high))<.003);
     assert.ok(Math.abs(at(edge,edge)-.05)<.00001);
 });
+
+test('Une faible part solide dans la pluie reste faible à la station et augmente en altitude',()=>{
+    const mix=f=>{
+        const row=write(base(1),'',12,0,8.4*f);
+        column(row,'temperature_2m',.5,'°C');
+        column(row,'rain',12*(1-f),'mm');
+        column(row,'soil_temperature_0cm',0,'°C');
+        return S.series(row,null,start);
+    };
+    const depths=[0,.01,.05,.1,.25,.5,.75,.9,.99,1].map(f=>cm(mix(f),1));
+    assert.equal(depths[1],0);
+    assert.ok(depths.every((v,k)=>!k||v>=depths[k-1]));
+    assert.ok(depths[4]>1.8&&depths[4]<=2.1);
+    assert.ok(depths[5]>4&&depths[5]<=4.2);
+    assert.equal(cm(mix(.01),1,1800),8.4);
+    assert.equal(cm(mix(.75),1,800),0);
+});
+test('Les averses peuvent être incluses dans la neige. Une pluie verglaçante reste liquide entre deux altitudes',()=>{
+    const row=write(base(72,start,1010),'',2,-3,0);
+    column(row,'rain',.6,'mm');
+    column(row,'showers',1.4,'mm');
+    assert.equal(cm(S.series(row,null,start),72,1010),0);
+    column(row,'rain',0,'mm');
+    column(row,'snowfall',1.4,'cm');
+    assert.equal(cm(S.series(row,null,start),72,1010),100.8);
+    column(row,'weather_code',67,'wmo code');
+    const freezing=S.series(row,null,start);
+    assert.equal(cm(freezing,72,1010),0);
+    assert.ok(cm(freezing,72,1550)>0);
+});
+test('La densité dépend du froid et du vent mesurés dans les bonnes unités, à eau identique',()=>{
+    function depth(temp,wind,unit='km/h',snow=7){
+        const row=write(base(1),'',10,temp-1,snow);
+        column(row,'wind_speed_10m',wind,unit);
+        return cm(S.series(row,null,start),1);
+    }
+    const calm=depth(-6,2),windy=depth(-6,40);
+    assert.ok(calm>windy&&calm>depth(0,2)&&calm<12);
+    assert.equal(depth(-6,3,'m/s'),7);
+    assert.equal(depth(-6,330),7);
+    assert.equal(depth(-6,2,'km/h',10),10);
+});
+const ids=[fr,de,us,ch1,ch2,ec];
+function event(hours,amount=12,keys=ids){
+    const peers=base(24);
+    keys.forEach((key,k)=>{
+        write(peers,key,0,-7);
+        for(const h of hours[k]){
+            peers.hourly['precipitation_'+key][h]=amount;
+            peers.hourly['snowfall_'+key][h]=.7*amount;
+        }
+    });
+    return S.series(write(base(24),'',0),peers,start);
+}
+test('Un décalage entre modèles conserve un épisode commun, sans avancer ni répéter les chutes',()=>{
+    const together=event(ids.map(()=>[6])),spread=event([[4],[5],[6],[7],[7],[8]]);
+    assert.equal(cm(spread,3),0);
+    assert.ok(cm(spread,4)>0&&cm(spread,4)<cm(spread,8));
+    assert.equal(cm(spread,8),8.4);
+    assert.equal(cm(spread),cm(together));
+    assert.equal(cm(event(ids.map(()=>[5,7]))),16.8);
+    assert.equal(cm(event([[6]],12,[fr])),8.4);
+    assert.equal(cm(event([[6],[6]],12,[ch1,ch2])),8.4);
+    assert.ok(cm(event([[],[],[],[6],[6],[]]))<.5);
+    assert.ok(cm(event([[6],[],[],[],[],[]]))<.5);
+});
+test('La pluie des autres modèles soutient le volume en altitude, sans confirmer une neige isolée en vallée',()=>{
+    const peers=base(1);
+    for(const id of ids)write(peers,id,12,-2,id===fr?8.4:0);
+    const s=S.series(write(base(1)),peers,start);
+    assert.ok(cm(s,1)>0&&cm(s,1)<.5);
+    assert.equal(cm(s,1,1900),8.4);
+    assert.equal(cm(s,1,400),0);
+});
+test('AROME HD affine le volume de la même heure sans doubler la famille ni remplacer sa phase',()=>{
+    const hd=fr+'_hd';
+    function value(regular,fine,liquid=false){
+        const r=write(write(base(1),fr,regular,-4,liquid?0:.7*regular),hd,fine,-4);
+        for(const key of ['rain','snowfall'])delete r.hourly[key+'_'+hd];
+        return cm(S.series(write(base(1)),r,start),1);
+    }
+    assert.equal(value(2,2),1.4);
+    assert.equal(value(2,4),2.1);
+    assert.equal(value(2,50),2.1);
+    assert.equal(value(2,0),1.4);
+    assert.equal(value(0,4),0);
+    assert.equal(value(2,4,true),0);
+});
+test('Le soutien supplémentaire à IFS reste localisé aux altitudes et échéances étudiées',()=>{
+    function response(z,h){
+        const peers=base(h,start,z);
+        for(const id of ids)write(peers,id,0,-5);
+        for(const id of ids){
+            const n=id===ec?2:1;
+            peers.hourly['precipitation_'+id][h]=n;
+            peers.hourly['snowfall_'+id][h]=n;
+        }
+        return cm(S.series(write(base(h,start,z)),peers,start),h,z);
+    }
+    for(const h of [24,72]){
+        assert.ok(response(1100,h)>response(450,h));
+        assert.equal(response(2000,h),response(450,h));
+    }
+    assert.equal(response(1100,144),response(450,144));
+});
+test('Une pluie douce minoritaire répétée fait reculer une pellicule malgré des scénarios secs très froids',()=>{
+    const peers=base(24);
+    for(const id of [de,us,ec]){
+        write(peers,id,id===de?1:0,id===de?4:-9,0);
+        const h=peers.hourly;
+        for(const j of [0,1]){
+            h['temperature_2m_'+id][j]=-2;
+            h['wet_bulb_temperature_2m_'+id][j]=-3;
+            h['precipitation_'+id][j]=1;
+            h['snowfall_'+id][j]=.7;
+            h['rain_'+id][j]=0;
+        }
+    }
+    const result=S.series(write(base(24),'',0),peers,start);
+    assert.equal(cm(result,1),.7);
+    assert.ok(cm(result,8)<cm(result,2));
+    assert.equal(cm(result,24),0);
+});
+test('À +0,5 °C la fonte reste faible en air sec et dépend de la température humide, du soleil et de la pluie',()=>{
+    const six=(tw,sun=0,rain=0,t=.5,unit='°C')=>{
+        const row=write(base(7),'',0,-2);
+        const multi=base(7);
+        for(const id of ids){
+            write(multi,id,rain,-1,0);
+            column(multi,'temperature_2m_'+id,t,'°C');
+            column(multi,'wet_bulb_temperature_2m_'+id,tw,unit);
+            column(multi,'sunshine_duration_'+id,sun,'s');
+            const h=multi.hourly;
+            h['precipitation_'+id][1]=10;
+            h['snowfall_'+id][1]=7;
+            h['rain_'+id][1]=0;
+            h['temperature_2m_'+id][0]=-2-t;
+        }
+        const s=S.series(row,multi,start);
+        return cm(s,1)-cm(s,7);
+    };
+    const cold=six(-1),saturated=six(.5),rain=six(.5,0,3);
+    assert.ok(cold>0&&cold<.15&&saturated>cold&&saturated<.3);
+    assert.ok(six(-1,3600)>cold);
+    assert.ok(rain>saturated&&rain<six(2,0,3,2));
+    assert.equal(six(-1,0,0,.5,'K'),saturated);
+    assert.equal(six(-1,0,0,3),six(3,0,0,3));
+});

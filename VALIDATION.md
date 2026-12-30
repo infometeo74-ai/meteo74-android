@@ -1,4 +1,30 @@
-# Météo74 0.10.90
+# Météo74 0.10.91
+
+30 décembre 2026 · Android 135
+
+## Fonte proche de zéro et comparaison des modèles
+
+Le rejeu avec le relief embarqué porte sur 1 677 couples lieu-heure. Les réponses du 29 décembre couvrent 239 heures comparables à Sallanches, Megève et Magland. Celles du 30 couvrent 240 heures à Thonon, Plaine-Joux, aux Brasses et à Chamonix. Ce contrôle compare les calculs des versions 0.10.90 et 0.10.91 aux indications des modèles disponibles. Il ne mesure pas l’erreur en centimètres sur le terrain.
+
+| Situation dans les prévisions archivées | Heures | Hausses d’au moins 0,05 cm en 0.10.90 | En 0.10.91 |
+| --- | ---: | ---: | ---: |
+| Précipitations sans neige annoncée | 536 | 7 | 0 |
+| Au moins deux familles, toutes à 0,05 cm de neige ou plus | 124 | 124 | 124 |
+| Au moins trois familles, une seule atteint 0,05 cm dans un intervalle de deux heures de part et d’autre | 209 | 64 | 27 |
+
+Sur les 512 heures où la pluie et les averses expliquent au moins 95 % du volume de chaque modèle humide sans neige, le cumul n’augmente jamais. Parmi les 24 autres heures sans neige annoncée, un écart de 0,01 cm subsiste à Plaine-Joux au cours d’une heure où la répartition des précipitations est incomplète. Les réponses archivées des quatre points du 30 décembre n’incluent pas les températures du sol. Le calcul utilise alors l’historique thermique.
+
+### Simulations reproductibles
+
+Dans `tests/forecast-snow.test.cjs`, une couche de 7 cm est soumise pendant six heures à une température de l’air constante de +0,5 °C. Les modèles s’accordent sur les conditions. La perte est de 0,10 cm sans soleil avec une température humide de −1 °C, de 0,26 cm en air saturé sans pluie et de 0,44 cm en air saturé sous 3 mm/h de pluie. Sous la même pluie à +2 °C, la perte atteint 1,75 cm. Ces exemples illustrent la sensibilité du calcul et ne fixent aucun taux de fonte à une température donnée.
+
+Pour un épisode de 12 mm dont 1 % seulement sous forme solide à +0,5 °C, le test donne 0 cm après la fonte contre 8,36 cm dans la version précédente. Par −6 °C et vent de 2 km/h, une chute de 12 mm entièrement solide donne 11,38 cm, qu’elle soit simultanée ou décalée de deux heures de part et d’autre entre les cinq familles simulées. Les calculs gardent les horaires individuels. La pluie verglaçante ne produit aucun dépôt de neige à l’altitude du point sur huit altitudes testées pendant 240 heures.
+
+### Vérification Android
+
+Les 959 tests automatiques passent. Les 284 ressources web de l’APK signé correspondent aux sources. La signature a été vérifiée avec le certificat existant. Dix-sept scénarios mobiles sous Chromium, en 320 ou 412 pixels, couvrent notamment le curseur, la lecture, les données manquantes, le changement de jour, le relief différé et le mode hors ligne. Les 74 profils du test de charge restent disponibles à H+240 après réouverture sans connexion. Ces contrôles utilisent des écrans simulés. L’installation sur appareil physique reste à vérifier.
+
+## Météo74 0.10.90
 
 30 décembre 2026 · Android 134
 

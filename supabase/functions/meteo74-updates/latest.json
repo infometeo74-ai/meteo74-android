@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 134,
-  "versionName": "0.10.90",
-  "file": "Meteo74-0.10.90.apk",
-  "size": 12565563,
-  "sha256": "dd0126dbfc01115b6e28214e19fab8cf7c627b2cc00259db208f2ce61590b615",
-  "notes": "Prévisions · Les faibles chutes tiennent compte de la température du sol, de la pluie et du vent en vallée. Le calcul suit le relief par pas de 25 m et adapte le poids des modèles à l’échéance.",
-  "sourceCommit": "05af6f31a721a3582b0db20490b06ed028b807ab"
+  "versionCode": 135,
+  "versionName": "0.10.91",
+  "file": "Meteo74-0.10.91.apk",
+  "size": 12569659,
+  "sha256": "5ba6a5ec0b1250ea5d2fe926fab16a1b8778143b44c4d6f12bb8ceb2b0098e6b",
+  "notes": "Prévisions · La neige cumulée tient mieux compte des épisodes décalés entre modèles, de la part de pluie et du vent. Près de 0 °C, la fonte varie aussi avec l’humidité de l’air, le soleil et la température du sol.",
+  "sourceCommit": "8e909662714af2d72fe09e4f927f6cc373627b3c"
 }
