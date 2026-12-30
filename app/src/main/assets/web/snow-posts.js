@@ -1,6 +1,10 @@
 // Named snow gauges shared with meteo74-observations. See tests/snow-references.test.cjs.
 globalThis.MeteoSnowPosts=
 {
+  "les-brasses": [
+    ["Chaîne d'Or",1200,46.17523,6.45295,{"estimated":true,"display":"Les Brasses · Chaîne d’Or"}],
+    ["Pointe des Brasses",1503,46.1632314,6.4424613,{"display":"Pointe des Brasses"}]
+  ],
   "flaine": [
     ["Forum",1600,46.00416,6.69628],
     ["Grandes Platières",2500,45.97665,6.70244]

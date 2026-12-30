@@ -52,7 +52,7 @@
   "montriond-ardent": {"kind": "depth", "url": "https://www.hauteurdeneige.com/hauteur-de-neige/avoriaz.html", "scope": "Domaine d’Avoriaz", "planUrl": "https://www.avoriaz.com/hiver/pre-ouverture/domaine-skiable/"},
   "bellevaux-hirmentaz": {"kind": "leman", "url": "https://www.alpesduleman.com/bulletin-alpin.html", "sector": "Z1"},
   "les-haberes": {"kind": "leman", "url": "https://www.alpesduleman.com/bulletin-alpin.html", "sector": "Z2"},
-  "les-brasses": {"kind": "brasses", "url": "https://www.mole-brasses.com/fr/domaine-skiable/les-brasses", "alternative": "https://www.skiinfo.fr/alpes-du-nord/les-brasses/bulletin-neige"},
+  "les-brasses": {"kind":"lift","url":"https://liftradar.eu/json/fr/les-brasses.json"},
   "le-semnoz": {"kind": "skiinfo", "url": "https://www.skiinfo.fr/alpes-du-nord/le-semnoz/bulletin-neige"},
   "abondance": {"kind": "pds", "url": "https://www.portesdusoleil.com/en-hiver/pistes-et-remontees-mecaniques/abondance/", "alternative": "https://www.skiinfo.fr/alpes-du-nord/abondance/bulletin-neige"},
   "la-chapelle-dabondance": {"kind": "pds", "url": "https://www.portesdusoleil.com/en-hiver/pistes-et-remontees-mecaniques/la-chapelle-dabondance/", "alternative": "https://www.skiinfo.fr/alpes-du-nord/la-chapelle-dabondance/bulletin-neige"},

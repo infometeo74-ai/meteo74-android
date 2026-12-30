@@ -27,7 +27,8 @@ export function isRecent(date, now, days=3) {
 // but never describe an old lift or trail status as the current situation.
 export function displayReport(row,now=Date.now(),failed=false){
     const checked=Date.parse(row.checked_at);
-    const stale=failed||row.stale===true||!Number.isFinite(checked)||checked>now+60000||now-checked>=90*60000;
+    const radarTime=row.publisher==='LiftRadar (liftradar.eu)'?Date.parse(row.publishedAt):checked;
+    const stale=failed||row.stale===true||!Number.isFinite(radarTime)||radarTime>now+60000||now-radarTime>=90*60000||!Number.isFinite(checked)||checked>now+60000||now-checked>=90*60000;
     const current=today(now), observation=row.snowDate||row.date;
     let result=row;
     if(!isRecent(observation,now)||observation>current){
@@ -234,29 +235,17 @@ function leman(doc,config,r,now){
     }
     totals(r);
 }
-function liveArea(doc,kind,r,now){
-    if(kind==='pds'){
-        const root=doc.querySelector('.woody-component-snowflake');if(!root)return;
-        for(const [key,prefix]of [['trails','slopes'],['lifts','lifts']]){
-            const n=root.querySelector('[data-snowflake-live="'+prefix+'-open-global"]');
-            if(n)r[key]=pair(clean(n.parentElement));
-        }
-        for(const n of all(root,'.sector-content .item')){
-            const type=n.hasAttribute('data-color')?'trails':/remontee|teleski|telesiege|telecabine|telepherique/.test(plain(n.querySelector('.wicon')?.className||''))?'lifts':null;
-            if(type&&clean(n.querySelector('.title')))r.routes.push({name:clean(n.querySelector('.title')),type,status:routeStatus(clean(n.querySelector('.status')))});
-        }
-        r.publisher='Portes du Soleil';
-    }else{
-        // The provider leaves the previous season's counters on this page during the summer.
-        if(/saison est terminee/.test(plain(clean(doc.querySelector('.resort__infobox')))))return;
-        for(const row of all(doc,'.ski-trail-connection')){
-            const name=clean(row.querySelector('.ski-trail-connection__title'));
-            const pict=row.querySelector('.ski-trail-connection__left use')?.getAttribute('href')||'';
-            const type=/difficultylevel/.test(pict)?'trails':/lift|teles|gondola|chairlift|telecab/i.test(pict)?'lifts':null;
-            if(name&&type)r.routes.push({name,type,status:routeStatus(clean(row.querySelector('.realtime-opening-label__label')))});
-        }
-        r.publisher='Môle & Brasses';
+function liveArea(doc,r,now){
+    const root=doc.querySelector('.woody-component-snowflake');if(!root)return;
+    for(const [key,prefix]of [['trails','slopes'],['lifts','lifts']]){
+        const n=root.querySelector('[data-snowflake-live="'+prefix+'-open-global"]');
+        if(n)r[key]=pair(clean(n.parentElement));
     }
+    for(const n of all(root,'.sector-content .item')){
+        const type=n.hasAttribute('data-color')?'trails':/remontee|teleski|telesiege|telecabine|telepherique/.test(plain(n.querySelector('.wicon')?.className||''))?'lifts':null;
+        if(type&&clean(n.querySelector('.title')))r.routes.push({name:clean(n.querySelector('.title')),type,status:routeStatus(clean(n.querySelector('.status')))});
+    }
+    r.publisher='Portes du Soleil';
     totals(r);
     if(r.trails||r.lifts||r.routes.length){r.date=today(now);r.dateKind='consulted';}
 }
@@ -313,7 +302,7 @@ export function readBulletin(doc, config, now=Date.now()) {
     else if(config.kind==='depth')depth(doc,r);
     else if(config.kind==='skiinfo')skiInfo(doc,r,now);
     else if(config.kind==='leman')leman(doc,config,r,now);
-    else if(config.kind==='pds'||config.kind==='brasses')liveArea(doc,config.kind,r,now);
+    else if(config.kind==='pds')liveArea(doc,r,now);
     else if(config.kind==='local')local(doc,r,now);
     if(!isRecent(r.date,now))return {...r,snow:[],routes:[],areaStatus:null,...emptyMetrics};
     return r;

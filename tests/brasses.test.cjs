@@ -1,79 +1,72 @@
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const provider = import('../supabase/functions/meteo74-neige/brasses.mjs');
-const now = Date.parse('2026-12-20T08:30:00Z');
-
-function node(fields={},rows={}) {
-    return {
-        querySelector:key=>fields[key] ? {textContent:fields[key]} : null,
-        querySelectorAll:key=>rows[key] || []
-    };
-}
-function doc({date='19 Dec 2026', name='Les Brasses', status='Complexe fermé', counts='0 sur 12', depth='0', depthDate='19 December 2026'}={}) {
-    return node({
-        '#snow_report_intro_1':"Le dernier bulletin d'enneigement "+name+", ci-dessous, a été mis à jour le "+date+".",
-        '.resort-snow-depths-snippet h2':'Épaisseurs de neige à Les Brasses :: Mis à jour le '+depthDate,
-        '.resort-condition__status':status,
-        '.snow-report-page__webcam-label':'Updated on 20 December 2026'
-    },{
-        '.resort-condition__table tr':[
-            node({th:'Prochaine chute de neige:',td:'8 cm'}),
-            node({th:'Ouverture de la saison:',td:'25 December 2026'}),
-            node({th:'Remontées ouvertes:',td:counts})
-        ],
-        '.resort-snow-depths-snippet__table tr':[
-            node({th:'Profondeur de Neige en Haut:', '.resort-snow-depths-snippet__value':depth+' cm'}),
-            node({th:'Profondeur de Neige en Bas:', '.resort-snow-depths-snippet__value':'0 cm'})
-        ]
-    });
-}
-async function read(options) {
-    return (await provider).brasses('les-brasses',async()=>doc(options),undefined,now);
-}
-test('Brasses preserves the report day separately from the webcam and season announcement',async()=>{
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const root='../supabase/functions/meteo74-neige/';
+const {alpineReport}=require(root+'alpine.mjs');
+const {collect,bulletinGroup}=require(root+'collect.mjs');
+const {displayReport}=require(root+'reports.mjs');
+const {combine}=require(root+'merge.mjs');
+const feeds=require(root+'feeds.json');
+const now=Date.parse('2026-12-30T09:00:00+01:00');
+const id='les-brasses',source=feeds[id];
+const url='https://liftradar.eu/json/fr/les-brasses.json';
+const low={name:"Chaîne d'Or",depth_cm:27,elevation_m:1200},high={name:'Pointe des Brasses',depth_cm:44,elevation_m:1503};
+const data={id,country:'fr',region:'Haute-Savoie',fetched_at:'2026-12-30T08:20:00+01:00',status:'open',
+    snow:{stations:[high,low]},slopes:{open:1,total:18},lifts:{open:2,total:11},
+    source_details:{conditions:[{url:'https://www.mole-brasses.com/',attribution_required:null}]}};
+const read=(change={},station=id)=>alpineReport(station,{json:async u=>u===url?{...data,...change}:null},null,now);
+test('Les Brasses distingue les jalons et les compteurs, avec heure de consultation et crédits',async()=>{
+    assert.equal(source.url,url);
     const r=await read();
-    assert.equal(r.areaStatus,'closed');
-    assert.equal(r.date,'2026-12-19');
-    assert.equal(r.seasonStart,'2026-12-25');
-    assert.deepEqual(r.lifts,{open:0,total:12});
-    assert.deepEqual(r.snow,[]);
-    const {combine}=await import('../supabase/functions/meteo74-neige/merge.mjs');
-    const result=combine([r],null,now);
-    assert.equal(result.lastOpening.areaStatus,'closed');
-    assert.equal(result.lifts,null);
-    assert.equal(result.areaStatus,null);
+    assert.deepEqual(r.snow,[{name:low.name,altitude:1200,cm:27},{name:high.name,altitude:1503,cm:44}]);
+    assert.deepEqual(r.trails,data.slopes);
+    assert.deepEqual(r.lifts,data.lifts);
+    assert.equal(r.dateKind,'consulted');
+    const saved=combine([r],null,now);
+    assert.equal(saved.snowPublishedAt,'2026-12-30T07:20:00.000Z');
+    for(const host of ['creativecommons.org','www.mole-brasses.com','lesbrasses.com','liftradar.eu'])
+        assert.ok(saved.credits.some(c=>new URL(c.url).host===host));
+    const later=displayReport(saved,now+50*60000);
+    assert.equal(later.trails,null);
+    assert.equal(later.lifts,null);
+    assert.deepEqual(later.snow,r.snow);
 });
-test('Brasses excludes conflicting states and stale, invalid or unrelated reports',async()=>{
-    for (const options of [{date:'22 Mar 2026'}, {date:'21 Dec 2026'}, {date:'31 Nov 2026'},
-        {name:'Plaine Joux'}, {counts:'5 sur 12'}]) assert.equal(await read(options),null);
-    const unknown=await read({status:'-'});
-    assert.equal(unknown.lifts,null);
-    assert.equal(unknown.areaStatus,undefined);
+test('Les Brasses ignore le gabarit vide, le mauvais versant et les dates impossibles',async()=>{
+    for(const patch of [{status:'no_report'},{country:'ch'},{id:'plaine-joux'},{region:'Savoie'},
+        {fetched_at:null},{fetched_at:'2026-12-31T08:20:00+01:00'},{status_from:'2026-11-30T08:20:00+01:00'}])
+        assert.equal(await read(patch),null);
+    const empty={snow:{valley_cm:0,mountain_cm:0},slopes:null,lifts:null};
+    assert.equal(await read(empty),null);
+    for(const station of [{...high,elevation_m:1495},{...high,name:'Plaine Joux'},{...low,depth_cm:'30'},{...low,depth_cm:null}])
+        assert.equal(await read({...empty,snow:{stations:[station]}}),null);
+    const r=await read({snow:{stations:[low,{...low,depth_cm:12},{...high,depth_cm:0}]}});
+    assert.deepEqual(r.snow,[{name:high.name,altitude:1503,cm:0}]);
 });
-test('Brasses uses snow only from the same dated bulletin, keeping the forecast out',async()=>{
-    const options={status:'Station ouverte',counts:'5 sur 12',depth:'35'};
-    const r=await read(options);
-    assert.equal(r.seasonStart,undefined);
-    assert.deepEqual(r.lifts,{open:5,total:12});
-    assert.deepEqual(r.snow.map(p=>p.cm),[35,0]);
-    assert.deepEqual((await read({...options,depthDate:'12 December 2026'})).snow,[]);
-    assert.equal(r.freshCm,undefined);
-});
-test('Brasses does not request the alpine report for Plaine Joux nordic skiing',async()=>{
-    const {brasses}=await provider;
+test('Aux Brasses la consultation individuelle et le fond ne relancent jamais le téléchargement',async()=>{
+    const r=await read(),previous=combine([r],null,now);
     let calls=0;
-    async function offline() { calls++; throw Error('offline'); }
-    assert.equal(await brasses('fond-plaine-joux-les-brasses',offline),null);
+    const doc={json:async()=>{calls++;return data;}};
+    assert.equal(await collect(id,source,doc,null,previous,false),previous);
+    assert.equal(await alpineReport('fond-plaine-joux-les-brasses',doc,null,now),null);
     assert.equal(calls,0);
-    assert.equal(await brasses('les-brasses',offline),null);
-    assert.equal(calls,2);
 });
-test('La version anglaise des Brasses apporte aussi le dernier bilan daté',async()=>{
-    const page=node({'#snow_report_intro_1':'The latest Les Brasses snow report shown below was updated on 19 Dec 2026.',
-        '.resort-condition__status':'Resort Closed'},{'.resort-condition__table tr':[
-            node({th:'Lifts open:',td:'0 out of 12'}),node({th:'Season opens:',td:'25 December 2026'})]});
-    const result=await (await provider).brasses('les-brasses',async url=>url.includes('www.')?page:null,undefined,now);
-    assert.deepEqual(result.lifts,{open:0,total:12});
-    assert.equal(result.seasonStart,'2026-12-25');
-    assert.equal(result.areaStatus,'closed');
+test('Les groupes de collecte couvrent les 100 bulletins une seule fois',()=>{
+    const buckets=new Map();
+    for(const [id,f] of Object.entries(feeds)){
+        const key=bulletinGroup(id,f);
+        if(!buckets.has(key))buckets.set(key,[]);
+        buckets.get(key).push(id);
+        if(f.kind==='region')assert.equal(key,'voisins');
+        if(f.kind==='nordic'||f.kind==='leman')assert.equal(key,'nordique');
+    }
+    assert.equal(buckets.size,4);
+    assert.equal(new Set([...buckets.values()].flat()).size,100);
+    assert.ok([...buckets.values()].every(group=>group.length<40));
+});
+test('Les jalons de la carte restent sur leurs versants et n’héritent pas des valeurs du plateau nordique',async()=>{
+    const {resortDepths}=require('../supabase/functions/meteo74-observations/normalize.mjs');
+    const points=require('../supabase/functions/meteo74-observations/ski-points.json');
+    const area=require('../supabase/functions/meteo74-observations/territory.json');
+    const {date:day,snow}=await read();
+    const sites=resortDepths([{day,station_id:id,snow},{day,station_id:'fond-plaine-joux-les-brasses',snow}],points,area);
+    assert.deepEqual(sites.map(s=>[s.alt,s.values.snow]),[[1200,27],[1503,44]]);
 });

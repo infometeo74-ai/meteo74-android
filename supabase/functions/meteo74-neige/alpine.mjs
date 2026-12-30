@@ -1,8 +1,10 @@
+import {brassesFigures} from './brasses.mjs';
 // Two shared regional bulletins, plus individual LiftRadar files only for
 // uncovered areas. documentFor coalesces requests and controls revalidation.
 const skiinfo = 'https://www.skiinfo.fr/haute-savoie/bulletin-neige';
 const bergfex = 'https://www.bergfex.fr/frankreich/schneebericht/';
 const liftIds = new Map([
+    ['les-brasses', 'les-brasses'],
     ['praz-sur-arly', 'praz-sur-arly'],
     ['praz-de-lyssommand', 'praz-de-lys-sommand'],
     ['combloux', 'portes-du-mont-blanc'],
@@ -180,7 +182,7 @@ function bergReport(html, id, now) {
     return useful(out) ? Object.assign(out,when) : null;
 }
 
-const publishers = new Map([['lumiplan.com','Lumiplan'], ['meteofrance.com','Météo-France'], ['rocdenfer.com','Roc d’Enfer']]);
+const publishers = new Map([['mole-brasses.com','Môle & Brasses'], ['lumiplan.com','Lumiplan'], ['meteofrance.com','Météo-France'], ['rocdenfer.com','Roc d’Enfer']]);
 function radarReport(data, id, now) {
     const slug = liftIds.get(id);
     // no_report is accompanied by zero counters. These aren't closures.
@@ -214,6 +216,7 @@ function radarReport(data, id, now) {
     if (!out.snow.length) out.snow = [point('Minimum du domaine',snow.valley_cm),point('Maximum du domaine',snow.mountain_cm)].filter(Boolean);
     if (label(snow.condition)) out.quality = label(snow.condition);
     if (validDate(snow.last_snowfall) && snow.last_snowfall <= when.date) out.lastSnowDate = snow.last_snowfall;
+    if(id==='les-brasses')return brassesFigures(Object.assign(out,when));
     return useful(out) ? Object.assign(out,when) : null;
 }
 
@@ -221,6 +224,8 @@ export async function alpineReport(id, documentFor, signal, now=Date.now()) {
     if (!id || id.startsWith('fond-') || ['le-saleve-la-croisette','lullin-col-du-feu','vallorcine'].includes(id)) return null;
     const slug = liftIds.get(id);
     const safe = async fn => {try { return await fn(); } catch { return null; }};
+    if(id==='les-brasses')return safe(async()=>radarReport(
+        await documentFor.json('https://liftradar.eu/json/fr/'+slug+'.json',signal),id,now));
     const [ski,berg,radar] = await Promise.all([
         safe(async()=>skiReport(await documentFor.text(skiinfo,signal),id,now)),
         bergIds.has(id) && safe(async()=>bergReport(await documentFor.text(bergfex,signal),id,now)),

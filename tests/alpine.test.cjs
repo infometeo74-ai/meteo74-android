@@ -106,7 +106,7 @@ test('A cached LiftRadar status retains its original age, no_report never means 
     assert.equal(r.date,'2026-12-19');
     assert.equal(r.reportedAt,'2026-12-19T08:00:00.000Z');
 });
-test('The whole catalogue needs two shared pages and only four distinct individual feeds',async()=>{
+test('The whole catalogue needs two shared pages and only five distinct individual feeds',async()=>{
     const ids=Object.keys(require('../supabase/functions/meteo74-neige/feeds.json'));
     const network=new Set(), individual=new Set();
     const stale={text:url=>{network.add(url);throw Error('offline');},json:url=>{individual.add(url);throw Error('offline');}};
@@ -114,6 +114,6 @@ test('The whole catalogue needs two shared pages and only four distinct individu
     const all=await Promise.all(ids.map(id=>alpineReport(id,stale,undefined,now)));
     assert.ok(all.every(r=>r===null));
     assert.equal(network.size,2);
-    assert.deepEqual([...individual].sort(),['portes-du-mont-blanc','praz-de-lys-sommand','praz-sur-arly','roc-d-enfer']
+    assert.deepEqual([...individual].sort(),['les-brasses','portes-du-mont-blanc','praz-de-lys-sommand','praz-sur-arly','roc-d-enfer']
         .map(s=>'https://liftradar.eu/json/fr/'+s+'.json'));
 });

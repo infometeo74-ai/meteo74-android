@@ -1,6 +1,6 @@
 # Météo74 pour Android
 
-Version 0.10.83 · 30 décembre 2026 · `fr.meteo74.android`
+Version 0.10.84 · 30 décembre 2026 · `fr.meteo74.android`
 
 Sur la fiche d’un lieu, le nom et l’heure apparaissent en haut à gauche, à côté des commandes. La température est suivie de sa variation sur une heure, par exemple « +1,2 °C en 1 h ». L’icône météo agrandie apparaît en bas à gauche de la photo, face aux prévisions minimale et maximale. La description du ciel reste accessible au lecteur d’écran. Le bandeau sous la photo réunit le ressenti, le vent, l’humidité et l’altitude.
 
@@ -308,7 +308,10 @@ La rubrique **Neige au sol** affiche les relevés par altitude, leur date, la qu
 **Sources et actualisation**
 
 - La fonction **meteo74-neige** lit notamment les bulletins des exploitants alpins, de leurs offices de tourisme, d’Explore Nordic France et d’Alpes du Léman. Les données complémentaires proviennent notamment de Skiinfo, de Bergfex, de Skipass et de [LiftRadar](https://liftradar.eu/fr/api) sous [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Les informations sont extraites, filtrées et présentées directement dans l’application.
-- Les documents partagés sont récupérés une fois par passage. Le cache des fichiers LiftRadar utilise une durée minimale d’une heure et les validateurs HTTP disponibles. Les sources régionales sont consultées lors du traitement groupé. La consultation d’une fiche peut renouveler son bulletin direct.
+- Aux Brasses, le bulletin alpin utilise les deux hauteurs nommées et les compteurs agrégés de [LiftRadar](https://liftradar.eu/fr/resort/fr/les-brasses). La fiche indique la consultation du flux. Elle crédite les fournisseurs de ses données, dont [Môle & Brasses](https://www.mole-brasses.com/). La page de l’office et son catalogue de pistes ne sont plus importés. La licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) porte sur les droits de LiftRadar. Elle ne s’étend pas aux contenus des sites tiers.
+- Les jalons de Chaîne d’Or (1 200 m, position indicative dans le secteur) et de la Pointe des Brasses (1 503 m) sont distincts des points de prévision aux extrémités des remontées. Repères © contributeurs OpenStreetMap, [Chaîne d’Or](https://www.openstreetmap.org/node/2141975901) et [Pointe des Brasses](https://www.openstreetmap.org/node/343500018), [ODbL](https://www.openstreetmap.org/copyright). Le bulletin de ski de fond de Plaine-Joux conserve ses propres mesures et ouvertures.
+- Toutes les demi-heures, le serveur partage les tableaux régionaux puis répartit les traitements en quatre groupes. Chaque groupe peut terminer indépendamment. Les fichiers LiftRadar sont relus au plus une fois par heure, avec les validateurs HTTP disponibles. L’ouverture d’une fiche ne relance aucun téléchargement chez LiftRadar. Les compteurs de cette source expirent également 90 minutes après l’heure du bulletin utilisé.
+- Si le plan des pistes fournit les ouvertures sans hauteur de neige récente, la collecte peut consulter le volet météo du bulletin Lumiplan du même secteur. Les compteurs du plan détaillé sont conservés.
 - L’heure de vérification est distincte de celle de publication. Les informations sans date d’édition indiquent la date de consultation. Les hauteurs de neige gardent leur propre date dans les fiches et les archives de la carte. Quand les ouvertures du jour manquent, un dernier bilan daté de la veille ou de l’avant-veille peut rester consultable séparément. Les dates de saison sont prévisionnelles.
 
 ## Webcams

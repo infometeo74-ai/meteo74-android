@@ -100,3 +100,27 @@ test('Une visite à Praz-sur-Arly conserve le détail local récent sans le remp
     assert.equal(visits,0);
     assert.equal(value,previous);
 });
+test('Praz de Lys et Sommand conservent les pistes locales et complètent la neige séparément',async()=>{
+    const {collect}=await import('../supabase/functions/meteo74-neige/collect.mjs');
+    const {today}=await import('../supabase/functions/meteo74-neige/reports.mjs');
+    const stamp=today(Date.now()).split('-').reverse().join('/');
+    const text=textContent=>({textContent});
+    const depth={querySelector:q=>q==='img'?{getAttribute:()=>'/image_neige.png'}:text('83 cm')};
+    const level={querySelector:()=>text('Haut Fleury - 1970 m'),querySelectorAll:()=>[depth]};
+    const doc=async()=>({querySelector:()=>text(stamp),querySelectorAll:q=>
+        q==='.bloc_meteo .meteo_card'?[level]:[]});
+    doc.json=async url=>{
+        if(url.includes('/name/'))return {name:'praz-de-lys-sommand',season:'WINTER',id:'a'.repeat(36)};
+        if(url.includes('staticPoiData'))return {items:[{data:{id:45,name:'Test',type:'TRAIL',trailType:'DOWNHILL_SKIING'}}]};
+        return {items:[{id:45,openingStatus:'OPEN'}]};
+    };
+    const id='praz-de-lyssommand',source=require('../supabase/functions/meteo74-neige/feeds.json')[id];
+    for(const bulk of [true,false]){
+        const r=await collect(id,source,doc,null,null,bulk,null);
+        assert.equal(r.trails.open,1);
+        assert.equal(r.routes[0].name,'Test');
+        assert.equal(r.publisher,'Praz de Lys – Sommand');
+        assert.equal(r.snowPublisher,'Lumiplan');
+        assert.deepEqual(r.snow,[{name:'Haut Fleury',altitude:1970,cm:83}]);
+    }
+});

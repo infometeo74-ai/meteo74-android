@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 127,
-  "versionName": "0.10.83",
-  "file": "Meteo74-0.10.83.apk",
+  "versionCode": 128,
+  "versionName": "0.10.84",
+  "file": "Meteo74-0.10.84.apk",
   "size": 12549106,
-  "sha256": "cdd895cdde5342b92122a75ad26055cc1321e47a3f6cbcfe38fd0b89116111c9",
-  "notes": "Relevés plus complets en cas de coupure, cumuls de pluie horodatés et alertes adaptées au réseau choisi. Les relevés Nivôse incluent le vent et l’humidité lorsqu’ils sont disponibles.",
-  "sourceCommit": "8160e29d3f14e9e10e1c506da4c6d578aac82a40"
+  "sha256": "78c12e6a468c5f6ca6c39789632f164c7c8837ad62979559b7c101a8754c7d1f",
+  "notes": "Les Brasses affiche les deux hauteurs de neige et les ouvertures. Actualisation des bulletins par groupes de stations et correction de la boucle nordique de La Livraz.",
+  "sourceCommit": "75b090f37a4c73f9104526b8012720a001537e2d"
 }

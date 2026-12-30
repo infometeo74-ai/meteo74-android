@@ -1,4 +1,3 @@
-import {brasses} from './brasses.mjs';
 import {prazDetails} from './praz.mjs';
 import {locaux} from './locaux.mjs';
 import {aravis} from './aravis.mjs';
@@ -10,7 +9,21 @@ import {alpineReport,skiReport} from './alpine.mjs';
 import {combine} from './merge.mjs';
 import {readBulletin,readPlan,nordicNotice,today} from './reports.mjs';
 
-export async function collect(id,source,doc,parseHTML,previous,bulk){
+// Read shared regional tables and rate-limited files exactly once in the
+// coordinator. A worker only gets the prepared report for its own resort.
+export async function regionalBulletin(id,doc){
+    const signal=AbortSignal.timeout(11500);
+    const report=await alpineReport(id,doc,signal);
+    return id==='praz-sur-arly'&&report?prazDetails(report,doc,signal):report;
+}
+
+export async function collect(id,source,doc,parseHTML,previous,bulk,supplement){
+    if(source.kind==='lift'){
+        if(!bulk)return previous||null;
+        const report=supplement===undefined?await regionalBulletin(id,doc):supplement;
+        // Never reintroduce a previous provider when changing the feed.
+        return combine([report],previous?.publisher==='LiftRadar (liftradar.eu)'?previous:null);
+    }
     const signal=AbortSignal.timeout(11500);
     const safe=fn=>Promise.resolve().then(fn).catch(()=>null);
     if(source.kind==='region'){
@@ -41,16 +54,15 @@ export async function collect(id,source,doc,parseHTML,previous,bulk){
     const resortCached=id==='praz-sur-arly'&&previous?.scope==='Praz-sur-Arly'&&
         previous.date===today(Date.now())&&Date.now()-Date.parse(previous.checked_at)<90*60000;
     if(!bulk&&resortCached)return previous;
-    const [mb,pds,sem,ara,nordic,local,bs,notice,regional,praz]=await Promise.all([
+    const [mb,pds,sem,ara,nordic,local,notice,regional,praz]=await Promise.all([
         safe(()=>montblanc(id,doc,signal)),
         safe(()=>chablais(id,doc,signal)),
         safe(()=>semnoz(id,doc,signal)),
         safe(()=>aravis(id,doc,signal,parseHTML)),
         safe(()=>nordicReport(id,signal)),
         safe(()=>locaux(id,doc,signal)),
-        safe(()=>brasses(id,doc,signal)),
         source.planUrl&&bulk?safe(plan):null,
-        bulk?safe(()=>alpineReport(id,doc,signal)):null,
+        bulk?(supplement===undefined?safe(()=>regionalBulletin(id,doc)):supplement):null,
         id==='praz-sur-arly'&&safe(async()=>{
             const url='https://bulletinv3.lumiplan.pro/bulletin.php?station=espace-diamant&lang=fr&isSoir=false';
             const r=readBulletin(await doc(url,signal),{kind:'lumi',snowFilter:'praz',trackFilter:'__none__'});
@@ -59,15 +71,24 @@ export async function collect(id,source,doc,parseHTML,previous,bulk){
         })
     ]);
     // The Avoriaz map describes just a subset of the Morzine–Avoriaz Nordic area.
-    const direct=[local,mb,nordic?.trails?nordic:null,pds,sem,ara,nordic?.trails?null:nordic,bs,notice];
+    const direct=[local,mb,nordic?.trails?nordic:null,pds,sem,ara,nordic?.trails?null:nordic,notice];
     // Praz-sur-Arly has a resort-level breakdown. The generic depth page
     // publishes counters for all of Espace Diamant, including other towns.
-    if(id==='praz-sur-arly'&&regional)direct.push(await prazDetails(regional,doc,signal));
+    if(id==='praz-sur-arly'&&regional)direct.push(regional);
     const current=direct.filter(r=>r?.date===today(Date.now()));
     const missing=!current.some(r=>r.trails||r.km||r.lifts||r.areaStatus);
-    const main=(source.kind==='tourism'&&id!=='passy-plaine-joux')||source.kind==='local'||source.kind==='brasses'||
+    const main=(source.kind==='tourism'&&id!=='passy-plaine-joux')||source.kind==='local'||
         (missing&&['lumi','leman','depth','skiinfo'].includes(source.kind));
     if(main&&!resortCached)direct.unshift(await safe(()=>read(source)));
+    // A piste map can be complete and still carry no snow observations.
+    // In that case consult the existing weather cards for this sector only.
+    // Their area-wide lift totals may not replace the detailed local ones.
+    else if(source.kind==='lumi'&&!source.excludeSnow&&!source.nordicOnly&&
+        !direct.some(r=>r?.snow?.length&&(r.snowDate||r.date)===today(Date.now()))){
+        const levels=await safe(()=>read({...source,trackFilter:'__none__'}));
+        if(levels?.snow?.length)direct.push({date:levels.date,snow:levels.snow,
+            publisher:levels.publisher,sourceUrl:levels.sourceUrl});
+    }
     if(source.alternativeKind==='local'&&missing)direct.push(await safe(()=>read({kind:'local',url:source.alternative})));
 
     if(regional&&id!=='praz-sur-arly')direct.push(regional);
@@ -89,4 +110,15 @@ export async function collect(id,source,doc,parseHTML,previous,bulk){
         }
     }
     return combine(direct,previous);
+}
+
+// Keep shared pages in the same worker, especially the Nordic API snapshot,
+// the Portes du Soleil sectors, and the common Grand Massif bulletin.
+const south=new Set(['la-clusaz','manigod','le-grand-bornand','le-semnoz','le-reposoir','mont-saxonnex','romme',
+    'chamonix-mont-blanc','les-houches','vallorcine','megeve','saint-gervais-les-bains','combloux','cordon',
+    'les-contamines-montjoie','passy-plaine-joux','praz-sur-arly','montmin-col-de-la-forclaz']);
+export function bulletinGroup(id,source){
+    if(source.kind==='region')return 'voisins';
+    if(id.startsWith('fond-')||source.kind==='leman')return 'nordique';
+    return south.has(id)?'aravis-montblanc':'chablais-giffre';
 }

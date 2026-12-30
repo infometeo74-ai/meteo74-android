@@ -1,4 +1,18 @@
-# Météo74 0.10.83
+# Météo74 0.10.84
+
+30 décembre 2026 · Android 128
+
+## Bulletins de montagne
+
+Le contrôle de 9 h 10, heure de Paris, couvre les 116 fiches. Cent bulletins distincts alimentent 102 fiches. Praz de Lys et Sommand partagent un bulletin par pratique. Quatorze sites nordiques hors Haute-Savoie proposent les prévisions sans bulletin d’exploitation.
+
+Les quatre groupes ont répondu au passage de contrôle. Sur 41 fiches alpines de Haute-Savoie, 37 présentaient au moins une hauteur récente, 35 une information d’ouverture du jour. Sur 23 fiches de fond, ces nombres étaient respectivement de 10 et 21. Les hauteurs peuvent provenir d’un bulletin antérieur daté. Un résultat absent ne prouve ni la fermeture ni l’absence de neige.
+
+La consultation de LiftRadar à 9 h a amorcé le cache horaire des Brasses avec son validateur HTTP. La liste et le détail ont renvoyé 25 cm à Chaîne d’Or et 40 cm à la Pointe, ainsi que 2 pistes sur 19 et 3 remontées sur 11 au passage du fournisseur à 8 h 21. À Plaine-Joux, 10 cm à 1 250 m et 3 pistes de fond sur 8. L’essai distinct de Praz de Lys–Sommand a conservé les pistes de la carte locale et les relevés de Lumiplan. Le bulletin de Praz-sur-Arly a fourni 12 pistes sur 26 et 6 remontées sur 11.
+
+Essais des ressources de l’APK signé sous Chromium mobile en 320 et 412 pixels, modes clair et sombre, avec bulletins rejoués et températures simulées. Vérification des altitudes, crédits et affichages alpin et nordique. Aucun essai sur appareil physique.
+
+## Météo74 0.10.83
 
 30 décembre 2026 · Android 127
 

@@ -82,6 +82,21 @@ test('Morzine et Avoriaz conservent leurs états par secteur',async()=>{
     assert.equal(r.trails.open,1);
 });
 
+test('La Livraz suit la boucle nordique du plan de Megève, même en présence du tracé alpin homonyme',async()=>{
+    const {readNordic}=await parser;
+    const key='fond-megeve-la-livraz';
+    const [area]=catalog[key];
+    const nordic='c17c2b58-1e0e-4bae-8457-f115a00dcf57';
+    const data=rows(area,200).filter(r=>r.uuid!==nordic);
+    data.push({uuid:'97d96c57-36dc-4c1e-a231-f1b57ac9bf38',name:'Livraz',status:200});
+    assert.equal(readNordic(key,data,now).routes.find(r=>r.name==='Livraz').status,'unknown');
+    const current=readNordic(key,[...data,{uuid:nordic,name:'Livraz',status:200,opening:hours}],now);
+    assert.deepEqual(current.routes.filter(r=>r.status==='open').map(r=>[r.name,r.lengthKm,r.difficulty]),
+        [['Livraz',1,'green']]);
+    assert.equal(current.trails.total,area.routes.length);
+    assert.equal(current.trails.open,1);
+});
+
 test('Une piste sans état ne constitue pas un zéro confirmé pour tout le domaine',async()=>{
     const {readNordic}=await parser;
     const data=rows(site,200);

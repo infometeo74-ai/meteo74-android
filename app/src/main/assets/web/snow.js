@@ -87,7 +87,9 @@ const recent = (entry,ms) => Number.isFinite(entry?.at) && Date.now()-entry.at>=
 const currentValid = cur => Number.isFinite(cur?.time) && cur.time*1000<=Date.now()+15*minute &&
     Date.now()-cur.time*1000<60*minute;
 const recentWeather = entry => recent(entry,20*minute) && currentValid(entry.value?.current);
-const delayed = r => r?.stale||!!r?.checked_at&&!(Date.parse(r.checked_at)>Date.now()-90*minute&&Date.parse(r.checked_at)<=Date.now()+minute);
+const recentCheck = stamp => Date.parse(stamp)>Date.now()-90*minute&&Date.parse(stamp)<=Date.now()+minute;
+const delayed = r => r?.stale||!!r?.checked_at&&!recentCheck(r.checked_at)||
+    r?.publisher==='LiftRadar (liftradar.eu)'&&!recentCheck(r.publishedAt);
 const todayReport = r => r?.date===stampDay(Date.now())&&!delayed(r);
 function upperReading(points){
     // Compare snow depths at the highest reported altitude, never by amount.
@@ -559,7 +561,7 @@ function create({liveStations,skyAt=c=>c,$,C,storage,icon,weather,weatherImage,e
     const note=text=>text?'<p class="snow-note">'+esc(text)+'</p>':'';
     function caption(date,publisher,scope,consulted,publishedAt){
         const issued=Date.parse(publishedAt);
-        const time=!consulted&&issued<=Date.now()&&stampDay(issued)===date?' à '+C.clock(issued/1000,zone):'';
+        const time=issued<=Date.now()&&stampDay(issued)===date?' à '+C.clock(issued/1000,zone):'';
         const label=date?(consulted?'Consulté le ':'Bulletin du ')+formatDate(date)+time:'';
         return note([label,publisher,scope].filter(Boolean).join(' · '));
     }
