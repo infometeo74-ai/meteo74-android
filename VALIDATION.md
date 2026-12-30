@@ -1,3 +1,36 @@
+# Météo74 0.10.96
+
+30 décembre 2026 · Android 140
+
+## Chamonix et La Clusaz, cumul net prévu au 4 janvier 2027
+
+Les deux versions ont été rejouées sur les mêmes réponses horaires d’[Open-Meteo](https://open-meteo.com/en/docs) et le relief de l’application. Les requêtes utilisent les coordonnées et altitudes de la carte. Les 18 emplacements téléchargés couvrent la totalité des poids utilisés pour ces deux points. Les relevés du 4 janvier ne sont pas encore disponibles. Le tableau compare le calcul et l’interpolation, sans établir de gain de précision météorologique.
+
+| Départ en heure de Paris | Échéance | Version | Chamonix, 1 036 m | La Clusaz, 1 028 m |
+|---|---|---|---:|---:|
+| 30 décembre à 14 h | 4 janvier à 12 h | 0.10.95 | 7,04 cm | 41,41 cm |
+| 30 décembre à 14 h | 4 janvier à 12 h | 0.10.96 | 11,18 cm | 23,40 cm |
+| 30 décembre à 15 h | 4 janvier à 12 h | 0.10.95 | 7,07 cm | 41,59 cm |
+| 30 décembre à 15 h | 4 janvier à 12 h | 0.10.96 | 10,95 cm | 23,33 cm |
+
+Les centièmes servent à vérifier le calcul. Ces deux requêtes successives peuvent partager les mêmes sorties de modèles. Elles ne constituent pas deux épisodes indépendants.
+
+### Effet géographique
+
+Dans la première comparaison, Les Villards-sur-Thônes, à 765 m, fournissait 85,4 % du poids de La Clusaz. Le calcul donnait 2,89 cm au point des Villards et 43,62 cm sur ce même profil à 1 028 m. La Clusaz évaluée directement avec le moteur 0.10.95 donnait 5,43 cm. Une partie de l’écart venait donc de l’extrapolation verticale sur 263 m. Le profil de La Clusaz représente désormais 94,1 % du poids à son emplacement. Chamonix conserve 98,4 % de son profil. Les Houches et Le Grand-Bornand bénéficient également de leur propre point de calcul, sans ajouter de marqueurs à la carte Temps. Les six voisins de la grille initiale restent disponibles en secours.
+
+### Phase des précipitations et fonte
+
+Un zéro dans la colonne neige peut être une décision binaire. Les [grilles suisses](https://open-meteo.com/en/docs/meteoswiss-api) utilisent la limite native et l’altitude du lieu. La [documentation ICON](https://open-meteo.com/en/docs/dwd-api) décrit la limite à partir de la température humide. [Froidurot et al., 2014](https://doi.org/10.1175/JHM-D-13-073.1) étudient le rôle de la température et de l’humidité dans les Alpes suisses. [Fehlmann et al., 2018](https://dendrolab.ch/wp-content/uploads/2018/10/Fehlmann_et_al_2018.pdf) obtiennent des seuils de 0,3 et 0,8 °C de température humide dans leur échantillon. Une probabilité d’occurrence ne donne pas une fraction de neige au cours d’une heure.
+
+Le calcul utilise 0,55 °C comme centre expérimental d’une transition verticale. Il tient compte de la limite propre au modèle, du vent, de l’épaisseur de la couche chaude et de l’isotherme zéro en fin d’heure. Deux familles humides doivent concorder et au moins un profil doit présenter des indices de neige, d’isothermie ou d’une couche de fusion mince. Les grilles suisses partagent un vote. Les paramètres et la forme de la transition sont des hypothèses à valider localement.
+
+Pour le départ à 14 h, les profils directs calculent 18,37 cm de chute et 7,33 cm de fonte à Chamonix, contre 28,05 cm et 5,25 cm à La Clusaz. Les valeurs sont arrondies séparément avant affichage dans cette note. L’interpolation de la carte intervient ensuite. Les taux de fonte et les coefficients de conversion des modèles sont inchangés. Le 2 janvier, la température humide moyenne pondérée par les précipitations prévues est de +0,44 °C à Chamonix et de −0,12 °C à La Clusaz. Les moyennes portent sur les 24 intervalles terminés de 1 h à minuit, aux poids de la carte avant plafonnement des épisodes.
+
+### Contrôles
+
+Le nouveau calcul laisse les profils de Sallanches, Bonneville, Annecy et Faverges-Seythenex à 0 cm au 4 janvier à midi dans le premier rejeu. Les scénarios de contrôle couvrent 36 sites sur dix jours. Les 9 504 contrôles complémentaires sur 22 sites vérifient l’absence d’apport en cas de pluie chaude, de précipitations interrompues, de pluie verglaçante et de profils incomplets. Les tests de non-régression de `tests/forecast-valley-air.test.cjs` et `tests/forecast-snow.test.cjs` vérifient la transition, les heures sèches, le redoux, la continuité de la série et le poids des points locaux à altitude égale. Dix essais en navigateur mobile simulé couvrent aussi le chargement partiel et le fonctionnement hors ligne.
+
 # Météo74 0.10.95
 
 30 décembre 2026 · Android 139

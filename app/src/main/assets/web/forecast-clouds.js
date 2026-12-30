@@ -33,7 +33,7 @@
         const near=ramp(j,ends.fr-12,ends.fr),swiss=ramp(j,ends.two-24,ends.two);
         const global=8+6*(1-near)+16*(1-swiss);
         return {ch1:.8*ramp(j,ends.one-9,ends.one),
-            weights:[26*near,22+8*(1-near)+10*(1-swiss),global,(42-6*near)*swiss,global]};
+            backing:[near,1,1,swiss,1],weights:[26*near,22+8*(1-near)+10*(1-swiss),global,(42-6*near)*swiss,global]};
     }
     function families(values,profile){
         const [fr,de,us,one,two,eu]=values;
@@ -328,6 +328,61 @@
         }).sort((a,b)=>b-a)[1];
         return {level:weighted(group),support};
     }
+    // Native precipitation categories can change abruptly between two
+    // elevations in the same grid cell. Only soften that boundary when
+    // another wet family agrees and the vertical structure supports it.
+    function snowTransition(runs,weights,z){
+        let first=0,second=0,vertical=0;
+        const cold=[],proof=[],complete=[];
+        for(const a of runs){
+            if(!a||!(a.mm>.2)||!C.finite(a.snow)||a.snow<0||a.snow>400||!C.finite(a.wet)||
+               !C.finite(a.temp)||!C.finite(a.wind)||!C.finite(a.code)||a.code<0||a.code>99||protectedWeather(a.code)){
+                cold.push(null);proof.push(null);complete.push(null);continue;
+            }
+            // An average across an abrupt thaw can hide warm air
+            // arriving at the end of the accumulation interval.
+            const top=C.finite(a.zero)?Math.max(a.zero,C.finite(a.endZero)?a.endZero:a.zero)-z:null;
+            const base=C.finite(a.native)?a.native-z:null;
+            const shallow=top===null?1:smooth((600-top)/200);
+            const near=base===null?1:smooth((270-base)/140);
+            // The phase can change near 0 °C even in moving air. Strong
+            // ventilation weakens marginal evidence, not native snowfall.
+            const thermal=smooth((1.3-a.wet)/.8)*smooth((2.8-a.temp)/1.4)*
+                (1-smooth((a.wind-12)/12)*smooth((a.wet+.3)/.9));
+            const ok=thermal*shallow*near*smooth((a.mm-.2)/.6);
+            const solid=smooth(a.snow/(.7*a.mm*.25));
+            const aligned=top!==null&&base!==null&&base<=top?
+                smooth((200-base)/90)*smooth((190-top)/100)*smooth((.7-a.wet)/.4):0;
+            const evidence=top===null?0:Math.max(solid,smooth((a.lowering-25)/95),aligned);
+            cold.push(ok);proof.push(ok*evidence);complete.push(top===null?null:ok);
+        }
+        // CH1 and CH2 have a single vote. Discount a grid before it
+        // expires, both for the second vote and for vertical evidence.
+        const votes=values=>families(values,weights).map(g=>{
+            const ch1Only=g.index===3&&values[4]===null;
+            return g.value*weights.backing[g.index]*(ch1Only?weights.ch1/.8:1);
+        });
+        for(const v of votes(cold)){
+            second=Math.max(second,Math.min(first,v));first=Math.max(first,v);
+        }
+        if(!second)return null;
+        for(const v of votes(proof))vertical=Math.max(vertical,v);
+        if(!vertical)return null;
+        const support=Math.min(1,second*1.5)*Math.min(1,vertical*1.4);
+        // A member with no freezing level needs two other profiles.
+        // None of their timing or water is assigned to this member.
+        const profiles=votes(complete).sort((a,b)=>b-a);
+        return cold.map((v,k)=>{
+            if(!v)return null;
+            const a=runs[k],strength=v*support*(complete[k]===null?Math.min(1,(profiles[1]??0)*2):1);
+            if(!strength)return null;
+            // Centre the smooth transition between 0.3 and 0.8 °C wet
+            // bulb. Retain the member's own nearby snowline if present.
+            const line=z+(a.wet-.55)/.006;
+            const offset=C.finite(a.native)?Math.max(-200,Math.min(200,a.native-line)):0;
+            return {strength,level:Math.max(z-75,line+.35*offset)};
+        });
+    }
     function valleyEffects(row,i,id,z,shape,lead,wind,wet,temp,line,zero,mm,snow,code){
         if(!shape?.basin||!C.finite(lead)||lead<=0||lead>240||!C.finite(wind)||wind>=18||
            !C.finite(temp)||temp>=5||!C.finite(wet)||wet<=-.8||wet>=4.5||
@@ -546,7 +601,9 @@
             const lead=(series.time[i]-Math.floor((cutoff??first)/3600)*3600)/3600;
             const effect=valleyEffects({hourly:series,hourly_units:units},i,id,z,shape,lead,speed,wet,temp,line,zero,
                 amount('precipitation','mm'),amount('snowfall','cm'),amount('weather_code','wmo code'));
-            return {wet,line,zero,...effect};
+            return {wet,line,zero,...effect,temp,native:line,wind:speed,lowering:effect.drop,
+                endZero:amount('freezing_level_height','m'),
+                code:amount('weather_code','wmo code'),snow:amount('snowfall','cm')};
         };
         for(let i=0;i<h.time.length;i++){
             const t=h.time[i],code=h.weather_code?.[i];
@@ -698,6 +755,12 @@
             }
             if(rainOnly&&line===null&&[51,53,55,61,63,65,80,81,82].includes(code))phase='rain';
             if(drop>0&&!nativeSnow&&liquid&&!warmNose&&phase==='snow')phase='mix';
+            if(aligned&&!warmNose&&phase==='rain'&&wet<1.3&&liquid){
+                const layer=snowTransition(group,weights,z);
+                const votes=layer&&families(layer.map((v,k)=>!group[k]?null:
+                    v?v.strength*smooth((z+150-v.level)/150):0),weights);
+                if(votes?.length&&weighted(votes)>=.25)phase='mix';
+            }
             (h.localPhase??=[])[i]=phase;
             if(phase==='rain'&&![51,53,55,61,63,65,80,81,82].includes(code)){
                 h.weather_code[i]=code===86?82:code===85?80:code===75?65:code===73?63:61;
@@ -972,6 +1035,6 @@
         }catch{/* The primary model still supplies its own cloud layers. */}
         return result;
     }
-    const api={url,check,compare,withHistory,names,snowGuidance:{skyIds,horizons,profile,families,aligned,landform,valleyCooling,valleyEffects}};
+    const api={url,check,compare,withHistory,names,snowGuidance:{snowTransition,skyIds,horizons,profile,families,aligned,landform,valleyCooling,valleyEffects}};
     if(typeof module==='object'&&module.exports)module.exports=api;else root.ForecastClouds=api;
 })(globalThis);

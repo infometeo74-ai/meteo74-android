@@ -319,3 +319,40 @@ test('Un refus de l’historique facultatif ne décale pas la prévision et les 
         else assert.equal([...rows.values()][0].hourly.time[0],start);
     }
 });
+test('Près de la limite, deux familles humides et une couche mince autorisent un mélange progressif',t=>{
+    valley(t);
+    const cold={t:.7,wet:.2,mm:2,line:55,zero:100,wind:6};
+    const run=(change={},compare=true)=>simulate(()=>({...cold,...change}),{n:2,compare});
+    const result=run();
+    assert.equal(result.h.localPhase[1],'mix');
+    assert.ok(result.depth(1)>0&&result.depth(1)<1.4);
+    assert.ok(result.depth(1,450)<result.depth(1));
+    assert.ok(result.depth(1,675)>result.depth(1));
+    assert.equal(run({},false).depth(1),0);
+    for(const patch of [{zero:850},{line:350},{wind:null},{line:null},{zero:null},{wet:null},
+        {mm:.1},{mm:0},{t:2.5,wet:1.9},{code:66},{code:57},{code:95}]){
+        assert.equal(run(patch).depth(1),0,JSON.stringify(patch));
+    }
+    const trace=run({solid:.001});
+    assert.ok(Math.abs(trace.depth(1)-result.depth(1))<.035);
+});
+test('La confirmation du mélange respecte les familles, les heures et les profils manquants',()=>{
+    const {snowTransition,profile,skyIds}=F.snowGuidance;
+    const complete={temp:.6,wet:.1,wind:4,mm:2,snow:0,code:61,zero:z+75,native:z+40,lowering:0};
+    const none={...complete,zero:null,native:null};
+    const weights=profile(1,{fr:48,one:33,two:120});
+    const hints=(...values)=>snowTransition(skyIds.map((_,k)=>values[k]??null),weights,z);
+    assert.equal(hints(null,null,null,complete,complete),null);
+    assert.equal(hints(complete,{...complete,mm:0}),null);
+    assert.equal(hints(none,none,none),null);
+    assert.equal(hints(complete,{...complete,code:67}),null);
+    assert.equal(hints(complete,none)[1],null);
+    assert.ok(hints(complete,complete,none)[2].strength>0);
+    const warming={...complete,endZero:z+520};
+    assert.equal(hints(warming,warming),null);
+    const warmLayer={...complete,zero:z+780};
+    assert.equal(hints(complete,complete,warmLayer)[2],null);
+    const early=[complete,null,null,complete,null,null];
+    assert.ok(snowTransition(early,weights,z));
+    assert.equal(snowTransition(early,profile(33,{fr:48,one:33,two:120}),z),null);
+});

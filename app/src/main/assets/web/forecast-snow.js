@@ -3,7 +3,7 @@
 (function(root){
 'use strict';
 const node=typeof module==='object'&&module.exports;
-const {skyIds,horizons,profile,families,aligned,landform,valleyCooling,valleyEffects}=(node?require('./forecast-clouds.js'):root.ForecastClouds).snowGuidance;
+const {snowTransition,skyIds,horizons,profile,families,aligned,landform,valleyCooling,valleyEffects}=(node?require('./forecast-clouds.js'):root.ForecastClouds).snowGuidance;
 const maxHours=240,levels=201,step=25;
 const finite=Number.isFinite;
 const hour=ms=>Math.floor(ms/3600000)*3600;
@@ -22,7 +22,6 @@ function snowWeights(j,ends,z){
     const late=[0,24,35,0,41],middle=[0,18-3*band,22-band,28-band,32+5*band];
     const early=[32-2*band,15-2*band,6,30-band,17+5*band];
     base.weights=early.map((x,k)=>x*near+(1-near)*(middle[k]*alpine+late[k]*(1-alpine)));
-    base.backing=[near,1,1,alpine,1];
     return base;
 }
 function surfaceInput(row,k,i,unit,min,max){
@@ -59,7 +58,9 @@ function member(row,i,id,z,shape,lead,hd){
     if(finite(temp)&&finite(wet)&&wet>temp+.25)wet=null;
     const sun=get('sunshine_duration','s',0,3600);
     const depression=finite(temp)&&finite(wet)?clamp(temp-wet,0,3):0;
-    if(!mm)return snow>0?null:{mm,temp,wind,depression,sun};
+    // A trace below half a 0.1 mm precipitation step can accompany
+    // a rounded zero. It carries no water and must not end the series.
+    if(!mm)return snow>.035?null:{mm,temp,wind,depression,sun};
     const native=get('snowfall_height','m',-1500,6500,true);
     const zero=get('freezing_level_height','m',-500,7000,true);
     // Each wet run has its own phase and water budget. Bound a remote
@@ -113,7 +114,8 @@ function member(row,i,id,z,shape,lead,hd){
     // Adapt Vionnet et al. (2012), Eq. 1, for fresh, cold snow only.
     const density=finite(wind)&&finite(temp)&&Math.abs(ratio-.7)<.001?
         109+26*Math.sqrt(wind/3.6):null;
-    return {ratio,density,line,mm,temp,wind,lowering,depression,sun};
+    return {ratio,density,line,mm,temp,wind,lowering,depression,sun,canMix:allRain||mixed,native,zero,wet,code,snow,
+        endZero:get('freezing_level_height','m',-500,7000)};
 }
 // The finer AROME grid often supplies total water but no phase fields.
 // Refine intensity only when both grids are wet in this very hour. Keep
@@ -336,7 +338,20 @@ function series(data,comparison,ms,site){
         const runs=skyIds.map((id,k)=>member(comparison,j,id,z,shape,lead,k?null:hd));
         if(j>=ends.one)runs[3]=null;
         if(hd)refineArome(runs[0],hd);
-        return frame(runs,snowWeights(j,ends,z),z,floor,slots[lead%5]);
+        const weights=snowWeights(j,ends,z);
+        if(runs.some(r=>r?.canMix)){
+            const layer=snowTransition(runs,weights,z);
+            if(layer)runs.forEach((a,k)=>{
+                const hint=layer[k];
+                if(!hint||!a.canMix)return;
+                // Soften the liquid-only cut-off, including traces of snow.
+                // Keep the larger effect of the two diagnoses, never both.
+                const barrier=Math.ceil(z/step)*step+150;
+                const adjusted=barrier+hint.strength*(hint.level-barrier);
+                a.line=Math.min(a.line,adjusted+a.lowering);
+            });
+        }
+        return frame(runs,weights,z,floor,slots[lead%5]);
     }
     let multi=0,remaining;
     for(let lead=1;lead<=maxHours;lead++){

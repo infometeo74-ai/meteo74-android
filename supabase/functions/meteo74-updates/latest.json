@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 139,
-  "versionName": "0.10.95",
-  "file": "Meteo74-0.10.95.apk",
-  "size": 12536784,
-  "sha256": "ded174f87b142cca3a87685a660132b2092082b24d6c054af89cd3c83221d972",
-  "notes": "Prévisions · Le cumul de neige sur plusieurs jours tient mieux compte des précipitations prolongées en vallée et de la fonte quand les modèles divergent.",
-  "sourceCommit": "be4e8fcd10f3bd9049e388103f0a562163cefe52"
+  "versionCode": 140,
+  "versionName": "0.10.96",
+  "file": "Meteo74-0.10.96.apk",
+  "size": 12540880,
+  "sha256": "15ba3513ee8752fb6ae58cfa90c3986696911e8455a820f8de04bdaeada12845",
+  "notes": "Prévisions · Transition pluie-neige plus progressive quand plusieurs modèles concordent. La Clusaz, Le Grand-Bornand et Les Houches ont désormais leur propre point de calcul.",
+  "sourceCommit": "9be53b1178c465a6993c81a662abe70b2cfa477f"
 }

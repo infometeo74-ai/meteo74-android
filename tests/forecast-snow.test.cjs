@@ -469,12 +469,12 @@ test('À +0,5 °C la fonte reste faible en air sec et dépend de la température
     assert.equal(six(-1,0,0,3),six(3,0,0,3));
 });
 
-test('Huit profils de vallée aux coordonnées et altitudes communales, sans changer le fond thermique',async()=>{
+test('Onze profils de vallée aux coordonnées et altitudes communales, sans changer le fond thermique',async()=>{
     const C=require(w+'core.js');
     const files=['towns','thermal-points','region'].flatMap(f=>require(w+'assets/forecast/'+f+'.json'));
     const extra=require(w+'assets/forecast/snow-valleys.json').map(t=>({...t,z:C.forecastAltitude(t)}));
-    assert.deepEqual(extra.map(t=>t.z),[505,693,1098,914,1084,923,1187,959]);
-    assert.equal(new Set([...files,...extra].map(t=>t.lat+','+t.lon)).size,82);
+    assert.deepEqual(extra.map(t=>t.z),[505,693,1098,914,1084,923,1187,959,1028,925,1010]);
+    assert.equal(new Set([...files,...extra].map(t=>t.lat+','+t.lon)).size,85);
     const bytes=Uint8Array.from(fs.readFileSync(w+'assets/forecast/altitudes.bin')).buffer;
     const original=T.prepare(bytes,files);
     const plan=await T.inSlices(S.terrainRows(original,extra,R));
@@ -494,6 +494,17 @@ test('Huit profils de vallée aux coordonnées et altitudes communales, sans cha
         assert.ok(influence(town,town.name)>.9,town.name);
         if(distant[town.name])assert.ok(influence(town,distant[town.name])<.01,town.name);
     }
+    const clusaz=extra.find(p=>p.name==='La Clusaz');
+    assert.deepEqual([clusaz.lat,clusaz.lon,clusaz.z],[45.9047,6.4234,1028]);
+    assert.ok(influence(clusaz,'Les Villards-sur-Thônes')<.05);
+    const chamonix=files.find(t=>t.name==='Chamonix-Mont-Blanc');
+    assert.equal(C.forecastAltitude(chamonix),1036);
+    assert.ok(influence(chamonix,chamonix.name)>.95);
+    // Compare at a common height with exactly the same vertical profile.
+    const reference=rows.map(()=>Array.from({length:201},(_,i)=>Math.max(0,i-35)*3));
+    const uniform=S.field(plan,reference,R);
+    const at=p=>uniform.at(p.lon,p.lat,1030);
+    assert.ok(Math.abs(at(clusaz)-at(chamonix))<1e-5);
     const praz={lat:45.837,lon:6.572};
     assert.ok(influence(praz,'Flumet')+influence(praz,'Megève')>.75);
     assert.ok(influence(praz,'Les Contamines-Montjoie')<.07);
@@ -611,4 +622,16 @@ test('La confirmation d’une neige isolée s’atténue avant l’expiration de
         assert.ok(Math.abs(gain(end-1)-gain(end))<.2);
         assert.ok(gain(end)>0);
     }
+});
+test('Une trace arrondie avec précipitations nulles ne crée pas de neige et ne coupe pas le cumul suivant',()=>{
+    const row=write(base(72),'',0);
+    row.hourly.snowfall[42]=.02;
+    row.hourly.precipitation[46]=2;
+    row.hourly.snowfall[46]=1.4;
+    const snow=S.series(row,null,start);
+    assert.equal(snow.hours,72);
+    assert.equal(cm(snow,45),0);
+    assert.equal(cm(snow,72),1.4);
+    row.hourly.snowfall[42]=.7;
+    assert.equal(S.series(row,null,start).hours,41);
 });
