@@ -418,6 +418,7 @@ test('Une colonne de sol refusée permet une seule reprise de la prévision esse
     assert.equal(calls.length,2);
     assert.ok(!fields(1).includes('soil_temperature_0cm'));
     assert.ok(fields(1).includes('temperature_2m'));
+    assert.ok(fields(1).includes('wind_speed_10m'));
     calls[1].resolve(report(3));await run();
     assert.match(marker.title,/Minimale 3°/);
     assert.equal(calls.length,2);

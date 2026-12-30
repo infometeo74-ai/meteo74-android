@@ -1,4 +1,4 @@
-/* Météo74 · Android 0.10.93 · Interface embarquée, données publiques en ligne. */
+/* Météo74 · Android 0.10.94 · Interface embarquée, données publiques en ligne. */
 (()=>{'use strict';
 const C=window.MeteoCore,$=id=>document.getElementById(id);
 const PRESETS=['Reignier-Ésery','Annecy','Annemasse','Thonon-les-Bains','Chamonix','Sallanches']

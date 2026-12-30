@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 137,
-  "versionName": "0.10.93",
-  "file": "Meteo74-0.10.93.apk",
+  "versionCode": 138,
+  "versionName": "0.10.94",
+  "file": "Meteo74-0.10.94.apk",
   "size": 12536784,
-  "sha256": "0d1de20a555f5abb83a8ba6d00352bf8632111b91026b9c56eb4d3cdcd7c5ad4",
-  "notes": "Prévisions · En vallée encaissée, la neige peut descendre plus bas quand les précipitations se prolongent. Après une période froide, le redoux atteint plus lentement les fonds abrités. Le vent, le soleil et la pluie douce accélèrent le réchauffement.",
-  "sourceCommit": "66dcf7439782e6015bc37b96c5518fcb2aef4654"
+  "sha256": "bd4b15a6ecb37a0d41104348d7040bf9c406acf5ad5b500924b2719962d675c1",
+  "notes": "Prévisions · En vallée encaissée, les précipitations soutenues par vent faible peuvent refroidir l’air dès les premières heures de pluie. La température, le passage à la neige et la fonte tiennent compte de cet effet.",
+  "sourceCommit": "81092942293a32cb20a7e6196253aee4f13912b7"
 }

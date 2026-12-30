@@ -180,7 +180,7 @@
     // floor with opposing, higher flanks can retain a cold air mass.
     function landform(site,z){
         const {lat,lon}=site||{},terrain=root.MeteoTerrain;
-        const none={relief:0,basin:0};
+        const none={relief:0,basin:0,rim:0};
         if(!terrain?.sample||![lat,lon,z].every(C.finite))return none;
         const unit=111.2*Math.cos(lat*Math.PI/180);
         const local=terrain.sample(lat,lon,9)?.z;
@@ -200,7 +200,7 @@
         }
         const basin=C.finite(local)&&Math.abs(local-z)<=130?
             smooth((rim-170)/450)*smooth(1-(local-floor)/180)*(.4+.6*smooth(enclosure/4)):0;
-        return {relief:Math.max(0,Math.min(1,(relief-150)/550)),basin};
+        return {relief:Math.max(0,Math.min(1,(relief-150)/550)),basin,rim};
     }
 
     // Only the lag of a pre-existing, sheltered cold layer is modelled.
@@ -268,43 +268,102 @@
         return out;
     }
 
-    // Falling snow can cool the melting layer while it is still raining
-    // at ground level. Follow each wet member independently for up to
-    // three previous hours. Never bridge a gap, warm nose or ice signal.
-    function valleyDrop(row,i,id,z,basin,lead,wind,wet,temp,line,zero,mm,snow,code){
-        if(!basin||!C.finite(lead)||lead<=0||lead>=120||!C.finite(wind)||wind>=18||!C.finite(temp)||temp>=2.8||
-           !C.finite(wet)||wet<=-.8||wet>=1.8||!C.finite(mm)||mm<=.2||mm>400||
-           !C.finite(snow)||snow<0||snow>400||[56,57,66,67,77,95,96,99].includes(code)||
-           C.finite(zero)&&zero>z+600||C.finite(line)&&line>z+350)return 0;
-        const h=row.hourly,u=row.hourly_units,suffix=id?'_'+id:'';
-        function at(k,key,unit,min,max){
-            const name=key+suffix,v=h[name]?.[k];
+    // Estimate only the residual effect of melting in a sheltered layer.
+    // Temperature can fall before the first flakes reach the village.
+    // Accumulate liquid-equivalent precipitation in THIS member, using
+    // earlier wet hours only. Do not mix the histories of different runs.
+    const noMelt={cool:0,drop:0};
+    const protectedWeather=code=>[56,57,66,67,77,95,96,97,99].includes(code);
+    function valleyEffects(row,i,id,z,shape,lead,wind,wet,temp,line,zero,mm,snow,code){
+        if(!shape?.basin||!C.finite(lead)||lead<=0||lead>=120||!C.finite(wind)||wind>=18||
+           !C.finite(temp)||temp>=5||!C.finite(wet)||wet<=-.8||wet>=4.5||
+           !C.finite(mm)||mm<=.2||mm>400||!C.finite(snow)||snow<0||snow>400||
+           protectedWeather(code)||C.finite(zero)&&zero>z+600||C.finite(line)&&line>z+350)return noMelt;
+        const {basin,rim}=shape,h=row.hourly,u=row.hourly_units,suffix=id?'_'+id:'';
+        function at(k,key,unit,min,max,tail=''){
+            const name=key+suffix+tail,v=h[name]?.[k];
             return u?.[name]===unit&&C.finite(v)&&v>=min&&v<=max?v:null;
         }
-        let rate=mm,persistence=0;
-        for(let n=1;n<=3&&n<=i;n++){
-            const j=i-n,prev=at(j,'precipitation','mm',0,400);
-            const tw=at(j,'wet_bulb_temperature_2m','°C',-65,55),speed=at(j,'wind_speed_10m','km/h',0,320);
+        const exposure=v=>smooth((18-v)/13);
+        const speedAt=k=>id===arome&&at(k,'precipitation','mm',0,400,'_hd')>0?
+            at(k,'wind_speed_10m','km/h',0,320,'_hd')??at(k,'wind_speed_10m','km/h',0,320):
+            at(k,'wind_speed_10m','km/h',0,320);
+        const speed=speedAt(i);
+        if(speed===null||speed>=18)return noMelt;
+        const shelter=basin*exposure(Math.max(wind,speed))*ramp(lead,72,120);
+        let persistence=0,rate=mm,water=0,weight=1,last=0,peakPair=0,peakWet=wet,peakHeight=0,hours=0;
+        const height=C.finite(zero)?zero-z:null;
+        let complete=height!==null&&height>0&&wet>0&&temp>0,mixedHistory=true;
+        for(let n=0;n<=5&&n<=i;n++){
+            const j=i-n,p=at(j,'precipitation','mm',0,400),cm=at(j,'snowfall','cm',0,400);
+            const tw=at(j,'wet_bulb_temperature_2m','°C',-65,55),v=speedAt(j);
             const freezing=at(j,'freezing_level_height','m',-500,7000);
             const base=at(j,'snowfall_height','m',-1500,6500);
-            if(h.time[i]-h.time[j]!==3600*n||!(prev>.2)||tw===null||tw>1.8||speed===null||speed>=18||
-                [56,57,66,67,77,95,96,99].includes(at(j,'weather_code','wmo code',0,99))||
+            if(h.time[i]-h.time[j]!==3600*n||!(p>.2)||cm===null||tw===null||tw>=4.5||v===null||v>=18||
+                protectedWeather(at(j,'weather_code','wmo code',0,99))||
                 freezing!==null&&freezing>z+600||base!==null&&base>z+350)break;
-            if(!(at(j,'snowfall','cm',0,400)>0)&&(base===null||base>z+250||freezing===null||freezing>z+500))break;
-            rate=Math.min(rate,prev);
-            persistence+=[0,.45,.33,.22][n]*smooth((rate-.2)/1.8)*smooth((18-speed)/13);
+            if(tw>1.8||!cm&&(base===null||base>z+250||freezing===null||freezing>z+500))mixedHistory=false;
+            if(n&&n<=3&&mixedHistory){
+                rate=Math.min(rate,p);
+                persistence+=[0,.45,.33,.22][n]*smooth((rate-.2)/1.8)*exposure(v);
+            }
+            if(freezing===null||freezing<=z||tw<=0||base!==null&&base>freezing)complete=false;
+            if(!complete){
+                if(!cm)break;
+                continue;
+            }
+            // The liquid part is an upper bound on what could have
+            // melted. Downweight older hours, mixing and dry intervals.
+            const liquid=Math.max(0,p-cm/.7);
+            hours++;
+            weight*=exposure(v)*smooth((p-.2)/.6);
+            water+=weight*Math.min(6,liquid);
+            peakPair=Math.max(peakPair,Math.min(last,liquid));
+            last=liquid;
+            peakHeight=Math.max(peakHeight,freezing-z);
+            peakWet=Math.max(peakWet,tw);
+            weight*=.84;
         }
-        const support=smooth((18-wind)/13)*smooth((1.8-wet)/.8)*ramp(lead,72,120);
-        if(!snow){
-            // Purely liquid amounts need additional vertical evidence and
-            // sustained heavy precipitation before admitting even a mix.
-            if(!(wet>0&&wet<1.2&&temp>0&&C.finite(line)&&line<=z+160&&C.finite(zero)&&
-                zero>=z&&zero<=z+420&&rate>2&&persistence>.78))return 0;
-            return 135*basin*support*smooth(wet/.5)*smooth((1.2-wet)/.5)*
-                smooth((rate-2)/1.5)*smooth((persistence-.78)/.22);
+        // Keep the existing mixed-precipitation response when the
+        // freezing level is absent. Never infer snow from missing data.
+        const lowLine=C.finite(line)?smooth((350-(line-z))/130):1;
+        const lowZero=height===null?1:smooth((600-height)/160);
+        let drop=snow?(170+55*smooth((rate-1)/2))*shelter*lowLine*lowZero*
+            smooth((2.8-temp)/.8)*smooth((1.8-wet)/.8)*persistence*smooth(snow/(.7*mm*.24)):0;
+        if(!water||!(height>0)||!(wet>0))return drop?{cool:0,drop}:noMelt;
+
+        // Isolated saturated column, -6 K/km, Unterstrasser & Zängl
+        // (2006), Eq. 4. Only a fraction of rain can be assigned to
+        // melting. Exchange with air over the valley rim weakens it.
+        const layer=Math.max(200,peakHeight,peakWet/.006);
+        const demand=.0000194*layer*layer;
+        const barrier=smooth((rim-peakHeight)/220)*smooth((600-peakHeight)/160);
+        const profile=C.finite(line)?lowLine:.55;
+        // A rapid rise of the freezing level after sub-zero conditions
+        // signals warm advection. Do not equate its rain with melting.
+        let ventilation=1;
+        for(let n=1;n<=6&&n<=i;n++){
+            const j=i-n,prev=at(j,'freezing_level_height','m',-500,7000);
+            if(h.time[i]-h.time[j]!==3600*n||prev===null)break;
+            ventilation=Math.min(ventilation,smooth((400-(zero-prev))/220));
         }
-        const fraction=snow/(.7*mm);
-        return (170+55*smooth((rate-1)/2))*basin*support*persistence*smooth(fraction/.24);
+        const confidence=shelter*profile*barrier*ventilation*smooth((4.5-peakWet)/1.5);
+        const fraction=Math.min(1,.38*water/demand)*Math.min(1,hours/3);
+        // Subtract cooling already present in the model. Melting
+        // alone cannot make the village freeze. No dry-air bonus.
+        const potential=Math.max(0,peakWet-.15)*fraction;
+        const residual=Math.max(0,potential-(peakWet-wet));
+        const cool=confidence*residual;
+        if(hours>=3&&C.finite(line)&&line<=zero&&peakPair>2){
+            // At least three wet hours including two consecutive intense
+            // hours, a complete profile and sufficient cooling for a mix.
+            const strength=smooth((peakPair-2)/1.5)*smooth((mm-.2)/1.8)*smooth(wet/.5)*smooth((2.7-wet)/.6);
+            const near=smooth((1.65-(wet-cool))/1.1);
+            // A trace of solid water must not cancel the melting of
+            // the remaining precipitation. Do not add the two shifts.
+            drop=Math.max(drop,confidence*strength*near*165*smooth((fraction-.3)/.7));
+        }
+        return {cool,drop};
     }
 
     // The automatic series can be ICON itself. It must not confirm its
@@ -387,7 +446,8 @@
     // The WMO code and snow amount can refer to model terrain far from
     // the village. Diagnose the phase only for an existing wet interval.
     // Keep liquid equivalent and native component amounts intact.
-    function localPhase(data,comparison,ends,chosen,relief,primary,basin){
+    function localPhase(data,comparison,ends,chosen,shape,primary,changed){
+        const {relief,basin}=shape;
         const h=data.hourly,z=data.elevation,m=comparison?.hourly;
         if(!C.finite(z)||z<=0||z>=5000)return;
         const first=m?.time?.[0],offset=m?h.time.indexOf(first):-1;
@@ -420,9 +480,9 @@
             }
             const amount=(k,unit)=>units?.[key(k)]===unit?series[key(k)]?.[i]:null;
             const lead=(series.time[i]-Math.floor((cutoff??first)/3600)*3600)/3600;
-            const drop=valleyDrop({hourly:series,hourly_units:units},i,id,z,basin,lead,speed,wet,temp,line,zero,
+            const effect=valleyEffects({hourly:series,hourly_units:units},i,id,z,shape,lead,speed,wet,temp,line,zero,
                 amount('precipitation','mm'),amount('snowfall','cm'),amount('weather_code','wmo code'));
-            return {wet,line,zero,drop};
+            return {wet,line,zero,...effect};
         };
         for(let i=0;i<h.time.length;i++){
             const t=h.time[i],code=h.weather_code?.[i];
@@ -467,6 +527,9 @@
             function consensus(key,margin){
                 if(!aligned)return own[key];
                 const values=families(group.map(p=>p?.[key]??null),weights);
+                // A primary timeline can switch models. Do not import
+                // its apparent persistence into a shorter wet forecast.
+                if(key==='cool'||key==='drop')return values.length?weighted(values,margin):own[key];
                 const anchor=anchorAt(key);
                 // Even a single wet regional run can be the only source
                 // of a snow line. Do not lose it when the base lacks one.
@@ -495,7 +558,21 @@
             const warmNose=zero!==null&&zero>z+600;
             if(!warmNose){
                 const retained=nativeSnow?Math.min(1,h.valleyCooling?.[i]??0):0;
-                wet-=Math.max(retained,.006*drop);
+                const cool=basin?consensus('cool',.75)??0:0;
+                // Keep the larger of cold-air retention and melting.
+                // Compare with the already corrected temperature so a
+                // cold station anchor or a finer model is not counted twice.
+                const t=h.temperature_2m?.[i],previous=h.valleyCooling?.[i]??0;
+                if(cool>previous&&C.finite(t)&&t>.2&&data.hourly_units?.temperature_2m==='°C'){
+                    const target=Math.max(.2,wet-cool);
+                    const extra=Math.round(10*Math.max(0,Math.min(t-target,cool-previous)))/10;
+                    if(extra>0){
+                        h.temperature_2m[i]=Math.round((t-extra)*10)/10;
+                        (h.valleyCooling??=[])[i]=Math.round((previous+extra)*10)/10;
+                        changed.add(i);
+                    }
+                }
+                wet-=Math.max(retained,cool,.006*drop);
                 if(line!==null)line-=drop;
             }
             const thermal=clamp((1.1-wet)/1.1);
@@ -544,7 +621,18 @@
             // A cold surface beneath entirely liquid precipitation is
             // insufficient evidence of snowfall. In particular a missing
             // vertical profile cannot establish a melting layer.
-            if(basin&&!drop&&liquid&&h.snowfall?.[i]===0&&!phases.some(p=>p.value>0))phase='rain';
+            const rainOnly=liquid&&h.snowfall?.[i]===0&&!phases.some(p=>p.value>0);
+            if(rainOnly&&basin){
+                // One warm member can anchor the wet bulb. Preserve a
+                // mix if multiple independent wet families still see a
+                // substantial lowering. CH1 and CH2 share one vote.
+                const votes=aligned&&drop>0?families(group.map(p=>p?
+                    Number(p.drop>=60&&p.wet-p.cool<1.25):null),weights):[];
+                const agreeing=votes.filter(p=>p.value>=.5).length;
+                const support=agreeing>=2&&weighted(votes)>=(agreeing>=3 ? .25 : .30);
+                phase=!warmNose&&(drop>=35&&wet<1.25||support)?'mix':'rain';
+            }
+            if(rainOnly&&line===null&&[51,53,55,61,63,65,80,81,82].includes(code))phase='rain';
             if(drop>0&&!nativeSnow&&liquid&&!warmNose&&phase==='snow')phase='mix';
             (h.localPhase??=[])[i]=phase;
             if(phase==='rain'&&![51,53,55,61,63,65,80,81,82].includes(code)){
@@ -721,10 +809,15 @@
         const chosen=[];
         // Preserve matching temperature / wet-bulb pairs for validation.
         const primary={...h,temperature_2m:h.temperature_2m?.slice(),wet:h.time.map((_,i)=>C.wetHour(h,i))};
-        const {relief,basin}=landform(site,data.elevation);
+        const shape=landform(site,data.elevation);
+        // Keep the primary wet history separate when refine switches
+        // the selected precipitation source during an episode.
+        if(shape.basin&&m)for(const key of ['precipitation','snowfall','weather_code','wind_speed_10m']){
+            if(h[key])primary[key]=h[key].slice();
+        }
         const changed=refine(data,comparison,observation,ends,chosen,m&&root.MeteoLearning?.match(site,data.elevation));
         const start=Math.floor((data.current?.time??m?.time[0])/3600)*3600;
-        const cooling=valleyCooling(data,comparison,basin,start,site,past);
+        const cooling=valleyCooling(data,comparison,shape.basin,start,site,past);
         if(cooling.length){
             h.valleyCooling=cooling;
             cooling.forEach((v,i)=>{
@@ -733,10 +826,10 @@
                 changed.add(i);
             });
         }
-        dailySummary(data,changed);
         dryIntervals(data);
         convection(data,comparison,ends);
-        localPhase(data,comparison,ends,chosen,relief,primary,basin);
+        localPhase(data,comparison,ends,chosen,shape,primary,changed);
+        dailySummary(data,changed);
         const modelTimes=new Map((Array.isArray(m?.time)?m.time:[]).map((t,i)=>[t,i]));
         h.lowAllowed=[];h.lowModelMask=[];h.stratusSignal=[];h.lowByModel=models.map(()=>[]);
         h.time.forEach((time,i)=>{
@@ -812,6 +905,6 @@
         }catch{/* The primary model still supplies its own cloud layers. */}
         return result;
     }
-    const api={url,check,compare,names,snowGuidance:{skyIds,horizons,profile,families,aligned,landform,valleyCooling,valleyDrop}};
+    const api={url,check,compare,names,snowGuidance:{skyIds,horizons,profile,families,aligned,landform,valleyCooling,valleyEffects}};
     if(typeof module==='object'&&module.exports)module.exports=api;else root.ForecastClouds=api;
 })(globalThis);

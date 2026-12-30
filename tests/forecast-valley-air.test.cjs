@@ -135,3 +135,92 @@ test('La soirée froide survit au changement de jour uniquement au même endroit
     assert.equal(resume({history:{...history,key:'autre altitude'}}).temperature(1),2);
     assert.ok(after.data.valleyHistory.rows.every(([at])=>at<=start+3600));
 });
+
+const event=(i,patch={})=>({t:1.8,wet:1.5,zero:350,line:120,mm:i>0?4:0,...patch});
+test('Isothermie en vallée, l’air refroidit pendant la pluie avant les premiers flocons',t=>{
+    valley(t);
+    for(const compare of [false,true]){
+        const rain=simulate(i=>event(i),{compare,edit:d=>{
+            d.daily={time:[start],temperature_2m_min:[1.8],temperature_2m_max:[1.8]};
+        }});
+        assert.equal(rain.temperature(0),1.8);
+        assert.ok(rain.temperature(1)<1.8&&rain.temperature(1)>rain.temperature(2));
+        assert.ok(rain.temperature(2)>rain.temperature(3)&&rain.temperature(3)>.1);
+        assert.equal(rain.h.localPhase[1],'rain');
+        assert.equal(rain.depth(2),0);
+        assert.equal(rain.h.localPhase[4],'mix');
+        assert.ok(rain.depth(6)>0&&rain.depth(6)<.7*4*6);
+        assert.equal(rain.data.daily.temperature_2m_min[0],Math.min(...rain.h.temperature_2m.slice(0,24)));
+        const high=simulate(i=>event(i,{zero:550,line:260}),{compare});
+        assert.ok(high.temperature(3)>rain.temperature(3));
+        const interrupted=simulate(i=>event(i,i===3?{mm:0}:{}),{compare});
+        assert.equal(interrupted.temperature(3),1.8);
+        assert.equal(interrupted.temperature(4),rain.temperature(1));
+        assert.equal(interrupted.depth(5),0);
+    }
+});
+test('Les champs incomplets et la ventilation limitent l’isothermie sans fabriquer de neige',t=>{
+    valley(t);
+    for(const compare of [false,true]){
+        for(const patch of [{wind:25},{wind:null},{wet:null},{zero:850},{zero:null},{mm:.15},{mm:0},{code:67}]){
+            const r=simulate(i=>event(i,patch),{compare});
+            assert.equal(r.temperature(6),1.8,JSON.stringify(patch));
+            assert.equal(r.depth(6),0,JSON.stringify(patch));
+        }
+        const partial=simulate(i=>event(i,{line:null}),{compare});
+        assert.ok(partial.temperature(6)<1.8&&partial.temperature(6)>simulate(i=>event(i),{compare}).temperature(6));
+        assert.equal(partial.depth(12),0);
+        const open=simulate(i=>event(i),{site:null,compare});
+        assert.equal(open.temperature(6),1.8);
+        assert.equal(open.depth(6),0);
+        const missing=simulate(i=>event(i,{t:1.3,wet:1,line:null}),{site:null,compare});
+        assert.equal(missing.depth(6),0);
+    }
+});
+test('Le modèle déjà refroidi ne reçoit pas une deuxième baisse complète et le vent coupe le signal',t=>{
+    valley(t);
+    const cold=simulate(i=>event(i,i>=3?{t:.2,wet:.1}:{}),{compare:true});
+    assert.equal(cold.temperature(3),.2);
+    assert.equal(cold.temperature(6),.2);
+    const gusts=simulate(i=>event(i,i>4?{wind:30}:{}),{compare:true});
+    assert.ok(gusts.temperature(4)<1);
+    assert.equal(gusts.temperature(5),1.8);
+    assert.ok(gusts.depth(6)<gusts.depth(4));
+    const later=simulate(i=>event(i),{compare:true,n:126});
+    assert.ok(later.temperature(110)>later.temperature(72));
+    assert.equal(later.temperature(120),1.8);
+});
+test('Un scénario sec ou décalé ne prolonge pas les précipitations d’un autre modèle',t=>{
+    valley(t);
+    const alt=simulate((i,id)=>event(i,id&&((i%2===0)!==(id===F.snowGuidance.skyIds[0]))?{mm:0}:{}),{compare:true});
+    assert.equal(alt.depth(12),0);
+    assert.ok(alt.temperature(6)>1.2);
+});
+test('Une trace solide ne supprime pas le refroidissement et la transition en altitude reste progressive',t=>{
+    valley(t);
+    const depth=patch=>simulate(i=>event(i,patch),{compare:true}).depth(6);
+    assert.ok(depth({solid:.01})>=depth({solid:0})-.05);
+    const mix={t:1.6,wet:1.3,solid:.2,line:240,zero:600};
+    assert.ok(Math.abs(depth(mix)-depth({...mix,zero:601}))<.1);
+    assert.ok(Math.abs(depth({...mix,line:350,zero:510})-depth({...mix,line:351,zero:510}))<.1);
+});
+test('Un ICON-CH1 plus doux ne suffit pas à masquer le mélange des autres familles',t=>{
+    valley(t);
+    const result=simulate((i,id)=>event(i,['meteoswiss_icon_ch1','gfs_seamless'].includes(id)?
+        {t:3.1,wet:2.8,line:310,zero:560}:{}),{compare:true});
+    assert.ok(result.depth(6)>0);
+    assert.equal(result.h.localPhase[6],'mix');
+});
+test('Le vent AROME HD coupe la contribution de sa famille même après une accalmie',t=>{
+    valley(t);
+    const result=simulate((i,id)=>event(i,!id||id==='meteofrance_arome_france'?{}:{mm:0}),{compare:true,
+        edit:(_,peers)=>{
+            const key='wind_speed_10m_meteofrance_arome_france_hd',p='precipitation_meteofrance_arome_france_hd';
+            peers.hourly_units[key]='km/h';
+            peers.hourly_units[p]='mm';
+            peers.hourly[key]=peers.hourly.time.map((_,j)=>j===2?30:2);
+            peers.hourly[p]=peers.hourly.time.map(()=>4);
+        }});
+    assert.equal(result.temperature(2),1.8);
+    assert.equal(result.depth(4),0);
+});

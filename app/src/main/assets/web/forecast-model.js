@@ -38,12 +38,12 @@
         return list;
     }
     const hourlyFields = ['weather_code','temperature_2m','wet_bulb_temperature_2m','snowfall_height','freezing_level_height','relative_humidity_2m','cloud_cover','cloud_cover_low','cloud_cover_mid','cloud_cover_high','is_day','sunshine_duration','precipitation','rain','showers','snowfall','cape'];
-    const surfaceFields=['soil_temperature_0cm','soil_temperature_6cm','snow_depth','wind_speed_10m'];
+    const surfaceFields=['soil_temperature_0cm','soil_temperature_6cm','snow_depth'];
     function url(towns,surface=true) {
         const params = new URLSearchParams({
             latitude:towns.map(t => t.lat).join(','), longitude:towns.map(t => t.lon).join(','),
             timezone:'Europe/Paris', timeformat:'unixtime', forecast_days:14,
-            current:'temperature_2m',hourly:(surface?hourlyFields.concat(surfaceFields):hourlyFields).join(','),
+            current:'temperature_2m',hourly:hourlyFields.concat(surface?surfaceFields:[],'wind_speed_10m').join(','),
             daily:'weather_code,temperature_2m_min,temperature_2m_max,cloud_cover_mean,precipitation_sum'
         });
         return 'https://api.open-meteo.com/v1/forecast?'+C.elevationQuery(params,towns);

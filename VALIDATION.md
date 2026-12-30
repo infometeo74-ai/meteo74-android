@@ -1,4 +1,32 @@
-# Météo74 0.10.93
+# Météo74 0.10.94
+
+30 décembre 2026 · Android 138
+
+## Isothermie sous les précipitations
+
+L’[étude Chamonix et Le Tour](validation/2026-12-30-isothermie.md) sépare deux vérifications. La première décrit les mesures du 1er janvier 2025 au 30 novembre 2026. La seconde porte sur la référence à 24 h et les observations de décembre 2026. Les cinq modèles ont chacun un biais moyen chaud pour les 19 heures retenues à Chamonix. Ce petit échantillon ne mesure pas le gain de la nouvelle version. Il manque en particulier les profils verticaux prévus au moment des épisodes.
+
+### Calcul
+
+La [description de MétéoSuisse](https://www.meteosuisse.admin.ch/dam/jcr%3A304a8b74-4f3e-4d03-a624-8028bec30eff/isothermie-ou-le-parcours-dun-flocon-de-neige.pdf) distingue la fusion en altitude et l’évaporation. On ne rajoute pas de refroidissement indépendant par évaporation. Pour une colonne saturée et isolée à gradient de 6 °C/km, [Unterstrasser et Zängl, 2006, équation 4 et tableau 1](https://elib.dlr.de/50027/1/fulltext.pdf) donnent une quantité d’eau fondue qui varie avec le carré de la hauteur H de l’isotherme zéro au-dessus du fond. Les [essais ICON sur cinq épisodes alpins, ICAM 2017, O-10.1](https://vedur.org/wp-content/uploads/2017/08/oral-abstractsbook.pdf) montrent que les modèles peuvent déjà simuler une partie ou la totalité du refroidissement. Ces expériences ne classent pas les versions actuelles des modèles.
+
+Pour la prévision, le calcul prend comme échelle 0,0000194 × H² mm, avec H en mètres. Par prudence il retient au minimum 200 m et l’épaisseur suggérée par la température humide. Il utilise jusqu’à six heures du même modèle, au plus 6 mm par heure et 38 % du cumul liquide pondéré. Les heures anciennes pèsent moins. La contribution croît sur les trois premières heures, diminue avec la ventilation et l’arrivée d’air chaud et disparaît si la couche dépasse l’abri du relief. Les quantités horaires des modèles restent intactes. Les effets du froid piégé et de la fusion ne s’additionnent pas. Ces choix de calcul restent expérimentaux. La pluie mesurée ne suffit pas à quantifier la neige fondue en altitude.
+
+### Essais sur le relief embarqué
+
+Dans le scénario de pluie initiale à Sallanches (555 m), les six grilles donnent +1,8 °C, une température humide de +1,5 °C, 4 mm/h, une limite à 120 m au-dessus du site et un isotherme zéro à 350 m au-dessus. Sol à +0,5 °C. La pluie commence à la première heure de prévision.
+
+| Configuration | H+1 | H+2 | H+3 | Phase à H+3 |
+|---|---:|---:|---:|---|
+| 0.10.93, vent de 2 km/h | +1,8 °C | +1,8 °C | +1,8 °C | Pluie |
+| 0.10.94, vent de 2 km/h | +1,6 °C | +1,0 °C | +0,7 °C | Pluie et neige |
+| 0.10.94, vent de 24 km/h | +1,8 °C | +1,8 °C | +1,8 °C | Pluie |
+
+À Chamonix, le même scénario abrité atteint +0,5 °C à H+3. Les témoins de Thonon-les-Bains, Annemasse et Genève gardent +1,8 °C. Ces simulations ne donnent aucune mesure de température ni d’enneigement réel.
+
+Sur 22 sites, les 12 scénarios sans apport neigeux au point ont été contrôlés pendant 12 h, en comparaison multimodèle, en secours et sur grilles brutes. Les 9 504 contrôles ne montrent aucun faux cumul. Les essais incluent la pluie interrompue, le redoux, la couche chaude en altitude, la pluie verglaçante et des champs absents. Les tests de régression de `tests/forecast-valley-air.test.cjs` couvrent aussi les grilles décalées, le vent AROME HD, les traces solides et les extrêmes journaliers.
+
+## Météo74 0.10.93
 
 30 décembre 2026 · Android 137
 

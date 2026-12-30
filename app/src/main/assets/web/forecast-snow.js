@@ -3,7 +3,7 @@
 (function(root){
 'use strict';
 const node=typeof module==='object'&&module.exports;
-const {skyIds,horizons,profile,families,aligned,landform,valleyCooling,valleyDrop}=(node?require('./forecast-clouds.js'):root.ForecastClouds).snowGuidance;
+const {skyIds,horizons,profile,families,aligned,landform,valleyCooling,valleyEffects}=(node?require('./forecast-clouds.js'):root.ForecastClouds).snowGuidance;
 const maxHours=240,levels=201,step=25;
 const finite=Number.isFinite;
 const hour=ms=>Math.floor(ms/3600000)*3600;
@@ -40,7 +40,7 @@ function soil(row,i){
     // Keep a hot exposed surface from overpowering the slower soil layer.
     return skin===null?shallow:shallow===null?skin:shallow+.65*clamp(skin-shallow,-8,8);
 }
-function member(row,i,id,z,basin,lead,hd){
+function member(row,i,id,z,shape,lead,hd){
     const h=row.hourly,units=row.hourly_units,suffix=id?'_'+id:'';
     function get(key,unit,min,max,mean=false){
         const name=key+suffix,a=h[name];
@@ -83,7 +83,7 @@ function member(row,i,id,z,basin,lead,hd){
     const mixed=snow>0&&fraction<1&&(rain>0||showers>0||rain===null||snow<.5*mm);
     const warmLayer=finite(zero)&&zero>z+650&&!(finite(native)&&native<=z);
     const fine=hd?.mm>0?hd:null;
-    const lowering=valleyDrop(row,i,id,z,basin,lead,fine?.wind??wind,wet,fine?.temp??temp,native,zero,mm,snow,code);
+    const {drop:lowering}=valleyEffects(row,i,id,z,shape,lead,fine?.wind??wind,wet,fine?.temp??temp,native,zero,mm,snow,code);
     const liquid=phase==='rain'||(!snow&&lowering>0)||[56,57,66,67].includes(code)||
         (allRain&&(phase!=='mix'||warmLayer||finite(native)&&native>z||finite(wet)&&wet>1));
     // Protect both bracketing levels: interpolation must keep a purely
@@ -281,11 +281,11 @@ function series(data,comparison,ms,site){
     const m=aligned(data,comparison)?comparison.hourly:null;
     const offset=m?.time.indexOf(start)??-1,ends=m&&horizons(m);
     const net=column(),water=column();
-    const {basin}=landform(site,z);
+    const shape=landform(site,z);
     // ForecastClouds already adjusts the local hourly temperatures. Rebuild
     // the unadjusted reference here so that the anomaly is only applied at
     // valley-floor elevations, once, including during precipitation.
-    const coolingByHour=h.valleyCooling??valleyCooling(data,m?comparison:null,basin,start);
+    const coolingByHour=h.valleyCooling??valleyCooling(data,m?comparison:null,shape.basin,start);
     const rawTemp=i=>{
         const t=surfaceInput(data,'temperature_2m',i,'°C',-65,55);
         return finite(t)?t+(h.valleyCooling?.[i]??0):null;
@@ -311,7 +311,7 @@ function series(data,comparison,ms,site){
         if(offset<0||m.time[j]!==end||m.time[j-1]!==end-3600)return [];
         const hd=j<ends.fr&&m['precipitation_'+skyIds[0]]?.[j]>0?
             member(comparison,j,skyIds[0]+'_hd',z,0,lead):null;
-        const runs=skyIds.map((id,k)=>member(comparison,j,id,z,basin,lead,k?null:hd));
+        const runs=skyIds.map((id,k)=>member(comparison,j,id,z,shape,lead,k?null:hd));
         if(j>=ends.one)runs[3]=null;
         if(hd)refineArome(runs[0],hd);
         return frame(runs,snowWeights(j,ends,z),z,floor,slots[lead%5]);
@@ -334,7 +334,7 @@ function series(data,comparison,ms,site){
             episode(group,frames.slice(Math.max(1,lead-2),lead+3),scratch);
             for(const g of group)accumulate(state,g);
         }else{
-            const fallback=member(data,i,'',z,basin,lead);
+            const fallback=member(data,i,'',z,shape,lead);
             if(!fallback)break;
             accumulate(state,frame([fallback],{weights:[1]},z,floor,slots[lead%5])[0]);
         }
