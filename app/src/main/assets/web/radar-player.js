@@ -33,7 +33,7 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
     let speed=speeds.includes(storedSpeed)?storedSpeed:1, snow=storage.get('radar.snow',false)===true;
     const storedOpacity=Number(storage.get('radar.opacity',.75));let opacity=storedOpacity>=.2&&storedOpacity<=1?storedOpacity:.75;
     // No saved 'radar.fusion' value can reactivate numerical blending.
-    let common=storage.get('radar.common',true)!==false,comparisonTime=null;
+    let common=storage.get('radar.common',false)===true,comparisonTime=null;
     let blend=storage.get('radar.blend',true)!==false,compare=storage.get('radar.compare',false)===true;
     let estimateMotion=storage.get('radar.motion',false)===true;
     const usesOpera=()=>common||provider==='france';
@@ -78,10 +78,10 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
         const row=(label,fraction)=>{
             const smooth=blend&&bands.length>0;
             const style='opacity:'+opacity+(smooth?';background:'+RadarColors.gradient(fraction):'');
-            const steps=smooth?'':bands.map(b=>'<span style="background:'+RadarColors.tint(100*b.from||1,fraction,false)+'"></span>').join('');
+            const steps=smooth?'':bands.map(b=>'<span style="background:'+RadarColors.tint(100*b.from||RadarColors.firstVisible,fraction,false)+'"></span>').join('');
             return '<div class="scale-row"><b>'+label+'</b><i class="band-key" style="'+style+'">'+steps+'</i></div>';
         };
-        const ticks=bands.map(b=>'<span>'+(b.from===0?'&lt;0,1':b.from===50?'50+':b.from.toLocaleString('fr-FR'))+'</span>').join('');
+        const ticks=bands.map(b=>'<span>'+(b.from===0?'0,05':b.from===50?'50+':b.from.toLocaleString('fr-FR'))+'</span>').join('');
         $('radar-legend').innerHTML=row(snow?'Pluie · mm/h':'mm/h',0)+(snow?row('Pluie et neige',.5)+row('Neige probable',1):'')+'<div class="scale-caption">'+ticks+'</div>';
     }
     function messages(time=frames[index]?.time){
@@ -93,6 +93,7 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
         if(failed.size)notes.push('Images manquantes.');
         if(delayed.size&&passLate())notes.push('Images en attente.');
         if(terrainFailed)notes.push('Relief incomplet.');
+        if(current?.surfaceFailed||frames.find(f=>f.time===time)?.backup)notes.push('Radar de secours.');
         if(current?.partial)notes.push('Couverture partielle.');
         if(current?.reduced)notes.push('Résolution réduite.');
         if(snow&&current?.phaseReady===false)notes.push('Type de précipitations incertain.');
@@ -244,7 +245,7 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
             send({type:'frame',id:view.id,frame:f,serial:++serial,phaseSources:snow?phaseSources(mosaics,f.time):null});
         }
     }
-    function retryFrame(data){return !!(data?.partial||data?.nationalOnly||data?.reduced);}
+    function retryFrame(data){return !!(data?.partial||data?.surfaceFailed||data?.nationalOnly||data?.reduced);}
     // The station feed is independent of the radar catalogue. Its response
     // can arrive well after the first frame or while replay is paused.
     let stationAttempt=-Infinity;
@@ -338,7 +339,8 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
         const d=m.details,source=m.source||provider;
         const product={swiss:'MétéoSuisse',france:'OPERA',europe:'Mosaïque RainViewer'}[source];
         let value='Mesure indisponible',dot='';
-        if(m.rate===0)value=source==='swiss'?'Aucune précipitation détectée':'Aucun écho visible';
+        if(m.trace)value='Trace radar &lt; 0,05 mm/h';
+        else if(m.rate===0)value=source==='swiss'?'Aucune précipitation détectée':'Aucun écho visible';
         else if(m.rate>0){
             value=C.fmt(m.rate,2)+' mm/h';
             dot='<i style="background:'+RadarColors.tint(100*m.rate,tintPhase(d),blend)+'"></i>';
@@ -347,7 +349,7 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
         if(samplePlace)rows.push('<strong class="radar-place">'+escape(samplePlace)+'</strong>');
         rows.push('<b>'+dot+value+'</b>', '<span class="radar-origin">'+product+' · '+clock(m.time)+'</span>');
         if(m.quality===0)rows.push('<span class="radar-contrast">Qualité OPERA faible</span>');
-        if(m.compare)rows.push('<span class="radar-pair">MétéoSuisse <em id="radar-other-rate">…</em></span>');
+        if(m.compare)rows.push('<span class="radar-pair">'+(source==='swiss'?'OPERA':'MétéoSuisse')+' <em id="radar-other-rate">…</em></span>');
         if(m.phase)rows.push('<strong class="radar-diagnosis">'+escape(m.phase)+'</strong>');
         const meters=z=>C.fmt(Math.round(z/50)*50)+' m';
         const adjusted=Number.isFinite(d?.raw)&&meters(d.raw)!==meters(d.line);
@@ -604,7 +606,7 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
     }
     function sameFrame(a,b){
         return a.time===b?.time&&a.url===b.url&&a.nationalUrl===b.nationalUrl&&a.operaUrl===b.operaUrl&&
-            a.mosaicTime===b.mosaicTime&&a.nextUrl===b.nextUrl;
+            a.mosaicTime===b.mosaicTime&&a.nextUrl===b.nextUrl&&a.surface?.url===b.surface?.url;
     }
     function applyList(list,force=false){
         const changed=list.length!==frames.length||list.some((f,i)=>!sameFrame(f,frames[i]));
@@ -626,6 +628,15 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
             }else {map.closePopup();++sampleToken;if(!progress)range.value=frames[index].time;prepare(true,renewModel,true);}
         }
     }
+    async function regionalList(signal,force){
+        const scans=await bounded(radarList('swiss',signal,force),8000);
+        if(signal.aborted)throw signal.reason;
+        if(scans?.at(-1)?.time>=Date.now()/1000-1800)return scans;
+        // Fallback is a dated sequence of its own. Never relabel an old
+        // Swiss measurement with the timestamp of a more recent OPERA scan.
+        const list=await radarList('france',signal,force);
+        return sharedFrames('swiss',[],list,Date.now()/1000).map(f=>({...f,backup:true}));
+    }
     async function metadata(force=false){
         if(!visible())return;
         refreshStations(force);
@@ -640,6 +651,9 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
             // mosaic even when a corresponding OPERA observation is absent.
             const background=provider==='europe'?europeanList(signal).catch(()=>null):null;
             const early=background&&common?bounded(background,150):null;
+            // Keep the ground product on wider maps at the exact same time.
+            // A missing scan cannot change the background's timeline.
+            const surface=!common&&provider!=='swiss'?bounded(radarList('swiss',signal,force),3500):null;
             let list,lateBackground;
             if(usesOpera()){
                 const national=await radarList('france',signal,force);
@@ -654,7 +668,7 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
                     const updated=sharedFrames(provider,mosaics,national,Date.now()/1000);
                     if(updated.length)applyList(updated);
                 };
-            }else if(provider==='swiss')list=await radarList('swiss',signal,force);
+            }else if(provider==='swiss')list=await regionalList(signal,force);
             else{
                 list=await background;
                 if(!list?.length)throw Error('Mosaïques indisponibles');
@@ -662,6 +676,11 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
                 mosaics=list;
             }
             if(seq!==metaSeq||!visible())return;
+            if(surface){
+                const matches=new Map((await surface||[]).map(f=>[f.time,f]));
+                if(seq!==metaSeq||!visible())return;
+                list=list.map(f=>({...f,surface:matches.get(f.time)}));
+            }
             if(!list.length||list.at(-1).time<Date.now()/1000-10800||list.at(-1).time<frames.at(-1)?.time)throw Error();
             metadataAt=Date.now();metadataFailed=false;
             applyList(list,force);
@@ -744,7 +763,7 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
     }
     function syncSource(settings=false){
         const name=sourceForMap();
-        if(name===provider&&(!settings||name==='france'))return false;
+        if(name===provider&&!settings)return false;
         // Switching the mosaic margin does not change the OPERA clock or
         // the intended location. Retain the georeferenced layers while loading.
         const keepLayers=!settings&&common&&!!view;
@@ -795,9 +814,11 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
     $('radar-opacity').oninput=e=>{opacity=Number(e.target.value)/100;storage.set('radar.opacity',opacity);if(paint){paint.style.opacity=opacity;legend();}};
     $('recenter').onclick=recenter;$('retry-radar').onclick=refresh;
     setInterval(()=>{if(!visible())return;if(catalogDue())metadata();else{refreshStations();clouds?.poll();}},30000);
-    async function localFrames(signal,force){
-        const list=await radarList(common?'france':'swiss',signal,force);
-        return common?sharedFrames('swiss',[],list,Date.now()/1000):list;
+    async function localFrames(signal,force,site){
+        const inside=!site||site.longitude>=3.2&&site.longitude<=11.9&&site.latitude>=43.75&&site.latitude<=49.3;
+        if(!common&&inside)return regionalList(signal,force);
+        const list=await radarList('france',signal,force);
+        return sharedFrames('swiss',[],list,Date.now()/1000);
     }
     return {enter,leave,resume,suspend,refresh,localFrames,placeChanged(){if(map&&!focus){
         const p=place();

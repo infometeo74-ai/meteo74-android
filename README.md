@@ -1,6 +1,6 @@
 # Météo74 pour Android
 
-Version 0.10.104 · 30 décembre 2026 · `fr.meteo74.android`
+Version 0.10.105 · 30 décembre 2026 · `fr.meteo74.android`
 
 Sur la fiche d’un lieu, le nom et l’heure apparaissent en haut à gauche, à côté des commandes. La température est suivie de sa variation sur une heure, par exemple « +1,2 °C en 1 h ». L’icône météo agrandie apparaît en bas à gauche de la photo, face aux prévisions minimale et maximale. La description du ciel reste accessible au lecteur d’écran. Le bandeau sous la photo réunit le ressenti, le vent, l’humidité et l’altitude.
 
@@ -82,7 +82,7 @@ Les cartes d’observations utilisent une seule grille de 300 × 300 cellules, d
 
 ## Installation et mises à jour
 
-[Télécharger Météo74 0.10.104 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.104.apk)
+[Télécharger Météo74 0.10.105 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.105.apk)
 
 Pour une première installation sur Android 7 ou plus récent, ouvre le lien depuis le téléphone, puis ouvre le fichier APK téléchargé et confirme l’installation. Si tu utilises Météo74 0.3.3 ou une version antérieure, installe cet APK par-dessus l’application pour conserver tes favoris.
 
@@ -235,7 +235,9 @@ Source: MétéoSuisse · [SwissMetNet](https://opendatadocs.meteoswiss.ch/a-data
 
 ## Accueil et favoris
 
-Le radar local est centré sur le premier lieu, y compris le départ d’un site de ski isolé. Il utilise OPERA par défaut ou MétéoSuisse selon le réglage. Il affiche l’intensité des précipitations. La phase pluie ou neige et les autres couches se consultent sur le radar complet. L’alerte conserve son analyse indépendante des échos de MétéoSuisse.
+Le radar local est centré sur le premier lieu, y compris le départ d’un site de ski isolé. Il utilise par défaut MétéoSuisse dans la région. OPERA reste disponible en secours, hors de la zone ou sur demande. Il affiche l’intensité des précipitations. La phase pluie ou neige et les autres couches se consultent sur le radar complet. L’alerte conserve son analyse indépendante des échos de MétéoSuisse.
+
+Une alerte immédiate nécessite un groupe d’au moins quatre pixels à 0,30 mm/h ou plus dans un voisinage de trois par trois, sur place ou à proximité. Pour une pluie plus faible à partir de 0,12 mm/h, le groupe doit couvrir la maille du lieu sur deux passages consécutifs espacés de cinq minutes. Un front en approche reste signalé si sa trajectoire calculée sur ces deux passages passe par le lieu. Ces seuils sont des réglages de détection. Ils ne modifient ni les cumuls de pluie ni la neige au sol.
 
 Dès que la tuile devient visible, le radar affiche le dernier relevé puis anime automatiquement jusqu’à sept balayages sur les trente dernières minutes disponibles. La commande de pause reste accessible. La lecture reprend après défilement sauf en cas de pause manuelle. Si une seule image est disponible, elle reste fixe. Les lacunes sont conservées sans interpolation entre des images distantes de plus de cinq minutes. La lecture se suspend quand on quitte l’écran. « Agrandir » ouvre le grand radar au même endroit. En l’absence de couverture au point central ou si le dernier balayage date de plus de trente minutes, un message remplace la lecture.
 
@@ -446,7 +448,7 @@ Dans les Alpes, le sol enneigé et les nuages peuvent tous deux apparaître clai
 
 ### Comparer les précipitations
 
-Le radar affiche une seule carte. Pincez ou écartez deux doigts pour ajuster le zoom. Quand le cadrage déborde de la grille OPERA, RainViewer complète la couverture en périphérie. L’application n’ajoute aucune pondération entre les intensités OPERA et MétéoSuisse. Les résultats des [comparaisons avec les pluviomètres](VALIDATION.md) dépendent du lieu et de l’intensité de la pluie.
+Le radar affiche une seule carte. Pincez ou écartez deux doigts pour ajuster le zoom. La priorité régionale va au produit PRECIP de MétéoSuisse, qui estime les précipitations au sol. En dézoomant, cette grille s’affiche sur le fond national ou européen aux heures communes. Une valeur nulle de surface garde la maille transparente. En l’absence de mesure exploitable sur cette superposition, le fond reste visible. L’application n’ajoute aucune pondération entre les intensités OPERA et MétéoSuisse. Les résultats des [comparaisons avec les pluviomètres](VALIDATION.md) dépendent du lieu et de l’intensité de la pluie.
 
 Touchez la carte pour arrêter la lecture sur le relevé le plus proche. Météo74 projette les coordonnées du toucher dans la grille d’origine et interpole les intensités en mm/h. En pause, la mesure reste associée à l’heure et aux coordonnées choisies. Avec les réglages par défaut, le chiffre et la couleur du point restent les mêmes pour des coordonnées, un horaire et des données identiques. En vue d’ensemble un pixel peut représenter plusieurs kilomètres. Le fond de précipitations autour du point dépend donc du zoom.
 
@@ -455,16 +457,16 @@ En changeant d’échelle, la carte conserve le cadrage choisi et reprend au rel
 Les choix suivants sont mémorisés dans **Réglages du radar**.
 
 - **Fondu du radar** rend les couleurs progressives entre les neuf repères de la légende, pour la pluie comme pour la neige. Les faibles intensités sont plus transparentes. L’animation utilise toute la durée entre deux images, à vitesse constante. Par défaut, les relevés se fondent à leurs coordonnées réelles, sans déplacement artificiel. Le réglage expérimental **Déplacement estimé** réactive le suivi local des échos si WebGL et le traitement en arrière-plan sont disponibles. En pause, seule une image datée reste visible. Décochez pour retrouver les aplats et le fondu court.
-- La **Priorité à OPERA** est activée par défaut. Décochez pour basculer automatiquement de MétéoSuisse à OPERA, puis à RainViewer selon la zone affichée. Un choix de sources locales déjà enregistré reste valable.
-- **Comparer au toucher** est désactivé par défaut. Activez cette option puis touchez la zone de recouvrement pour consulter aussi l’intensité MétéoSuisse au même endroit et au même horaire. La carte et son animation restent inchangées. Un horaire décalé, une panne ou un point sans mesure donnent la mention « indisponible ». L’ancien réglage de croisement est ignoré.
+- La **Priorité à OPERA** est désactivée par défaut. Activez-la pour examiner la réflectivité maximale de la colonne atmosphérique, qui peut inclure des échos en altitude. L’application conserve votre choix explicite.
+- **Comparer les radars** est désactivé par défaut. Une fois cette option activée, touchez la zone de recouvrement pour lire les deux produits à la même heure. La comparaison ne modifie pas les couleurs de la carte. Si un produit manque, la seconde valeur reste indisponible.
 
-Le catalogue OPERA fixe les heures communes, à cinq minutes d’intervalle sur les deux dernières heures disponibles. Le fichier nommé historiquement `.fusion.bin` contient uniquement la réflectivité maximale OPERA et son indice qualité, sur 1 440 × 1 300 cellules de 1 km. Si ce fichier manque, l’application essaie le recadrage national `.bin` du même relevé, sans indice qualité. Une case sans observation reste indisponible. Un indice qualité à zéro sur un écho visible déclenche un avertissement au toucher.
+Avec la priorité à OPERA, son catalogue fixe les heures communes, à cinq minutes d’intervalle sur les deux dernières heures disponibles. Le fichier nommé historiquement `.fusion.bin` contient uniquement la réflectivité maximale OPERA et son indice qualité, sur 1 440 × 1 300 cellules de 1 km. Si ce fichier manque, l’application essaie le recadrage national `.bin` du même relevé, sans indice qualité. Une case sans observation reste indisponible. Un indice qualité à zéro sur un écho visible déclenche un avertissement au toucher.
 
-Depuis la version 0.10.1, le radar conserve les petits échos OPERA. Des traces faibles et isolées peuvent donc rester visibles. La lecture réutilise le déplacement déjà calculé pour deux observations identiques et les textures de même taille. Sur le fond du radar, les étangs trop petits pour que leur forme soit reconnaissable à l’échelle affichée passent au gris bleuté. Ils retrouvent leur couleur habituelle en zoomant.
+Depuis la version 0.10.105, les traces sous 0,05 mm/h sont transparentes et restent signalées au toucher. La couleur gagne en opacité jusqu’à 0,30 mm/h. La légende, la tuile et les modes de lecture utilisent ce même seuil. La lecture réutilise le déplacement déjà calculé pour deux observations identiques et les textures de même taille. Sur le fond du radar, les étangs trop petits pour que leur forme soit reconnaissable à l’échelle affichée passent au gris bleuté. Ils retrouvent leur couleur habituelle en zoomant.
 
-RainViewer complète la carte en dehors de la grille OPERA. Dans ce secteur, la valeur à mi-chemin entre deux mosaïques espacées de dix minutes est estimée en mm/h et identifiée au toucher. Si la mosaïque suivante manque, la dernière disponible garde son heure et peut être affichée pendant dix minutes.
+Avec la priorité à OPERA, RainViewer complète la carte en dehors de la grille OPERA. Dans ce secteur, la valeur à mi-chemin entre deux mosaïques espacées de dix minutes est estimée en mm/h et identifiée au toucher. Si la mosaïque suivante manque, la dernière disponible garde son heure et peut être affichée pendant dix minutes.
 
-Quand **Priorité à OPERA** est désactivée, la couverture de la carte détermine les données affichées.
+En mode automatique, le cadrage détermine les heures et le fond de la carte. La priorité régionale s’applique aux heures de ce fond. Si le catalogue suisse manque ou accuse plus de 30 minutes de retard sur une vue locale, la carte essaie la séquence OPERA en affichant « Radar de secours ».
 
 | Étendue visible | Observations d’origine | Pas de temps |
 | --- | --- | --- |

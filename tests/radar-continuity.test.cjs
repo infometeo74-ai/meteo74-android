@@ -87,7 +87,7 @@ function setup(withSatellite=false,withMotion=false,estimate=withMotion){
     s.panFrame=()=>handlers.get('move')?.();
     ctx.window=ctx;
     vm.runInNewContext(player,ctx);
-    const radar=ctx.MeteoRadar.create({$,place:()=>null,storage:{get:(k,v)=>k==='radar.motion'?estimate:v,set(){}},icon:()=>''});
+    const radar=ctx.MeteoRadar.create({$,place:()=>null,storage:{get:(k,v)=>k==='radar.motion'?estimate:k==='radar.common'?true:v,set(){}},icon:()=>''});
     s.tick=async(ms=0)=>{
         s.elapsed+=ms;
         const jobs=[...raf.values()];raf.clear();

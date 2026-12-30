@@ -24,6 +24,16 @@ const intensityBands=[
     {from:50, rain:'#aa1d50',snow:'#431456'}
 ];
 const thresholds=new Set(intensityBands.map(b=>b.from*100));
+// Visual floor only, in hundredths of mm/h. Do not quantize the raw radar
+// readings, CPC accumulations or ingredients of the alert algorithm here.
+const firstVisible=5;
+thresholds.add(firstVisible);
+function opacity(i,blend){
+    if(i<firstVisible)return 0;
+    if(i>=30)return 245;
+    if(!blend)return i<10?68:155;
+    return Math.round(i<10?40+(i-firstVisible)*12:100+(i-10)*7.25);
+}
 function palette(kind,blend=false) {
     const table=new Uint8Array(12001*4);
     const colors=intensityBands.map(band=>[1,3,5].map(start=>parseInt(band[kind].slice(start,start+2),16)));
@@ -36,11 +46,11 @@ function palette(kind,blend=false) {
         else{
             // Interpolate in intensity space between the exact legend colours.
             // No spatial filter: a dry or missing neighbour stays transparent.
-            const from=band===0?.01:intensityBands[band].from,to=intensityBands[band+1].from;
-            const t=(rate-from)/(to-from);
+            const from=band===0?firstVisible/100:intensityBands[band].from,to=intensityBands[band+1].from;
+            const t=Math.max(0,(rate-from)/(to-from));
             for(let c=0;c<3;c++)table[4*i+c]=Math.round(colors[band][c]*(1-t)+colors[band+1][c]*t);
         }
-        table[4*i+3]=blend&&i<10?Math.round(75+170*Math.sqrt(i/10)):245;
+        table[4*i+3]=opacity(i,blend);
     }
     return table;
 }
@@ -89,11 +99,11 @@ function tint(rate,snow=false,blend=false){
 }
 function gradient(snow){
     const anchors=intensityBands.map((b,i)=>{
-        const value=i===0?1:Math.round(b.from*100);
+        const value=i===0?firstVisible:Math.round(b.from*100);
         return tint(value,snow,true)+' '+(i+.5)*100/intensityBands.length+'%';
     });
     return 'linear-gradient(to right,'+anchors.join(',')+')';
 }
-root.RadarColors={intensityBands,reflectivityRate,paint,hundredths,tint,gradient,motionPalette};
+root.RadarColors={intensityBands,firstVisible,reflectivityRate,paint,hundredths,tint,gradient,motionPalette};
 if(typeof module==='object'&&module.exports)module.exports=root.RadarColors;
 })(globalThis);

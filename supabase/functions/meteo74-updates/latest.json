@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 148,
-  "versionName": "0.10.104",
-  "file": "Meteo74-0.10.104.apk",
+  "versionCode": 149,
+  "versionName": "0.10.105",
+  "file": "Meteo74-0.10.105.apk",
   "size": 12570116,
-  "sha256": "31dff02fc9f44ec5017833fe90a7d6251867c101679bacdb7e523a3a6bdb6833",
-  "notes": "Paramètres plus compacts et textes raccourcis. Les détails par modèle restent accessibles dans les prévisions.",
-  "sourceCommit": "7ad5046da6cb7ed58b79abbb21c317011bd25232"
+  "sha256": "93e61f8bf34f16744c8b148fab999e25bf98511f30387361c08b87093762f50f",
+  "notes": "Le radar privilégie les précipitations estimées au sol en Haute-Savoie. Les traces sont plus discrètes et les alertes de pluie faible demandent confirmation.",
+  "sourceCommit": "96f2c8f33cb8bc4e989f669820cf4c6466792031"
 }

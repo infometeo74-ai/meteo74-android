@@ -723,6 +723,11 @@ function engine(emit) {
         if(url.endsWith('.fusion.bin')!==!!data.quality)throw Error('Produit OPERA inattendu');
         return remember(frenchFrames,url,data,26);
     }
+    function project(data,v,source){
+        const coords=v.coordinates??=new Map();
+        if(!coords.has(data.key))coords.set(data.key,gridCoordinates(data,v));
+        return {data,coord:coords.get(data.key),source};
+    }
     async function observedFrame(frame,v){
         const french=!!frame.operaUrl||v.provider==='france';
         let data,nationalOnly=false;
@@ -740,11 +745,7 @@ function engine(emit) {
         aborted(v.signal);
         if(v.snow&&!v.wide)v.wide=loadModel(v,modelGrid(v,coverageBounds(data),french?8:4),
             french?'icon_eu':'meteoswiss_icon_ch1,icon_eu',french?'ICON-EU':'ICON').catch(()=>null);
-        // Alternating the two OPERA crops needs at most two projection
-        // tables, including when a slow request completes out of order.
-        const coords=v.coordinates??=new Map();
-        if(!coords.has(data.key))coords.set(data.key,gridCoordinates(data,v));
-        return {data,coord:coords.get(data.key),source:french?'france':'swiss',nationalOnly};
+        return {...project(data,v,french?'france':'swiss'),nationalOnly};
     }
     function mosaic(url,v){
         // A 10-minute tile can be shared by two adjacent 5-minute intervals.
@@ -860,7 +861,7 @@ function engine(emit) {
             observation.motion={screen:motion.reduce(rates,v.w,v.h,metersPerPixel),vectors:new WeakMap()};
             // Use the regional grid only when one radar covers the screen.
             // Each crop gets its own projection onto the same geographic lattice.
-            if(plan&&data&&!observation.grid.coord.index.includes(-1)){
+            if(plan&&data&&!observation.surface&&!observation.grid.coord.index.includes(-1)){
                 const coords=v.trackingCoords??=new Map();
                 if(!coords.has(data.key))coords.set(data.key,gridCoordinates(data,plan));
                 const grid={data,coord:coords.get(data.key)};
@@ -870,7 +871,7 @@ function engine(emit) {
         // Responses can arrive in either order. Never span a missing scan.
         for(const otherTime of [time-cadence,time+cadence]){
             const other=v.samples.get(otherTime);
-            if(!other?.motion)continue;
+            if(!other?.motion||!!other.surface!==!!observation.surface||other.grid?.source!==observation.grid?.source)continue;
             const [a,b]=otherTime<time?[other,observation]:[observation,other];
             // Track each pair of rate grids once, even when a station or a
             // snow mask arrives late. Transfer a copy so the cache stays intact.
@@ -901,14 +902,19 @@ function engine(emit) {
         const hint=phaseTiles(v,urls);
         const european=v.provider==='europe';
         const national=european&&frame.operaUrl&&v.inFranceView;
-        const [grid,base,after]=await Promise.all([
+        // On wide maps RZC replaces column reflectivity only where there
+        // is an actual ground estimate for this scan. Zero is a valid rate.
+        const paired=!v.common&&frame.surface?.time===frame.time&&frame.surface?.url&&
+            overlaps(corners(v),{west:2.6,east:12.6,south:43.5,north:49.6});
+        const [grid,base,after,surface]=await Promise.all([
             !european||national?observedFrame(frame,v):null,
             european&&frame.url?mosaic(frame.url,v).catch(()=>null):null,
-            european&&frame.nextUrl?mosaic(frame.nextUrl,v).catch(()=>null):null
+            european&&frame.nextUrl?mosaic(frame.nextUrl,v).catch(()=>null):null,
+            paired?loadSwiss(frame.surface,v,4500).then(data=>project(data,v,'swiss')).catch(()=>null):null
         ]);
         aborted(v.signal);
-        if(!grid&&!base)throw Error('Aucun radar disponible');
-        const observation={serial,grid};
+        if(!grid&&!base&&!surface)throw Error('Aucun radar disponible');
+        const observation={serial,grid,surface};
         const interpolate=!!(base&&after&&frame.nextUrl);
         observation.mosaicTime=frame.mosaicTime??frame.time;
         observation.interpolated=interpolate;
@@ -941,13 +947,15 @@ function engine(emit) {
         // Require the very same decoded data in this view. A European mosaic
         // can gain tiles independently, so always rebuild its tracking mask.
         const previous=tracking&&!european&&v.samples.get(frame.time);
-        if(previous&&previous.grid.data===grid.data)observation.motion=previous.motion;
+        if(previous&&previous.grid.data===grid.data&&previous.surface?.data===surface?.data)observation.motion=previous.motion;
         const motionRates=tracking&&!observation.motion?(v.scratch??=new Uint16Array(v.w*v.h)):null;
         const node=canvas(v.w,v.h),ctx=node.getContext('2d'),pixels=ctx.createImageData(v.w,v.h),rgba=pixels.data;
         let phaseReady=true;
+        const sources=motionRates&&surface?new Uint8Array(v.w*v.h):null;
         for(let y=0;y<v.h;y++)for(let x=0;x<v.w;x++){
             const i=y*v.w+x,k=4*i;
-            const onGrid=inGrid(grid,i);
+            const ground=gridRate(surface,i);
+            const onGrid=ground>=0||inGrid(grid,i);
             let native=gridRate(base,i);
             let estimated=false;
             if(interpolate){
@@ -961,11 +969,14 @@ function engine(emit) {
                     observation.unpaired[i]=1;
                 }
             }
-            const rate=onGrid?gridRate(grid,i):native;
+            const reading=ground>=0?ground:onGrid?gridRate(grid,i):native;
+            const rate=reading>0&&reading<colors.firstVisible?0:reading;
             if(motionRates){
                 // A product boundary is not a moving front. Mark the seam
                 // only in the tracking mask, never in the observation.
-                const seam=european&&grid&&((x&&inGrid(grid,i-1)!==onGrid)||(y&&inGrid(grid,i-v.w)!==onGrid));
+                if(sources)sources[i]=ground>=0?2:onGrid?1:0;
+                const seam=sources?(x&&sources[i-1]!==sources[i]||y&&sources[i-v.w]!==sources[i]):
+                    european&&grid&&((x&&inGrid(grid,i-1)!==onGrid)||(y&&inGrid(grid,i-v.w)!==onGrid));
                 motionRates[i]=rate<0||seam?missing:rate;
             }
             // An exact tap can be just outside a grid even if the screen
@@ -989,7 +1000,7 @@ function engine(emit) {
                         (!estimated||!after.unresolvedPhase?.[pos])&&!((code^other)&EuropeRadar.snowFlag))
                         observation.flags[i]=code&EuropeRadar.snowFlag?1:2;
                 }
-                const phase=phaseAt(v,observation,i,false,onGrid&&grid.source==='france',true);
+                const phase=phaseAt(v,observation,i,false,onGrid&&(ground>=0||grid.source==='france'),true);
                 if(rate>0&&!Number.isFinite(phase))phaseReady=false;
                 snowy=Number.isFinite(phase)?phase:0;
                 if(weather){
@@ -1012,7 +1023,7 @@ function engine(emit) {
         ctx.putImageData(pixels,0,0);
         // A missing value at the pinned site is not a dry radar scan.
         const uncovered=!!v.preview&&gridRate(grid,Math.floor(v.h/2)*v.w+Math.floor(v.w/2))<0;
-        return {image:bitmap(node),weather,smoothPalette:!!v.blend,phaseReady,uncovered,
+        return {image:bitmap(node),weather,surfaceFailed:!!paired&&!surface,smoothPalette:!!v.blend,phaseReady,uncovered,
             partial:european&&(!base||!!base.partial||!!frame.nextUrl&&(!after||!!after.partial)),
             reduced:!!(base?.reduced||after?.reduced),nationalOnly:!!grid?.nationalOnly,
             mosaicTime:observation.mosaicTime,interpolated:interpolate,moves,serial};
@@ -1040,6 +1051,32 @@ function engine(emit) {
             emit({type:'comparison',id:v.id,token:m.token,time:m.frame.time,rate});
         }
     }
+    let operaList=[],operaAt=0;
+    async function compareOpera(m,v,grid){
+        let rate=null;
+        try{
+            let data=grid?.source==='france'?grid.data:null;
+            if(!data){
+                const age=Date.now()-operaAt;
+                if(!operaList.length||age<0||age>180000||m.frame.time>operaList.at(-1).time){
+                    operaList=await FranceRadar.loadFrames((url,signal,ms,headers)=>
+                        request(url,signal,'json',headers,7000),v.signal);
+                    operaAt=Date.now();
+                }
+                const frame=operaList.find(f=>f.time===m.frame.time);
+                if(!frame||v.sampleToken!==m.token)throw Error();
+                try{data=await loadFrance(frame.operaUrl||frame.url,v);}
+                catch(error){
+                    if(!frame.url||frame.operaUrl===frame.url||m.token!==v.sampleToken)throw error;
+                    data=await loadFrance(frame.url,v);
+                }
+            }
+            const value=gridRate(pointGrid({data},m.lon,m.lat),0);
+            if(value>=0)rate=value/100;
+        }catch{/* No OPERA observation at this time. */}
+        if(view===v&&!v.signal.aborted&&m.token===v.sampleToken)
+            emit({type:'comparison',id:v.id,token:m.token,time:m.frame.time,rate});
+    }
     function sample(m,v){
         const i=limit(Math.floor(m.y*v.h),0,v.h-1)*v.w+limit(Math.floor(m.x*v.w),0,v.w-1);
         const observation=v.samples.get(m.frame.time);
@@ -1057,7 +1094,12 @@ function engine(emit) {
             const exact=Number.isFinite(m.lon)&&Number.isFinite(m.lat);
             const grid=exact?pointGrid(observation.grid,m.lon,m.lat):observation.grid;
             const pos=exact?0:i,onGrid=inGrid(grid,pos);
-            if(onGrid){
+            const surface=exact?pointGrid(observation.surface,m.lon,m.lat):observation.surface;
+            const ground=gridRate(surface,pos);
+            if(ground>=0){
+                value=ground;
+                info.source='swiss';
+            }else if(onGrid){
                 value=gridRate(grid,pos);
                 if(info.source==='france'){
                     if(value>0)info.quality=qualityAt(grid,pos);
@@ -1068,23 +1110,28 @@ function engine(emit) {
                 info.interpolated=observation.interpolated&&!observation.unpaired?.[i];
                 info.time=info.interpolated?m.frame.time:observation.mosaicTime;
             }
+            if(info.source==='swiss')info.compare=!!m.compare&&exact;
             if(value===missing)value=-1;
+            if(value>0&&value<colors.firstVisible){info.trace=true;value=0;}
             if(v.snow&&value>0){
                 const r=exact&&v.dem?root.ObservationField.indexAt(m.lon,m.lat):-1;
                 const inAlps=m.lon>=alpineBounds.west&&m.lon<=alpineBounds.east&&m.lat>=alpineBounds.south&&m.lat<=alpineBounds.north;
-                if(exact&&(inAlps||v.provider!=='europe'||info.source==='france')&&(info.elevation||r>=0&&(v.dem[r]&32768))){
+                if(exact&&(inAlps||v.provider!=='europe'||info.source!=='europe')&&(info.elevation||r>=0&&(v.dem[r]&32768))){
                     const alt=info.elevation?.z??(Number.isFinite(v.heights?.[i])?v.heights[i]:v.dem[r]&32767);
                     const point={w:1,h:1,lon:[m.lon],lat:[m.lat],dem:v.dem,heights:[alt],provider:v.provider};
                     const grid=observation.alpine?.grid;
                     if(grid)point.valley=valleyWeights(point,grid);
-                    details=phaseAt(point,observation,0,true,info.source==='france');
-                }else details=phaseAt(v,observation,i,true,info.source==='france');
+                    details=phaseAt(point,observation,0,true,ground>=0||info.source==='france');
+                }else details=phaseAt(v,observation,i,true,ground>=0||info.source==='france');
             }
         }
         const phase=details?.ice?'Risque de verglas':details?.uncertain?'Type de précipitations incertain':
             {snow:'Neige probable',rain:'Pluie probable',transition:'Pluie et neige mêlées possibles',unknown:'Type indéterminé'}[details?.kind]||null;
         emit({type:'sample',id:v.id,token:m.token,rate:value<0?null:value/100,phase,details,time:m.frame.time,...info});
-        if(info.compare)void compareSwiss(m,v);
+        if(info.compare){
+            if(info.source==='swiss')void compareOpera(m,v,observation.grid);
+            else void compareSwiss(m,v);
+        }
     }
     async function handle(m) {
         if(m.type==='prepare'){prepare(m.view);return;}if(m.type==='stop'){view?.ctl.abort();view=null;return;}

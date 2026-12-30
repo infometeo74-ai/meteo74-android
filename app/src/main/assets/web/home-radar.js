@@ -29,7 +29,7 @@ function create({$,icon,storage,radar,open}){
     const active=()=>visible&&!!place&&!document.hidden&&!editingMode;
     const resized=r=>r?.w&&container.clientWidth&&(r.w!==container.clientWidth||r.h!==container.clientHeight);
     const showTime=t=>{
-        const text=(now()-run.rows.at(-1).time>900?'Retard · ':'')+stamp(t);
+        const text=(now()-run.rows.at(-1).time>900?'Retard · ':run.rows.at(-1).backup?'Secours · ':'')+stamp(t);
         if(label.textContent!==text)label.textContent=text;
     };
     function controls(){
@@ -202,7 +202,7 @@ function create({$,icon,storage,radar,open}){
     }
     async function refresh(force=false){
         if(!active()||!container.clientWidth||!container.clientHeight)return;
-        const common=storage.get('radar.common',true)!==false,blend=storage.get('radar.blend',true)!==false;
+        const common=storage.get('radar.common',false)===true,blend=storage.get('radar.blend',true)!==false;
         const reuse=run&&!resized(run)&&run.common===common&&run.blend===blend;
         if(!force&&reuse&&now()>=checked&&now()-checked<300){
             if(run.latest&&now()-run.latest.key>1800)unavailable('Radar trop ancien');
@@ -221,7 +221,7 @@ function create({$,icon,storage,radar,open}){
             if(navigator.onLine===false){offline();return;}
             // A new dashboard can settle its columns while the catalogue is
             // in flight. Measure the final tile before requesting any pixels.
-            const rows=await radar.localFrames(r.ctl.signal,force);
+            const rows=await radar.localFrames(r.ctl.signal,force,place);
             if(run!==r)return;
             if(!active()){suspend();return;}
             r.rows=recent(rows,now());

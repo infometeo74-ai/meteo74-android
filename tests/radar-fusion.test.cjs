@@ -235,3 +235,32 @@ test('La source suisse reste disponible en mode local',async t=>{
     assert.equal(s.rate,.75);
     assert.deepEqual(f.requests,['rzc']);
 });
+
+for(const [ch,expected,source,trace] of [[0,0,'swiss',false],[.02,0,'swiss',true],[.05,.05,'swiss',false],
+    [.15,.15,'swiss',false],[2,2,'swiss',false],[NaN,.65,'france',false]]){
+    test('Radar automatique au sol, lecture et couleur cohérentes · '+ch,async t=>{
+        const f=fixture(t,{ch,common:false,z:13});
+        f.frame.surface={time:f.frame.time,url:'rzc'};
+        const frame=await f.draw(),s=await f.tap();
+        assert.equal(s.source,source);
+        assert.equal(s.rate,expected);
+        assert.equal(!!s.trace,trace);
+        const alpha=frame.image.pixels[4*(32*64+32)+3];
+        assert.equal(alpha,expected===0?0:expected<.1?68:expected<.3?155:245);
+        if(source==='swiss'){
+            assert.equal((await f.tap(true)).rate,expected);
+            await flush();
+            assert.equal(f.last('comparison').rate,.65);
+            assert.equal(f.requests.filter(url=>url==='1200.fusion.bin').length,1);
+        }
+    });
+}
+for(const [time,fail] of [[900,false],[1200,true]])test('Le fond disponible est conservé si RZC manque ou est décalé '+time,async t=>{
+    const f=fixture(t,{common:false,z:13,ch:0,fail:fail?['rzc']:[]});
+    f.frame.surface={time,url:'rzc'};
+    const frame=await f.draw(),s=await f.tap();
+    assert.equal(s.rate,.65);
+    assert.equal(s.source,'france');
+    assert.equal(frame.surfaceFailed,fail);
+    assert.equal(f.requests.includes('rzc'),fail);
+});

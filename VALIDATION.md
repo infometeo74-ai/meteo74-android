@@ -1,3 +1,25 @@
+# Météo74 0.10.105
+
+30 décembre 2026 · Android 149
+
+## Échos faibles sur le radar de Haute-Savoie
+
+Relecture de 13 paires de grilles [OPERA DBZH](https://eumetnet.github.io/openradardata-documentation/1-ORD-API-overview/) et [MétéoSuisse PRECIP](https://opendatadocs.meteoswiss.ch/d-radar-data/d1-precipitation-radar-products) du 30 décembre, de 17 h 35 à 18 h 35 en France, toutes les cinq minutes. Le contrôle utilise les coordonnées exactes, la projection et le calcul du moteur mobile. Les deux captures sont comparées séparément aux observations de leur heure.
+
+Les douze postes Météo-France du département dont le cumul horaire reçu couvrait les deux instants ont tous indiqué 0 mm. Le test retient chaque couple poste et balayage compris dans la fenêtre du cumul correspondant, borne de début exclue. Les grilles nationales, régionales et l’aperçu de l’accueil sont rejoués aux mêmes coordonnées.
+
+| Échantillon | Équivalent OPERA ≥ 0,10 mm/h | Estimation régionale ≥ 0,10 mm/h |
+| --- | ---: | ---: |
+| 18 h 05 | 6 sur 12 | 0 sur 12 |
+| 18 h 20 | 9 sur 12 | 0 sur 12 |
+| Ensemble des passages couverts | 78 sur 138 | 1 sur 138 |
+
+Au seuil visuel de 0,05 mm/h, deux des 138 comparaisons restent colorées, aucune aux deux instants ci-dessus. La nouvelle source conserve la bande vers Chalon-sur-Saône. Ce contrôle porte sur un épisode sec, avec plusieurs comparaisons par station. Une intensité instantanée et un cumul sur une heure sont deux grandeurs différentes. Un cumul nul peut inclure des traces sous la résolution du capteur.
+
+À Genève-Cointrin, les quatre balayages de 20 h 25 à 20 h 40 le 19 décembre restent visibles pour 2,3 mm mesurés en vingt minutes. Sur la faible pluie du 22 décembre, de 11 h 45 à 12 h, deux des quatre balayages restent colorés pour 0,2 mm en vingt minutes. Source MétéoSuisse, PRECIP et SwissMetNet. Les traces restent consultables au toucher.
+
+Les tests vérifient le maintien des zéros valides, le repli en cas de donnée absente, l’alignement temporel, le choix manuel, la comparaison inverse, la palette et les alertes sur deux balayages. Relecture dans Chromium mobile à 320 et 390 px avec les trames enregistrées, sans téléphone physique.
+
 # Météo74 0.10.104
 
 30 décembre 2026 · Android 148

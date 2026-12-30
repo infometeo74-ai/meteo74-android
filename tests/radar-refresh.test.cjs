@@ -7,7 +7,9 @@ const national=time=>'fr/'+time+'.bin';
 const extended=time=>'fr/'+time+'.fusion.bin';
 const rainCatalog=times=>({host:'https://demo.rainviewer.com',radar:{past:times.map(time=>({time,path:'/v2/radar/'+time}))}});
 
+// The historical OPERA scenarios exercise the explicit priority option.
 function setup(preferences={},liveStations){
+    preferences={'radar.common':true,...preferences};
     const state={now:Date.UTC(2026,11,20,10),franceCalls:0,swissCalls:0,rainCalls:0,moves:0,requests:[],prepared:[],images:[],samples:[],catalogs:[]};
     const timers=new Map();
     let timerId=0;
@@ -249,9 +251,12 @@ test('En pause le cadrage et la mesure OPERA sont conservés entre deux mosaïqu
     assert.equal(s.$('radar-range').value,t-300);
     assert.equal(s.images[0].url,extended(t-300));
     assert.equal(s.images[0].operaUrl,extended(t-300));
-    await s.toggle('common',true);
     assert.equal(s.images.length,2);
-    assert.equal(s.swissCalls,0);
+    assert.equal(s.images[0].surface.time,t-300);
+    await s.toggle('common',true);
+    assert.equal(s.images.length,4);
+    assert.ok(s.images.slice(2).every(f=>!f.surface));
+    assert.equal(s.swissCalls,1);
     assert.equal(s.moves,1);
 });
 test('Dézoomer puis revenir à la vue locale ne recentre jamais la carte en cours de lecture',async()=>{
@@ -475,4 +480,37 @@ test('Un déplacement sans zoom étend la couverture puis le recentrage retrouve
     assert.equal(s.moves,2);
     assert.equal(s.target.zoom,8);
     assert.deepEqual([...s.target.center],[46.02,6.38]);
+});
+
+test('Sans préférence enregistrée le radar régional et la tuile prennent le même produit au sol',async()=>{
+    const s=setup({'radar.common':undefined});
+    s.radar.enter();await flush();
+    assert.equal(s.$('radar-common').checked,false);
+    assert.equal(s.prepared.at(-1).provider,'swiss');
+    assert.equal(s.franceCalls,0);
+    const list=await s.radar.localFrames(new AbortController().signal,false,{latitude:46.13,longitude:6.27});
+    assert.deepEqual(s.images.map(f=>f.url),list.map(f=>f.url));
+    assert.ok(list.every(f=>!f.operaUrl&&f.url==='image-'+f.time));
+    const remote=await s.radar.localFrames(new AbortController().signal,false,{latitude:48.86,longitude:2.35});
+    assert.ok(remote.every(f=>f.operaUrl===extended(f.time)));
+});
+test('En cas de panne suisse le mode automatique garde les heures réelles du catalogue de secours',async()=>{
+    const s=setup({'radar.common':undefined});
+    s.swissError=true;s.franceTimes=s.times.map(t=>t-300);
+    s.radar.enter();await flush();
+    assert.deepEqual(s.images.map(f=>f.time),s.franceTimes);
+    assert.ok(s.images.every(f=>f.backup&&f.operaUrl===extended(f.time)));
+    assert.match(s.$('radar-message').textContent,/secours/);
+    s.swissError=false;s.images=[];
+    await s.radar.refresh();await flush();
+    assert.deepEqual(s.images.map(f=>f.url).sort(),s.times.map(t=>'image-'+t).sort());
+    assert.ok(s.images.every(f=>!f.backup));
+});
+test('Une carte dézoomée rattache uniquement les estimations de surface à la même échéance',async()=>{
+    const s=setup({'radar.common':undefined}),t=s.now/1000;
+    s.viewport=[-1,43,9,50,6];
+    s.franceTimes=[t-600,t-300,t];
+    s.radar.enter();await flush();
+    assert.deepEqual(s.images.map(f=>f.surface?.time),[undefined,t-300,t]);
+    assert.deepEqual(s.images.map(f=>f.time),s.franceTimes);
 });

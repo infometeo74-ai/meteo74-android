@@ -3,27 +3,40 @@
 (function(root){
 'use strict';
 const valid=Number.isFinite;
+// RZC is decoded to Float32 mm/h. Compare in that same precision.
+const trace=Math.fround(.12),clearEcho=Math.fround(.30);
 function track(old,now,width,center){
  // RZC 1 km cells. Ignore isolated returns, match compact shapes within 34 km.
- const wet=(a,i)=>valid(a[i])&&a[i]>=.12;
- function cluster(a,i){
-  if(!wet(a,i))return false;
+ const wet=(v,min)=>valid(v)&&v>=min;
+ function cluster(a,i,min=trace){
+  if(!wet(a[i],min))return false;
   let n=0;
-  for(let y=-1;y<=1;y++)for(let x=-1;x<=1;x++)if(wet(a,i+y*width+x))n++;
-  return n>=4;
+  for(let y=-1;y<=1;y++)for(let x=-1;x<=1;x++)if(wet(a[i+y*width+x],min)&&++n>=4)return true;
+  return false;
  }
  if(!valid(now[center]))return null;
- const near=(a,i)=>cluster(a,i)||cluster(a,i-1)||cluster(a,i+1)||cluster(a,i-width)||cluster(a,i+width);
- if(near(now,center))return 0;
+ const near=(a,i,min)=>cluster(a,i,min)||cluster(a,i-1,min)||cluster(a,i+1,min)||cluster(a,i-width,min)||cluster(a,i+width,min);
+ // Only a clear cluster warrants an immediate proximity alert on one scan.
+ // A weak patch must cover the place itself on two scans five minutes apart.
+ if(near(now,center,clearEcho))return 0;
  if(!old)return null;
+ if(cluster(now,center)&&cluster(old,center))return 0;
  const dots=[];
  let energy=0;
- const weight=v=>valid(v)&&v>=.12?Math.min(3,Math.sqrt(v)):0;
+ const weight=v=>wet(v,trace)?Math.min(3,Math.sqrt(v)):0;
  for(let y=-34;y<=34;y++)for(let x=-34;x<=34;x++){
   const i=center+y*width+x,w=weight(now[i]);
   if(w&&cluster(now,i)){dots.push([i,w]);energy+=w*w;}
  }
  if(dots.length<9)return null;
+ // Skip the displacement search when a broad weak return appears over a
+ // previously dry area. No candidate can reach beyond 34 + 10 km.
+ let prior=false;
+ for(let y=-44;y<=44&&!prior;y++){
+  const row=center+y*width;
+  for(let i=row-44;i<=row+44;i++)if(wet(old[i],trace)){prior=true;break;}
+ }
+ if(!prior)return null;
  let best=0,shift=0,still=0;
  for(let y=-10;y<=10;y++)for(let x=-10;x<=10;x++){
   if(x*x+y*y>100)continue;
@@ -44,7 +57,9 @@ function track(old,now,width,center){
   const m=seconds/60;
   if(Math.max(Math.abs(dx),Math.abs(dy))*m/5>34)break;
   const i=center-Math.round(dy*m/5)*width-Math.round(dx*m/5);
-  if(near(now,i)&&near(old,i-shift))return seconds;
+  // For weak echoes the track must cross the town, not just its neighbour.
+  if(cluster(now,i)&&cluster(old,i-shift)||
+     near(now,i,clearEcho)&&near(old,i-shift,trace))return seconds;
  }
  return null;
 }
