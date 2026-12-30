@@ -103,6 +103,31 @@ function filter(rows,query,network,normalize){
         return terms.every(t=>text.includes(t));
     });
 }
+// A partial regional response does not imply a missing local station.
+// Scope messages to the chosen network and avoid naming unrelated sites.
+function stationNotice(snapshot,wind,network,query,normalize,windMissing=false){
+    const only74=network==='@74',terms=normalize(query||'').trim().split(/\s+/);
+    const local=Array.isArray(snapshot?.thermometerGaps)?snapshot.thermometerGaps:null;
+    const problems=new Set();
+    const accepts=name=>!network||only74||name.split(' · ')[0]===network;
+    if(!wind&&local&&accepts('Météo-France')){
+        const names=local.filter(name=>terms.every(t=>normalize(name+' Météo-France').includes(t)));
+        if(names.length)problems.add('Température indisponible · '+names.slice(0,3).join(', ')+(names.length>3?' et '+(names.length-3)+' autres':''));
+    }
+    const source=Array.isArray(snapshot?.missing)?snapshot.missing.slice():[];
+    if(!wind&&!only74&&Array.isArray(snapshot?.supplementalMissing))source.push(...snapshot.supplementalMissing);
+    if(wind&&windMissing)source.push('OpenWindMap');
+    for(const name of source){
+        const base=String(name).split(' · ')[0];
+        if(!accepts(name)||!terms.every(t=>normalize(name).includes(t)))continue;
+        if(!wind&&base==='Météo-France'&&local)continue;
+        if(only74&&['MétéoSuisse','Vallée d’Aoste','SLF IMIS','Réseaux alpins'].includes(base))continue;
+        if(wind?!['FFVL','SLF IMIS','METAR','Météo-France','MétéoSuisse','OpenWindMap'].includes(base):
+            ['SLF manuel','MétéoSuisse neige'].includes(base))continue;
+        problems.add('Relevés partiels · '+name);
+    }
+    return [...problems].join(' • ');
+}
 function create({$,C,escape:esc,icon,liveStations,openDialog,locate}){
     const dialog=document.createElement('dialog');
     dialog.id='stations-dialog';dialog.setAttribute('aria-labelledby','stations-title');
@@ -170,15 +195,10 @@ function create({$,C,escape:esc,icon,liveStations,openDialog,locate}){
                 context.insertAdjacentHTML('beforeend','<br>'+total+' balise'+(total===1?'':'s')+' © <a href="https://openwindmap.org" rel="noreferrer">contributeurs OpenWindMap</a> · 4 min');
             }
         }
-        // Older versions also cached gaps from the manual snowfall feeds here.
-        const missing=(Array.isArray(snapshot?.missing)?snapshot.missing:[])
-            .filter(name=>wind?['FFVL','SLF IMIS','METAR','Météo-France','MétéoSuisse'].includes(name):name!=='SLF manuel'&&name!=='MétéoSuisse neige');
-        if(wind&&(windFailed||extra?.missing?.length))missing.push('OpenWindMap');
-        if(!wind&&Array.isArray(snapshot?.supplementalMissing))missing.push(...snapshot.supplementalMissing);
         const warning=external?'':busy?'Actualisation…':failed&&!wind?(all.length?'Hors connexion ou service indisponible. Derniers relevés enregistrés.':'Relevés indisponibles.'):
             deferred?(all.length?'':'Aucun relevé différé sur 8 jours.'):
             !all.length?(wind?'Aucun relevé de vent récent.':'Aucune température récente.'):
-            wind&&(failed||windFailed)?'Actualisation incomplète · '+[failed?'stations météo':'',windFailed?'OpenWindMap':''].filter(Boolean).join(', ')+'. Vérifier les heures de mesure.':missing.length?'Relevés manquants · '+missing.join(', '):'';
+            wind&&(failed||windFailed)?'Actualisation incomplète · '+[failed?'stations météo':'',windFailed?'OpenWindMap':''].filter(Boolean).join(', ')+'. Vérifier les heures de mesure.':stationNotice(snapshot,wind,network.value,search.value,C.normalizeSearch,extra?.missing?.length);
         $('stations-alert').textContent=warning;$('stations-alert').hidden=!warning;
         const empty=!!all.length&&!count;
         rows.innerHTML=empty?'<p>Aucun résultat pour cette recherche.</p>':visible.map(external?link:deferred?historyRow:reading).join('');
@@ -261,6 +281,6 @@ function create({$,C,escape:esc,icon,liveStations,openDialog,locate}){
     };
     return {open,refresh};
 }
-const api={create,observations,delayedRows,windText,directory,localFirst,filter,distance};
+const api={create,stationNotice,observations,delayedRows,windText,directory,localFirst,filter,distance};
 if(typeof module==='object'&&module.exports)module.exports=api;else root.MeteoStationsPanel=api;
 })(globalThis);

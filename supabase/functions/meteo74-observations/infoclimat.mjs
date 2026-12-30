@@ -3,15 +3,17 @@ import {contains,recent} from './normalize.mjs';
 // https://www.infoclimat.fr/opendata/ requires a declared use and an API token.
 // Configure only StatIC stations explicitly covered by that use, with the
 // public attribution supplied by the station. Never harvest the web directory.
-function registry(sites,nonCommercial,area){
-    const rows=typeof sites==='string'?JSON.parse(sites):sites;
+export function openSites(sites,area){
+    let rows;
+    try{rows=typeof sites==='string'?JSON.parse(sites):sites;}
+    catch{return [];}
     const allowed=new Map();
     if(!Array.isArray(rows))throw Error('Liste StatIC invalide');
     for(const s of rows){
         if(typeof s?.id!=='string'||!/^(STATIC\d{4}|000[A-Z0-9]{2})$/.test(s.id))continue;
         if(![s.lat,s.lon,s.alt].every(Number.isFinite)||s.alt<0||s.alt>4900||!contains(s.lon,s.lat,area))continue;
         if(![s.author,s.name].every(v=>typeof v==='string'&&v.trim()&&!/[<>\x00-\x1f]/.test(v)))continue;
-        if(!['Etalab','CC BY'].includes(s.license)&&!(s.license==='CC BY-NC'&&nonCommercial===true))continue;
+        if(!['Etalab','CC BY'].includes(s.license))continue;
         allowed.set(s.id,s);
     }
     return [...allowed.values()];
@@ -40,10 +42,10 @@ function latest(rows,site,now){
 
 // Batch the selected sites in one request. The caller shares the response for
 // 15 min across clients. Dates and dh_utc are UTC, including around midnight.
-export async function sharedInfoclimat({token,sites,nonCommercial=false,area,signal,fetcher=fetch,now=Date.now}){
+export async function sharedInfoclimat({token,sites,area,signal,fetcher=fetch,now=Date.now}){
     if(!token?.trim()||!sites)return {stations:[],partial:false};
     try{
-        const selected=registry(sites,nonCommercial,area);
+        const selected=openSites(sites,area);
         if(!selected.length)return {stations:[],partial:true};
         const url=new URL('https://www.infoclimat.fr/opendata/');
         const t=now();

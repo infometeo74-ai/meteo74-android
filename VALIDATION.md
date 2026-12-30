@@ -1,4 +1,14 @@
-# Météo74 0.10.82
+# Météo74 0.10.83
+
+30 décembre 2026 · Android 127
+
+## Relevés et secours horaire
+
+Sur le lot du 30 décembre à 8 h 38, le rejeu de quatre tableaux horaires a fourni les cumuls de 8 h à Cercier, Contamine-sur-Arve, Novel et Sallanches. Dans ces quatre cas la valeur publiée était de 0 mm. L’heure de fin est indépendante de la mesure de température. Au Couvercle, le relevé de 8 h contenait −0,9 °C, 39 % et 3 km/h. Le relevé de 6 h des Aiguilles Rouges était périmé, donc écarté. Le rejeu du 29 décembre à 23 h 04 a préservé à Annecy–Meythet le bulletin complet de 22 h 48 face au METAR de 23 h.
+
+Les essais sous Chromium mobile à 320 et 412 pixels avec les ressources de l’APK signé ont vérifié le filtre départemental, les alertes par mesure, les fenêtres des thermomètres, le vent seul et la liste des postes en différé. Ces essais utilisent des captures rejouées et des interruptions simulées. Les connecteurs nécessitant une clé ont été testés sur des réponses synthétiques. Le test du registre StatIC vérifie notamment le refus des fiches CC BY-NC.
+
+## Météo74 0.10.82
 
 29 décembre 2026 · Android 126
 

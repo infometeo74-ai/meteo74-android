@@ -11,6 +11,7 @@ test('StatIC reste inactif sans clé, sélection autorisée, attribution, coordo
     const {sharedInfoclimat}=await load();
     let calls=0;
     for(const opt of [{token:''},{sites:null},{sites:[]},{sites:[{...site,license:'CC BY-NC'}]},
+        {sites:[{...site,license:'CC BY-NC'}],nonCommercial:true},
         {sites:[{...site,license:'fermée'}]},{sites:[{...site,lat:48}]},{sites:[{...site,alt:null}]},
         {sites:[{...site,author:''}]},{sites:[{...site,id:'MF74182001'}]}]){
         const data=await sharedInfoclimat({...config,...opt,fetcher:()=>calls++});
@@ -20,8 +21,8 @@ test('StatIC reste inactif sans clé, sélection autorisée, attribution, coordo
 });
 test('StatIC groupe les sites, conserve le zéro, la date UTC et les crédits publics, sans exposer de clé',async()=>{
     const {sharedInfoclimat}=await load();
-    const other={...site,id:'000ZZ',license:'CC BY-NC',internal:'private'};
-    const sites=JSON.stringify([site,site,other,{...site,id:'STATIC0770',license:'fermée'}]);
+    const other={...site,id:'000ZZ',license:'Etalab',internal:'private'};
+    const sites=JSON.stringify([site,site,other,{...site,id:'STATIC0770',license:'CC BY-NC'}]);
     const fetcher=async(url,opt)=>{
         assert.equal(url.origin+url.pathname,'https://www.infoclimat.fr/opendata/');
         assert.equal(opt.redirect,'error');
@@ -40,7 +41,7 @@ test('StatIC groupe les sites, conserve le zéro, la date UTC et les crédits pu
     assert.deepEqual(data.stations.map(s=>[s.id,s.values.temp,s.time]),[
         ['ic-STATIC0999',0,now()-5*60000],['ic-000ZZ',-3.7,now()-16*60000]
     ]);
-    assert.equal(data.stations[1].source,'Infoclimat · StatIC · Auteur · CC BY-NC');
+    assert.equal(data.stations[1].source,'Infoclimat · StatIC · Auteur · Etalab');
     assert.doesNotMatch(JSON.stringify(data),/private|dummy-fixture/);
 });
 test('StatIC ignore les heures futures, périmées, invalides et les températures non numériques',async()=>{

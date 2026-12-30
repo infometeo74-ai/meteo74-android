@@ -21,16 +21,20 @@ function requireRows(rows){
 async function firstOrCache(url,parse,backup,fetcher){
     try{return requireRows(parse(await (await read(url,4000,fetcher)).json()));}
     catch(e){
-        if(e.status===429||e.status===403)throw e;
+        if([401,403,429].includes(e.status))throw e;
         return requireRows(await backup());
     }
 }
 
-export function outdoorSensors(area,fetcher=fetch,now=Date.now){
+export function outdoorSensors(area,fetcher=fetch,now=Date.now,prior){
     function parse(rows){
         // The static mirror covers the whole world. Only process the local box.
-        return sensors(rows.filter(({location:p})=>p&&p.latitude>=45.1&&p.latitude<=47&&
-            p.longitude>=5&&p.longitude<=7.73&&p.id!=null&&p.indoor!=null),area,now());
+        return sensors(rows.filter(({location:p})=>{
+            // An indoor, relocated or rejected sensor is not an omitted report.
+            if(prior?.size&&p?.id!=null)prior.delete('sc-'+p.id);
+            return p&&p.latitude>=45.1&&p.latitude<=47&&p.longitude>=5&&p.longitude<=7.73&&
+                p.id!=null&&p.indoor!=null;
+        }),area,now());
     }
     return firstOrCache(sensorBox,parse,async()=>{
         const response=await read(sensorCache,8500,fetcher);
@@ -75,20 +79,41 @@ export function airports(area,fetcher=fetch,now=Date.now){
     },fetcher);
 }
 
+// A feed can omit a site for one or two refreshes even on HTTP 200.
+// Bound retention both by time since the last complete report and by
+// observation age. Keep this deadline across retries and cache round trips.
+const retention=new Map([['FFVL',30],['CREA Mont-Blanc',75],['Sensor.Community',15]]);
+function fallback(name,old,at){
+    const minutes=retention.get(name),prior=new Map();
+    if(!minutes||!Number.isFinite(old?.next))return prior;
+    for(const s of old.stations||[]){
+        if(!s.id||!recent(s.time,at))continue;
+        const until=Math.min(s.time+minutes*minute,s.heldUntil??old.next+6*minute);
+        if(at<until)prior.set(s.id,{...s,heldUntil:until});
+    }
+    return prior;
+}
+
 // One small regional snapshot across workers. On a partial retry, only
 // contact networks whose own next check is due. Store no worldwide data.
 export async function collectFeeds(feeds,previous,at){
     const pairs=await Promise.all(feeds.map(async([name,load])=>{
         const old=previous?.feeds?.[name];
         if(old?.next>at&&old.next<=at+10*minute)return [name,old];
+        const prior=fallback(name,old,at);
         try{
-            const stations=requireRows((await load()).filter(s=>recent(s.time,at)));
+            // Loaders can veto individual fallbacks, e.g. a maintenance flag.
+            const rows=await load(prior);
+            for(const s of rows)prior.delete(s.id);
+            const stations=requireRows(rows.filter(s=>recent(s.time,at)));
+            stations.push(...prior.values());
             return [name,{stations,next:at+3*minute}];
         }catch(error){
-            const stations=(old?.stations||[]).filter(s=>recent(s.time,at));
+            const denied=error?.status===401||error?.status===403;
+            const stations=denied?[]:retention.has(name)?[...prior.values()]:(old?.stations||[]).filter(s=>recent(s.time,at));
             // Leave a full minute after a failed OpenWindMap request,
             // including the time spent loading the station catalogue.
-            const delay=error?.status===429?10:name==='OpenWindMap'?2:1;
+            const delay=denied||error?.status===429?10:name==='OpenWindMap'?2:1;
             return [name,{stations,missing:true,next:at+delay*minute}];
         }
     }));
@@ -98,9 +123,9 @@ export function readFeeds(feeds,payload,now){
     const stations=[],missing=[];
     for(const [name] of feeds){
         const row=payload?.feeds?.[name];
-        const rows=(row?.stations||[]).filter(s=>recent(s.time,now));
+        const rows=(row?.stations||[]).filter(s=>recent(s.time,now)&&(s.heldUntil==null||s.heldUntil>now));
         if(!rows.length||row.missing||now>row.next+minute)missing.push(name);
-        stations.push(...rows);
+        for(const {heldUntil,...s} of rows)stations.push(s);
     }
     return {stations,missing};
 }

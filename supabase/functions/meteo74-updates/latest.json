@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 126,
-  "versionName": "0.10.82",
-  "file": "Meteo74-0.10.82.apk",
+  "versionCode": 127,
+  "versionName": "0.10.83",
+  "file": "Meteo74-0.10.83.apk",
   "size": 12549106,
-  "sha256": "748ba83edc3078effa9d9f539048dcfb3f46aa444ba7d377a89789cb1f41fe7a",
-  "notes": "Le fond bleu derrière le logo de l’accueil et la bande en haut des autres pages ont été retirés. Le logo, les boutons et les tuiles gardent leur place.",
-  "sourceCommit": "3f6a3ad7e76a0052e803baec29737fcc045dad77"
+  "sha256": "cdd895cdde5342b92122a75ad26055cc1321e47a3f6cbcfe38fd0b89116111c9",
+  "notes": "Relevés plus complets en cas de coupure, cumuls de pluie horodatés et alertes adaptées au réseau choisi. Les relevés Nivôse incluent le vent et l’humidité lorsqu’ils sont disponibles.",
+  "sourceCommit": "8160e29d3f14e9e10e1c506da4c6d578aac82a40"
 }

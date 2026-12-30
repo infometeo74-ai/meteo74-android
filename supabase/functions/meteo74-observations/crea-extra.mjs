@@ -19,7 +19,15 @@ export function creaSites(streams,area){
     return sites;
 }
 
-export function creaReadings(sites,streams,area,start,end){
+export function creaReadings(sites,streams,area,start,end,prior){
+    if(prior?.size){
+        const known=new Map(sites.map(s=>['crea-'+s.stationId,s]));
+        const present=new Set(streams.filter(s=>s.Observations?.length).map(s=>s['@iot.id']));
+        for(const [id,old] of prior){
+            const s=known.get(id);
+            if(!s||present.has(s.id)||s.lat!==old.lat||s.lon!==old.lon||s.alt!==old.alt)prior.delete(id);
+        }
+    }
     const local=localReadings(sites.filter(s=>!s.outside),streams,area,start,end);
     const extra=new Map(sites.filter(s=>s.outside).map(s=>[s.id,s]));
     const latest=new Map();

@@ -6,15 +6,15 @@ const dayMs=86400000;
 const asIso=t=>new Date(t).toISOString();
 const query=p=>new URLSearchParams(p).toString();
 export function createNetworks(json,memo,area) {
-    async function thermometers(start,end) {
+    async function thermometers(start,end,prior) {
         const sites=await memo('crea-sites',dayMs,async()=>{
             const data=await json(frost+query({$filter:"endswith(name,':temperature_200cm')",$top:1000,$select:'id,name,unitOfMeasurement',$expand:'Thing($select=id;$expand=Locations($select=name,location))'}));
             return creaSites(data.value,area);
         });
-        if(!sites.length)return [];
+        if(!sites.length){prior?.clear();return [];}
         const times='phenomenonTime ge '+asIso(start)+' and phenomenonTime le '+asIso(end);
         const data=await json(frost+query({$top:sites.length,$select:'id',$filter:sites.map(s=>'id eq '+s.id).join(' or '),$expand:'Observations($filter='+times+';$top=1;$orderby=phenomenonTime desc;$select=phenomenonTime,result)'}));
-        return creaReadings(sites,data.value,area,start,end);
+        return creaReadings(sites,data.value,area,start,end,prior);
     }
     const dailyDataset='6569b51ae64326786e4e8e1a';
     const nivoDataset='68aeced879316c333d564f95';

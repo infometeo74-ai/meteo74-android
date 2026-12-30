@@ -22,6 +22,7 @@ function missingNetworks(snapshot,key){
  const missing=new Set(snapshot?.missing||[]);
  if(key==='rain')for(const name of snapshot?.rainMissing||[])missing.add(name);
  return [...missing].filter(name=>{
+  if(key==='temp'&&name==='Météo-France · LiveStation'&&Array.isArray(snapshot?.thermometerGaps))return false;
   if(name==='SLF manuel'||name==='MétéoSuisse neige')return false;
   if(name==='Sensor.Community')return key==='pressure'||key==='humidity';
   if(name==='CREA Mont-Blanc'||name==='Vallée d’Aoste'||name==='Datalakes')return key==='temp';
@@ -529,7 +530,14 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations,currentSki
   }
   const use=Field.tempUse(site);
   const note=use==='local'?' · capteur local':use==='reference'?'':' · indicatif';
-  return '<strong>'+escape(site.name||site.id)+'</strong>'+alt+'<br><b>'+formatter.format(site.values.temp)+' °C</b> · '+readingTime(site)+'<br>'+escape(site.source||'Station météo')+note;
+  const {humidity,wind,rain}=site.values,details=[];
+  if(Number.isFinite(humidity))details.push('Humidité '+formatter.format(humidity)+' %');
+  if(Number.isFinite(wind))details.push('Vent '+formatter.format(wind)+' km/h');
+  const hourly=snapshot?.rainReports?.find?.(s=>s.id===site.id&&recent(s.time,40*minute));
+  if(Number.isFinite(rain))details.push('Pluie sur 1 h · '+amountFormatter.format(rain)+' mm'+(site.rainSource?' (via Météo NPDC)':''));
+  else if(Number.isFinite(hourly?.values?.rain))details.push('Pluie sur 1 h à '+clock.format(hourly.time)+' · '+amountFormatter.format(hourly.values.rain)+' mm · '+escape(hourly.source));
+  return '<strong>'+escape(site.name||site.id)+'</strong>'+alt+'<br><b>'+formatter.format(site.values.temp)+' °C</b> · '+readingTime(site)+
+   (details.length?'<br>'+details.join('<br>'):'')+'<br>'+escape(site.source||'Station météo')+note;
  }
  function clearStation(){
   if(thermometer)map.removeLayer(thermometer);
@@ -664,6 +672,14 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations,currentSki
    if(snow&&s.bulletinDay)return [0,1].includes(Field.bulletinAge(s.bulletinDay,Date.now()));
    return recent(s.time,snow?(s.indicative?45*minute:36*hour):90*minute);
   });
+  if(key==='rain'&&Array.isArray(snapshot?.rainReports)){
+   const seen=new Set(rows.map(s=>s.id));
+   for(const s of snapshot.rainReports){
+    if(!s?.id||seen.has(s.id)||!Number.isFinite(s.lat)||!Number.isFinite(s.lon)||
+       !Number.isFinite(s.values?.rain)||s.values.rain<0||s.values.rain>400||!recent(s.time,40*minute))continue;
+    rows.push(s);seen.add(s.id);
+   }
+  }
   return snow&&depths?depths.records(rows,Date.now(),snowSnapshot?.retrievedAt):rows;
  }
  function render(){
@@ -741,7 +757,13 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations,currentSki
   if(!inSnow()&&failed.live)warnings.push(records.length?'Derniers relevés enregistrés.':'Relevés indisponibles.');
   if(!inSnow()&&!failed.live){
    const networks=missingNetworks(snapshot,metric);
-   if(networks.length)warnings.push('Relevés incomplets · '+[...new Set(networks)].join(', ')+'.');
+   const gaps=metric==='temp'?snapshot?.thermometerGaps:metric==='rain'?snapshot?.rainGaps:null;
+   if(Array.isArray(gaps)&&gaps.length){
+    const label=metric==='temp'?'Température indisponible':'Cumul sur 1 h indisponible';
+    warnings.push(label+' · '+gaps.slice(0,3).join(', ')+(gaps.length>3?' et '+(gaps.length-3)+' autres':'')+'.');
+   }
+   const other=[...new Set(networks)].filter(n=>n!=='Météo-France'||!gaps?.length);
+   if(other.length)warnings.push('Relevés incomplets · '+other.join(', ')+'.');
    else if(metric==='temp'&&snapshot?.stations?.length&&!pending.live&&!worker&&field&&!field.stations?.length)
     warnings.push(model?'Modèle seul · aucun relevé récent utilisable.':'Aucun relevé récent utilisable.');
   }

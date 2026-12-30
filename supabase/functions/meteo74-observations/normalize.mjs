@@ -55,9 +55,16 @@ function latest(stations) {
     for(const s of stations)if(s&&(!byId.has(s.id)||s.time>byId.get(s.id).time))byId.set(s.id,s);
     return [...byId.values()];
 }
-export function ffvl(registry,observations,area,now) {
-    const sites=new Map(registry.filter(s=>['74','73','01','1','39','38','25'].includes(String(s.departement))&&!Number(s.en_maintenance)).map(s=>[String(s.idBalise),s]));
+export function ffvl(registry,observations,area,now,prior) {
+    const maintenance=new Set(registry.filter(s=>![0,'0',false].includes(s.en_maintenance)).map(s=>String(s.idBalise)));
+    const sites=new Map(registry.filter(s=>['74','73','01','1','39','38','25'].includes(String(s.departement))&&!maintenance.has(String(s.idBalise))).map(s=>[String(s.idBalise),s]));
+    if(prior?.size)for(const [id,old] of prior){
+        const site=sites.get(id.slice(3));
+        if(!site||old.lat!==number(site.latitude)||old.lon!==number(site.longitude)||old.alt!==number(site.altitude))prior.delete(id);
+    }
     return latest(observations.map(o=>{
+        // Even a rejected report supersedes the last observation on file.
+        prior?.delete('ff-'+o.idbalise);
         const s=sites.get(String(o.idbalise)),time=Date.parse(o.date);
         if(!s||!recent(time,now))return null;
         const v={};
@@ -256,7 +263,7 @@ export function frenchLive(site,report,area,now,regional=false){
     // The six-minute rain amount cannot be used as an hourly total.
     return station('mf-'+id,stationName(site.Nom_usuel),site.Longitude,site.Latitude,site.Altitude,time,'Météo-France · LiveStation',v,area,true,regional);
 }
-export function uniqueAirfield(stations){
+export function uniqueAirfield(stations,now=Date.now()){
     // An airfield weather report often republishes a national instrument.
     // Prefer the dedicated station when both are available and still fresh.
     const counterparts={'metar-LFXA':'mf-01089001','metar-LSGG':'smn-GVE','metar-LSGS':'smn-SIO','metar-LFLB':'mf-73329001'};
@@ -269,7 +276,12 @@ export function uniqueAirfield(stations){
     });
     const mf=stations.find(s=>s.id==='mf-74182001'),metar=stations.find(s=>s.id==='metar-LFLP');
     if(!mf||!metar)return stations;
-    const main=mf.time>=metar.time?mf:metar;
+    // At Annecy, a METAR can arrive one or two cycles before the more
+    // complete station report. Keep one coherent report, with its own time.
+    const richer=now-mf.time<=20*60000&&metar.time-mf.time<=15*60000&&
+        Number.isFinite(mf.values.temp)&&Number.isFinite(mf.values.wind)&&
+        ['rain','humidity','gust','pressure'].some(k=>Number.isFinite(mf.values[k])&&!Number.isFinite(metar.values[k]));
+    const main=mf.time>=metar.time||richer?mf:metar;
     return [...stations.filter(s=>s!==mf&&s!==metar),{...main,id:mf.id,name:'Annecy–Meythet',
         values:mf.time===metar.time?{...metar.values,...mf.values}:main.values}];
 }

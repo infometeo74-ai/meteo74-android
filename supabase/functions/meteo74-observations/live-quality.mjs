@@ -48,7 +48,7 @@ export function currentStations(rows,now){
         if(!s?.id||!s.values||!recent(s.time,now)||![s.lat,s.lon].every(Number.isFinite))continue;
         if(!unique.has(s.id)||s.time>unique.get(s.id).time)unique.set(s.id,s);
     }
-    const all=uniqueAirfield([...unique.values()]);
+    const all=uniqueAirfield([...unique.values()],now);
     const anchors=all.filter(s=>reference(s)&&validAltitude(s.alt)&&Number.isFinite(s.values.temp)&&now-s.time<60*60000);
     const primary=anchors.filter(s=>!s.id.startsWith('crea-'));
     const indicative=new Set(all.filter(s=>isolatedHeat(s,primary)));

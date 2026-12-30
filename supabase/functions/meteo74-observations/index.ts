@@ -6,11 +6,12 @@ import { ffvl, nearbySnow, meteoFrance, validDay, collectGauge, hourlyGauge, res
 import { datalakes } from "./datalakes.mjs";
 import { airports, outdoorSensors, collectFeeds, readFeeds } from "./quick-feeds.mjs";
 import { deferredReports, reportQuery } from "./deferred.mjs";
-import { nivose } from "./nivose.mjs";
+import { recoverPaquet } from "./paquet.mjs";
+import { nivose, recoverHourly, missingLocal } from "./nivose.mjs";
 import { openWindMap } from "./openwindmap.mjs";
 import { frenchRegionalSites, frenchRegionalLive, frenchSynop } from "./france-extra.mjs";
 import { swissStations, supplementSnow } from "./swiss.mjs";
-import { sharedInfoclimat } from "./infoclimat.mjs";
+import { sharedInfoclimat, openSites } from "./infoclimat.mjs";
 import { stationForecasts, attachModel } from "./station-model.mjs";
 import { currentStations, mergeSites } from "./live-quality.mjs";
 import { sharedCache } from "./shared-cache.ts";
@@ -20,11 +21,12 @@ import { sharedWeatherLink } from "./weatherlink.mjs";
 
 const davisKey=Deno.env.get("WEATHERLINK_API_KEY");
 const davisSecret=Deno.env.get("WEATHERLINK_API_SECRET");
-const davisIds=Deno.env.get("WEATHERLINK_STATION_IDS");
+// Sharing credentials alone does not grant open redistribution rights.
+const davisIds=Deno.env.get("WEATHERLINK_OPEN_STATION_IDS")?.trim();
 const davisHistory=new Map();
 
 const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, apikey, content-type","Access-Control-Allow-Methods":"GET, OPTIONS"};
-const author={"Accept":"application/json","User-Agent":"Meteo74/0.10.72 (Haute-Savoie observations)"};
+const author={"Accept":"application/json","User-Agent":"Meteo74/0.10.83 (Haute-Savoie observations)"};
 const resource="https://www.data.gouv.fr/api/1/datasets/r/";
 const cache=new Map<string,{at:number,value:any}>();
 const pending=new Map<string,Promise<any>>();
@@ -46,11 +48,11 @@ async function json(url:string){
 const networks=createNetworks(json,memo,territory);
 const ffvlSites=()=>memo("ff-sites",86400000,()=>json(resource+"8d795154-9145-4ab2-99de-6768a36f31ea"));
 const feeds=[
-    ["CREA Mont-Blanc",()=>{const now=Date.now();return networks.thermometers(now-90*60000,now+60000);}],
-    ["FFVL",async()=>{const [sites,obs]=await Promise.all([
+    ["CREA Mont-Blanc",(prior:Map<string,any>)=>{const now=Date.now();return networks.thermometers(now-90*60000,now+60000,prior);}],
+    ["FFVL",async(prior:Map<string,any>)=>{const [sites,obs]=await Promise.all([
         ffvlSites(),json(resource+"047b2ab9-627f-4e5f-9d68-5b948433c61d")]);
-        return ffvl(sites.filter((s:any)=>s?.station_type!=="OPENWINDMAP"),obs,territory,Date.now());}],
-    ["Sensor.Community",()=>outdoorSensors(territory)],
+        return ffvl(sites.filter((s:any)=>s?.station_type!=="OPENWINDMAP"),obs,territory,Date.now(),prior);}],
+    ["Sensor.Community",(prior:Map<string,any>)=>outdoorSensors(territory,fetch,Date.now,prior)],
     ["METAR",()=>airports(territory)]
 ] as const;
 const windFeeds=[["OpenWindMap",()=>openWindMap(territory,ffvlSites())]] as const;
@@ -70,10 +72,21 @@ async function wind(){
     return {mode:"wind",retrievedAt:Date.now(),...data,attribution:"© contributeurs OpenWindMap",url:"https://openwindmap.org"};
 }
 const staticKey=Deno.env.get("INFOCLIMAT_API_TOKEN");
-const staticSites=Deno.env.get("INFOCLIMAT_SITES");
-async function fetchFrench(previous:any,localOnly:boolean){
+const staticSites=staticKey?openSites(Deno.env.get("INFOCLIMAT_SITES"),territory):[];
+function permitted(s:any){
+    if(!s.id.startsWith("ic-"))return true;
+    return staticSites.some((p:any)=>s.id==="ic-"+p.id&&s.lat===p.lat&&s.lon===p.lon&&s.alt===p.alt&&
+        s.source==="Infoclimat · StatIC · "+p.author+" · "+p.license);
+}
+async function fetchFrench(previous:any,localOnly:boolean,leased:boolean){
+    const started=Date.now();
+    const key=leased?Deno.env.get("METEOFRANCE_PAQUET_API_KEY"):undefined;
     const base="https://meteo.kstl.fr/api/weather/";
-    const all=await memo("mf-live-sites",86400000,async()=>frenchRegionalSites(await json(base+"stations"),territory));
+    // Keep the verified local catalogue for a short relay outage. It is
+    // necessary to check IDs and positions even for the official backup.
+    const all=await memo("mf-live-sites",86400000,async()=>frenchRegionalSites(await json(base+"stations"),territory))
+        .catch(()=>previous?.catalogueAt>started-2*86400000?previous.catalogue:[]);
+    const catalogueAt=cache.get("mf-live-sites")?.at??previous?.catalogueAt;
     const sites=localOnly?all.filter((s:any)=>!s.outside):all;
     if(!sites.length)throw Error("Stations Météo-France absentes");
     const forecast=stationForecasts(sites,previous?.forecast,Date.now()).catch(()=>null);
@@ -86,7 +99,7 @@ async function fetchFrench(previous:any,localOnly:boolean){
     }
     for(const [id,until] of Object.entries(previous?.retry||{}))
         if(typeof until==="number"&&until>Date.now())retry[id]=until;
-    const deadline=Date.now()+26000;
+    const deadline=started+(key?20000:24500);
     let failures=0,rainFailures=0;
     async function batch(list:any[],run:(item:any)=>Promise<void>){
         let index=0;
@@ -119,6 +132,7 @@ async function fetchFrench(previous:any,localOnly:boolean){
             }
         }catch{failures++;}
     });
+    gauges.sort((a,b)=>Number(!!a.station.outside)-Number(!!b.station.outside));
     const skippedRain=await batch(gauges,async({id,report,station})=>{
         try{
             const r=await fetch("https://meteo.kstl.fr/api/station/"+id+"/obs-120h?keys=rr_per",{headers:author,signal:AbortSignal.timeout(3900)});
@@ -127,19 +141,26 @@ async function fetchFrench(previous:any,localOnly:boolean){
             if(mm!==null)station.values.rain=mm;
         }catch{rainFailures++;}
     });
+    // Col d’Évires only publishes snow depth. A missing thermometer
+    // there must not trigger a retry on each cycle.
+    const local=sites.filter((s:any)=>!s.outside&&String(s.Id_station)!=="74116004");
+    if(key)await recoverPaquet({key,sites:local,stations,gauges,readings,area:territory,signal:AbortSignal.timeout(5500)});
+    const backup=await recoverHourly({sites:local,stations,gauges,previous:previous?.backup,priorStations:previous?.stations,now:Date.now(),leased});
     if(!stations.length)throw Error("Aucun relevé récent");
-    return {stations,readings,retry,forecast:await forecast,partial:failures+skipped>0,rainPartial:rainFailures+skippedRain>0};
+    const gaps=gauges.filter(g=>!g.station.outside&&!Number.isFinite(g.station.values.rain)).map(g=>g.station.id);
+    return {stations,readings,retry,backup,gaps,catalogue:all,catalogueAt,forecast:await forecast,
+        partial:failures+skipped>0,rainPartial:rainFailures+skippedRain>0};
 }
 async function regionalStations(){
     const now=Date.now(),period=6*60000;
     // A single lease across phones, even when several application screens refresh.
-    const cycle=Math.floor(now/period)*period+88;
+    const cycle=Math.floor(now/period)*period+89;
     return sharedCache("stations",cycle,async (previous,_,leased)=>{
         const prior=previous?.schema>=3?previous:null;
         // Six-minute observations in Haute-Savoie, twelve minutes for the
         // larger batch. A missed full run is always made up on next access.
         const localOnly=!!(prior?.fullAt>=Math.floor(now/(2*period))*2*period);
-        const eligible=!!(staticKey&&staticSites);
+        const eligible=staticSites.length>0;
         const swissSnow:any[]=[];
         const swissOptions={hourlyRain:true,snow:swissSnow};
         const synopHour=Math.floor((now-600000)/3600000)*3600000;
@@ -151,12 +172,12 @@ async function regionalStations(){
         const readNivose=leased&&!caughtUp&&(!prior?.nivoseAt||now-prior.nivoseAt>=15*60000);
         const [extra,fr,ch,lake,synop,ic,mountain]=await Promise.allSettled([
             localOnly&&!prior.alps?.missing?.length?prior.alps:alpineNetworks(territory,memo,prior?.alps,now),
-            fetchFrench(prior,localOnly),
+            fetchFrench(prior,localOnly,leased),
             localOnly&&!prior.missing?.includes("MétéoSuisse")?null:swissStations(territory,memo,swissOptions),
             datalakes(territory),
             prior?.synopAt===synopHour?[]:frenchSynop(territory,now),
             eligible&&(!prior?.staticAt||now-prior.staticAt>=15*60000)?
-                sharedInfoclimat({token:staticKey,sites:staticSites,nonCommercial:Deno.env.get("INFOCLIMAT_NON_COMMERCIAL")==="true",area:territory,signal:AbortSignal.timeout(11500)}):null,
+                sharedInfoclimat({token:staticKey,sites:staticSites,area:territory,signal:AbortSignal.timeout(11500)}):null,
             readNivose?nivose(now):[]
         ]);
         const alps=extra.status==="fulfilled"?extra.value:{snow:prior?.alps?.snow||[],fresh:prior?.alps?.fresh||[],live:[],missing:["Réseaux alpins"]};
@@ -165,7 +186,7 @@ async function regionalStations(){
         if(ch.status==="rejected")missing.push("MétéoSuisse");
         if(ic.status==="rejected"||ic.value?.partial)missing.push("Infoclimat");
         const old=(prior?.stations||previous?.stations||[]).filter((s:any)=>
-            (!s.id.startsWith("ic-")||eligible)&&(!/^(unil|lexplore)-/.test(s.id)||now-s.time<30*60000));
+            permitted(s)&&(!/^(unil|lexplore)-/.test(s.id)||now-s.time<30*60000));
         const rows=[
             ...alps.live,
             ...(lake.status==="fulfilled"?lake.value.stations:[]),
@@ -186,17 +207,22 @@ async function regionalStations(){
         const stations=mergeSites(hourly,latest,Date.now()).map(s=>attachModel(s,forecast));
         if(!stations.length)throw Error("Aucun réseau disponible");
         const rainMissing=fr.status==="fulfilled"&&fr.value.rainPartial?["Météo-France · LiveStation"]:[];
-        return {schema:5,retrievedAt:Date.now(),synopAt:synop.status==="fulfilled"&&synop.value.length?synopHour:prior?.synopAt,
+        return {schema:6,retrievedAt:Date.now(),
+            catalogue:fr.status==="fulfilled"?fr.value.catalogue:prior?.catalogue,
+            catalogueAt:fr.status==="fulfilled"?fr.value.catalogueAt:prior?.catalogueAt,
+            backup:fr.status==="fulfilled"?fr.value.backup:prior?.backup,
+            gaps:fr.status==="fulfilled"?fr.value.gaps:prior?.gaps,
+            synopAt:synop.status==="fulfilled"&&synop.value.length?synopHour:prior?.synopAt,
             nivoseAt:readNivose?now:prior?.nivoseAt,fullAt:localOnly?prior.fullAt:now,stations,missing,rainMissing,supplementalMissing,forecast,
             readings:fr.status==="fulfilled"?fr.value.readings:prior?.readings||{},
             swissSnow:swissSnow.length?swissSnow:(prior?.swissSnow||[]),alps:{...alps,live:[]},
             retry:fr.status==="fulfilled"?fr.value.retry:prior?.retry||{},staticAt:eligible&&(ic.status==="rejected"||ic.value)?now:prior?.staticAt};
-    },v=>v?.schema>=4&&Number.isFinite(v?.retrievedAt)&&v.retrievedAt>Date.now()-80*60000);
+    },v=>v?.schema>=6&&Number.isFinite(v?.retrievedAt)&&v.retrievedAt>Date.now()-80*60000);
 }
 async function live(){
     const [results,davis,french]=await Promise.all([
         quickStations().catch(()=>({stations:[],missing:feeds.map(([name])=>name)})),
-        davisKey&&davisSecret?memo("davis-observations",900000,()=>sharedWeatherLink({
+        davisKey&&davisSecret&&davisIds&&/^\d+(?:,\d+)*$/.test(davisIds)?memo("davis-observations",900000,()=>sharedWeatherLink({
             key:davisKey,secret:davisSecret,ids:davisIds,area:territory,history:davisHistory,signal:AbortSignal.timeout(27500)
         })).catch(()=>({stations:[],partial:true})):null,
         memo("regional-live-"+Math.floor(Date.now()/360000),150000,regionalStations).catch(()=>({stations:[],missing:["Météo-France · LiveStation","MétéoSuisse","Réseaux alpins"],rainMissing:[]}))
@@ -206,11 +232,17 @@ async function live(){
         stations.push(...davis.stations);
         if(davis.partial)missing.push("WeatherLink");
     }
-    stations.push(...french.stations);missing.push(...french.missing);
+    // Reject restricted records even if a worker returns an older shared snapshot.
+    stations.push(...french.stations.filter(permitted));missing.push(...french.missing);
     const now=Date.now(),current=currentStations(stations,now);
     if(!current.length)throw Error("Aucun réseau disponible");
     if(french.retrievedAt<now-15*60000)missing.push("Réseaux régionaux");
-    return {mode:"live",retrievedAt:now,stations:current,missing:[...new Set(missing)],rainMissing:french.rainMissing||[],supplementalMissing:french.supplementalMissing||[]};
+    const rainReports=(french.backup?.rainReports||[]).filter((s:any)=>now-s.time<=40*60000&&now>=s.time);
+    const rainGaps=current.filter((s:any)=>french.gaps?.includes(s.id)&&!Number.isFinite(s.values.rain)&&
+        !rainReports.some((r:any)=>r.id===s.id)).map((s:any)=>s.name);
+    const thermometerGaps=missingLocal(french.catalogue,current);
+    return {mode:"live",retrievedAt:now,stations:current,missing:[...new Set(missing)],rainMissing:french.rainMissing||[],
+        supplementalMissing:french.supplementalMissing||[],rainReports,rainGaps,thermometerGaps};
 }
 async function latestResource(dept="74"){
     const url="https://www.data.gouv.fr/api/2/datasets/6569b4473bedf2e7abad3b72/resources/?q=HOR_departement_"+dept+"_periode&page_size=25";
