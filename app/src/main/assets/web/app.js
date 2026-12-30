@@ -1,4 +1,4 @@
-/* Météo74 · Android 0.10.106 · Interface embarquée, données publiques en ligne. */
+/* Météo74 · Android 0.10.107 · Interface embarquée, données publiques en ligne. */
 (()=>{'use strict';
 const C=window.MeteoCore,$=id=>document.getElementById(id);
 const PRESETS=['Reignier-Ésery','Annecy','Annemasse','Thonon-les-Bains','Chamonix','Sallanches']
@@ -238,7 +238,7 @@ function explainTemperature(result,entry,height,modelAltitude,trend){
         kind==='local'?count+(count>1?' stations proches':' station proche'):
         kind==='region'?regional.length+' stations régionales':'Source de la température';
     const modelLevel=C.finite(modelAltitude)?' à '+C.fmt(modelAltitude)+' m':'';
-    let html='<p>Open-Meteo · '+C.fmt(raw,1)+' °C'+modelLevel+'</p>';
+    let html=C.finite(raw)?'<p>Open-Meteo · '+C.fmt(raw,1)+' °C'+modelLevel+'</p>':'';
     if(trend){
         const source=trend.kind==='model'?'estimation Open-Meteo':
             (trend.kind==='reading'?'relevés de ':'estimation d’après ')+trend.sites.map(s=>escape(s.name)).join(', ');
@@ -297,9 +297,46 @@ function updateTemperatures(force=false){
 }
 const forecasts=MeteoWeatherStore.create({C,clouds:ForecastClouds,storage,fetchJSON,
     ground:p=>cardHeight(p)?.z,
+    onCurrent:key=>{
+        if(paused||document.hidden)return;
+        if(state.view==='now')for(const entry of cardEntries()){
+            if(entry.place&&C.placeKey(entry.place)===key)paintHomeEntry(entry);
+        }
+        if(state.view==='detail'){
+            const entry=activeEntry(),node=$('detail-card').firstElementChild;
+            if(entry?.place&&node&&C.placeKey(entry.place)===key)paintCard(node,entry,cached(entry.place));
+        }
+    },
     reading:(p,data)=>liveStations.temperature({...p,elevation:cardHeight(p)?.z??data.elevation},data.current)
 });
-const {cached,ensureWeather,errors}=forecasts;
+const {cached,errors}=forecasts;
+let gridPending;
+async function ensureWeather(p,force){
+    const row=await forecasts.ensureWeather(p,force);
+    if(!paused&&['now','detail'].includes(state.view)&&forecasts.latest&&
+        !forecasts.latest(p,row)&&MeteoLiveStations.region(p)&&!gridPending&&observations.ensureCardModel){
+        // Share one map refresh for every favourite. Never hold the current
+        // conditions, station readings or the manual refresh button behind it.
+        gridPending=observations.ensureCardModel().then(()=>{
+            if(paused||document.hidden)return;
+            repaintConditions();
+            if(state.view==='detail'&&state.data&&state.place)renderFocus(state.place,cached(state.place));
+        }).catch(()=>{}).finally(()=>{gridPending=null;});
+    }
+    return row;
+}
+function cardConditions(p,row){
+    if(!p||!forecasts.conditions)return row?.data;
+    const data=forecasts.conditions(p,row);
+    if(data&&!data.current.hourlyEstimate)return data;
+    const elevation=cardHeight(p)?.z??data?.elevation??p.elevation;
+    const grid=observations.cardModel?.({...p,elevation});
+    if(!grid)return data;
+    // The hourly grid supplies model values at this altitude. The live
+    // thermometer correction is applied once, below, as on a normal card.
+    const current={...data?.current,...grid,hourlyEstimate:true};
+    return {current,timezone:'Europe/Paris',elevation};
+}
 const currentSky=window.MeteoCurrentSky?.create({changed:repaintConditions});
 const skyAt=(c,lat,lon)=>currentSky?.at(c,lat,lon)??c;
 let refreshSequence=0;
@@ -336,29 +373,34 @@ function paintCard(node,entry,record) {
     field('following').hidden=!following||town==='Ma position';
     const hit=node.querySelector('.card-hit');
     if(hit)hit.setAttribute('aria-label','Météo détaillée · '+(following&&town!=='Ma position'?'Ma position, ':'')+town);
-    const d=record?.data,c=skyAt(C.skyNow(d),p?.latitude,p?.longitude),a=d?.daily,di=d?todayIndex(d):-1;
-    const stale=d&&(errors.has(C.placeKey(p))||Date.now()/1000-c.time>1800||c.time>Date.now()/1000+60);
+    const d=record?.data,now=cardConditions(p,record),a=d?.daily,di=d?todayIndex(d):-1;
+    const hour=!!now?.current?.hourlyEstimate;
+    const c=hour?now.current:skyAt(C.skyNow(now),p?.latitude,p?.longitude);
+    const hasSky=C.finite(c?.weather_code);
+    const height=cardHeight(p),elevation=height?.z??now?.elevation??p?.elevation;
+    const candidate=p&&liveStations.temperature({...p,elevation},c);
+    const temp=C.finite(candidate?.temperature)?candidate:null;
+    const measured=temp?.kind==='reading';
+    const stale=hour||(!c&&measured);
     node.classList.toggle('is-night',c?.is_day===0);
     node.classList.toggle('stale-data',!!stale);
-    node.dataset.sky=MeteoHome.sky(c);
+    node.dataset.sky=MeteoHome.sky(hasSky?c:null);
     const bounds=field('bounds');
     bounds.hidden=di<0||!C.finite(a.temperature_2m_min[di])||!C.finite(a.temperature_2m_max[di]);
     bounds.innerHTML=bounds.hidden?'':(hit?'':'Prév. ')+
         '<span class="low">↓ '+C.fmt(a.temperature_2m_min[di])+'°</span>  <span class="high">↑ '+C.fmt(a.temperature_2m_max[di])+'°</span>';
     // The forecasts already target the requested elevation. Never apply
     // a second lapse rate to their temperatures when repainting this card.
-    const height=cardHeight(p),elevation=height?.z??d?.elevation;
-    const temp=c?liveStations.temperature({...p,elevation},c):null;
-    const observed=temp?.kind==='reading'?temp.sites[0].site.time/1000:c?.time;
-    field('date').textContent=c?(stale?'Données du ':'')+C.date(observed,d.timezone,{day:'numeric',month:'short'})+' · '+
-        C.clock(observed,d.timezone)+(temp.kind==='reading'?' · Relevé':''):'';
+    const observed=measured?temp.sites[0].site.time/1000:c?.time;
+    const date=C.date(observed,now?.timezone,{day:'numeric',month:'short'})+' · '+C.clock(observed,now?.timezone);
+    field('date').textContent=measured?date+' · Relevé':hour?'Estimation · '+date:c?date:'';
     const label=temp?C.fmt(temp.temperature,1):'—';
     field('temperature').innerHTML=label+'<sup>°</sup>';
     node.classList.toggle('long-temp',label.length>=4);
     if(!hit){
-        const trend=!stale&&temp?liveStations.hourTrend(temp,d):null;
+        const trend=!stale&&temp&&now?liveStations.hourTrend(temp,now):null;
         paintTrend(field,trend);
-        explainTemperature(temp,entry,height,d?.elevation,trend);
+        explainTemperature(temp,entry,height,now?.elevation,trend);
         const regional=MeteoLiveStations.region(entry.place);
         $('temp-method').hidden=!regional&&!localHeight(entry.place);
         $('temp-near').hidden=!regional;
@@ -366,16 +408,17 @@ function paintCard(node,entry,record) {
     // The symbol's alt text describes the sky on the detail page. Keep
     // loading and error messages visible when there is no symbol.
     const condition=field('condition');
-    condition.hidden=!hit&&!!c;
-    if(!c)condition.textContent=!p?'Recherche de la position…':errors.get(C.placeKey(p))||'Chargement…';
+    condition.hidden=!hit&&(!!c||measured);
+    if(!hasSky)condition.textContent=measured?'Température relevée':c?'Température estimée':
+        !p?'Recherche de la position…':errors.get(C.placeKey(p))||'Chargement…';
     else condition.textContent=hit?C.condition(c.weather_code,c.is_day!==0,c.cloud_cover,c.precipitation,c).label:'';
     const level=C.finite(elevation)?C.fmt(elevation)+' m':'';
     if(!hit)field('apparent').textContent=C.finite(c?.apparent_temperature)?C.fmt(c.apparent_temperature)+'°':'—';
-    field('feels').textContent=following&&state.geoMessage?state.geoMessage:(hit&&c?'Ressenti '+C.fmt(c.apparent_temperature)+'°':'');
+    field('feels').textContent=following&&state.geoMessage?state.geoMessage:(hit&&C.finite(c?.apparent_temperature)?'Ressenti '+C.fmt(c.apparent_temperature)+'°':'');
     node.dataset.altitude=level;
-    field('symbol').innerHTML=c?weather(c.weather_code,c.is_day!==0,c.cloud_cover,c.precipitation,c):'';
-    field('wind').textContent=c?C.fmt(c.wind_speed_10m)+' km/h':'—';
-    field('humidity').textContent=c?C.fmt(c.relative_humidity_2m)+' %':'—';
+    field('symbol').innerHTML=hasSky?weather(c.weather_code,c.is_day!==0,c.cloud_cover,c.precipitation,c):'';
+    field('wind').textContent=C.finite(c?.wind_speed_10m)?C.fmt(c.wind_speed_10m)+' km/h':'—';
+    field('humidity').textContent=C.finite(c?.relative_humidity_2m)?C.fmt(c.relative_humidity_2m)+' %':'—';
     field('range').textContent=level||'—';
 }
 function paintHomeEntry(entry) {
@@ -554,7 +597,7 @@ async function loadHome(force=false) {
     if(seq===refreshSequence){
         const failed=list.filter(e=>errors.has(C.placeKey(e.place)));
         notice(!failed.length?'':!navigator.onLine?'Sans réseau · dernières prévisions enregistrées.':
-            failed.some(e=>cached(e.place))?'Actualisation incomplète · dernières données disponibles.':'Météo indisponible.');
+            failed.some(e=>cached(e.place))?'Dernières prévisions enregistrées.':'Prévisions indisponibles.');
     }
 }
 function renderFocus(p,record){
@@ -574,7 +617,7 @@ function renderFocus(p,record){
         for(const row of $('daily-list').querySelectorAll('details'))if(expanded.has(row.dataset.time))row.open=true;
     }
     else{
-        const label=errors.get(C.placeKey(p))||'Chargement des prévisions…';
+        const label=errors.has(C.placeKey(p))?'Prévisions indisponibles':'Chargement des prévisions…';
         for(const id of ['hourly','daily-list'])$(id).innerHTML='<p class="empty-text">'+escape(label)+'</p>';
         for(const id of ['details','sun-track','outlook','period-list'])$(id).replaceChildren();
         $('detail-periods').hidden=true;
@@ -605,10 +648,11 @@ async function loadFocus(force=false) {
     }
     await temperatures;
     if(seq!==refreshSequence||!equal(p,state.place))return;
-    notice(errors.has(C.placeKey(p))?(data?'Dernières prévisions enregistrées.':'Météo indisponible.'):'');
+    notice(errors.has(C.placeKey(p))?(data?'Dernières prévisions enregistrées.':'Prévisions indisponibles.'):'');
 }
 function todayIndex(d){const now=C.date(Date.now()/1000,d.timezone,{year:'numeric',month:'2-digit',day:'2-digit'});return d.daily.time.findIndex(t=>C.date(t,d.timezone,{year:'numeric',month:'2-digit',day:'2-digit'})===now);}
-function renderWeather(){const d=state.data;if(!d)return;const c=d.current,tz=d.timezone,di=todayIndex(d),a=d.daily;
+function renderWeather(){const d=state.data;if(!d)return;
+ const c=cardConditions(state.place,{data:d})?.current??{},tz=d.timezone,di=todayIndex(d),a=d.daily;
  const hours=C.hours(d,Date.now()/1000+3600);
  $('hourly').innerHTML=hours.length?hours.map(h=>
   '<article class="hour-card"><span>'+C.date(h.time,tz,{hour:'2-digit'})+'</span>'+
@@ -1174,14 +1218,15 @@ function currentSkies(){
         // The map checks freshness independently and re-fetches at the
         // quarter hour. Until then keep the same model comparison as the
         // card, including a previous quarter on a slow connection.
-        if(!row?.data?.current)continue;
+        const live=forecasts.latest?forecasts.latest(place,row):row?.data;
+        if(!live?.current)continue;
         const z=C.forecastAltitude(place);
-        if(C.finite(z)&&C.finite(row.data.elevation)&&Math.abs(row.data.elevation-z)>2)continue;
-        skies.set(place.latitude+','+place.longitude,C.skyNow(row.data));
+        if(C.finite(z)&&C.finite(live.elevation)&&Math.abs(live.elevation-z)>2)continue;
+        skies.set(place.latitude+','+place.longitude,C.skyNow(live));
     }
     return skies;
 }
-const observations=MeteoObservations.create({liveStations,$,icon,escape,fetchJSON,storage,service:MeteoService,currentSkies,skyAt});
+const observations=MeteoObservations.create({liveStations,$,icon,escape,fetchJSON,storage,service:MeteoService,currentSkies,rememberMap:forecasts.rememberMap,skyAt});
 const forecastMap=MeteoForecastMap.create({$,C,fetchJSON,storage,cardRecords,onPeriod:mapPeriod,onMode:()=>notice(focusMessage)});
 const webcams=MeteoWebcams.create({$,icon,escape,openDialog,catalog:MeteoWebcamCatalog,normalize:C.normalizeSearch,backToStation:goBack});
 const winter=MeteoSnow.create({liveStations,skyAt,$,C,storage,icon,weather,weatherImage,escape,fetchJSON,catalog:SnowStations,service:MeteoService,observations,isPinned,pinStation,goHome:()=>{
@@ -1197,7 +1242,7 @@ function updateTileAlerts(primary,shown,force=false){
     nearby?.updateMany(MeteoHome.radarEntries(shown,primary,dashboard?.hasAlert()),force);
 }
 const nearby=window.NearRain?.create({classify(p,now,eta){
-    const data=p.base?winter.baseWeather(p.base):cached(p)?.data;
+    const data=p.base?winter.baseWeather(p.base):forecasts.latest?forecasts.latest(p):cached(p)?.data;
     if(!data?.current)return null;
     const elevation=p.base?p.elevation:cardHeight(p)?.z??data.elevation;
     const local=liveStations.temperature({...p,elevation},data.current);

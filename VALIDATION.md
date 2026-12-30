@@ -1,3 +1,14 @@
+# Météo74 0.10.107
+
+31 décembre 2026 · Android 151
+
+## Actualisation des fiches et des cartes après minuit
+
+- Relecture avec une ancienne fiche du 30 décembre à 12 h 15. Sur la version 0.10.106, en simulant 9 298 unités utilisées sur les 9 300 autorisées localement, la demande complète ne partait plus, même en appuyant sur Actualiser. Cette simulation reproduit le symptôme. Elle ne permet pas de déduire le niveau réel de consommation du téléphone concerné.
+- Vérification des observations de 00 h 15 à Reignier-Ésery, Annecy et Chamonix. À Reignier-Ésery, pour le même point à 479 m, la requête courte et le bulletin complet renvoient les mêmes conditions avant prise en compte des stations. Les tests simulent aussi une prévision incomplète et une réponse tardive des modèles complémentaires.
+- Sur une vue mobile simulée à Reignier-Ésery, budget local épuisé, la fiche du centre reprend les données de la carte Temps actuel de 00 h 15 sans appeler à nouveau le fournisseur. À une position décalée à 483 m, la grille de la carte et les stations permettent une estimation datée de 00 h 00. Les données de 00 h 15 reprennent le relais au retour du réseau. Contrôle du redémarrage hors ligne, de l’expiration des données et de la séparation des points d’altitudes différentes.
+- Les plafonds restent inchangés. Le secours horaire porte la mention « Estimation » et ne modifie pas la date des observations. Lorsque les sources et les données de secours valides manquent, une valeur peut rester indisponible.
+
 # Météo74 0.10.106
 
 30 décembre 2026 · Android 150

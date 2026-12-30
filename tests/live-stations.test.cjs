@@ -288,3 +288,16 @@ test('Vent partagé entre liste et carte, sans altérer les températures ni res
     next.stations=[];next.missing=['OpenWindMap'];await assert.rejects(live.getWind(true));
     assert.deepEqual(cache.get('obs-wind-v1').stations,[wind]);
 });
+
+test('Une mesure de référence à proximité immédiate survit à la panne du modèle sans réutiliser sa température',()=>{
+    const s=site('mf-fresh',6.4);
+    for(const c of [undefined,{time:now/1000-43200,temperature_2m:5}]){
+        const out=Live.resolve(point,c,[s],dem,now);
+        assert.equal(out.kind,'reading');assert.equal(out.temperature,6.4);assert.equal(out.raw,null);
+        assert.equal(Live.resolve(point,c,[site('mf-other',6,2)],dem,now).kind,'model');
+    }
+    const at=Date.parse('2026-12-31T00:58:00+01:00');
+    const result=Live.resolve(point,{time:at/1000-58*60,temperature_2m:7,hourlyEstimate:true},
+        [{...site('mf-arve',5.5,2),time:at-300000}],dem,at);
+    assert.equal(result.kind,'local');
+});

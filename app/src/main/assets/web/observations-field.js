@@ -261,7 +261,7 @@ function modelSurface(metric,frame,dem,queryOnly=false){
  const data=frame.values[metric],elev=frame.elevation;
  const {nx,ny,west,east,south,north}=frame;
  const slopes=new Float32Array(data.length);
- const air=metric==='temp'&&mountainAir(frame.airPoints,dem);
+ const air=metric==='temp'&&dem&&mountainAir(frame.airPoints,dem);
  if(metric==='temp'){
   for(let i=0;i<data.length;i++){
    const cx=i%nx,cy=Math.floor(i/nx);let n=0,z=0,t=0,zz=0,zt=0;
@@ -287,7 +287,7 @@ function modelSurface(metric,frame,dem,queryOnly=false){
   }
   const base=total?sum/total:NaN;
   const surface=air?air(base,lon,lat,height):base;
-  return metric==='temp'?freeAir(frame.levels,dem,surface,lon,lat,height):surface;
+  return metric==='temp'&&dem?freeAir(frame.levels,dem,surface,lon,lat,height):surface;
  }
  if(queryOnly)return {at};
  const values=new Float32Array(dem.length).fill(NaN);
@@ -295,6 +295,22 @@ function modelSurface(metric,frame,dem,queryOnly=false){
   const k=y*grid.width+x;if(dem[k]&32768)values[k]=at(cols[x],rows[y],dem[k]&32767);
  }
  return {values,at};
+}
+// A card needs a single model sample, before any station residuals.
+// The supplied elevation still works while the bundled DEM is loading.
+function modelPoint(frame,dem,lon,lat,height){
+ const k=indexAt(lon,lat);
+ if(k<0||![lon,lat].every(Number.isFinite))return null;
+ const z=Number.isFinite(height)?height:dem?.[k]&32768?dem[k]&32767:NaN;
+ if(!Number.isFinite(z)||z<0||z>5000)return null;
+ const result={};
+ for(const [key,name,min,max] of [['temp','temperature_2m',-90,65],['wind','wind_speed_10m',0,500],
+  ['gust','wind_gusts_10m',0,550],['humidity','relative_humidity_2m',0,100],['pressure','pressure_msl',800,1150]]){
+  const value=modelSurface(key,frame,dem,true)?.at(lon,lat,z);
+  if(Number.isFinite(value)&&value>=min&&value<=max)result[name]=Math.round(value*10)/10;
+  else if(key==='temp')return null;
+ }
+ return result;
 }
 // Previous app versions cached records without a temperature quality flag.
 function tempUse(site){
@@ -2379,5 +2395,5 @@ function localSnow(bytes,model,records,now,sample,fade,options){
   return k<0?0:fade(distance[k]/10,k);
  }};
 }
-return {regionalSurface,temperatureQuery,valleyCells,nearbySnow,regionalSnow,localSnow,snowTerrain,grid,metrics,cols,rows,indexAt,rgb,snowAlpha,terrain,interpolate,sampleRain,analyze,hasModel,freshSnowFrame,snowPoints,bulletinAge,parisDay,tempUse,nearbyTemperature,temperatureSite,separated,regionalBias};
+return {modelPoint,regionalSurface,temperatureQuery,valleyCells,nearbySnow,regionalSnow,localSnow,snowTerrain,grid,metrics,cols,rows,indexAt,rgb,snowAlpha,terrain,interpolate,sampleRain,analyze,hasModel,freshSnowFrame,snowPoints,bulletinAge,parisDay,tempUse,nearbyTemperature,temperatureSite,separated,regionalBias};
 });

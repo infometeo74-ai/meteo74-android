@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 150,
-  "versionName": "0.10.106",
-  "file": "Meteo74-0.10.106.apk",
+  "versionCode": 151,
+  "versionName": "0.10.107",
+  "file": "Meteo74-0.10.107.apk",
   "size": 12574212,
-  "sha256": "b6aa8b1656621dadc9561ad27e03bff598a0b63c0ef14ac247034b283a20f9dc",
-  "notes": "La neige probable revient en violet sur le radar. Les faibles chutes sont plus visibles. Les stations proches aident à distinguer la neige quand les modèles tardent.",
-  "sourceCommit": "b86cfa98319e1278ea4ffcd70f4f4a2234e5dc45"
+  "sha256": "23d64a8acc3bbce7671f3f1645256ea4000e97225c60574e8308ceeedde90816",
+  "notes": "Les fiches reprennent le temps actuel des cartes et les stations proches si les prévisions tardent. Les estimations de secours sont datées et le retour des données est automatique.",
+  "sourceCommit": "983b3a9aff2711e1dae93bf42285b7deed490458"
 }

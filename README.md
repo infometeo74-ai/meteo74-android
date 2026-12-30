@@ -1,6 +1,6 @@
 # Météo74 pour Android
 
-Version 0.10.106 · 30 décembre 2026 · `fr.meteo74.android`
+Version 0.10.107 · 31 décembre 2026 · `fr.meteo74.android`
 
 Sur la fiche d’un lieu, le nom et l’heure apparaissent en haut à gauche, à côté des commandes. La température est suivie de sa variation sur une heure, par exemple « +1,2 °C en 1 h ». L’icône météo agrandie apparaît en bas à gauche de la photo, face aux prévisions minimale et maximale. La description du ciel reste accessible au lecteur d’écran. Le bandeau sous la photo réunit le ressenti, le vent, l’humidité et l’altitude.
 
@@ -82,7 +82,7 @@ Les cartes d’observations utilisent une seule grille de 300 × 300 cellules, d
 
 ## Installation et mises à jour
 
-[Télécharger Météo74 0.10.106 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.106.apk)
+[Télécharger Météo74 0.10.107 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.107.apk)
 
 Pour une première installation sur Android 7 ou plus récent, ouvre le lien depuis le téléphone, puis ouvre le fichier APK téléchargé et confirme l’installation. Si tu utilises Météo74 0.3.3 ou une version antérieure, installe cet APK par-dessus l’application pour conserver tes favoris.
 
@@ -121,6 +121,10 @@ Une demande d’altitude précise envoie les coordonnées du point consulté aux
 Sources complémentaires du relief et des repères, extraction du 20 décembre 2026 · © IGN – BD TOPO®, MNT LiDAR HD et RGE ALTI®, [Licence Ouverte 2.0](https://www.etalab.gouv.fr/licence-ouverte-open-licence/). © swisstopo – swissNAMES³D 2026, swissALTI3D et modèle régional. © Regione Autonoma Valle d’Aosta, dati estratti dal Modello Digitale del Terreno. INGV TINITALY 1.1. [Liste des contributions de Mapterhorn](https://download.mapterhorn.com/attribution.json).
 
 ## Actualisation des données
+
+La fiche et la carte **Temps actuel** partagent les données récentes au même point et à une altitude compatible. Les conditions actuelles peuvent être affichées avant la fin des comparaisons de modèles. Si la prévision complète est indisponible, la fiche peut demander seulement le temps actuel. Les cartes et les comparaisons laissent une réserve pour ces demandes dans les plafonds locaux par minute, par heure et sur 24 heures. La pause imposée par le fournisseur reste prioritaire.
+
+En cas d’interruption, les fiches utilisent la grille horaire de la carte **Températures** à l’altitude du lieu et les stations proches. Les champs manquants, notamment le ciel, peuvent provenir de la prévision de l’heure en cours enregistrée depuis moins de 24 heures. La mention **Estimation** accompagne ce secours. Un thermomètre de référence au même endroit peut aussi fournir seul la température, avec son heure de relevé. Une mesure absente reste indisponible. Le secours horaire ne rafraîchit ni la date du bulletin ni le calcul des alertes radar.
 
 Météo74 vérifie les données de l’écran visible à la reprise de l’application et au retour du réseau. Le bouton **Actualiser** permet de relancer la consultation. Une source peut publier le même relevé plusieurs fois de suite.
 

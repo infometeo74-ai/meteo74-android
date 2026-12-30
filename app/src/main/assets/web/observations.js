@@ -88,7 +88,7 @@ function rainWorker(bytes,dem,signal){
   worker.postMessage({bytes,terrain:dem.buffer},[bytes]);
  });
 }
-function create({$,icon,escape,fetchJSON,storage,service,liveStations,currentSkies,skyAt}){
+function create({$,icon,escape,fetchJSON,storage,service,liveStations,currentSkies,skyAt,rememberMap}){
  let active=false,suspended=false,map,terrain,shape,demPromise,geometryError=false,layer,refreshNames,field=null,fieldKey='',popup;
  let metric='temp',resortStations=null,onStation=null,markers=null,lastQuery='',lastPanel=null;
  let selectedSite=null,thermometer=null;
@@ -313,7 +313,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations,currentSki
   map=L.map('obs-map',{attributionControl:true,zoomSnap:.25,zoomDelta:1,minZoom:7,maxZoom:19,scrollWheelZoom:false});
   map.attributionControl.setPrefix(false);
   markers=L.layerGroup().addTo(map);map.on('zoomend',drawFlakes);
-  sky=root.MeteoCurrentMap?.create({map,$,storage,fetchJSON,currentSkies,stamp,escape,skyAt,
+  sky=root.MeteoCurrentMap?.create({map,$,storage,fetchJSON,currentSkies,stamp,escape,skyAt,rememberMap,
    local:(lat,lon)=>!!(terrain?.[Field.indexAt(lon,lat)]&32768),
    changed(){
     if(!reading||!popup?.isOpen())return;
@@ -892,6 +892,27 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations,currentSki
    return loadingSnowRelief;
   }
  }
+ // Use the same hourly grid as the temperature map, including the valid
+ // reserve slot. Keep the station correction in the caller, applied once.
+ function cardModel(point){
+  const {latitude:lat,longitude:lon,elevation:z}=point||{},t=fieldTime();
+  if(![lat,lon].every(Number.isFinite)||(R||Field).indexAt(lon,lat)<0)return null;
+  const model=currentModel('temp');
+  if(model?.time!==t)return null;
+  const read=(source,regional)=>{
+   if(source?.time!==t)return null;
+   const data=regional&&R?R.modelPoint(source,regionalDem,lon,lat,z):Field.modelPoint(source,terrain,lon,lat,z);
+   return data?{time:t/1000,...data}:null;
+  };
+  const outer=model.region?.time===t?{...model.region,levels:model.levels,airPoints:model.airPoints}:null;
+  return read(outer,true)||read(model,model.reserve)||read(reserve?.get('temp',t),true);
+ }
+ async function ensureCardModel(){
+  if(document.hidden||active&&suspended)return;
+  // loadField coalesces with previews and Carte, handles hour rollover,
+  // and shares the same cancellation and retry windows as the map.
+  await Promise.all([geometry(),navigator.onLine!==false&&!currentModel('temp')?loadField(false,['temp']):null]);
+ }
  // A user may open a station directly from a favourite or the list.
  // Run the same worker once for all cards without mounting a hidden map.
  async function cardDepths(signal,updated){
@@ -1156,7 +1177,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations,currentSki
   for(const item of $('obs-filters').children)item.setAttribute('aria-pressed',String(item===b));
   b.scrollIntoView({block:'nearest',inline:'nearest'});refreshNames?.();refresh();
  };
- return {depths,cardDepths,enter,resorts,focusStation,inWind,leave,previews,stopPreviews,selectMap,suspend:stop,
+ return {depths,cardDepths,cardModel,ensureCardModel,enter,resorts,focusStation,inWind,leave,previews,stopPreviews,selectMap,suspend:stop,
   repaintSky(){if(active&&showingSky&&!suspended)sky?.paint();},
   refresh(force=false){if(active)schedule();return refresh(force);}};
 }

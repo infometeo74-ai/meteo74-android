@@ -49,7 +49,7 @@ function layout(map,rows,occupied,touches,measure,local){
 const shortNames=new Map([['Chamonix-Mont-Blanc','Chamonix'],['Thonon-les-Bains','Thonon'],['Évian-les-Bains','Évian'],
  ['La Roche-sur-Foron','La Roche'],['Saint-Julien-en-Genevois','Saint-Julien'],['Saint-Gervais-les-Bains','Saint-Gervais'],
  ['Faverges-Seythenex','Faverges'],['Les Contamines-Montjoie','Les Contamines']]);
-function create({map,$,storage,fetchJSON,currentSkies=()=>new Map(),stamp,escape,changed,local,skyAt=c=>c}){
+function create({map,$,storage,fetchJSON,rememberMap,currentSkies=()=>new Map(),stamp,escape,changed,local,skyAt=c=>c}){
  const saved=storage.get('obs-current-v2',[]);
  const cache=new Map((Array.isArray(saved)?saved:[]).filter(pair=>Array.isArray(pair)&&typeof pair[0]==='string'&&usable(pair[1],Date.now())));
  const measure=document.createElement('canvas').getContext('2d');
@@ -131,7 +131,15 @@ function create({map,$,storage,fetchJSON,currentSkies=()=>new Map(),stamp,escape
     try{
      const response=await fetchJSON(url(batch),signal,15000);
      if(signal.aborted)return;
-     for(const [i,c] of F.batch(response,batch,C.skyNow))keep(keyOf(batch[i]),c);
+     for(const [i,c] of F.batch(response,batch,data=>{
+      const current=C.skyNow(data);
+      return current&&{...current,mapElevation:data.elevation};
+     })){
+      const key=keyOf(batch[i]);
+      keep(key,c);
+      const accepted=cache.get(key);
+      if(accepted?.time===c.time)rememberMap?.(key,accepted);
+     }
     }catch(error){
      if(signal.aborted)return;
      if(error.status===429)retryAt=Date.now()+3*minute;

@@ -217,3 +217,111 @@ test('Les 93 profils principaux ont la priorité sur les comparaisons différée
     }
     assert.equal(compared,93);
 });
+
+const midnight=Date.parse('2026-12-31T00:00:00+01:00');
+const yesterday=Date.parse('2026-12-30T12:15:00+01:00');
+const town={name:'Reignier-Ésery',latitude:46.1368,longitude:6.2702,ground:476};
+function recovery(){
+    const t={at:midnight+11*60000,online:true};
+    const old=sample(yesterday,5);
+    old.elevation=476;
+    old.current.is_day=1;old.current.apparent_temperature=3;
+    old.hourly={time:[midnight/1000,midnight/1000+3600],temperature_2m:[7,8],weather_code:[61,63],
+        is_day:[0,0],wind_speed_10m:[14,21],relative_humidity_2m:[94,91]};
+    const cache=new Map([['weather.'+C.placeKey(town),{data:old,fetchedAt:yesterday}]]);
+    const options={C,storage:cache,online:()=>t.online,now:()=>t.at,ground:p=>p.ground,
+        clouds:{compare:async()=>new Map(),check(){}},fetchJSON:async()=>{throw Error('panne');}};
+    return {options,t,cache,old};
+}
+test('Le secours franchit minuit et suit les heures sans antidater la prévision ni alimenter le radar',async()=>{
+    const {options,t,old}=recovery();t.online=false;
+    const store=create(options);
+    const row=await store.ensureWeather(town,true);
+    assert.equal(store.latest(town),null);
+    const c=store.conditions(town).current;
+    assert.equal(c.time,midnight/1000);assert.equal(c.is_day,0);
+    assert.equal(c.hourlyEstimate,true);assert.equal(c.temperature_2m,7);
+    assert.equal(c.wind_speed_10m,14);assert.equal(c.apparent_temperature,undefined);
+    t.at+=3600000;
+    assert.equal(store.conditions(town).current.temperature_2m,8);
+    assert.equal(row.data,old);assert.equal(row.data.current.time,yesterday/1000);
+    assert.equal(row.fetchedAt,yesterday);assert.equal(store.fresh(row),false);
+    t.at+=3600000;assert.equal(store.conditions(town),null);
+    t.at=midnight+60000;old.current.time-=86400;
+    assert.equal(store.conditions(town),null);
+});
+test('En cas de réponse complète invalide, le temps actuel seul survit au redémarrage puis expire',async()=>{
+    const {options,t,cache}=recovery(),calls=[];
+    const {limitForecasts}=require('../app/src/main/assets/web/weather-store.js');
+    cache.set('forecast-load',{history:[[t.at-3600001,9298]]});
+    options.fetchJSON=limitForecasts(async url=>{
+        const q=new URL(url).searchParams;
+        calls.push(q);
+        assert.equal(q.has('hourly')||q.has('daily'),false);
+        assert.equal(q.get('elevation'),'476');
+        return {timezone:'Europe/Paris',elevation:476,current:{...sample(midnight,7.6).current,is_day:0}};
+    },cache,options.now);
+    const store=create(options);
+    await store.ensureWeather(town,true);
+    assert.equal(calls.length,1);assert.equal(cache.get('forecast-load').history.at(-1)[1],2);
+    assert.equal(store.conditions(town).current.temperature_2m,7.6);
+    t.online=false;
+    const restart=create(options);
+    assert.equal(restart.conditions(town).current.temperature_2m,7.6);
+    assert.equal(restart.cached(town).fetchedAt,yesterday);
+    t.at=midnight+30*60000;
+    assert.equal(restart.latest(town),null);assert.equal(restart.conditions(town).current.hourlyEstimate,true);
+});
+test('Le temps de la carte est partagé dans les deux sens, sans substituer un autre point GPS ou étage',async()=>{
+    const {options,t,cache}=recovery();
+    const key=town.latitude+','+town.longitude;
+    const c={...sample(midnight,7.6).current,mapElevation:476,is_day:0};
+    cache.set('obs-current-v2',[[key,c]]);
+    const store=create(options);
+    assert.equal(store.latest(town).current,c);
+    assert.equal(store.latest({...town,latitude:46.1369}),null);
+    assert.equal(store.latest({...town,ground:516}),null);
+    t.at=midnight+19*60000;
+    store.rememberMap(key,{...c,time:midnight/1000+900,temperature_2m:8});
+    store.rememberMap(key,c);
+    assert.equal(store.conditions(town).current.temperature_2m,8);
+    store.rememberMap(key,{...c,time:midnight/1000+1800,temperature_2m:10});
+    assert.equal(store.conditions(town).current.temperature_2m,8);
+    assert.equal(store.cached(town).data.current.time,yesterday/1000);
+});
+test('Le bloc courant précède les modèles et une exception de comparaison laisse le bulletin principal intact',async()=>{
+    const {options}=recovery();let release,seen;
+    options.fetchJSON=async()=>sample(midnight,7.5);
+    options.clouds={compare:()=>new Promise(resolve=>{release=resolve;}),check(data){data.hourly.time=[];throw Error('test');}};
+    const store=create({...options,onCurrent:()=>{seen=store.latest(town).current.temperature_2m;}});
+    const task=store.ensureWeather(town,true);
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(seen,7.5);assert.equal(store.cached(town).fetchedAt,yesterday);
+    release(new Map());const row=await task;
+    assert.equal(row.data.current.temperature_2m,7.5);assert.equal(row.data.hourly.time.length,1);
+    assert.equal(store.errors.size,0);
+});
+test('Une journée absente ne bloque plus le quart d’heure valide, un 429 ne provoque aucune relance',async()=>{
+    const {options,t}=recovery();let calls=0;
+    options.fetchJSON=async()=>{
+        if(++calls===1)return {...sample(midnight,6),daily:{}};
+        throw Object.assign(Error('Pause'),{status:429});
+    };
+    const store=create(options);
+    await store.ensureWeather(town,true);
+    assert.equal(store.conditions(town).current.temperature_2m,6);
+    assert.equal(store.cached(town).fetchedAt,yesterday);
+    t.at+=900000;
+    await store.ensureWeather(town,true);assert.equal(calls,2);
+});
+test('Les cartes lourdes gardent une réserve par minute, par heure et sur 24 h pour les fiches',async()=>{
+    const {limitForecasts}=require('../app/src/main/assets/web/weather-store.js');
+    for(const [age,cost] of [[1000,528],[65000,4500],[3600001,8700]]){
+        const {options,t,cache}=recovery();
+        cache.set('forecast-load',{history:[[t.at-age,cost]]});
+        const get=limitForecasts(async()=>sample(midnight,6),cache,options.now);
+        await assert.rejects(get('https://api.open-meteo.com/v1/forecast?latitude=46&hourly=temperature_2m'),{status:429});
+        const store=create({...options,fetchJSON:get});
+        assert.equal((await store.ensureWeather(town)).data.current.temperature_2m,6);
+    }
+});

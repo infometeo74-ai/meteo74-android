@@ -26,7 +26,9 @@ async function loadGrids(){
 function resolve(point,current,rows,dem,now=Date.now(),spatial=Field){
     const raw=current?.temperature_2m;
     const fallback={kind:'model',raw,temperature:raw,sites:[],regional:[]};
-    if(!finite(raw)||!recent(current.time*1000,45*minute,now)||!region(point)||!dem||!Array.isArray(rows))return fallback;
+    const usable=finite(raw)&&(current.hourlyEstimate?current.time===Math.floor(now/3600000)*3600:
+        recent(current.time*1000,45*minute,now));
+    if(!region(point)||!dem||!Array.isArray(rows))return fallback;
     const {latitude:lat,longitude:lon,elevation:h}=point;
     const k=spatial.indexAt(lon,lat);
     if(!(dem[k]&32768)||!finite(h)||h<100||h>4900)return fallback;
@@ -44,6 +46,7 @@ function resolve(point,current,rows,dem,now=Date.now(),spatial=Field){
         const norm=(km/s.radius)**2+(dz/s.vertical)**2;
         if(norm>=1||spatial.separated(dem,s,x,y,h))continue;
         const reference=spatial.tempUse(row)==='reference';
+        if(!usable&&(!reference||km>.8||dz>40||now-row.time>20*minute))continue;
         if(!reference&&Math.abs(raw-s.temp)>4)continue;
         const influence=s.reliability*(1-norm)**2;
         if(influence<.04)continue;
@@ -51,6 +54,11 @@ function resolve(point,current,rows,dem,now=Date.now(),spatial=Field){
         candidates.push({site:row,km,dz,reference,influence,weight});
     }
     const strong=candidates.filter(c=>c.reference).sort((a,b)=>b.weight-a.weight);
+    // A verified, co-located thermometer is independent of the model.
+    // Never blend a stale model with the latest network observations.
+    const direct=strong.find(c=>c.km<=.8&&c.dz<=40&&now-c.site.time<=20*minute);
+    if(direct)return {kind:'reading',raw:usable?raw:null,temperature:direct.site.values.temp,sites:[direct],regional:[]};
+    if(!usable)return fallback;
     const regional=[];
     const bias=spatial.regionalBias(matches,lat,lon,h,raw,regional);
     if(!bias)regional.length=0;
@@ -58,8 +66,6 @@ function resolve(point,current,rows,dem,now=Date.now(),spatial=Field){
         if(Math.abs(bias)<.05)return fallback;
         return {kind:'region',raw,temperature:Math.round((raw+bias)*10)/10,sites:[],regional};
     }
-    const direct=strong.find(c=>c.km<=.8&&c.dz<=40&&now-c.site.time<=20*minute);
-    if(direct)return {kind:'reading',raw,temperature:direct.site.values.temp,sites:[direct],regional:[]};
     // In a winter inversion a higher slope can be warmer than a valley.
     // Use observed air directly at comparable heights, without a fixed lapse rate.
     const sites=strong.slice(0,4);
