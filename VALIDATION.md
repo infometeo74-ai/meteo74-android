@@ -1,3 +1,36 @@
+# Météo74 0.10.95
+
+30 décembre 2026 · Android 139
+
+## Cumul de neige nouvelle jusqu’à dix jours
+
+La carte garde une seule quantité, la hauteur estimée de neige nouvelle encore présente à l’heure choisie, après fonte. Le bilan en eau passe d’une heure à l’autre sans remise à zéro à minuit. Il ne récupère aucune neige passée lors d’une actualisation. Les données archivées ne permettent pas de reconstituer tous les profils des modèles et l’état du sol du téléphone. Les comparaisons ci-dessous sont des simulations sur le relief embarqué, à conditions identiques entre versions. Elles évaluent le comportement du calcul et ne mesurent pas son erreur par rapport aux observations.
+
+### Plusieurs jours de chutes et de fonte
+
+Essai sur 36 localités, 16 scénarios de 240 heures chacun, soit 138 240 heures simulées. Les grilles régionales sont retirées progressivement. Dans le cas ci-dessous, les six dernières heures de chaque journée opposent IFS à +3 °C avec 2 mm/h de pluie et les autres familles disponibles à +0,3 °C avec 1 mm/h d’eau sous forme de neige. Entre les épisodes, l’air est sec à −0,5 °C. Chaque case présente le cumul net en centimètres aux coordonnées de la localité, avant interpolation de la carte.
+
+| Localité et version | 24 h | 48 h | 72 h | 120 h | 168 h | 240 h |
+|---|---:|---:|---:|---:|---:|---:|
+| Chamonix, 0.10.94 | 1,08 | 1,62 | 2,26 | 3,38 | 4,17 | 5,34 |
+| Chamonix, 0.10.95 | 2,50 | 4,20 | 5,68 | 8,34 | 10,52 | 13,74 |
+| Sallanches, 0.10.94 | 1,89 | 3,12 | 4,19 | 5,65 | 6,45 | 7,63 |
+| Sallanches, 0.10.95 | 2,97 | 5,01 | 6,83 | 9,84 | 11,99 | 15,21 |
+
+Le calcul pondère désormais le supplément de fonte dû à la pluie par la part liquide prévue à chaque niveau. Dans le cas témoin de redoux après douze heures de neige à −2 °C, la hauteur restante à Sallanches à 72 h est de 13,32 cm au sec et de 7,25 cm sous 2 mm/h de pluie. Les deux cumuls atteignent zéro avant la fin de la simulation. Dans le cas de sept épisodes froids sans redoux, les deux versions gardent 67,49 cm à 240 h à Chamonix et à Sallanches.
+
+### Durée et relief
+
+Avec le profil de référence de la version 0.10.94 décrit plus bas, une pluie régulière de 2 mm/h sous vent de 2 km/h restait intégralement liquide pendant 24 h. Le calcul tient maintenant compte de l’eau des heures humides successives du même modèle, sans exiger deux heures intenses consécutives. Les seuils de la réponse à une pluie durable et la confiance à longue échéance restent expérimentaux. La chaleur déjà perdue dans le modèle est déduite. La quantité maximale d’eau disponible ne change pas.
+
+Dans l’essai de douze heures à 4 mm/h commençant à H+133, la version précédente arrêtait tout effet d’isothermie à H+120. Le nouveau calcul donne au moins 0,5 cm à H+144 dans 16 des 36 sites. Aucun apport au point en cas de vent à 28 km/h ou d’isotherme zéro à 850 m au-dessus du village. Le contrôle complémentaire de 22 sites et 12 situations défavorables sur 12 h, avec trois modes de calcul, n’a détecté aucun faux cumul sur ces 9 504 cas.
+
+### Actualisation et contrôles
+
+Les cinq heures précédentes de chaque grille alimentent seulement le diagnostic de l’épisode en cours. Un décalage d’horodatage, du vent ou une coupure sèche interrompent la continuité. Les horaires de la prévision et les échéances des modèles restent inchangés. Quand une limite manque, les deux grilles suisses comptent pour une seule famille. L’appui d’une grille régionale diminue à l’approche de son expiration, y compris dans le contrôle des pics isolés.
+
+Un essai en navigateur mobile simulé retarde le relief de 1,2 s et fait échouer la comparaison des modèles. Les 82 profils de secours utilisent le relief chargé. Auparavant les 82 pouvaient être enregistrés sans relief. Les essais de non-régression figurent dans `tests/forecast-snow.test.cjs` et `tests/forecast-valley-air.test.cjs`. La comparaison automatique des prévisions et des observations partage le moteur Android. La validation de la neige réelle sur plusieurs épisodes reste nécessaire.
+
 # Météo74 0.10.94
 
 30 décembre 2026 · Android 138

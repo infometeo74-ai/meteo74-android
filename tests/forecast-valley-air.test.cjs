@@ -77,7 +77,9 @@ test('Les heures pluvieuses proches de la neige préparent la baisse de limite s
     valley(t);
     const run=before=>simulate(i=>i>5?mix:before(i),{compare:true});
     const wet=run(()=>({...mix,solid:0})),calm=run(()=>({...mix,mm:0,solid:0}));
-    assert.equal(wet.depth(5),0);
+    assert.equal(wet.depth(2),0);
+    assert.ok(wet.depth(5)>0&&wet.depth(5)<.7*2*5);
+    assert.equal(calm.depth(5),0);
     assert.ok(wet.depth(6)>calm.depth(6));
     assert.ok(wet.depth(7,525)>calm.depth(7,525));
     for(const stop of [{mm:0},{wind:28},{t:4,wet:3},{code:66},{zero:900}]){
@@ -188,7 +190,8 @@ test('Le modèle déjà refroidi ne reçoit pas une deuxième baisse complète e
     assert.ok(gusts.depth(6)<gusts.depth(4));
     const later=simulate(i=>event(i),{compare:true,n:126});
     assert.ok(later.temperature(110)>later.temperature(72));
-    assert.equal(later.temperature(120),1.8);
+    assert.ok(later.temperature(120)<1.8);
+    assert.ok(Math.abs(later.temperature(119)-later.temperature(121))<=.11);
 });
 test('Un scénario sec ou décalé ne prolonge pas les précipitations d’un autre modèle',t=>{
     valley(t);
@@ -223,4 +226,96 @@ test('Le vent AROME HD coupe la contribution de sa famille même après une acca
         }});
     assert.equal(result.temperature(2),1.8);
     assert.equal(result.depth(4),0);
+});
+test('Une pluie durable et irrégulière peut refroidir le fond de vallée, y compris à J6 et J10',t=>{
+    valley(t);
+    for(const end of [24,72,120,144,240]){
+        const run=(extra={})=>simulate(i=>event(i,{mm:i<=end-12?0:i%2?1.7:2.4,...extra}),{n:end,compare:true});
+        const sustained=run();
+        assert.equal(sustained.depth(end-10),0);
+        assert.ok(sustained.depth(end)>0&&sustained.depth(end)<.7*6*(1.7+2.4),'H+'+end);
+        assert.equal(run({wind:28}).depth(end),0);
+        assert.equal(run({zero:850}).depth(end),0);
+    }
+});
+test('Le froid déjà présent retarde aussi un redoux calme après le cinquième jour',t=>{
+    valley(t);
+    const run=wind=>simulate(i=>i<150?{t:-4}:{t:2,wind},{n:168,compare:true});
+    const calm=run(2);
+    assert.ok(calm.temperature(150)<1&&calm.temperature(168)>1.5);
+    assert.equal(run(26).temperature(150),2);
+});
+test('Une limite absente demande deux familles humides distinctes avec des profils compatibles',t=>{
+    valley(t);
+    const {valleyEffects,skyIds:[fr,de,us,one,two]}=F.snowGuidance;
+    const drop=(ids,change={},lead=6)=>{
+        let row;
+        simulate((i,id)=>event(i,{line:ids.includes(id)?120:null,...(id===de?change:{})}),
+            {n:lead,compare:true,edit:(_,m)=>{row=m;}});
+        return valleyEffects(row,lead,us,z,{basin:1,rim:900},lead,2,1.5,1.8,null,z+350,4,0,63).drop;
+    };
+    assert.ok(drop([de,one,two])>0);
+    const expiring=i=>drop([de,two],{},i);
+    assert.ok(expiring(96)>expiring(110)&&expiring(110)>expiring(119));
+    assert.ok(expiring(119)<6);
+    assert.equal(expiring(120),0);
+    assert.equal(drop([one,two]),0);
+    assert.equal(drop([fr]),0);
+    for(const change of [{mm:0},{wind:26},{code:67},{line:350},{zero:650},{wet:3}]){
+        assert.equal(drop([de,one,two],change),0);
+    }
+});
+test('Le rafraîchissement conserve le début humide de chaque modèle sans ajouter de neige passée',async t=>{
+    valley(t);
+    const n=9;
+    async function refresh(stop){
+        let peers;
+        const {data}=simulate(i=>event(i,{mm:2}),{n:n-1,compare:true,edit:(_,m)=>{peers=m;}});
+        const map=await F.compare([point],async url=>{
+            assert.equal(new URL(url).searchParams.get('past_hours'),'5');
+            const h=peers.hourly;
+            for(const a of Object.values(h))a.unshift(...Array(5).fill(a[0]));
+            for(let i=0;i<5;i++)h.time[i]=start+(i-5)*3600;
+            if(stop==='time')h.time[4]+=60;
+            if(stop==='dry')for(const id of F.snowGuidance.skyIds)h['precipitation_'+id][4]=0;
+            if(stop==='warm')for(const id of F.snowGuidance.skyIds)h['freezing_level_height_'+id][0]=z-180;
+            return peers;
+        },undefined,true,n);
+        const row=map.get(point.lat+','+point.lon);
+        assert.deepEqual(row.hourly.time,data.hourly.time);
+        assert.equal(row.hourly.time.length,n);
+        const result=S.series(data,row,start*1000,point);
+        assert.equal(result.hours,n-1);
+        return S.depth(S.atHour(result,1),z);
+    }
+    const first=await refresh();
+    assert.ok(first>0&&first<2*.7);
+    assert.equal(await refresh('time'),0);
+    assert.equal(await refresh('dry'),0);
+    assert.equal(await refresh('warm'),0);
+});
+test('La prévision de secours attend le relief même si la requête des modèles échoue',async t=>{
+    valley(t);
+    let resolve,done=false;
+    const terrain=new Promise(r=>{resolve=r;});
+    Object.assign(global.MeteoTerrain,{load:()=>terrain,inArea:()=>true});
+    const pending=F.compare([point],async()=>{throw Error('Indisponible');},undefined,true)
+        .then(m=>{done=true;return m;});
+    await new Promise(r=>setImmediate(r));
+    assert.equal(done,false);
+    resolve(true);
+    assert.equal((await pending).size,0);
+});
+test('Un refus de l’historique facultatif ne décale pas la prévision et les quotas restent respectés',async()=>{
+    for(const status of [400,422,429]){
+        let calls=0;
+        const rows=await F.compare([point],async raw=>{
+            calls++;
+            if(new URL(raw).searchParams.has('past_hours'))throw Object.assign(Error(),{status});
+            return {hourly:{time:[start,start+3600]}};
+        },undefined,true,2);
+        assert.equal(calls,status===429?1:2);
+        if(status===429)assert.equal(rows.size,0);
+        else assert.equal([...rows.values()][0].hourly.time[0],start);
+    }
 });

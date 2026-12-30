@@ -257,7 +257,7 @@ test('Un modèle sec et glacial ne peut pas neutraliser la fonte provoquée par 
     assert.equal(cm(s,1),.7);
     assert.equal(cm(s,6),0);
 });
-test('Le fond encaissé et peu venté favorise une chute mixte soutenue. Vent, crête et pluie liquide limitent cet effet',()=>{
+test('Le fond encaissé et peu venté favorise une chute mixte soutenue. Vent et crête limitent cet effet',()=>{
     const site={lat:45.94,lon:6.63};
     function forecast(form,wind,liquid=false){
         const r=write(base(12),'',2,1,liquid?0:.42);
@@ -279,7 +279,11 @@ test('Le fond encaissé et peu venté favorise une chute mixte soutenue. Vent, c
         assert.ok(cm(valley,6,1150)>cm(open,6,1150));
         assert.equal(cm(open,6,1200),cm(forecast('valley',30),6,1200));
         for(const shape of ['slope','ridge'])assert.equal(cm(open,6,1200),cm(forecast(shape,2),6,1200));
-        assert.equal(cm(forecast('valley',2,true),6),0);
+        const prolonged=forecast('valley',2,true);
+        assert.equal(cm(prolonged,2),0);
+        assert.ok(cm(prolonged,6)>0&&cm(prolonged,6)<cm(valley,6));
+        assert.equal(cm(forecast('valley',30,true),6),0);
+        assert.equal(cm(forecast('plain',2,true),6),0);
         assert.equal(cm(open,6,1800),cm(valley,6,1800));
     }finally{
         if(before===undefined)delete global.MeteoTerrain;
@@ -567,4 +571,44 @@ test('Une forte chute isolée de l’autre côté du relief ne crée pas une pel
     assert.ok(at(0,100)<.05);
     assert.ok(at(.3,.3)>.29);
     assert.ok(at(100,0)>97);
+});
+test('Trois épisodes en trois jours, une famille pluvieuse ne fait pas fondre à elle seule toute la neige',()=>{
+    function events(rainy){
+        const row=write(base(96),'',0,-1.5,0),peers=base(96);
+        column(row,'soil_temperature_0cm',.5,'°C');
+        for(const id of [fr,de,us,ch1,ch2,ec]){
+            write(peers,id,0,-1.5,0);
+            const rain=rainy.includes(id);
+            const h=peers.hourly;
+            for(let i=1;i<=96;i++){
+                if(i%24>0&&i%24<=18&&i<=72)continue;
+                const warm=i>72||rain;
+                h['temperature_2m_'+id][i]=warm?3:.3;
+                h['wet_bulb_temperature_2m_'+id][i]=warm?2.8:.1;
+                h['precipitation_'+id][i]=warm?2:1;
+                h['rain_'+id][i]=warm?2:0;
+                h['snowfall_'+id][i]=warm?0:.7;
+            }
+        }
+        return S.series(row,peers,start);
+    }
+    const mixed=events([ec]),cold=events([]),rainy=events([fr,de,us,ch1,ch2,ec]);
+    for(const i of [24,48,72]){
+        assert.ok(cm(mixed,i)>cm(mixed,i-6)+.5);
+        assert.ok(cm(mixed,i)<cm(cold,i));
+        assert.equal(cm(rainy,i),0);
+    }
+    assert.ok(cm(mixed,72)>cm(mixed,48)&&cm(mixed,48)>cm(mixed,24));
+    assert.equal(cm(mixed,96),0);
+});
+test('La confirmation d’une neige isolée s’atténue avant l’expiration de la seconde famille',()=>{
+    for(const [regional,end] of [[fr,48],[ch2,120]]){
+        const peers=base();
+        for(const id of [de,us,ec,regional])write(peers,id,4,-3,id===de||id===regional?2.8:0);
+        const s=S.series(write(base()),peers,start);
+        const gain=i=>cm(s,i)-cm(s,i-1);
+        assert.ok(gain(end-9)>gain(end-1));
+        assert.ok(Math.abs(gain(end-1)-gain(end))<.2);
+        assert.ok(gain(end)>0);
+    }
 });

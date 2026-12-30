@@ -22,6 +22,7 @@ function snowWeights(j,ends,z){
     const late=[0,24,35,0,41],middle=[0,18-3*band,22-band,28-band,32+5*band];
     const early=[32-2*band,15-2*band,6,30-band,17+5*band];
     base.weights=early.map((x,k)=>x*near+(1-near)*(middle[k]*alpine+late[k]*(1-alpine)));
+    base.backing=[near,1,1,alpine,1];
     return base;
 }
 function surfaceInput(row,k,i,unit,min,max){
@@ -88,7 +89,12 @@ function member(row,i,id,z,shape,lead,hd){
         (allRain&&(phase!=='mix'||warmLayer||finite(native)&&native>z||finite(wet)&&wet>1));
     // Protect both bracketing levels: interpolation must keep a purely
     // liquid hour liquid at the exact site, even between two grid levels.
-    if(liquid)line=Math.max(line,Math.ceil(z/step)*step+150);
+    if(liquid){
+        // The extra half-grid protection only applies to unambiguous
+        // rain. Do not lose up to 25 m of a supported local lowering.
+        const pad=(Math.ceil(z/step)*step-z)*(1-smooth(lowering/80));
+        line=Math.max(line,z+150+pad);
+    }
     else if(mixed){
         // Invert the smooth vertical transition at the model point. A
         // small solid fraction is not a full snowfall. Warm, wet air or
@@ -130,6 +136,11 @@ function prepare(g,run,share,z,floor){
     g.depression+=w*run.depression;
     if(finite(run.sun)){g.sun+=w*run.sun;g.sunMass+=w;}
     if(!run.mm)return;
+    if(finite(run.temp)){
+        const wetWeight=w*smooth(run.mm/.3);
+        g.precipTemp+=wetWeight*run.temp;
+        g.precipMass+=wetWeight;
+    }
     const mm=share*run.mm;
     const lowering=run.lowering;
     for(let k=0;k<levels;k++){
@@ -151,7 +162,8 @@ function prepare(g,run,share,z,floor){
 function frame(runs,weights,z,floor,slot){
     const group=families(runs.map(r=>r?.mm??null),weights);
     for(const g of group){
-        g.temp=g.mass=g.depression=g.sun=g.sunMass=0;
+        g.backing=weights.backing?.[g.index]??1;
+        g.temp=g.mass=g.depression=g.sun=g.sunMass=g.precipTemp=g.precipMass=0;
         if(g.value){
             // A slot is reused only after its hour leaves the five-hour
             // window. Avoid allocating four buffers on every wet hour.
@@ -182,15 +194,19 @@ function episode(group,nearby,scratch){
             g.mm+=p.value;
             for(let k=0;k<levels;k++)total[k]+=p.solid[k];
         }
-        next=Math.max(next,Math.min(max,g.mm));max=Math.max(max,g.mm);
+        // A regional run nearing expiry must not provide a full
+        // second vote until its last hour, then vanish suddenly.
+        const support=g.mm*g.backing;
+        next=Math.max(next,Math.min(max,support));max=Math.max(max,support);
         for(let k=0;k<levels;k++){
-            second[k]=Math.max(second[k],Math.min(peak[k],total[k]));
-            peak[k]=Math.max(peak[k],total[k]);
+            const snow=total[k]*g.backing;
+            second[k]=Math.max(second[k],Math.min(peak[k],snow));
+            peak[k]=Math.max(peak[k],snow);
         }
     }
     for(const g of group){
-        g.second=second;
-        g.cap=limit(g.mm,next);
+        g.peak=peak;g.second=second;
+        g.cap=limit(g.mm,g.mm*g.backing===max?next:max);
     }
 }
 // Keep some signal from an isolated shower. Require independent support
@@ -200,11 +216,17 @@ function limit(total,second){
 }
 function accumulate(state,g){
     state.temp+=g.temp;state.mass+=g.mass;
+    state.precipTemp+=g.precipTemp;state.precipMass+=g.precipMass;
+    if(g.precipMass>0)state.wetFamilies++;
     state.depression+=g.depression;state.sun+=g.sun;state.sunMass+=g.sunMass;
     if(!g.value)return;
     const w=g.weight*(g.cap??1);
     for(let k=0;k<levels;k++){
-        const solid=g.second?Math.min(w,g.weight*limit(g.total[k],g.second[k])):w;
+        let solid=w;
+        if(g.second){
+            const other=g.total[k]*g.backing===g.peak[k]?g.second[k]:g.peak[k];
+            solid=Math.min(w,g.weight*limit(g.total[k],other));
+        }
         state.cm[k]+=solid*g.cm[k];
         state.water[k]+=solid*g.solid[k];
         state.rain[k]+=w*Math.max(0,g.value-g.solid[k]);
@@ -318,7 +340,7 @@ function series(data,comparison,ms,site){
     }
     let multi=0,remaining;
     for(let lead=1;lead<=maxHours;lead++){
-        state.temp=state.mass=0;
+        state.temp=state.mass=state.precipTemp=state.precipMass=state.wetFamilies=0;
         state.depression=state.sun=state.sunMass=0;
         state.cm.fill(0);state.water.fill(0);state.rain.fill(0);
         state.wetHeat.fill(0);state.wetMass.fill(0);
@@ -357,6 +379,11 @@ function series(data,comparison,ms,site){
         const pool=((coolingByHour[i-1]??0)+(coolingByHour[i]??0))/2;
         const ice=[56,57,66,67].includes(surfaceInput(data,'weather_code',i,'wmo code',0,99));
         const cooling=state.depression*(1-light);
+        // Dry runs already reduce the water input. Where two or more
+        // wet families support snow, partially favour their temperature
+        // for its survival during the fall. No effect during a dry thaw.
+        const wetAdjustment=state.wetFamilies>=2&&state.mass>0?
+            clamp(temp-state.precipTemp/state.precipMass,0,2)*clamp(1-state.precipMass/state.mass,0,.5):0;
         // When the provider omits soil temperatures, retain the thermal
         // history of recent hours and allow sunshine to warm exposed soil.
         ground=predictedSoil??(finite(ground) ? .75*ground+.25*(temp+3*sun/3600) : temp);
@@ -378,9 +405,14 @@ function series(data,comparison,ms,site){
             const wet=state.wetMass[k]?state.wetHeat[k]/state.wetMass[k]:temp;
             // The common timeline already accounts for warm rain. Only
             // add ventilation for a warmer, minority wet scenario here.
-            const flushing=smooth(rain/2)*smooth((wet-temp)/1.5);
+            // These are alternative forecasts. A minority rainy member
+            // must not impose its full temperature on the snowy majority.
+            // A genuine rain-only thaw retains the full previous response.
+            const rainShare=rain>0?rain/(rain+state.water[k]):0;
+            const flushing=rainShare*smooth(rain/2)*smooth((wet-temp)/1.5);
             const localShift=.006*dz-pool*floor[k]*(1-flushing);
-            const air=temp+localShift+clamp(wet-temp,0,4)*smooth(rain/.45);
+            const air=temp+localShift+rainShare*clamp(wet-temp,0,4)*smooth(rain/.45)
+                -(1-rainShare)*wetAdjustment*smooth(state.water[k]/.3);
             const soilWeight=1-smooth(Math.abs(dz)/650);
             const soilTemp=soilWeight*(ground+.006*dz)+(1-soilWeight)*air;
             const depth=net[k]+state.cm[k];
@@ -390,7 +422,7 @@ function series(data,comparison,ms,site){
             // be cancelled by subzero dry ones. Weight it by the retained
             // rain rate, without adding a second melt or ground flux.
             if(wet+localShift>0&&air<wet+localShift&&rain>0){
-                loss=Math.max(loss,Math.min(1,rain)*melt(wet+localShift,rain,0,cover));
+                loss=Math.max(loss,rainShare*Math.min(1,rain)*melt(wet+localShift,rain,0,cover));
             }
             if(old[k])old[k]=Math.max(0,old[k]-.4*Math.max(0,loss-water[k]));
             const left=water[k]?Math.max(0,1-loss/water[k]):0;

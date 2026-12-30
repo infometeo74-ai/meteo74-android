@@ -80,11 +80,11 @@ export async function capture({engine, version, digest}, report, cycleStart, don
             const [base, members] = await Promise.all([
                 getJSON(primaryURL(C, batch)),
                 getJSON(S.url(points, true, 240)).catch(error => {
-                    if (!extra || ![400,422].includes(error?.status)) throw error;
+                    if (![400,422].includes(error?.status)) throw error;
                     return getJSON(S.url(points, true, 240, false));
                 })
             ]);
-            const a = indexed(base,batch), b = indexed(members,batch), rows = [];
+            const a = indexed(base,batch), b = indexed(members,batch).map(row => S.withHistory(row,240)), rows = [];
             for (const [i,s] of batch.entries()) {
                 const hours = await runSite(e,s,a[i],b[i],cycleStart);
                 if (!hours) continue;

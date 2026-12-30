@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 138,
-  "versionName": "0.10.94",
-  "file": "Meteo74-0.10.94.apk",
+  "versionCode": 139,
+  "versionName": "0.10.95",
+  "file": "Meteo74-0.10.95.apk",
   "size": 12536784,
-  "sha256": "bd4b15a6ecb37a0d41104348d7040bf9c406acf5ad5b500924b2719962d675c1",
-  "notes": "Prévisions · En vallée encaissée, les précipitations soutenues par vent faible peuvent refroidir l’air dès les premières heures de pluie. La température, le passage à la neige et la fonte tiennent compte de cet effet.",
-  "sourceCommit": "81092942293a32cb20a7e6196253aee4f13912b7"
+  "sha256": "ded174f87b142cca3a87685a660132b2092082b24d6c054af89cd3c83221d972",
+  "notes": "Prévisions · Le cumul de neige sur plusieurs jours tient mieux compte des précipitations prolongées en vallée et de la fonte quand les modèles divergent.",
+  "sourceCommit": "be4e8fcd10f3bd9049e388103f0a562163cefe52"
 }

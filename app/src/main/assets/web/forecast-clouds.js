@@ -12,6 +12,9 @@
     // Cloud cover can also be compared when a precipitation field is missing.
     const sky=['precipitation','weather_code','snowfall','rain','showers',...fields.slice(0,4)];
     const ramp=(lead,from,to)=>Math.max(0,Math.min(1,(to-lead)/(to-from)));
+    // A lower confidence at longer leads is distinct from the expiry
+    // of CH2. The remaining wet members still see the same valley.
+    const valleyWeight=lead=>.75+.25*ramp(lead,72,216);
     // Relative regional priorities, not skill scores. ICON seamless can
     // change grid as the lead grows. CH1 and CH2 share a single budget.
     // The global models retain a say even at very short lead times.
@@ -228,13 +231,13 @@
             if(lag===null||t<lag)lag=t;
             const survival=(1-mixing)*(1-.55*smooth((t-2)/6));
             const gap=Math.min(3.5,Math.max(0,t-lag));
-            const delta=basin*reserve*survival*gap*ramp(lead,72,120);
+            const delta=basin*reserve*survival*gap*valleyWeight(lead);
             if(lead>0&&delta>0)out[i]=Math.round(delta*10)/10;
             const charge=smooth(-t/2);
             reserve=survival*(charge*(.27+.73*reserve)+(1-charge)*.92*reserve);
             lag+=Math.max(0,t-lag)*(.10+.90*mixing);
         }
-        for(let i=first-12;i<h.time.length&&i<=first+120;i++){
+        for(let i=first-12;i<h.time.length&&i<=first+240;i++){
             const stamp=start+(i-first)*3600;
             if(i<0){
                 const r=prior.find(v=>Array.isArray(v)&&v[0]===stamp);
@@ -273,15 +276,68 @@
     // Accumulate liquid-equivalent precipitation in THIS member, using
     // earlier wet hours only. Do not mix the histories of different runs.
     const noMelt={cool:0,drop:0};
+    // Keep preceding wet hours out of the forecast axis, family weights
+    // and sums. If the optional prefix is missing, use the original row.
+    // At H+1 the six-hour warm-advection check reaches back to H-5.
+    const historySize=5,priorHours=new WeakMap();
+    function withHistory(row,hours){
+        const h=row?.hourly;
+        if(!Array.isArray(h?.time)||h.time.length!==hours+historySize)return row;
+        const past={},future={};
+        for(const [key,values] of Object.entries(h)){
+            if(!Array.isArray(values)){future[key]=values;continue;}
+            past[key]=values.slice(0,historySize);
+            future[key]=values.slice(historySize);
+        }
+        priorHours.set(future,past);
+        return {...row,hourly:future};
+    }
     const protectedWeather=code=>[56,57,66,67,77,95,96,97,99].includes(code);
+    // A member sometimes supplies a freezing level but no snowline.
+    // Two other wet families can corroborate that the melting layer
+    // is shallow. Never borrow their rain rates or their past hours.
+    function supportedLine(row,i,id,z,wet,zero){
+        const h=row.hourly,u=row.hourly_units;
+        const ends=horizons(h),weights=profile(i,ends);
+        const votes=skyIds.map(other=>{
+            if(other===id||other===ch1&&i>=ends.one||
+               [ch1,ch2].includes(id)&&[ch1,ch2].includes(other))return null;
+            const read=(key,unit)=>{
+                const name=key+'_'+other,v=h[name]?.[i];
+                return u?.[name]===unit&&C.finite(v)?v:null;
+            };
+            const mm=read('precipitation','mm'),tw=read('wet_bulb_temperature_2m','°C');
+            const wind=read('wind_speed_10m','km/h'),top=read('freezing_level_height','m');
+            const line=read('snowfall_height','m'),code=read('weather_code','wmo code');
+            if(!(mm>.35&&mm<=400)||tw===null||Math.abs(tw-wet)>.8||
+               wind===null||wind<0||wind>=18||code===null||protectedWeather(code)||
+               top===null||Math.abs(top-zero)>150||top>z+600||line===null||
+               line<z-350||line>top||line>zero)return null;
+            return line;
+        });
+        const group=families(votes,weights);
+        if(group.length<2)return null;
+        const levels=group.map(e=>e.value);
+        if(Math.max(...levels)>z+300||Math.max(...levels)-Math.min(...levels)>180)return null;
+        // Do not let a vanishing AROME or Swiss weight grant full
+        // support up to its very last hour. Require two active families.
+        const support=group.map(e=>{
+            if(e.index===0)return ramp(i,ends.fr-12,ends.fr);
+            if(e.index!==3)return 1;
+            return ramp(i,ends.two-24,ends.two)*(votes[4]===null?ramp(i,ends.one-9,ends.one):1);
+        }).sort((a,b)=>b-a)[1];
+        return {level:weighted(group),support};
+    }
     function valleyEffects(row,i,id,z,shape,lead,wind,wet,temp,line,zero,mm,snow,code){
-        if(!shape?.basin||!C.finite(lead)||lead<=0||lead>=120||!C.finite(wind)||wind>=18||
+        if(!shape?.basin||!C.finite(lead)||lead<=0||lead>240||!C.finite(wind)||wind>=18||
            !C.finite(temp)||temp>=5||!C.finite(wet)||wet<=-.8||wet>=4.5||
            !C.finite(mm)||mm<=.2||mm>400||!C.finite(snow)||snow<0||snow>400||
            protectedWeather(code)||C.finite(zero)&&zero>z+600||C.finite(line)&&line>z+350)return noMelt;
         const {basin,rim}=shape,h=row.hourly,u=row.hourly_units,suffix=id?'_'+id:'';
+        const past=id&&priorHours.get(h),prefix=past?historySize:0;
+        const value=(key,k)=>k<0?past?.[key]?.[k+prefix]:h[key]?.[k];
         function at(k,key,unit,min,max,tail=''){
-            const name=key+suffix+tail,v=h[name]?.[k];
+            const name=key+suffix+tail,v=value(name,k);
             return u?.[name]===unit&&C.finite(v)&&v>=min&&v<=max?v:null;
         }
         const exposure=v=>smooth((18-v)/13);
@@ -290,16 +346,16 @@
             at(k,'wind_speed_10m','km/h',0,320);
         const speed=speedAt(i);
         if(speed===null||speed>=18)return noMelt;
-        const shelter=basin*exposure(Math.max(wind,speed))*ramp(lead,72,120);
+        const shelter=basin*exposure(Math.max(wind,speed))*valleyWeight(lead);
         let persistence=0,rate=mm,water=0,weight=1,last=0,peakPair=0,peakWet=wet,peakHeight=0,hours=0;
         const height=C.finite(zero)?zero-z:null;
         let complete=height!==null&&height>0&&wet>0&&temp>0,mixedHistory=true;
-        for(let n=0;n<=5&&n<=i;n++){
+        for(let n=0;n<=5&&n<=i+prefix;n++){
             const j=i-n,p=at(j,'precipitation','mm',0,400),cm=at(j,'snowfall','cm',0,400);
             const tw=at(j,'wet_bulb_temperature_2m','°C',-65,55),v=speedAt(j);
             const freezing=at(j,'freezing_level_height','m',-500,7000);
             const base=at(j,'snowfall_height','m',-1500,6500);
-            if(h.time[i]-h.time[j]!==3600*n||!(p>.2)||cm===null||tw===null||tw>=4.5||v===null||v>=18||
+            if(h.time[i]-value('time',j)!==3600*n||!(p>.2)||cm===null||tw===null||tw>=4.5||v===null||v>=18||
                 protectedWeather(at(j,'weather_code','wmo code',0,99))||
                 freezing!==null&&freezing>z+600||base!==null&&base>z+350)break;
             if(tw>1.8||!cm&&(base===null||base>z+250||freezing===null||freezing>z+500))mixedHistory=false;
@@ -326,6 +382,11 @@
         }
         // Keep the existing mixed-precipitation response when the
         // freezing level is absent. Never infer snow from missing data.
+        const missing=!C.finite(line);
+        const peer=missing&&id&&water&&hours>=3&&height>0&&wet>0&&wet<=2.1&&
+           h['snowfall_height_'+id]?.[i]==null?supportedLine(row,i,id,z,wet,zero):null;
+        if(peer)line=peer.level;
+        const support=missing?peer?.support??0:1;
         const lowLine=C.finite(line)?smooth((350-(line-z))/130):1;
         const lowZero=height===null?1:smooth((600-height)/160);
         let drop=snow?(170+55*smooth((rate-1)/2))*shelter*lowLine*lowZero*
@@ -338,13 +399,13 @@
         const layer=Math.max(200,peakHeight,peakWet/.006);
         const demand=.0000194*layer*layer;
         const barrier=smooth((rim-peakHeight)/220)*smooth((600-peakHeight)/160);
-        const profile=C.finite(line)?lowLine:.55;
+        const profile=missing ? .55+support*(.8*lowLine-.55) : lowLine;
         // A rapid rise of the freezing level after sub-zero conditions
         // signals warm advection. Do not equate its rain with melting.
         let ventilation=1;
-        for(let n=1;n<=6&&n<=i;n++){
+        for(let n=1;n<=6&&n<=i+prefix;n++){
             const j=i-n,prev=at(j,'freezing_level_height','m',-500,7000);
-            if(h.time[i]-h.time[j]!==3600*n||prev===null)break;
+            if(h.time[i]-value('time',j)!==3600*n||prev===null)break;
             ventilation=Math.min(ventilation,smooth((400-(zero-prev))/220));
         }
         const confidence=shelter*profile*barrier*ventilation*smooth((4.5-peakWet)/1.5);
@@ -354,14 +415,17 @@
         const potential=Math.max(0,peakWet-.15)*fraction;
         const residual=Math.max(0,potential-(peakWet-wet));
         const cool=confidence*residual;
-        if(hours>=3&&C.finite(line)&&line<=zero&&peakPair>2){
-            // At least three wet hours including two consecutive intense
-            // hours, a complete profile and sufficient cooling for a mix.
-            const strength=smooth((peakPair-2)/1.5)*smooth((mm-.2)/1.8)*smooth(wet/.5)*smooth((2.7-wet)/.6);
+        if(hours>=3&&C.finite(line)&&line<=zero){
+            // A sustained stratiform event can supply the same energy as
+            // a burst even if no two consecutive hours exceed 2 mm/h.
+            // Use one signal, with no carry-over through a dry/windy gap.
+            const burst=smooth((peakPair-2)/1.5)*smooth((mm-.2)/1.8);
+            const sustained=smooth((hours-3)/2)*smooth((water-2)/4.5)*smooth((mm-.35)/1.15);
+            const strength=Math.max(burst,sustained)*smooth(wet/.5)*smooth((2.7-wet)/.6);
             const near=smooth((1.65-(wet-cool))/1.1);
             // A trace of solid water must not cancel the melting of
             // the remaining precipitation. Do not add the two shifts.
-            drop=Math.max(drop,confidence*strength*near*165*smooth((fraction-.3)/.7));
+            drop=Math.max(drop,confidence*support*strength*near*165*smooth((fraction-.3)/.7));
         }
         return {cool,drop};
     }
@@ -780,6 +844,7 @@
         const q=new URLSearchParams({latitude:points.map(p=>p.lat).join(','),longitude:points.map(p=>p.lon).join(','),
             timezone:'Europe/Paris',forecast_hours:hours,models:ids.join(','),hourly:[...fields,...extra].join(',')});
         if(unix)q.set('timeformat','unixtime');
+        if(unix&&regional)q.set('past_hours',historySize);
         return 'https://api.open-meteo.com/v1/forecast?'+C.elevationQuery(q,points);
     }
     function dominant(total,low,mid,high){
@@ -886,12 +951,14 @@
                 catch(error){
                     // An unsupported optional column must not turn off
                     // the seven existing model series. Respect rate limits.
-                    if(!query.includes(arpege)||signal?.aborted||![400,422].includes(error?.status))throw error;
+                    if(!(query.includes(arpege)||unix)||signal?.aborted||![400,422].includes(error?.status))throw error;
                     return fetchJSON(url(points,unix,hours,false),signal,timeout);
                 }
             };
-            const [response]=await Promise.all([models(),
+            // The primary run needs the terrain even if all peers fail.
+            const [response]=await Promise.all([models().catch(()=>null),
                 terrain?.load&&points.some(p=>terrain.inArea?.(p.lat,p.lon))?terrain.load().catch(()=>false):null]);
+            if(!response||signal?.aborted)return result;
             const records=Array.isArray(response)?response:[response];
             const specified=points.every(p=>C.finite(C.forecastAltitude(p)));
             records.forEach((r,i)=>{
@@ -900,11 +967,11 @@
                 if(r.location_id==null&&records.length!==points.length)return;
                 const z=specified?C.forecastAltitude(p):null;
                 if(C.finite(z)&&C.finite(r.elevation)&&Math.abs(z-r.elevation)>2)return;
-                result.set(p.lat+','+p.lon,r);
+                result.set(p.lat+','+p.lon,unix?withHistory(r,hours):r);
             });
         }catch{/* The primary model still supplies its own cloud layers. */}
         return result;
     }
-    const api={url,check,compare,names,snowGuidance:{skyIds,horizons,profile,families,aligned,landform,valleyCooling,valleyEffects}};
+    const api={url,check,compare,withHistory,names,snowGuidance:{skyIds,horizons,profile,families,aligned,landform,valleyCooling,valleyEffects}};
     if(typeof module==='object'&&module.exports)module.exports=api;else root.ForecastClouds=api;
 })(globalThis);
