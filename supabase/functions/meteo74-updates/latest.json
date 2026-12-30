@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 132,
-  "versionName": "0.10.88",
-  "file": "Meteo74-0.10.88.apk",
-  "size": 12561467,
-  "sha256": "bb0c478c4386e70d7f7cf9e177ec9ab5ed3bc373580ba8d0b52cd8d20e23e613",
-  "notes": "Prévisions · Temps en premier, puis Températures et Neige cumulée. Consultez les chutes prévues sur le relief de 6 h à 10 jours.",
-  "sourceCommit": "593fb920cf29f59b049abe47dfaa0f08ef047b0a"
+  "versionCode": 133,
+  "versionName": "0.10.89",
+  "file": "Meteo74-0.10.89.apk",
+  "size": 12565563,
+  "sha256": "a929da3e42d06b34a5b41b75df3472525e413fd0cc8c59f3bef4057a8b29c255",
+  "notes": "Prévisions · La neige cumulée tient compte des nouvelles chutes, de la pluie et du redoux. Faites glisser la barre heure par heure ou lancez la lecture automatique.",
+  "sourceCommit": "82f3f7314275a2f7f4258c13f3d2b4947ae14cb3"
 }

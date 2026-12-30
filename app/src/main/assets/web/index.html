@@ -170,9 +170,15 @@
     <div class="fm-scale" role="img" aria-label="Échelle des températures de moins 20 à 38 degrés Celsius"><div id="fm-ramp"></div><div class="fm-ticks"><span>−20°</span><span>−10°</span><span>0°</span><span>10°</span><span>20°</span><span>30°</span><span>38°</span></div></div>
    </div>
    <div id="fm-snow-key" hidden>
-    <div class="fm-snow-title"><strong>Neige fraîche prévue (cm)</strong><span id="fm-snow-end"></span></div>
-    <div class="fm-snow-scale" role="img" aria-label="Cumul de neige fraîche de 0 à 60 centimètres et plus"><div id="fm-snow-ramp"></div><div><span>0</span><span>1</span><span>2</span><span>5</span><span>10</span><span>20</span><span>40</span><span>60+</span></div></div>
-    <div class="fm-periods" id="fm-snow-hours" role="group" aria-label="Durée du cumul de neige prévu"></div>
+    <div class="fm-snow-title"><strong id="fm-snow-end"></strong><span id="fm-snow-lead"></span></div>
+    <div id="fm-snow-hours" role="group" aria-label="Lecture heure par heure">
+     <button id="fm-snow-play" aria-pressed="false" aria-label="Lire les prévisions"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4Q6 2 8 3L21 11Q22 12 21 13L8 21Q6 22 6 20Z"/><path d="M5 4H10V20H5ZM14 4H19V20H14Z"/></svg></button>
+     <button id="fm-snow-prev" aria-label="Heure précédente"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button>
+     <input id="fm-snow-slider" type="range" min="1" max="240" step="1" value="24" aria-label="Heure de la prévision de neige">
+     <button id="fm-snow-next" aria-label="Heure suivante"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+    </div>
+    <div class="fm-snow-title"><strong>Neige après fonte (cm)</strong><span id="fm-snow-from"></span></div>
+    <div class="fm-snow-scale" role="img" aria-label="Neige prévue après fonte de 0 à 60 centimètres et plus"><div id="fm-snow-ramp"></div><div><span>0</span><span>1</span><span>2</span><span>5</span><span>10</span><span>20</span><span>40</span><span>60+</span></div></div>
     <p id="fm-snow-info"></p>
    </div>
    <div class="fm-bands" id="fm-bands" role="group" aria-label="Échéance de la carte"><button id="fm-short" aria-pressed="true">Prévisions à 10 jours</button><button id="fm-trend" aria-pressed="false">Tendances · J11 à J20</button></div>
@@ -333,7 +339,7 @@
      <label><input type="radio" name="app-theme" value="dark"><span>Sombre</span></label>
     </div>
    </fieldset>
-   <img src="assets/brand.webp" alt="Météo74" class="about-logo"><p><strong>Votre météo en Haute-Savoie.</strong><br>Version Android 0.10.88</p>
+   <img src="assets/brand.webp" alt="Météo74" class="about-logo"><p><strong>Votre météo en Haute-Savoie.</strong><br>Version Android 0.10.89</p>
    <a id="app-update" class="update-button" href="meteo74://updates">
     <span data-icon="refresh"></span>
     <span>

@@ -66,11 +66,22 @@ html[data-theme=dark] :is(#fm-place,.period-card) .fm-high{color:#ffa0a7}
 .fm-view-tabs #fm-snow{flex:1.1}
 #fm-snow-key{padding:9px 2px 0;color:var(--ink)}
 .fm-snow-title{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:3px 6px;font-size:13px}
-#fm-snow-end,#fm-snow-info,.fm-snow-scale{font-size:11px;color:var(--muted)}
+#fm-snow-from,#fm-snow-info,.fm-snow-scale{font-size:11px;color:var(--muted)}
 #fm-snow-info{margin:0 0 5px;line-height:1.4}
 #fm-snow-ramp{height:8px;border-radius:6px;box-shadow:0 0 0 1px var(--line);margin:7px 0 3px}
 .fm-snow-scale>div:last-child{display:flex;justify-content:space-between;font-variant-numeric:tabular-nums;margin-bottom:5px}
-#fm-snow-hours button{min-height:35px;padding:5px 11px}
+#fm-snow-end{font-size:16px;font-variant-numeric:tabular-nums}
+#fm-snow-lead{font-weight:700;color:var(--blue)}
+#fm-snow-hours{display:grid;grid-template-columns:42px 38px minmax(0,1fr) 38px;align-items:center;margin:4px 0 8px;gap:3px}
+#fm-snow-hours button{height:42px;padding:0;display:grid;place-items:center;color:var(--blue);border-radius:50%}
+#fm-snow-hours button:disabled{opacity:.35}
+#fm-snow-hours #fm-snow-play{background:var(--primary);color:white}
+#fm-snow-hours svg{width:24px;height:24px;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;fill:none}
+#fm-snow-play svg{width:21px;height:21px;fill:currentColor;stroke:none}
+#fm-snow-play[aria-pressed=false] path:last-child,#fm-snow-play[aria-pressed=true] path:first-child{display:none}
+#fm-snow-slider{appearance:none;-webkit-appearance:none;touch-action:none;width:100%;height:44px;margin:0;padding:0;background:transparent;accent-color:var(--blue)}
+#fm-snow-slider::-webkit-slider-runnable-track{height:6px;border-radius:6px;background:linear-gradient(to right,var(--blue) var(--progress),var(--line) var(--progress))}
+#fm-snow-slider::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;margin-top:-8px;border-radius:50%;background:var(--blue);border:2px solid white;box-shadow:0 1px 5px #0004}
 .fm-glyph.fm-snow-cm{border:1px solid #6398b888;background:#10293eeb;color:#f2fbff;border-radius:7px;font-size:13px}
 .fm-glyph.fm-snow-cm.fm-zero{background:#193149ab;color:#d4e5ef;border-color:transparent}
 .fm-snow-amount{display:block;font-weight:750;font-size:17px;margin:3px 0;color:var(--ink)}

@@ -1,4 +1,29 @@
-# Météo74 0.10.88
+# Météo74 0.10.89
+
+30 décembre 2026 · Android 133
+
+## Neige prévue heure par heure
+
+Les 943 tests automatiques passent. La prévision garde une seule carte. À chaque heure, les précipitations solides alimentent la neige nouvelle et la fonte réduit le stock en eau et la hauteur en centimètres. Les contrôles couvrent les 240 heures, le changement d’heure, la distinction entre une lacune et une heure sèche, le retour du froid et la reprise des chutes après fonte complète.
+
+À 1 200 m, on part de 28 cm de neige simulée à 0 °C. La température atteint la consigne à la fin de la première heure puis reste constante. La pluie indiquée est appliquée pendant tout le créneau.
+
+| Température cible | Pluie (mm/h) | Reste après 2 h | Reste après 6 h |
+| --- | --- | --- | --- |
+| 0 °C | 0 | 28,0 cm | 28,0 cm |
+| +2 °C | 0 | 27,7 cm | 27,0 cm |
+| +6 °C | 0 | 27,2 cm | 25,1 cm |
+| +6 °C | 0,5 | 27,0 cm | 24,3 cm |
+| +6 °C | 2 | 26,7 cm | 23,4 cm |
+| +6 °C | 8 | 26,5 cm | 22,4 cm |
+
+Ces scénarios vérifient la sensibilité du calcul. Les coefficients restent à étalonner avec des mesures de terrain. Le manteau déjà présent avant la prévision et le tassement sont exclus.
+
+Le rejeu des réponses du 30 décembre à 10 h, heure de Paris, pour Thonon, le plateau de Plaine-Joux, la pointe des Brasses et Chamonix donne 240 profils horaires par lieu. Les 1 632 comparaisons aux huit anciennes échéances et aux 51 niveaux de chaque lieu restent sous le cumul brut à l’arrondi près ou lui sont égales. La restitution des profils après sauvegarde locale est identique.
+
+Les ressources de l’APK signé ont été vérifiées dans Chromium en simulation mobile, sur 320 px en thème clair et sur 412 px en thème sombre. Les neuf essais avec météo simulée couvrent le glissement tactile, la lecture et la pause, les flèches, minuit et le changement d’année, H+240, les bulles, le zoom, la sortie de l’écran, le cache hors connexion et les données manquantes. La date et les valeurs sont mises à jour une fois la nouvelle image prête. Le test de glissement attend la fin de ce rendu et vérifie que le champ affiché correspond à la dernière demande. Les 14 requêtes initiales pour 74 points restent au même nombre pendant le défilement. Aucun essai sur téléphone physique.
+
+## Météo74 0.10.88
 
 30 décembre 2026 · Android 132
 

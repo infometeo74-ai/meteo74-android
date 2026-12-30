@@ -14,8 +14,10 @@ const base=heights(1200),low=heights(1300),high=heights(1800);
 const site={inside:()=>true,at:(lon,lat,z)=>(z-1000)/10};
 // A fractional zoom crossing four adjacent tiles. Only DOM and tile I/O
 // are mocked, the production Mercator and elevation interpolation run here.
-function setup(field,detail,fresh=false){
-    const calls=[],events={},node={style:{},dataset:{},getContext:()=>({putImageData(image){calls.push(image);}})};
+function setup(field,detail,fresh=false,options={}){
+    const calls=[],events={},node={style:{},dataset:{},getContext:()=>({
+        putImageData(image){calls.push({...image,data:image.data.slice()});}
+    })};
     const map={
         getPixelBounds:()=>({min:{x:cx-8,y:cy-8},max:{x:cx+8,y:cy+8}}),
         getZoom:()=>zoom,getBounds:()=>[],unproject:p=>p,
@@ -32,8 +34,8 @@ function setup(field,detail,fresh=false){
         ImageData:class{constructor(w,h){this.width=w;this.height=h;this.data=new Uint8ClampedArray(w*h*4);}},
         performance:{now:()=>0},requestAnimationFrame:cb=>cb()};
     vm.runInNewContext(script,context);
-    const layer=context.MeteoSnowLayer.attach(map,{field,dem:[],fresh});
-    return {calls,events,layer};
+    const layer=context.MeteoSnowLayer.attach(map,{field,dem:[],fresh,...options});
+    return {calls,events,layer,map,context};
 }
 test('La couleur suit la maille du relief à chaque centre de pixel, sans joint entre les tuiles',async()=>{
     const {calls,layer}=setup(site,(z,x)=>x<1060?low:high);
@@ -195,4 +197,98 @@ test('Le fond de déplacement utilise le relief local, le bon cumul et le même 
     assert.equal(rgba(main,2,0)[3],0);
     assert.ok(rgba(fresh,2,0)[3]>0);
     assert.ok(Math.abs(rgba(main,7,0)[3]-.5*rgba(main,4,0)[3])<=.5);
+});
+
+test('Prévision animée : réutilise le relief et efface les pixels fondus, sans repeindre les heures dépassées',async()=>{
+    let tiles=0;
+    const first={...site,dem:[]},drawn=[];
+    const {calls,layer}=setup(first,(z,x)=>{tiles++;return x<1060?low:high;},true,
+        {animation:true,onDraw:field=>drawn.push(field)});
+    await tick();
+    assert.ok(tiles>0);
+    const count=tiles,bounds=layer.bounds,heightAt=layer.heightAt;
+    assert.deepEqual(drawn,[first]);
+    assert.equal(first.overview,undefined);
+    const skipped={...site,at:()=>1},melt={...site,at:(lon,lat,z)=>z<1500?0:4};
+    layer.setField(skipped);
+    layer.setField(melt);
+    await tick();
+    assert.deepEqual(drawn,[first,melt]);
+    assert.equal(calls.length,2);
+    assert.equal(tiles,count);
+    assert.equal(layer.bounds,bounds);
+    assert.equal(layer.heightAt,heightAt);
+    assert.deepEqual([...calls.at(-1).data.slice(0,4)],[0,0,0,0]);
+    assert.deepEqual([...calls.at(-1).data.slice(-4)],[...F.rgb('fresh',4),225]);
+    layer.setField(first);
+    layer.remove();
+    await tick();
+    assert.deepEqual(drawn,[first,melt]);
+    assert.equal(setup(site,()=>low,true).layer.setField,undefined);
+    assert.equal(setup(site,()=>low,false,{animation:true}).layer.setField,undefined);
+});
+
+test('Prévision animée : le relief détaillé tardif et le zoom respectent la dernière heure demandée',async()=>{
+    let resolve,tiles=0;
+    const late=new Promise(done=>{resolve=done;}),drawn=[];
+    const {calls,events,layer,map}=setup(site,z=>{tiles++;return z===11?late:low;},true,
+        {animation:true,onDraw:field=>drawn.push(field)});
+    const next={...site,at:(lon,lat,z)=>z/100};
+    layer.setField(next);
+    await tick();
+    assert.deepEqual(drawn,[next]);
+    assert.deepEqual([...calls.at(-1).data.slice(0,4)],[...F.rgb('fresh',12),225]);
+    const count=tiles;
+    const last={...site,at:(lon,lat,z)=>z/100+1};
+    layer.setField(last);
+    await tick();
+    assert.deepEqual([...calls.at(-1).data.slice(0,4)],[...F.rgb('fresh',13),225]);
+    resolve(high);
+    await tick();
+    assert.deepEqual(drawn,[next,last,last]);
+    assert.deepEqual([...calls.at(-1).data.slice(0,4)],[...F.rgb('fresh',19),225]);
+    assert.equal(tiles,count);
+    events.movestart();
+    layer.setField(next);
+    const project=map.project;
+    map.project=ll=>{const p=project(ll);return {x:p.x*2,y:p.y*2};};
+    map.getZoom=()=>zoom+1;
+    map.getPixelBounds=()=>({min:{x:cx*2+32,y:cy*2-8},max:{x:cx*2+48,y:cy*2+8}});
+    events['moveend resize']();
+    await tick();
+    assert.ok(tiles>count);
+    assert.equal(drawn.at(-1),next);
+    assert.deepEqual(Array.from(layer.bounds[0]),[cx*2+8,cy*2-32]);
+    assert.deepEqual([...calls.at(-1).data.slice(0,4)],[...F.rgb('fresh',13),225]);
+});
+
+test('Prévision animée : le canevas reste intact entre deux tranches et la lecture peut avancer hors zone',async()=>{
+    const drawn=[],pending=[];
+    const {calls,layer,context,map,events}=setup(site,()=>low,true,
+        {animation:true,onDraw:field=>drawn.push(field)});
+    await tick();
+    let ms=0,samples=0;
+    context.performance.now=()=>ms+=8;
+    context.requestAnimationFrame=cb=>pending.push(cb);
+    layer.setField({...site,at:()=>{samples++;return 0;}});
+    pending.shift()();
+    await tick();
+    assert.ok(samples>0&&samples<calls[0].width*calls[0].height);
+    assert.equal(calls.length,1);
+    assert.equal(calls[0].data[3],225);
+    const next={...site,at:()=>5};
+    context.requestAnimationFrame=cb=>cb();
+    layer.setField(next);
+    pending.shift()();
+    await tick();
+    assert.deepEqual(drawn,[site,next]);
+    assert.equal(calls.length,2);
+    assert.deepEqual([...calls[1].data.slice(0,4)],[...F.rgb('fresh',5),225]);
+    events.movestart();
+    map.getPixelBounds=()=>({min:{x:0,y:0},max:{x:8,y:8}});
+    events['moveend resize']();
+    layer.setField(site);
+    await tick();
+    assert.deepEqual(drawn,[site,next,site]);
+    assert.equal(calls.length,2);
 });

@@ -4,7 +4,7 @@
 'use strict';
 const node=typeof module==='object'&&module.exports;
 const {skyIds,horizons,profile,families,aligned}=(node?require('./forecast-clouds.js'):root.ForecastClouds).snowGuidance;
-const durations=[6,12,24,48,72,120,168,240],levels=51,step=100;
+const maxHours=240,levels=51,step=100;
 const finite=Number.isFinite;
 const hour=ms=>Math.floor(ms/3600000)*3600;
 const clamp=(v,a,b)=>Math.max(a,Math.min(v,b));
@@ -19,8 +19,8 @@ function member(row,i,id,z){
     }
     const mm=get('precipitation','mm',0,400),snow=get('snowfall','cm',0,400);
     if(mm===null)return null;
-    if(!mm)return snow>0?null:{cm:0};
     const temp=get('temperature_2m','°C',-65,55,true);
+    if(!mm)return snow>0?null:{cm:0,mm,temp};
     let wet=get('wet_bulb_temperature_2m','°C',-70,55,true);
     if(finite(temp)&&finite(wet)&&wet>temp+.25)wet=null;
     const native=get('snowfall_height','m',-1500,6500,true);
@@ -46,24 +46,76 @@ function member(row,i,id,z){
         line=Math.min(line,z+(rain>0?40:-100));
     }else if(snow===0&&finite(wet)&&wet>1.5)line=Math.max(line,z+130);
     const ratio=snow>0&&get('rain','mm',0,400)===0?clamp(snow/mm,.5,1.8):.7;
-    return {cm:ratio*mm,line};
+    return {cm:ratio*mm,line,mm,temp};
 }
-function accumulate(out,run,w){
-    if(!run?.cm||!(w>0))return;
-    const amount=w*run.cm;
-    for(let k=0;k<levels;k++)out[k]+=amount*smooth((k*step-run.line+150)/300);
+// A separate water balance for the new snow at each terrain level.
+// The cap on an outlying precipitation estimate also applies to its water.
+function accumulate(state,run,w,cap=1){
+    if(!run||!(w>0))return;
+    if(finite(run.temp)){state.temp+=w*run.temp;state.mass+=w;}
+    if(!run.mm)return;
+    const amount=w*cap*run.cm,mm=w*cap*run.mm;
+    for(let k=0;k<levels;k++){
+        const f=smooth((k*step-run.line+150)/300);
+        state.cm[k]+=amount*f;
+        state.water[k]+=mm*f;
+        state.rain[k]+=mm*(1-f);
+    }
+}
+// Temperature-index estimate, mm water equivalent per hour. The rain
+// contribution only uses liquid water, never the solid part a second time.
+function melt(temp,rain){
+    return Math.max(0,temp)*((3+1.5*Math.min(1,rain))/24+.007*rain);
+}
+// Store a profile only when it changes. Runs of equal depths are common
+// above/below the snowline. Each triple holds last level and hundredths of
+// a cm in two base-32768 digits, safe to round-trip through JSON.
+// Equivalent model splits must round the same way at a 0.005 cm tie.
+const hundredths=n=>Math.round(n*100+1e-8);
+function encode(values){
+    let out='';
+    for(let i=0;i<levels;i++){
+        const q=hundredths(values[i]);
+        if(i+1===levels||q!==hundredths(values[i+1]))
+            out+=String.fromCharCode(65+i,64+q%32768,64+Math.floor(q/32768));
+    }
+    return out;
+}
+const recent=new WeakMap();
+function atHour(s,lead){
+    if(!s||!Number.isInteger(lead)||lead<1||!Number.isInteger(s.hours)||lead>s.hours||lead>maxHours)return null;
+    const rows=s.retained;
+    if(!rows||typeof rows!=='object')return null;
+    while(lead>1&&rows[lead]===undefined)lead--;
+    const code=rows[lead];
+    if(typeof code!=='string'||code.length%3||code.length>levels*3)return null;
+    const prev=recent.get(rows);
+    if(prev?.code===code)return prev.values;
+    const values=[];
+    for(let i=0;i<code.length;i+=3){
+        const k=code.charCodeAt(i)-65,lo=code.charCodeAt(i+1)-64,hi=code.charCodeAt(i+2)-64;
+        if(k<values.length||k>=levels||lo<0||lo>=32768||hi<0||hi>1000)return null;
+        while(values.length<=k)values.push((hi*32768+lo)/100);
+    }
+    if(values.length!==levels)return null;
+    recent.set(rows,{code,values});
+    return values;
 }
 function series(data,comparison,ms){
     const start=hour(ms),z=data?.elevation,h=data?.hourly;
-    const result={start,totals:{},support:{}};
+    const result={start,hours:0,retained:{},support:[0]};
     if(!finite(z)||z<0||z>=5000||!Array.isArray(h?.time))return result;
     const first=h.time.indexOf(start);
     if(first<0)return result;
     const m=aligned(data,comparison)?comparison.hourly:null;
     const offset=m?.time.indexOf(start)??-1,ends=m&&horizons(m);
-    const sum=new Float64Array(levels);
-    let multi=0;
-    for(let lead=1;lead<=durations.at(-1);lead++){
+    const column=()=>new Float64Array(levels);
+    const net=column(),water=column();
+    const state={cm:column(),water:column(),rain:column()};
+    let multi=0,remaining;
+    for(let lead=1;lead<=maxHours;lead++){
+        state.temp=state.mass=0;
+        state.cm.fill(0);state.water.fill(0);state.rain.fill(0);
         const end=start+lead*3600,i=first+lead,j=offset+lead;
         if(h.time[i]!==end)break;
         let contributors=0;
@@ -77,24 +129,34 @@ function series(data,comparison,ms){
             // the thermal profile for another member's precipitation.
             const cap=group.length>=3?group.map(g=>g.value).sort((a,b)=>b-a)[1]*2+1:Infinity;
             for(const g of group){
-                const w=g.weight*(g.value>cap?cap/g.value:1);
+                const w=g.weight,factor=g.value>cap?cap/g.value:1;
                 if(g.index===3){
                     const share=runs[3]&&runs[4]?weights.ch1:runs[3]?1:0;
-                    accumulate(sum,runs[3],w*share);
-                    accumulate(sum,runs[4],w*(1-share));
-                }else accumulate(sum,runs[g.index===4?5:g.index],w);
+                    accumulate(state,runs[3],w*share,factor);
+                    accumulate(state,runs[4],w*(1-share),factor);
+                }else accumulate(state,runs[g.index===4?5:g.index],w,factor);
             }
         }
         if(!contributors){
             const fallback=member(data,i,'',z);
             if(!fallback)break;
-            accumulate(sum,fallback,1);
+            accumulate(state,fallback,1);
         }
+        // A missing thermal hour breaks the continuous balance.
+        const temp=state.mass?state.temp/state.mass:member(data,i,'',z)?.temp;
+        if(!finite(temp))break;
         if(contributors>=2)multi++;
-        if(durations.includes(lead)){
-            result.totals[lead]=Array.from(sum,n=>Math.round(n*100)/100);
-            result.support[lead]=multi;
+        result.hours=lead;
+        result.support[lead]=multi;
+        for(let k=0;k<levels;k++){
+            water[k]+=state.water[k];
+            const loss=melt(temp+.006*(z-k*step),state.rain[k]);
+            const left=water[k]?Math.max(0,1-loss/water[k]):0;
+            net[k]=(net[k]+state.cm[k])*left;
+            water[k]*=left;
         }
+        const after=encode(net);
+        if(after!==remaining)result.retained[lead]=remaining=after;
     }
     return result;
 }
@@ -152,6 +214,6 @@ function field(plan,rows,spatial){
             return k<0?0:norm[k]?alpha[k]:mask?.[k]??1;
         }};
 }
-const api={durations,hour,series,depth,valid,field};
+const api={maxHours,hour,series,atHour,depth,valid,field};
 if(node)module.exports=api;else root.ForecastSnow=api;
 })(globalThis);

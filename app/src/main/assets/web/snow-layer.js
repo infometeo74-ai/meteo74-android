@@ -212,9 +212,11 @@ function clipOverview(node,map,grid,v){
     node.style.clipPath='polygon(evenodd,0 0,100% 0,100% 100%,0 100%,0 0,'+
         [l+' '+a,l+' '+b,r+' '+b,r+' '+a,l+' '+a].join(',')+')';
 }
-async function raster(v,level,sheets,field,dem,palette,valid,fresh,backing){
+async function raster(v,level,sheets,field,dem,palette,valid,fresh,backing,animation){
     const t=root.MeteoTerrain,F=root.ObservationField;
-    const ratio=Math.min(level===9&&v.level>9?1:2,Math.sqrt((backing&&level===9&&v.level>9?48000:300000)/(v.w*v.h)));
+    const preview=level===9&&v.level>9;
+    const budget=(backing||animation)&&preview?48000:animation?150000:300000;
+    const ratio=Math.min(preview?1:2,Math.sqrt(budget/(v.w*v.h)));
     const w=Math.ceil(v.w*ratio),h=Math.ceil(v.h*ratio),world=256*2**v.zoom;
     const dx=v.w/w,dy=v.h/h,span=world/2**level;
     const lon=Float64Array.from({length:w},(_,i)=>(v.x+(i+.5)*dx)*360/world-180);
@@ -237,6 +239,7 @@ async function raster(v,level,sheets,field,dem,palette,valid,fresh,backing){
                 if(height&&offset)height=Math.max(.1,Math.min(4999.9,height+offset(px/span-x,py/span-y)));
                 if(!height)height=t.sample(b,a,z-1)?.z??spatial.snowTerrain?.(dem,a,b)??NaN;
                 heights[k/4]=height;
+                if(animation)continue;
                 const cm=height?field.at(a,b,height):NaN;
                 color(pixels,k,cm,field,palette,fresh,a,b,px,py,F);
             }
@@ -247,16 +250,39 @@ async function raster(v,level,sheets,field,dem,palette,valid,fresh,backing){
             }
         }
     }
-    return {image,heightAt:terrainQuery(v,w,h,heights)};
+    const heightAt=terrainQuery(v,w,h,heights);
+    return animation?{image,heightAt,lon,lat,heights,v,level}:{image,heightAt};
 }
-function attach(map,{pane,field,dem,onDraw,fresh=false}){
+// A forecast hour changes the colours only. Reuse the projected pixel
+// centres and elevations, including any seam repairs and local fallbacks.
+async function recolor({image,lon,lat,heights,v},field,palette,valid){
+    const {width:w,height:h,data:pixels}=image,F=root.ObservationField;
+    const dx=v.w/w,dy=v.h/h;
+    pixels.fill(0);
+    let start=performance.now();
+    for(let j=0,k=0;j<h;j++){
+        const py=v.y+(j+.5)*dy,b=lat[j];
+        for(let i=0;i<w;i++,k++){
+            const a=lon[i],z=heights[k];
+            color(pixels,k*4,z?field.at(a,b,z):NaN,field,palette,true,a,b,v.x+(i+.5)*dx,py,F);
+        }
+        if((j&3)===3&&performance.now()-start>6){
+            await frame();
+            if(!valid())return;
+            start=performance.now();
+        }
+    }
+}
+function attach(map,{pane,field,dem,onDraw,onError,fresh=false,animation=false}){
     const F=root.ObservationField,t=root.MeteoTerrain;
     const palette=colors(F,fresh),grid=(field.spatial||F).grid;
+    animation=animation&&fresh;
     let backing;
     // A WebView without a functioning worker can use a smaller local
     // preview. The bundled altitude grid remains available offline.
-    if(!field.overview&&field.dem&&t.latitude&&t.sample)field.overview=overview(field,fresh,256);
-    if(field.overview){
+    // A static preview would show the wrong forecast hour during a pan.
+    if(!animation&&!field.overview&&field.dem&&t.latitude&&t.sample)field.overview=overview(field,fresh,256);
+    if(!animation&&field.overview){
         const {north,south,west,east}=grid,{pixels,size}=field.overview;
         const Background=L.ImageOverlay.extend({
             _initImage(){
@@ -282,23 +308,52 @@ function attach(map,{pane,field,dem,onDraw,fresh=false}){
     });
     const layer=new CanvasOverlay('',map.getBounds(),{pane,interactive:false,zIndex:2});
     layer.heightAt=()=>NaN;
-    let revision=0,active=false;
-    function cancel(){revision++;}
-    function refresh(){
-        if(!active)return;
-        const id=++revision,valid=()=>active&&revision===id;
-        const v=area(map,(field.spatial||F).grid);
-        if(!v)return;
-        async function paint(level,sheets,current){
-            const result=await raster(v,level,sheets,field,dem,palette,current,fresh,backing);
-            if(!result||!current())return;
-            const {image,heightAt}=result;
-            const node=layer.getElement();
-            node.width=image.width;node.height=image.height;
-            node.getContext('2d').putImageData(image,0,0);
+    let revision=0,active=false,geometry,outside=false,drawId=0;
+    function cancel(){revision++;drawId++;geometry=null;outside=false;}
+    function show({image,heightAt},v,level){
+        const node=layer.getElement();
+        if(node.width!==image.width)node.width=image.width;
+        if(node.height!==image.height)node.height=image.height;
+        node.getContext('2d').putImageData(image,0,0);
+        if(layer.heightAt!==heightAt){
             layer.heightAt=heightAt;
             node.dataset.level=String(level);layer.setBounds(v.bounds);
             if(backing)clipOverview(backing.getElement(),map,grid,v);
+        }
+    }
+    // Independent revisions let a slider drag supersede a colour pass
+    // without cancelling the pending, more detailed terrain request.
+    async function redraw(){
+        const id=++drawId,valid=()=>active&&drawId===id;
+        await frame();
+        if(!valid())return;
+        try{
+            if(geometry){
+                await recolor(geometry,field,palette,valid);
+                if(!valid())return;
+                show(geometry,geometry.v,geometry.level);
+            }
+            onDraw?.(field);
+        }catch(error){if(valid()){console.warn('Animation de neige indisponible',error);onError?.();}}
+    }
+    if(animation)layer.setField=next=>{
+        field=next;
+        if(active&&(geometry||outside))redraw();
+    };
+    function refresh(){
+        if(!active)return;
+        cancel();
+        const id=revision,valid=()=>active&&revision===id;
+        const v=area(map,(field.spatial||F).grid);
+        if(!v){
+            if(animation){outside=true;redraw();}
+            return;
+        }
+        async function paint(level,sheets,current){
+            const result=await raster(v,level,sheets,field,dem,palette,current,fresh,backing,animation);
+            if(!result||!current())return;
+            if(animation){geometry=result;redraw();return;}
+            show(result,v,level);
             onDraw?.();
         }
         async function render(){
@@ -314,7 +369,7 @@ function attach(map,{pane,field,dem,onDraw,fresh=false}){
             const sheets=await fine;
             if(ready&&valid())await paint(v.level,sheets,valid);
         }
-        render().catch(error=>{if(valid())console.warn('Carte de neige indisponible',error);});
+        render().catch(error=>{if(valid()){console.warn('Carte de neige indisponible',error);onError?.();}});
     }
     layer.suspend=()=>{active=false;cancel();layer.heightAt=()=>NaN;};
     layer.resume=()=>{if(!active){active=true;refresh();}};

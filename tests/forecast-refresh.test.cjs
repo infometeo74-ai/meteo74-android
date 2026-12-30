@@ -32,6 +32,26 @@ async function fixture(start='2026-12-20T08:00:00Z',extra=[],terrain,options={})
         MeteoTerrain:terrain,MeteoForecastModel:{...F,localNow:()=>F.localNow(new Clock())},ForecastTemperature:{prepare:()=>({}),withTerrain:plan=>plan},
         ForecastClouds:{compare:()=>new Map(),check:noop,...options.clouds},ObservationField:{metrics:{temp:{colors:[]}}},
         fetch:async()=>({ok:true,arrayBuffer:noop})};
+    let animation;
+    if(options.snow){
+        const S=require(base+'forecast-snow.js');
+        context.ObservationField=require(base+'observations-field.js');
+        context.ForecastTemperature.prepare=()=>({dem:[]});
+        context.ForecastSnow={...S,series:()=>options.snow,field:()=>null};
+        if(options.render){
+            context.requestAnimationFrame=fn=>fn();
+            context.ForecastSnow.field=(_,rows)=>rows[0]?{at:()=>rows[0][0]}:null;
+            context.MeteoSnowLayer={attach:(_,{field,onDraw})=>{
+                const setField=f=>options.render.push(()=>onDraw(f));
+                setField(field);
+                return {setField,remove:noop};
+            }};
+        }
+        context.document.addEventListener=(k,f)=>listeners[k]=f;
+        $('fm-snow-slider').style.setProperty=noop;
+        context.setTimeout=(fn,ms)=>ms===800?animation=fn:layout=fn;
+        context.clearTimeout=fn=>{if(fn===animation)animation=null;};
+    }
     vm.runInNewContext(fs.readFileSync(base+'map-places.js','utf8'),context);
     context.MeteoMapPlaces.basemap=noop;
     vm.runInNewContext(fs.readFileSync(base+'forecast-map.js','utf8'),context);
@@ -45,7 +65,7 @@ async function fixture(start='2026-12-20T08:00:00Z',extra=[],terrain,options={})
     // These refresh tests exercise the thermal field and temperature labels.
     if(!options.weather)$('fm-temperature').onclick();
     await enter();
-    return {view,enter,marker,calls,stored,$,panes,listeners,positions,popup:()=>popup,network:context.navigator,advance:minutes=>{now+=minutes*60000;tick();}};
+    return {view,enter,marker,calls,stored,$,panes,listeners,positions,playStep:()=>animation?.(),popup:()=>popup,network:context.navigator,advance:minutes=>{now+=minutes*60000;tick();}};
 }
 function report(temp,date='2026-12-20',hour='09') {
     return {hourly:{time:[date+'T'+hour+':00'],temperature_2m:[temp],weather_code:[3]},
@@ -332,4 +352,60 @@ test('Prévisions ouvre Temps, même après une visite de la carte des températ
     assert.ok(selected('fm-temperature'));
     view.leave();await view.enter(false,true);
     assert.ok(selected('fm-weather')&&!selected('fm-temperature'));
+});
+
+test('Une seule carte de neige, lecture bornée, arrêt manuel et changement de date à Paris',async()=>{
+    const now='2026-12-20T08:00:00Z';
+    const snow={start:Date.parse(now)/1000,hours:240,retained:{1:'s@@'},support:[]};
+    const {view,calls,$,playStep}=await fixture(now,[],null,{weather:true,snow});
+    calls[0].resolve(report(3));await run();
+    $('fm-snow').onclick();
+    const slider=$('fm-snow-slider'),play=$('fm-snow-play'),date=$('fm-snow-end');
+    assert.equal(slider.value,'24');
+    assert.match(date.textContent,/21 déc.*09:00/);
+    assert.equal(play.disabled,false);
+    slider.value='14';slider.oninput();
+    assert.match(date.textContent,/20 déc.*23:00/);
+    play.onclick();playStep();
+    assert.equal(slider.value,'15');
+    assert.match(date.textContent,/21 déc.*00:00/);
+    slider.onpointerdown();playStep();
+    assert.equal(slider.value,'15');
+    assert.equal(play['aria-pressed'],'false');
+    slider.value='239';slider.oninput();
+    play.onclick();playStep();
+    assert.equal(slider.value,'240');
+    assert.equal($('fm-snow-next').disabled,true);
+    assert.equal(play['aria-pressed'],'false');
+    play.onclick();
+    assert.equal(slider.value,'1');
+    assert.equal($('fm-snow-prev').disabled,true);
+    $('fm-snow-next').onclick();playStep();
+    assert.equal(slider.value,'2');
+    assert.equal(calls.length,1);
+    play.onclick();view.leave();playStep();
+    assert.equal(slider.value,'2');
+    assert.equal(play['aria-pressed'],'false');
+});
+
+test('Une image retardée ne décale ni les quantités ni la date après un glissement rapide',async()=>{
+    const now='2026-12-20T08:00:00Z',render=[];
+    const snow={start:Date.parse(now)/1000,hours:240,retained:{1:'s@@',25:'s\u00a4@',26:'s\u0108@'},support:[]};
+    const {calls,$,marker}=await fixture(now,[],null,{weather:true,snow,render});
+    calls[0].resolve(report(3));await run();
+    $('fm-snow').onclick();
+    const clock=$('fm-snow-end'),slider=$('fm-snow-slider');
+    render.shift()();
+    assert.match(clock.textContent,/09:00/);
+    assert.match(marker.title,/0 cm/);
+    slider.value='25';slider.oninput();
+    slider.value='26';slider.oninput();
+    assert.equal($('forecast-map')['aria-busy'],'true');
+    render.shift()();
+    assert.match(clock.textContent,/09:00/);
+    assert.match(marker.title,/0 cm/);
+    render.shift()();
+    assert.equal($('forecast-map')['aria-busy'],'false');
+    assert.match(clock.textContent,/11:00/);
+    assert.match(marker.title,/2 cm/);
 });
