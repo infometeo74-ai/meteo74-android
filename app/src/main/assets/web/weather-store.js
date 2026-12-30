@@ -5,26 +5,58 @@ const minute=60000, ttl=15*minute, review=20;
 // Cards request both the point forecast and its model comparison. Share
 // the same three network slots with maps and resorts. Do not retry a 429
 // or make radar, station and satellite requests wait behind this queue.
-function limitForecasts(request){
-    const queue=[];
-    let active=0;
+// A batch counts once per location, with all selected models and fields.
+// Keep space for the primary forecast before scheduling model comparisons.
+function cost(url){
+    const params=new URL(url).searchParams;
+    const count=k=>params.get(k)?.split(',').length||0;
+    const variables=['current','minutely_15','hourly','daily','weekly','monthly'].reduce((n,k)=>n+count(k),0);
+    const hours=['past','forecast'].reduce((n,k)=>n+(Number(params.get(k+'_hours'))||24*Number(params.get(k+'_days'))),0);
+    return Math.ceil(Math.max(1,count('latitude'))*Math.max(1,variables*Math.max(1,count('models'))/10*Math.max(1,hours/336)));
+}
+function limitForecasts(request,storage,now=Date.now){
+    const queue=[],budgetKey='forecast-load';
+    const saved=storage?.get(budgetKey,null);
+    let active=0,until=Number.isFinite(saved?.until)?saved.until:0;
+    let history=Array.isArray(saved?.history)?saved.history.filter(r=>Array.isArray(r)&&r.length===2&&r.every(Number.isFinite)&&r[1]>0):[];
+    function room(weight,reserve=0){
+        const t=now();
+        if(t<until)return false;
+        history=history.filter(([time])=>time<=t&&t-time<86400000);
+        const spent=ms=>history.reduce((s,[time,n])=>s+(t-time<ms?n:0),0);
+        return spent(minute)+weight+reserve<=550&&spent(60*minute)+weight<=4600&&spent(1440*minute)+weight<=9300;
+    }
+    function save(){storage?.set(budgetKey,{history,until});}
     function pump(){
         while(active<3&&queue.length){
             const item=queue.shift();
             item.signal?.removeEventListener('abort',item.cancel);
+            if(!room(item.weight)){
+                item.reject(Object.assign(Error('Pause des prévisions'),{status:429}));
+                continue;
+            }
+            history.push([now(),item.weight]);save();
             active++;
             (async()=>{
                 try{item.resolve(await request(...item.args));}
-                catch(error){item.reject(error);}
+                catch(error){
+                    if(error?.status===429){
+                        const header=error.retryAfter?.trim()||'';
+                        const resume=/^\d+$/.test(header)?now()+Number(header)*1000:Date.parse(header);
+                        until=Math.max(until,now()+minute,Number.isFinite(resume)?resume:0);
+                        save();
+                    }
+                    item.reject(error);
+                }
                 finally{active--;pump();}
             })();
         }
     }
-    return (...args)=>{
+    function get(...args){
         const [url,signal]=args;
         if(!String(url).startsWith('https://api.open-meteo.com/v1/forecast?'))return request(...args);
         return new Promise((resolve,reject)=>{
-            const item={args,signal,resolve,reject};
+            const item={args,signal,resolve,reject,weight:cost(url)};
             item.cancel=()=>{
                 const index=queue.indexOf(item);
                 if(index>=0)queue.splice(index,1);
@@ -34,7 +66,9 @@ function limitForecasts(request){
             signal?.addEventListener('abort',item.cancel,{once:true});
             queue.push(item);pump();
         });
-    };
+    }
+    get.canCompare=(url,reserve=0)=>room(cost(url)+queue.reduce((n,r)=>n+r.weight,0),reserve);
+    return get;
 }
 function readable(C,data){
     if(!C.validForecast(data)||!data.hourly.time.length||!data.daily.time.length)return false;

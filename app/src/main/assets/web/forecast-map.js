@@ -6,7 +6,7 @@
     const summaryVersion = 25;
     const keyOf = town => town.lat+','+town.lon;
     const overlap = (a,b) => a[0]<b[2] && b[0]<a[2] && a[1]<b[3] && b[1]<a[3];
-    function create({$,fetchJSON,storage,C,cardRecords=()=>new Map(),onPeriod}) {
+    function create({$,fetchJSON,storage,C,cardRecords=()=>new Map(),onPeriod,onMode}) {
         let map,relief,reading,layer,overviewZoom=0,assets,loadingAssets,active=false;
         let revision=0,timer,clock,request,trend=false,period,periodSignature='',openKey;
         let shown=new Map(),art={},periods=[],cards=new Map();
@@ -18,7 +18,9 @@
         const endLabel=new Intl.DateTimeFormat('fr-FR',{...paris,weekday:'short',year:'numeric'});
         const dateHour=t=>clockLabel.format(t*1000);
         let playing=false,playTimer,sliderFrame,pendingSince=0;
-        const snowSpan=()=>dateHour(snowStamp)+' → '+dateHour(snowStamp+duration*3600);
+        let selection,limit=S?.maxHours,rescueTimer;
+        const origin=()=>selection?.start??snowStamp;
+        const snowSpan=()=>dateHour(origin())+' → '+dateHour(origin()+duration*3600);
         const snowDepth=cm=>Number.isFinite(cm)?Number(cm.toFixed(cm<10?1:0)).toLocaleString('fr-FR'):'–';
         let colour=storage.get('forecast-temperature-fill','high')==='low'?'low':'high';
         let fieldLayer,fieldKey='',fieldFrame;
@@ -30,6 +32,8 @@
         }
         const local=source('forecast-map-v1',freshFor,keepFor,summaryVersion);
         const ensemble=source('forecast-ec46-v1',12*3600000,2*keepFor,2);
+        const reserve=S&&root.ForecastReserve?.create({S,C,cache:local.cache,fetchJSON,service:root.MeteoService,
+            notify(){if(active&&snow&&assets?.plan)paint();}});
         const currentSource=()=>!snow&&period?.extended?ensemble:local;
         const measure=document.createElement('canvas').getContext('2d');
         const $periods=$('fm-periods'), $status=$('fm-status');
@@ -37,7 +41,10 @@
         function save(store) {
             const cache=store.cache;
             const recent=[...cache].filter(([,r])=>usable(r,store.keep)).sort((a,b)=>b[1].time-a[1].time).slice(0,150);
-            storage.set(store.key,recent);
+            if(store===local&&reserve){
+                reserve.save();
+                root.ForecastReserve.persist(storage,store.key,recent);
+            }else storage.set(store.key,recent);
             if(cache.size>200) {
                 const keep=new Set(recent.map(([key])=>key));
                 for(const key of cache.keys()) if(!keep.has(key)&&!shown.has(key)) cache.delete(key);
@@ -60,6 +67,7 @@
             return C.finite(z)&&C.finite(row?.elevation)&&Math.abs(row.elevation-z)>2;
         }
         function entry(key) {
+            if(snow&&selection)return selection.rows.get(key);
             const card=shared(key);
             if(card)return card;
             const store=currentSource(),record=store.cache.get(key);
@@ -89,18 +97,28 @@
             if(!shown.size&&!snow){message('');return;}
             const store=currentSource();
             const keys=[...targets().keys()],records=keys.map(entry);
-            const ready=records.filter(completeRecord).length;
+            const valid=snow?records.filter(r=>r?.snow?.start===origin()&&S.atHour(r.snow,duration)):
+                records.filter(completeRecord);
+            const ready=valid.length;
             if(snow){
-                const supported=records.filter(completeRecord).map(r=>r.snow.support?.[duration]??0);
-                const sources=supported.length&&Math.max(...supported)===0?'Prévision à source unique':
+                const supported=valid.map(r=>r.snow.support?.[duration]??0);
+                const met=valid.filter(r=>r.met);
+                const saved=origin()!==snowStamp||valid.some(r=>r.version&&!r.met&&r.version!==store.version);
+                const sources=met.length===ready?'Secours MET Norway':
+                    met.length?'Comparaison partielle · secours MET Norway':
+                    supported.length&&Math.max(...supported)===0?'Prévision à source unique':
                     supported.some(n=>n<duration)?'Comparaison partielle des modèles':'Prévision multimodèle';
-                $('fm-snow-info').textContent=ready?sources+(duration>72?' · incertitude accrue':'')+' · Hors neige déjà au sol':'';
+                const resolution=met.some(r=>r.coarseFrom&&r.coarseFrom<=duration)?' · Intervalles de 6 h interpolés':'';
+                $('fm-snow-info').textContent=ready?sources+resolution+(duration>72?' · incertitude accrue':'')+' · Hors neige déjà au sol':'';
                 $('fm-snow-play').disabled=!ready;
                 if(!ready&&playing)stopSnow();
-                if(!assets?.plan||request&&ready<records.length)message('Calcul des cumuls de neige…');
-                else if(!ready)message('Cumul indisponible pour cette durée.');
+                if(!ready&&reserve?.loading)message('Chargement de la prévision de secours…');
+                else if(!assets?.plan||request&&ready<records.length)message('Calcul des cumuls de neige…');
+                else if(!ready)message(navigator.onLine?'Cumul indisponible pour cette durée. Touchez Actualiser pour réessayer.':
+                    'Hors connexion · aucun cumul enregistré pour cette durée.');
+                else if(saved)message('Prévision enregistrée · départ le '+dateHour(origin())+(ready<records.length?' · couverture partielle':''));
                 else if(ready<records.length)message('Données incomplètes · secteurs indisponibles hachurés.');
-                else if(!navigator.onLine||records.some((r,i)=>store.invalidated.has(keys[i])))message('Dernières prévisions enregistrées.');
+                else if(!navigator.onLine||records.some((r,i)=>!r.met&&(store.invalidated.has(keys[i])||store.failed.has(keys[i]))))message('Dernières prévisions enregistrées.');
                 else message('');
                 return;
             }
@@ -174,11 +192,32 @@
         function paint() {
             if(!period) return;
             if(snow&&active&&map){
+                if(reserve&&assets?.plan){
+                    const before=origin(),oldLimit=limit,oldLead=duration;
+                    selection=reserve.select(assets.snowSites,snowStamp,duration);
+                    // A shorter fallback may arrive with the thumb at +240 h.
+                    // Move the thumb and clock together to the last real hour.
+                    if(!selection.rows.size&&duration>1&&!request&&(!navigator.onLine||local.failed.size&&!reserve.loading)){
+                        const first=reserve.select(assets.snowSites,snowStamp,1);
+                        const end=Math.max(0,...[...first.rows.values()].map(r=>r.snow.hours));
+                        if(end&&end<duration){
+                            duration=end;stopSnow();
+                            selection=reserve.select(assets.snowSites,snowStamp,duration);
+                        }
+                    }
+                    if(before!==origin()&&playing)stopSnow();
+                    if(selection.rows.size){
+                        const rows=[...selection.rows.values()];
+                        limit=rows.every(r=>r.met)||!navigator.onLine||!request&&local.failed.size?
+                            Math.max(...rows.map(r=>r.snow.hours)):S.maxHours;
+                    }
+                    if(before!==origin()||oldLimit!==limit||oldLead!==duration)snowClock();
+                }
                 drawSnow();
                 // Commit the clock and labels with the painted raster. While
                 // scrubbing, only the thumb and requested lead move ahead.
                 if(pendingSince){status();return;}
-                $('fm-snow-end').textContent=endLabel.format((snowStamp+duration*3600)*1000);
+                $('fm-snow-end').textContent=endLabel.format((origin()+duration*3600)*1000);
             }
             let geometryChanged=false;
             for(const [key,item] of shown) {
@@ -343,6 +382,7 @@
         function setView(mode){
             if((mode==='snow')===snow&&(mode==='temperature')===temperature)return;
             const wasSnow=snow;
+            clearTimeout(rescueTimer);rescueTimer=null;
             temperature=mode==='temperature';snow=mode==='snow';
             if(wasSnow||snow){
                 stopSnow();cancelAnimationFrame(sliderFrame);markPending(false);
@@ -350,21 +390,21 @@
                 fieldLayer?.remove();fieldLayer=null;fieldKey='';snowField=snowPlan=null;snowRows=[];
                 periodSignature='';
             }
-            viewControls();
+            viewControls();onMode?.();
             if(active)refresh();
         }
         for(const mode of ['weather','temperature','snow'])$('fm-'+mode).onclick=()=>setView(mode);
         function snowClock(){
             const slider=$('fm-snow-slider');
-            const date=endLabel.format((snowStamp+duration*3600)*1000);
+            const date=endLabel.format((origin()+duration*3600)*1000);
             if(!snowField)$('fm-snow-end').textContent=date;
             $('fm-snow-lead').textContent='+'+duration+' h';
-            $('fm-snow-from').textContent='Depuis le '+dateHour(snowStamp);
-            slider.value=String(duration);
-            slider.style.setProperty('--progress',100*(duration-1)/(S.maxHours-1)+'%');
+            $('fm-snow-from').textContent='Depuis le '+dateHour(origin());
+            slider.max=String(limit);slider.value=String(duration);
+            slider.style.setProperty('--progress',100*(duration-1)/Math.max(1,limit-1)+'%');
             slider.setAttribute('aria-valuetext',date+' · heure de Paris');
             $('fm-snow-prev').disabled=duration<=1;
-            $('fm-snow-next').disabled=duration>=S.maxHours;
+            $('fm-snow-next').disabled=duration>=limit;
         }
         function playback(value){
             playing=value;
@@ -377,7 +417,7 @@
             if(playing)playback(false);
         }
         function showHour(h){
-            duration=Math.max(1,Math.min(S.maxHours,h));
+            duration=Math.max(1,Math.min(limit,h));
             snowClock();
             // The whole timeline is local. Coalesce successive touch events
             // without restarting the network queue or reloading the terrain.
@@ -395,7 +435,7 @@
             // Keep the last available map visible if every series stops early.
             if(!assets?.snowSites?.some(t=>entry(keyOf(t))?.snow?.hours>duration))return stopSnow();
             showHour(duration+1);
-            if(duration===S.maxHours)return stopSnow();
+            if(duration===limit)return stopSnow();
             playTimer=setTimeout(advance,800);
         }
         if(S){
@@ -408,7 +448,7 @@
                 if(playing)return stopSnow();
                 if(!active||!snow||document.hidden)return;
                 playback(true);
-                if(duration===S.maxHours)showHour(1);
+                if(duration===limit)showHour(1);
                 playTimer=setTimeout(advance,800);
             };
             document.addEventListener('visibilitychange',()=>{if(document.hidden)stopSnow();});
@@ -440,7 +480,7 @@
             if(request&&(request.store!==currentSource()||request.today!==next[0].date))cancelRequest();
             if(snow){
                 const start=S.hour(now.getTime());
-                if(snowStamp!==start){stopSnow();if(snowStamp!=null)local.failed.clear();snowStamp=start;}
+                if(snowStamp!==start){stopSnow();if(snowStamp!=null)local.failed.clear();snowStamp=start;selection=null;limit=S.maxHours;}
                 snowClock();
                 $('fm-uncertainty').hidden=true;
                 return;
@@ -746,6 +786,28 @@
         }
         // Two bounded batches. Recompute the priorities after each response
         // so a pan needn't wait for all the background sites to finish.
+        // Load the primary profiles first. Only the optional, much heavier
+        // comparisons wait for the next window. Reuse the untouched inputs
+        // for the final balance, never calculate the same correction twice.
+        const delayed=new Set();
+        let refining=false,refineCtl;
+        function clearChecks(){
+            delayed.clear();refineCtl?.abort();
+        }
+        async function refine(){
+            if(refining||!active||!navigator.onLine||!delayed.size)return;
+            refining=true;
+            try{
+                for(const item of delayed){
+                    if(!active||!navigator.onLine||request)break;
+                    if(item.start!==S.hour(Date.now())||!item.valid()){delayed.delete(item);continue;}
+                    if(!fetchJSON.canCompare(item.url,snow?0:temperature?75:235))break;
+                    delayed.delete(item);
+                    const ctl=refineCtl=new AbortController();
+                    try{await item.run(ctl.signal);}catch{/* The primary profile remains visible. */}
+                }
+            }finally{refineCtl=null;refining=false;}
+        }
         function pump(){
             if(!active||!assets||!period||!map)return;
             const today=F.localNow().date,now=Date.now();
@@ -777,6 +839,19 @@
             if(request&&!request.running){
                 if(request.dirty)save(store);
                 request=null;
+            }
+            if(!request)refine();
+            if(snow&&assets.plan&&selection?.missing){
+                if(!request&&(selection.rows.size<assets.snowSites.length||origin()===snowStamp||snowStamp-origin()>=10800)){
+                    reserve.recover();
+                }else if(request&&!selection.rows.size&&!rescueTimer){
+                    // Two timeouts in every batch must not cost several minutes
+                    // with a blank map. Keep the primary request in progress.
+                    rescueTimer=setTimeout(()=>{
+                        rescueTimer=null;
+                        if(active&&snow&&request&&!selection?.rows?.size){reserve.recover();status();}
+                    },6000);
+                }
             }
             status();
         }
@@ -838,7 +913,14 @@
                     const key=keyOf(t),record=records.get(i),values=record?.values;
                     const complete=completeRecord(record);
                     if(values&&(complete||!completeRecord(cache.get(key)))){
-                        cache.set(key,{time:stamp.getTime(),date:today,version:store.version,...record});
+                        const item={time:stamp.getTime(),date:today,version:store.version,...record};
+                        if(!extended){
+                            const prior=cache.get(key);
+                            if(prior?.snow&&prior.snow.start===job.start&&prior.version===store.version&&!wrongHeight(prior,t)&&
+                                prior.snow.hours>(item.snow?.hours??0))item.snow=prior.snow;
+                            reserve?.remember(key,item);
+                        }
+                        cache.set(key,item);
                         store.invalidated.delete(key);job.dirty=true;
                     }
                     if(complete)failed.delete(key);
@@ -851,8 +933,10 @@
             }
             try{
                 const primary=read(next);
-                let pending=!extended;
-                const checks=extended?null:Promise.resolve(root.ForecastClouds.compare(next,fetchJSON,ctl.signal,true))
+                const modelUrl=!extended&&S&&fetchJSON.canCompare&&root.ForecastClouds.url?.(next,true);
+                const later=modelUrl&&!fetchJSON.canCompare(modelUrl,275);
+                let pending=!extended&&!later;
+                const checks=extended?null:later?new Map():Promise.resolve(root.ForecastClouds.compare(next,fetchJSON,ctl.signal,true))
                     .catch(()=>new Map()).finally(()=>{pending=false;});
                 let response;
                 try{response=await primary;}
@@ -860,6 +944,7 @@
                     // Retry a transient transport/server failure only. A
                     // rate limit or another 4xx needs a real cooling period.
                     if(error?.status<500||!current()||!navigator.onLine)throw error;
+                    if(snow&&!selection?.rows?.size)reserve?.recover();
                 }
                 if(!current())return;
                 // A slow optional comparison must not leave the map blank.
@@ -871,7 +956,27 @@
                 }
                 const comparisons=await checks;
                 if(!current())return;
-                const missing=accept(next,response?recordsFor(response,next,comparisons):new Map());
+                const initial=later&&response?(typeof root.structuredClone==='function'?
+                    root.structuredClone(response):JSON.parse(JSON.stringify(response))):response;
+                const missing=accept(next,initial?recordsFor(initial,next,comparisons):new Map());
+                if(later&&response){
+                    const same=t=>cache.get(keyOf(t))?.time===stamp.getTime();
+                    const item={start:job.start,url:modelUrl,valid:()=>next.some(same),async run(signal){
+                        const models=await root.ForecastClouds.compare(next,fetchJSON,signal,true);
+                        if(!active||signal.aborted||S.hour(Date.now())!==job.start||!models.size)return;
+                        const rows=recordsFor(response,next,models);
+                        let changed=false;
+                        for(const [i,r] of rows){
+                            const t=next[i],key=keyOf(t),current=cache.get(key);
+                            if(!same(t)||!models.has(key)||!r?.values)continue;
+                            if((r.snow?.hours??0)<(current.snow?.hours??0))r.snow=current.snow;
+                            const updated={...current,...r};
+                            cache.set(key,updated);reserve?.remember(key,updated);changed=true;
+                        }
+                        if(changed){save(store);paint();}
+                    }};
+                    if(item.valid())delayed.add(item);
+                }
                 if(missing.length&&navigator.onLine){
                     // One recovery for the absent points only, reusing the
                     // same model comparison and the same concurrency slot.
@@ -883,7 +988,10 @@
                     }
                 }
             }catch{
-                if(current())next.forEach(t=>failed.set(keyOf(t),Date.now()+120000));
+                if(current()){
+                    next.forEach(t=>failed.set(keyOf(t),Date.now()+120000));
+                    if(snow&&!selection?.rows?.size)reserve?.recover();
+                }
             }finally{
                 if(request===job){
                     job.running--;
@@ -900,7 +1008,7 @@
             const alreadyOpen=active&&map;
             active=true;
             if(force){
-                stopSnow();cancelRequest();
+                stopSnow();cancelRequest();clearChecks();
                 for(const store of [local,ensemble]){
                     store.failed.clear();store.invalidated=new Set(store.cache.keys());
                 }
@@ -913,7 +1021,7 @@
                 if(!map) init(); else {map.invalidateSize({pan:false});relief?.resume();fieldLayer?.resume?.();schedule();}
             } catch {if(active)message('Carte indisponible. Touchez Actualiser pour réessayer.');}
         }
-        function leave() {stopSnow();cancelAnimationFrame(sliderFrame);active=false;++revision;clearTimeout(timer);clearInterval(clock);cancelAnimationFrame(fieldFrame);cancelRequest();map?.closePopup();relief?.suspend();fieldLayer?.suspend?.();}
+        function leave() {clearTimeout(rescueTimer);rescueTimer=null;refineCtl?.abort();stopSnow();cancelAnimationFrame(sliderFrame);active=false;++revision;clearTimeout(timer);clearInterval(clock);cancelAnimationFrame(fieldFrame);cancelRequest();map?.closePopup();relief?.suspend();fieldLayer?.suspend?.();}
         return {enter,leave,select,sync};
     }
     root.MeteoForecastMap={create};

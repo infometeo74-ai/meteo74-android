@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 142,
-  "versionName": "0.10.98",
-  "file": "Meteo74-0.10.98.apk",
-  "size": 12540880,
-  "sha256": "9fa4c20d4ba5283ff5d642ba0e1ba990b1909d6b945e30bd86774bba6ed106e7",
-  "notes": "Prévisions · La neige tient davantage dans les fonds de vallée froids et peu ventés. Huit points supplémentaires affinent la carte. Le calcul évolue heure par heure avec la pluie et le redoux.",
-  "sourceCommit": "595dee6046d0c8d1147b2890ca08198b7365d385"
+  "versionCode": 143,
+  "versionName": "0.10.99",
+  "file": "Meteo74-0.10.99.apk",
+  "size": 12549223,
+  "sha256": "28416e0489487553c7058b50f910f8f8ca6ef36718aa581dfed3a9157262a3be",
+  "notes": "Neige cumulée · Correction de la carte vide et du bouton de lecture grisé. Les prévisions récentes restent disponibles au changement d’heure. Un service de secours prend le relais quand les données manquent.",
+  "sourceCommit": "027704a3776f206eba86aec6297591d24d9adeeb"
 }

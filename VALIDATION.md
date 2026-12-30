@@ -1,3 +1,23 @@
+# Météo74 0.10.99
+
+30 décembre 2026 · Android 143
+
+## Rétablir la carte Neige cumulée
+
+La capture du 31 décembre à 15 h, échéance +24 h, montre le message de repli de la fiche en haut et des tirets sur toute la carte. Le code HTTP reçu sur le téléphone est inconnu. Dans Chromium mobile, une simulation de refus HTTP 429 sur la version 0.10.98 reproduit ces deux symptômes après une mise à jour depuis la 0.10.97 ou un changement d’heure. Dans les deux cas, des séries valides existaient encore. Le changement de version ou d’heure les excluait toutes. Une mise à jour partielle pouvait aussi écraser les séries longues.
+
+La carte retient désormais les dernières séries compatibles dans une réserve séparée. Tous les points affichés ont le même départ. Les heures de début et de fin sont celles de la prévision retenue. La carte informe du recours à une prévision enregistrée et de la disponibilité partielle du secours. Une donnée absente reste distincte d’une hauteur de zéro. Les calculs de fonte et la correction des vallées sont inchangés.
+
+## Vérifications
+
+- **Écran signalé** — Échec simulé du fournisseur principal, aucun cumul enregistré et réponse réelle du service de secours du 30 décembre à 15 h 57, heure de Paris. Les 93 profils atteignent +24 h. Les 24 repères de la vue initiale sont chiffrés. Le bouton de lecture avance à +25 h. La série s’arrête à +226 h dans cette réponse. Les intervalles de six heures commencent à +65 h.
+- **Hors connexion** — Après fermeture et réouverture une heure plus tard, la réponse MET Norway conservée est recalculée au nouveau départ. Une série déjà cumulée garde son heure d’origine. Le passage 0.10.97 et 0.10.98 vers 0.10.99 conserve respectivement les 85 et 93 profils simulés quand ils sont disponibles.
+- **Stockage saturé** — Avec 4,1 millions de caractères déjà présents, le stockage synchrone a refusé la copie complète. La copie IndexedDB a permis le redémarrage hors ligne et la navigation jusqu’à +239 h sur une série synthétique de dix jours.
+- **Retour du service** — Deux appels seulement ont atteint la source principale dans le scénario de refus au démarrage. Avec un délai de reprise annoncé de 160 s, aucun nouvel appel à +155 s, puis récupération des 93 profils à +165 s. En régime normal simulé, les 93 points sont disponibles au premier chargement. Les comparaisons couvrent successivement 12, 48, 84 et 93 points après trois avancées de 61 s de l’horloge.
+- **Contrôle logiciel** — 1 018 tests Node, contrôle TypeScript des trois fonctions concernées et essais Chromium mobile. Ces contrôles portent sur le chargement, le calcul et le rendu. Ils ne mesurent pas la précision météorologique de la prévision de secours. Aucun essai physique sur le téléphone de l’utilisateur.
+
+Lancer `node --test tests/*.test.cjs` pour rejouer les tests du dépôt. Les tests de la réserve, de la conversion horaire, des quotas et du cache serveur utilisent des données locales. La réponse météo du jour ne fait pas partie de l’application.
+
 # Météo74 0.10.98
 
 30 décembre 2026 · Android 142

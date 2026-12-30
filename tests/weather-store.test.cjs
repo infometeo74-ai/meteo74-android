@@ -163,7 +163,7 @@ test('Concurrent cards share three forecast slots and let satellite calls throug
     await Promise.all([...jobs.filter((_,i)=>i!==3),parallel]);
     assert.equal(tasks.length,6);
 });
-test('A 429 releases its slot without retry and an aborted request never starts',async()=>{
+test('Un 429 suspend aussi les appels encore en attente, sans relancer les requêtes annulées',async()=>{
     const {limitForecasts}=require('../app/src/main/assets/web/weather-store.js');
     let calls=0;
     const url='https://api.open-meteo.com/v1/forecast?x=1';
@@ -171,6 +171,49 @@ test('A 429 releases its slot without retry and an aborted request never starts'
     const cancelled=new AbortController();cancelled.abort();
     await assert.rejects(get(url,cancelled.signal),{name:'AbortError'});
     const results=await Promise.allSettled([get(url),get(url),get(url),get(url)]);
-    assert.equal(calls,4);assert.equal(results[0].reason.status,429);
-    assert.ok(results.slice(1).every(r=>r.value===true));
+    assert.equal(calls,3);assert.equal(results[0].reason.status,429);
+    assert.ok(results.slice(1,3).every(r=>r.value===true));
+    assert.equal(results[3].reason.status,429);
+});
+
+test('Le délai de reprise du fournisseur survit à la fermeture de l’application',async()=>{
+    const {limitForecasts}=require('../app/src/main/assets/web/weather-store.js');
+    const storage=new Map(),url='https://api.open-meteo.com/v1/forecast?latitude=46';
+    let time=Date.now(),calls=0;
+    const fetch=async()=>{if(!calls++)throw Object.assign(Error('limited'),{status:429,retryAfter:'160'});return 'ok';};
+    await assert.rejects(limitForecasts(fetch,storage,()=>time)(url),{status:429});
+    time+=155000;
+    const get=limitForecasts(fetch,storage,()=>time);
+    await assert.rejects(get(url),{status:429});
+    assert.equal(calls,1);
+    time+=5000;
+    assert.equal(await get(url),'ok');
+    assert.equal(calls,2);
+});
+test('Les 93 profils principaux ont la priorité sur les comparaisons différées',async()=>{
+    const base='../app/src/main/assets/web/',{limitForecasts}=require(base+'weather-store.js');
+    const F=require(base+'forecast-model.js'),clouds=require(base+'forecast-clouds.js');
+    const points=['towns','snow-valleys','thermal-points','region'].flatMap(f=>require(base+'assets/forecast/'+f+'.json'));
+    let t=Date.now(),compared=0,all=0;
+    const storage=new Map(),get=limitForecasts(async url=>{
+        const q=new URL(url).searchParams;
+        if(q.has('models'))compared+=q.get('latitude').split(',').length;
+        else all+=q.get('latitude').split(',').length;
+    },storage,()=>t);
+    const later=[];
+    for(let i=0;i<points.length;i+=12){
+        const group=points.slice(i,i+12),url=clouds.url(group,true);
+        await get(F.url(group));
+        if(get.canCompare(url,275))await get(url);
+        else later.push(url);
+    }
+    assert.equal(all,93);
+    assert.ok(compared>0&&compared<93);
+    for(let j=0;j<4;j++){
+        const usage=storage.get('forecast-load').history.filter(([time])=>time===t);
+        assert.ok(usage.reduce((a,[,cost])=>a+cost,0)<=550);
+        t+=61000;
+        while(later.length&&get.canCompare(later[0]))await get(later.shift());
+    }
+    assert.equal(compared,93);
 });
