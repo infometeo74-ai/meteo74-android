@@ -67,7 +67,7 @@
 #cam-video-status{font-size:13px;text-align:center;padding:0 0 8px}
 #cam-dialog.cam-playing{display:flex;flex-direction:column}
 #cam-dialog.cam-playing .dialog-heading,#cam-dialog.cam-playing .cam-footer{position:static;flex:none;padding:10px 16px}
-#cam-dialog.cam-playing :is(#cam-stage,.cam-hint,.cam-actions,.cam-zoom,#cam-time){display:none}
+#cam-dialog.cam-playing :is(#cam-stage,.cam-actions,.cam-zoom,#cam-time){display:none}
 #cam-dialog.cam-playing #cam-mode{background:#203347}
 #cam-dialog.cam-playing #cam-playback{margin:0}
 #cam-dialog.cam-playing #cam-video-status{padding:4px 0}
@@ -88,7 +88,7 @@
 .cam-image.cam-video-only{background:linear-gradient(155deg,#20577b,#0d2843);color:white}
 .cam-play-icon{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;border:2px solid #fff9}
 .cam-play-icon:after{content:"";border:9px solid transparent;border-left:14px solid white;margin-left:12px}
-#cam-dialog.cam-no-still :is(#cam-stage,.cam-hint,.cam-actions,.cam-zoom,#cam-time){display:none}
+#cam-dialog.cam-no-still :is(#cam-stage,.cam-actions,.cam-zoom,#cam-time){display:none}
 #cam-dialog.cam-no-still:not(.cam-playing) #cam-playback{position:static;display:flex;margin-bottom:8px}
 #cam-dialog.cam-no-still #cam-playback a{display:flex}
 @media(orientation:landscape) and (max-width:440px){

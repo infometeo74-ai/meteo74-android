@@ -103,21 +103,16 @@ html[data-theme=dark] .is-night .weather-scene{--sky-left:#172a46;--sky-right:#0
  .weather-scene .hero-range{bottom:18px;right:25px}
 }
 
-/* Crédits et licences, dans les paramètres */
-.about-body .credits74{border-top:1px solid var(--line);margin-top:8px;color:var(--muted);font-size:13px;line-height:1.55;text-align:left}
-.about-body .credits74>summary{cursor:pointer;display:flex;align-items:center;gap:8px;min-height:44px;font-weight:650;color:var(--ink);list-style:none}
+/* Paramètres */
+.about-body .credits74{border-top:1px solid var(--line);margin:0;color:var(--muted);font-size:13px;line-height:1.55;text-align:left}
+.about-body .credits74>summary{cursor:pointer;display:flex;align-items:center;gap:8px;min-height:46px;font-size:14px;font-weight:650;color:var(--ink);list-style:none}
 .credits74>summary::-webkit-details-marker{display:none}
-.credits74>summary:after{content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg)}
+.credits74>summary:after{content:"";margin-left:auto;margin-right:5px;flex-shrink:0;width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg)}
 .credits74[open]>summary:after{transform:translateY(2px) rotate(225deg)}
 .credit-row{padding:9px 0;overflow-wrap:anywhere}
 .credit-row+.credit-row{border-top:1px solid var(--line)}
 .credit-row b{display:block;color:var(--ink);margin-bottom:3px}
-.credit-row a,.notice74 a{color:var(--blue);text-decoration:underline;text-underline-offset:2px}
-.about-body .notice74{padding:14px 16px;margin:16px 0;border-radius:16px;background:var(--paper);text-align:left;font-size:13px;line-height:1.5}
-.about-body .notice74 h3{margin:0;color:var(--ink);font-size:15px}
-.about-body .notice74 p{margin:7px 0}
-.about-body .notice74 p:last-child{margin-bottom:0}
-.about-body .notice74 a{display:inline-block;padding:5px 0;font-weight:650}
+.credit-row a{color:var(--blue);text-decoration:underline;text-underline-offset:2px}
 
 #chart-days{font:inherit;font-size:14px;font-weight:650;color:inherit;background:transparent;border:1px solid var(--line);border-radius:12px;padding:8px 6px;min-height:42px}
 #chart-days option{color:#143552;background:white}
@@ -320,4 +315,16 @@ html[data-theme] #near-alert.ice:not([hidden]){background:#a51d31;color:#fff;bor
  .compact .resort-strip .fresh+.runs{flex-basis:100%}
  #home-cards .hero-range{font-size:12px;column-gap:7px}
  #near-alert:not([hidden]){padding:9px;gap:7px}
+}
+
+#about-dialog .theme-switch{margin:8px 0 14px}
+#about-dialog .update-button{margin:0 0 14px;min-height:48px;padding:12px}
+#about-dialog #audience-options summary:after{margin-left:4px}
+.about-links{display:flex;align-items:center;justify-content:space-between;gap:0 10px;flex-wrap:wrap;border-top:1px solid var(--line)}
+.about-links a{display:flex;align-items:center;min-height:44px;font-size:13px;font-weight:600;color:var(--blue)}
+.about-body #owner-entry{display:flex;align-items:center;justify-content:center;gap:12px;margin:6px 0 0;min-height:46px;color:var(--muted);font-size:13px}
+.about-body .about-logo{width:72px;height:45px;object-fit:cover;margin:0}
+@media(max-width:365px),(max-height:720px){
+ #about-dialog{padding:14px;max-height:90vh}
+ #about-dialog .dialog-heading{margin-bottom:12px}
 }

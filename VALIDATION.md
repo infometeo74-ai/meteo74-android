@@ -1,3 +1,13 @@
+# Météo74 0.10.104
+
+30 décembre 2026 · Android 148
+
+## Lisibilité des écrans publics
+
+- Paramètres refermés, les commandes, les rubriques et la version sont visibles sans défilement dans Chromium à 320 × 680 et à 390 × 852 px. Hauteurs mesurées de 571 et 594 px avec la taille de texte par défaut.
+- Essais tactiles en clair et en sombre. Vérification des crédits, des pictogrammes, du réglage des statistiques après rechargement et des deux états du bouton de mise à jour. Test de l’accès privé avec un pont Android simulé.
+- Vérification des douze types de tuiles et des détails de nuages bas par modèle, repliés à l’ouverture. Les alertes et les indications de données manquantes restent visibles. Les calculs météo sont inchangés.
+
 # Météo74 0.10.103
 
 30 décembre 2026 · Android 147

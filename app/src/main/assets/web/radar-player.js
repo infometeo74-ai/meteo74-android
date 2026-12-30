@@ -89,10 +89,10 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
         messageTime=time;const current=ready.get(time);
         const notes=[];
         if(metadataFailed)notes.push('Actualisation du radar impossible.');
-        if(latestAge()>1800)notes.push('Données anciennes · dernière observation du '+dated.format(frames.at(-1).time*1000)+'.');
-        if(failed.size)notes.push('Certaines images sont indisponibles.');
+        if(latestAge()>1800)notes.push('Données anciennes · '+dated.format(frames.at(-1).time*1000)+'.');
+        if(failed.size)notes.push('Images manquantes.');
         if(delayed.size&&passLate())notes.push('Images en attente.');
-        if(terrainFailed)notes.push('Relief partiellement indisponible.');
+        if(terrainFailed)notes.push('Relief incomplet.');
         if(current?.partial)notes.push('Couverture partielle.');
         if(current?.reduced)notes.push('Résolution réduite.');
         if(snow&&current?.phaseReady===false)notes.push('Type de précipitations incertain.');
@@ -356,7 +356,7 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
         if(Number.isFinite(altitude))rows.push('<span>Terrain · '+C.fmt(Math.round(altitude))+' m</span>');
         if(m.elevation?.source)rows.push('<span class="radar-origin">'+escape(m.elevation.source)+'</span>');
         if(d?.ice)rows.push('<small>Précipitations verglaçantes possibles selon le modèle</small>');
-        else if(d?.uncertain)more.push('Les indices disponibles se contredisent.');
+        else if(d?.uncertain)more.push('Indices contradictoires.');
         if(d?.cooling>=5){
             more.push('Refroidissement possible');
             if(Number.isFinite(d.wind)&&Number.isFinite(d.sustained))
@@ -633,7 +633,7 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
         if(!force&&(metaAbort||!catalogDue())){if(!view&&!metaAbort)prepare();return;}
         discardExpired();
         metaAbort?.abort();const controller=new AbortController();metaAbort=controller;const seq=++metaSeq;
-        if(!view){ui('radar-badge','Chargement du radar…');ui('radar-message','Préparation de l’animation…');}$('retry-radar').hidden=true;
+        if(!view){ui('radar-badge','Chargement du radar…');ui('radar-message','');}$('retry-radar').hidden=true;
         try{
             const {signal}=controller;
             // France is never held up by a Swiss comparison, and uses no
@@ -772,7 +772,7 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
     $('radar-speed').onchange=e=>{const n=Number(e.target.value);if(speeds.includes(n)){speed=n;lastTick=null;storage.set('radar.speed',n);schedule();}};
     $('radar-snow').onchange=e=>{
         snow=e.target.checked;storage.set('radar.snow',snow);map?.closePopup();++sampleToken;legend();
-        ui('radar-badge','Actualisation des couches…');
+        ui('radar-badge','Actualisation…');
         refreshStations();refreshMasks();prepare(true);
     };
     $('radar-blend').onchange=()=>{

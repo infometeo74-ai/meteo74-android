@@ -119,8 +119,8 @@ if(!settings)return;
 const version=/Meteo74Android[/](\d+\.\d+\.\d+)/.exec(root.navigator.userAgent)?.[1]??doc.currentScript?.dataset.version;
 settings.innerHTML='<details class="credits74"><summary>Statistiques d’utilisation <span></span></summary>'+
     '<label><input type="checkbox" role="switch"> Compter cette installation</label>'+
-    '<p>Météo74 estime la fréquentation par jour et par version. Le compteur reçoit la date, la version, le délai depuis le dernier comptage et, sur 30 jours, la version précédente. Aucun identifiant ni position.</p>'+
-    '<p>La base du compteur ne garde que des totaux. L’hébergeur traite aussi les journaux techniques de connexion. Le repère local expire après 13 mois. Vous pouvez désactiver le comptage ici.</p>'+
+    '<p>Le compteur reçoit la date, la version, le délai depuis le dernier envoi et la version précédente sur 30 jours. Aucun identifiant ni position.</p>'+
+    '<p>Le compteur conserve des totaux. Le repère sur ce téléphone expire après 13 mois. L’hébergeur traite les journaux de connexion.</p>'+
     '<p role="status" hidden></p></details>';
 const toggle=settings.querySelector('input'),status=settings.querySelector('[role=status]');
 const a=create(root,version,(enabled,warning)=>{

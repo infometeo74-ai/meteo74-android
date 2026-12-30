@@ -106,31 +106,32 @@
                 const saved=origin()!==snowStamp||valid.some(r=>r.version&&!r.met&&r.version!==store.version);
                 const sources=met.length===ready?'Secours MET Norway':
                     met.length?'Comparaison partielle · secours MET Norway':
-                    supported.length&&Math.max(...supported)===0?'Prévision à source unique':
-                    supported.some(n=>n<duration)?'Comparaison partielle des modèles':'Prévision multimodèle';
-                const resolution=met.some(r=>r.coarseFrom&&r.coarseFrom<=duration)?' · Intervalles de 6 h interpolés':'';
-                $('fm-snow-info').textContent=ready?sources+resolution+(duration>72?' · incertitude accrue':'')+' · Après fonte et tassement, hors neige déjà au sol':'';
+                    supported.length&&Math.max(...supported)===0?'Source unique':
+                    supported.some(n=>n<duration)?'Comparaison partielle des modèles':'';
+                const resolution=met.some(r=>r.coarseFrom&&r.coarseFrom<=duration)?'Données par tranches de 6 h':'';
+                $('fm-snow-info').textContent=ready?
+                    ['Neige nouvelle après fonte et tassement',sources,resolution,duration>72?'Incertitude accrue':''].filter(Boolean).join(' · '):'';
                 $('fm-snow-play').disabled=!ready;
                 if(!ready&&playing)stopSnow();
-                if(!ready&&reserve?.loading)message('Chargement de la prévision de secours…');
-                else if(!assets?.plan||request&&ready<records.length)message('Calcul des cumuls de neige…');
-                else if(!ready)message(navigator.onLine?'Cumul indisponible pour cette durée. Touchez Actualiser pour réessayer.':
+                if(!ready&&reserve?.loading)message('Chargement des données de secours…');
+                else if(!assets?.plan||request&&ready<records.length)message('Calcul du cumul…');
+                else if(!ready)message(navigator.onLine?'Cumul indisponible pour cette durée.':
                     'Hors connexion · aucun cumul enregistré pour cette durée.');
                 else if(saved)message('Prévision enregistrée · départ le '+dateHour(origin())+(ready<records.length?' · couverture partielle':''));
-                else if(ready<records.length)message('Données incomplètes · secteurs indisponibles hachurés.');
+                else if(ready<records.length)message('Zones hachurées sans données.');
                 else if(!navigator.onLine||records.some((r,i)=>!r.met&&(store.invalidated.has(keys[i])||store.failed.has(keys[i]))))message('Dernières prévisions enregistrées.');
                 else message('');
                 return;
             }
             if(request&&ready<records.length){
                 const visibleReady=[...shown.keys()].every(k=>available(valueAt(k)));
-                message(visibleReady&&temperature?'Chargement du fond thermique…':'Chargement des prévisions…');
+                message(visibleReady&&temperature?'Chargement des températures…':'Chargement des prévisions…');
             }
-            else if(ready<records.length) message(ready?'Prévisions indisponibles pour certains lieux.':'Prévisions indisponibles. Touchez Actualiser pour réessayer.');
+            else if(ready<records.length) message(ready?'Prévisions partielles.':'Prévisions indisponibles.');
             else if(records.some((r,i)=>!shared(keys[i])&&r.version!==store.version)) message('Prévisions à actualiser.');
             else if(!navigator.onLine||records.some((r,i)=>!shared(keys[i])&&(r.date!==periods[0].date||!fresh(r,store,Date.now())||store.invalidated.has(keys[i]))))
                 message(request?'Actualisation des prévisions…':'Dernières prévisions enregistrées.');
-            else if(temperature&&assets?.terrainError)message('Fond thermique indisponible.');
+            else if(temperature&&assets?.terrainError)message('Carte des températures indisponible.');
             else message('');
         }
         function snowAt(town){
@@ -147,7 +148,7 @@
             box.replaceChildren(heading,amount,date);
             return box;
         }
-        function tip(town) {
+        function tip(town,expanded=false) {
             const box=document.createElement('div'),name=document.createElement('strong'),line=document.createElement('div'),details=document.createElement('div');
             if(snow&&pendingSince){box.textContent='Calcul en cours…';return box;}
             if(snow)return snowTip(box,town,town.name);
@@ -169,22 +170,31 @@
                     const note=document.createElement('div');note.className='fm-tip-cloud';
                     if(value.lowBand&&value.highBand)note.append('Moitié centrale des '+value.members+' scénarios',document.createElement('br'),
                         'Min. '+C.fmt(value.lowBand[0])+' à '+C.fmt(value.lowBand[1])+' °C · Max. '+C.fmt(value.highBand[0])+' à '+C.fmt(value.highBand[1])+' °C');
-                    if(C.finite(value.wet))note.append(document.createElement('br'),'Au moins 1 mm sur la journée · '+value.wet+' % des scénarios');
+                    if(C.finite(value.wet))note.append(document.createElement('br'),'Au moins 1 mm dans '+value.wet+' % des scénarios');
                     details.append(note);
                 }
                 if(C.finite(value.cloud)){
                     const clouds=document.createElement('div');
                     clouds.className='fm-tip-cloud';
-                    clouds.textContent='Couverture moyenne du ciel · '+C.fmt(value.cloud)+' %';
-                    if(C.finite(value.lowCloud))clouds.append(document.createElement('br'),'Nuages bas · '+C.fmt(value.lowCloud)+' % du ciel');
+                    clouds.textContent='Couverture nuageuse · '+C.fmt(value.cloud)+' %';
+                    if(C.finite(value.lowCloud))clouds.append(document.createElement('br'),'Nuages bas · '+C.fmt(value.lowCloud)+' %');
                     details.append(clouds);
                 }
-                if(value.stratus||value.modelMask){
+                if(value.stratus){
                     const info=document.createElement('div');info.className='fm-tip-cloud';
-                    if(value.stratus)info.append('Couche basse persistante et humide · stratus possible.',document.createElement('br'));
-                    if(value.modelMask)info.append('Couverture de l’étage bas · '+root.ForecastClouds.names.flatMap((name,i)=>
+                    info.textContent='Stratus persistant possible.';details.append(info);
+                }
+                if(value.modelMask){
+                    const models=document.createElement('details'),caption=document.createElement('summary');
+                    models.className='fm-tip-cloud';caption.textContent='Nuages bas par modèle';
+                    models.append(caption,root.ForecastClouds.names.flatMap((name,i)=>
                         value.modelMask&(1<<i)?[name+(C.finite(value.modelLow?.[i])?' '+value.modelLow[i]+' %':'')]:[]).join(' · '));
-                    details.append(info);
+                    models.open=expanded;
+                    models.ontoggle=()=>{
+                        const marker=shown.get(keyOf(town))?.marker;
+                        if(models.isConnected&&marker?.isPopupOpen())keepVisible(marker.getPopup());
+                    };
+                    details.append(models);
                 }
             } else details.textContent=request?'Chargement…':'Prévision indisponible';
             box.append(name,line,details);return box;
@@ -239,7 +249,10 @@
             if(active&&map&&!snow){cancelAnimationFrame(fieldFrame);fieldFrame=requestAnimationFrame(drawField);}
             if(openKey && shown.has(openKey)) {
                 const item=shown.get(openKey);
-                if(item.marker.isPopupOpen())keepVisible(item.marker.getPopup().setContent(tip(item.town)));
+                if(item.marker.isPopupOpen()){
+                    const popup=item.marker.getPopup(),expanded=!!popup.getElement?.()?.querySelector('details[open]');
+                    keepVisible(popup.setContent(tip(item.town,expanded)));
+                }
             }
             status();
         }
@@ -293,7 +306,7 @@
                     if(!active||!snow)return;
                     markPending(false);stopSnow();
                     fieldLayer?.remove();fieldLayer=null;snowField=snowPlan=null;
-                    message('Affichage indisponible. Touchez Actualiser pour réessayer.');
+                    message('Affichage indisponible.');
                 }
             });
         }
@@ -597,7 +610,7 @@
         }
         function schedule() {
             clearTimeout(timer);const token=++revision;
-            if(active) timer=setTimeout(()=>layout(token).catch(()=>{if(active&&token===revision)message('Carte indisponible. Touchez Actualiser pour réessayer.');}),65);
+            if(active) timer=setTimeout(()=>layout(token).catch(()=>{if(active&&token===revision)message('Carte indisponible.');}),65);
         }
         async function layout(token) {
             if(!active||!map||token!==revision)return;
@@ -1026,7 +1039,7 @@
             try {
                 await data();if(!active)return;
                 if(!map) init(); else {map.invalidateSize({pan:false});relief?.resume();fieldLayer?.resume?.();schedule();}
-            } catch {if(active)message('Carte indisponible. Touchez Actualiser pour réessayer.');}
+            } catch {if(active)message('Carte indisponible.');}
         }
         function leave() {clearTimeout(rescueTimer);rescueTimer=null;refineCtl?.abort();stopSnow();cancelAnimationFrame(sliderFrame);active=false;++revision;clearTimeout(timer);clearInterval(clock);cancelAnimationFrame(fieldFrame);cancelRequest();map?.closePopup();relief?.suspend();fieldLayer?.suspend?.();}
         return {enter,leave,select,sync};

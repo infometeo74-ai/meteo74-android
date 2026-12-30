@@ -301,7 +301,7 @@ function create({$,icon,escape,openDialog,catalog,normalize,backToStation}){
     const fresh=data=>data&&Date.now()>=data.at&&Date.now()-data.at<5*minute;
 
     function dated(time){
-        if(!time)return 'Heure de l’image non communiquée';
+        if(!time)return 'Heure inconnue';
         return (Date.now()-time>24*60*minute?'Image ancienne · ':'Image du ')+formatter.format(time);
     }
 
@@ -394,7 +394,7 @@ function create({$,icon,escape,openDialog,catalog,normalize,backToStation}){
                     return;
                 }catch{}
             }
-            if(live())time.textContent='Image momentanément indisponible';
+            if(live())time.textContent='Image indisponible';
         }
     }
 
@@ -502,7 +502,7 @@ function create({$,icon,escape,openDialog,catalog,normalize,backToStation}){
             if(preview){
                 try{await display(img,preview);}catch{}
             }
-            if(live())status.textContent=preview&&!img.hidden?dated(preview.time)+' · dernière image enregistrée, actualisation impossible':'Image momentanément indisponible.';
+            if(live())status.textContent=preview&&!img.hidden?dated(preview.time)+' · image enregistrée, actualisation impossible':'Image indisponible.';
         }
     }
 

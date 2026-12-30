@@ -414,8 +414,8 @@ function create({liveStations,skyAt=c=>c,$,C,storage,icon,weather,weatherImage,e
             'Vérifié le '+C.date(latest/1000,zone,{day:'numeric',month:'short'})):summaryRequest?'Actualisation…':'';
         $('snow-empty').hidden=!!count;
         if(!count)$('snow-empty-message').textContent=filters.open&&summaryRequest?'Recherche des ouvertures…':
-            filters.open?'Aucune piste ouverte confirmée avec ces filtres.':
-            filters.favorites?'Aucun favori pour cette sélection.':'Aucune station ne correspond à cette recherche.';
+            filters.open?'Aucune piste ouverte confirmée.':
+            filters.favorites?'Aucun favori trouvé.':'Aucune station trouvée.';
         const result=shown.map(s=>s.id).join(',');
         if(!force&&result===lastResult){
             if(!mapMode)$('snow-groups').querySelectorAll('details[open] [data-station]').forEach(paintPreview);
@@ -563,7 +563,7 @@ function create({liveStations,skyAt=c=>c,$,C,storage,icon,weather,weatherImage,e
             const line='<span>'+picture+'<b>'+esc(formatter.format(t*1000))+'</b></span><span>'+number(lo)+'° / '+number(hi)+'°</span><span>'+number(cm)+(Number.isFinite(cm)?' cm':'')+'</span>';
             const extras=dailyExtras(daily,i);
             return extras?'<details data-day="'+t+'"'+(expandedDays.has(String(t))?' open':'')+'><summary class="snow-day">'+line+'</summary>'+extras+'</details>':'<div class="snow-day">'+line+'</div>';
-        }).join('')+err:'<p class="snow-note">'+(loadingWeather?'Chargement des prévisions…':weatherError?'Prévisions indisponibles. '+retry:'Aucune prévision récente pour ce point.')+'</p>';
+        }).join('')+err:'<p class="snow-note">'+(loadingWeather?'Chargement des prévisions…':weatherError?'Prévisions indisponibles. '+retry:'Aucune prévision récente.')+'</p>';
         // Estimates always refer to the currently selected forecast point.
         const depth=depthAt(p,cur);
         detailData=depth?{...depth,alt:p[2]}:null;
@@ -751,7 +751,7 @@ function create({liveStations,skyAt=c=>c,$,C,storage,icon,weather,weatherImage,e
         const routes=today&&Array.isArray(r.routes)?r.routes:[];
         const main=liveCounts(r)?liveOpenings(r):'<h3>Ouvertures</h3>'+note(loadingReport?'Recherche du bulletin…':'Ouvertures du jour non communiquées.')+pastOpenings(r);
         const error=reportError||delayed(r);
-        const footer=(error?'Actualisation du bulletin indisponible. ':'')+checkedLabel(r);
+        const footer=(error?'Bulletin non actualisé. ':'')+checkedLabel(r);
         const report=$('snow-report');
         const activeInput=report.querySelector('.snow-filter input');
         const focus=activeInput&&activeInput===document.activeElement;
@@ -764,7 +764,7 @@ function create({liveStations,skyAt=c=>c,$,C,storage,icon,weather,weatherImage,e
         const upcoming=r?.plan?.through>=stampDay(Date.now())||r?.seasonStart>=stampDay(Date.now());
         const credits=reportCredits(r?.credits);
         const sources=credits||footer||selected.domain?'<details class="snow-sources"'+(oldSources?' open':'')+'><summary>'+icon('info')+
-            'Sources et heures de mise à jour'+icon('chevron')+'</summary>'+
+            'Sources et mises à jour'+icon('chevron')+'</summary>'+
             (footer&&!error?note(footer):'')+note(selected.domain)+
             (liveCounts(r)?caption(r.date,r.publisher,r.scope,r.dateKind==='consulted',r.publishedAt):'')+
             (points.length?caption(snowDate(r),r.snowPublisher??r.publisher,null,snowKind(r)==='consulted',snowPublishedAt(r)):'')+

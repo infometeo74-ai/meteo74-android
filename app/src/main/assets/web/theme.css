@@ -29,7 +29,7 @@ html[data-theme=dark] :is(dialog,.bottom-nav,.artwork-gallery figure,.favorite-r
  background:var(--surface);border-color:var(--line);color:var(--ink)
 }
 html[data-theme=dark] dialog::backdrop{background:#010a17a8}
-html[data-theme=dark] :is(.artwork-collection,.range-track,.cam-image,.cam-full){background:var(--paper)}
+html[data-theme=dark] :is(.range-track,.cam-image,.cam-full){background:var(--paper)}
 html[data-theme=dark] :is(.search-field,.location-button,.place-action.primary,.radar-teaser,.daily-extra,.hour-card:first-child,.cam-tools select,.speed-control select,.favorite-row .icon-button,.map-card){
  background:var(--soft);border-color:var(--line);color:var(--ink)
 }

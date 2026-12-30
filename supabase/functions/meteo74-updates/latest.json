@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 147,
-  "versionName": "0.10.103",
-  "file": "Meteo74-0.10.103.apk",
+  "versionCode": 148,
+  "versionName": "0.10.104",
+  "file": "Meteo74-0.10.104.apk",
   "size": 12570116,
-  "sha256": "87549ead4897655599c8e40730da41c5515006447bfd50e6b695d6bb22c6deb5",
-  "notes": "Accueil sans demande de participation. Météo74 estime la fréquentation sans identifiant d’installation. Vous pouvez désactiver la mesure dans Paramètres, sous Statistiques d’utilisation.",
-  "sourceCommit": "f33fa677c871e92557812d8027aa8a5429cc08f9"
+  "sha256": "31dff02fc9f44ec5017833fe90a7d6251867c101679bacdb7e523a3a6bdb6833",
+  "notes": "Paramètres plus compacts et textes raccourcis. Les détails par modèle restent accessibles dans les prévisions.",
+  "sourceCommit": "7ad5046da6cb7ed58b79abbb21c317011bd25232"
 }

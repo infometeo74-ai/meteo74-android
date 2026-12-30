@@ -176,7 +176,7 @@ function create($){
         run=stream(box,current,{
             waiting:()=>message('Connexion au direct…'),
             ready:()=>message(''),
-            failed:()=>stop('Direct indisponible pour le moment.'),
+            failed:()=>stop('Direct indisponible.'),
             blocked:()=>message('Touchez ▶ pour démarrer la vidéo.')
         });
     }

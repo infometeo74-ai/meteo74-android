@@ -153,18 +153,18 @@ function snapHeight(shape,origin,slots,controls){
     return height===shape.height?shape:{...shape,height};
 }
 const categories=[
- ['gps','Ma position','locate','Météo à l’endroit où tu te trouves'],
- ['place','Commune','pin','Favoris et recherche par nom'],
- ['ski','Station de ski','mountain','Météo et informations du domaine'],
- ['radar','Radar local','radar','Précipitations des 30 dernières minutes'],
- ['map','Carte','map','Température, neige, pluie, vent…'],
- ['cam','Webcam','camera','En direct ou en photo'],
- ['hourly','Prochaines heures','calendar','Prévisions heure par heure'],
- ['daily','Prochains jours','calendar','Minimales, maximales et météo'],
- ['snow','Neige et pistes','snowflake','Enneigement et ouvertures'],
- ['sensor','Station météo','thermometer','Mesures sur le terrain'],
- ['alert','Alerte précipitations','drop','Surveillance du lieu principal par radar'],
- ['sun','Soleil','sunrise','Heures de lever et de coucher']
+ ['gps','Ma position','locate'],
+ ['place','Commune','pin'],
+ ['ski','Station de ski','mountain'],
+ ['radar','Radar local','radar','30 min'],
+ ['map','Carte météo','map'],
+ ['cam','Webcam','camera'],
+ ['hourly','Prochaines heures','calendar'],
+ ['daily','Prochains jours','calendar'],
+ ['snow','Neige et pistes','snowflake'],
+ ['sensor','Station météo','thermometer'],
+ ['alert','Alerte précipitations','drop'],
+ ['sun','Lever et coucher du soleil','sunrise']
 ];
 function create(ctx){
     const {$,storage,icon,escape:esc,toast,closeDialog,openDialog,redraw}=ctx;
@@ -380,7 +380,7 @@ function create(ctx){
         $('manage-places').innerHTML=editing?'Terminé':icon('edit')+' Modifier';
         $('places-heading').textContent=layout?'Lieux favoris':'Lieux sur l’accueil';
         $('places-dialog').querySelector('.layout-switch').hidden=!!layout;
-        $('places-dialog').querySelector('.order-note').textContent=layout?'Chaque lieu affiche ses propres alertes. Le premier pilote le radar local et la tuile Alerte.':'Le premier lieu s’affiche en grand.';
+        $('places-dialog').querySelector('.order-note').textContent=layout?'Le premier lieu sert au radar et à la tuile Alerte.':'Le premier lieu s’affiche en grand.';
         if(!has('radar')&&radar.parentNode!==$('view-now'))$('view-now').append(radar);
         const wanted=new Set(rows.map(t=>t.id));
         for(const [id,u] of units)if(!wanted.has(id)){
@@ -447,10 +447,10 @@ function create(ctx){
             const singleton=single.includes(kind);
             const on=kind==='gps'?ctx.allEntries().some(e=>e.key==='location')&&(!layout||has('place','location')):
                 singleton&&(layout?has(kind):kind==='radar'&&!!first);
-            if(singleton&&first)sub+=' · '+(first.place?.name||placeName(first));
+            if(singleton&&first)sub=[sub,first.place?.name||placeName(first)].filter(Boolean).join(' · ');
             return {name,symbol,sub,on,next:!singleton&&kind!=='gps',action(){
                 if(kind==='alert'&&!ctx.primary()){
-                    if(first){toast('Choisis une commune en premier dans Lieux favoris pour activer les alertes.');return;}
+                    if(first){toast('Placez une commune en tête des favoris.');return;}
                     ctx.openSearch(()=>add('alert'));return;
                 }
                 if(kind==='gps'){
@@ -521,9 +521,9 @@ function create(ctx){
         openDialog('tile-menu');
     }
     $('board-more').onclick=()=>actions('Mon accueil',[
-        ['Lieux favoris',()=>openDialog('places-dialog'),'star','Gérer la liste et choisir le lieu principal'],
+        ['Lieux favoris',()=>openDialog('places-dialog'),'star'],
         ['Rétablir l’accueil par défaut',()=>actions('Rétablir l’accueil ?',[
-            ['Rétablir',reset,'refresh','Tes favoris seront conservés. Les autres tuiles et leur disposition seront réinitialisées.'],
+            ['Rétablir',reset,'refresh','Seuls les favoris seront conservés.'],
             ['Annuler',()=>{},'close']
         ]),'refresh','Conserver les favoris']
     ]);

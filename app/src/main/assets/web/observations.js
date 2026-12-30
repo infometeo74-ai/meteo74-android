@@ -501,7 +501,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations,currentSki
     if(!near||near.d>2)return label+'<small>Cumul estimé sur 24 h</small>';
     const s=near.s;
     return label+'<small>Cumul estimé sur 24 h<br>'+escape(s.name||s.id)+' · '+formatter.format(s.alt)+' m'+
-     '<br>Relevé de 24 h à '+clock.format(s.time)+' · <strong>'+formatter.format(s.values.fresh)+' cm</strong></small>';
+     '<br>Relevé à '+clock.format(s.time)+' · <strong>'+formatter.format(s.values.fresh)+' cm</strong></small>';
    }
    const label=Number.isFinite(v)?'<b>'+formatter.format(Math.round(v))+' cm</b> '+(Number.isFinite(reading?.mapHeight)?
     'à '+formatter.format(Math.round(altitude))+' m':'au sol'):'Hauteur inconnue ici';
@@ -722,7 +722,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations,currentSki
    const valid=acc?.time??model?.time??Math.max(0,...(field?.stations||records).map(s=>s.time||0));
    const days=[...new Set(records.map(s=>s.bulletinDay).filter(Boolean))].sort();
    const date=valid?stamp(valid):days.length?dayLabel(days.at(-1)):'';
-   caption=date?(inRain()?'Cumul sur 1 h':metrics[metric].label)+' · '+date:busy?'Chargement de la carte…':'Données indisponibles';
+   caption=date?(inRain()?'Cumul sur 1 h':metrics[metric].label)+' · '+date:busy?'Chargement…':'Données indisponibles';
    if(inFresh())caption=model?'Du '+stamp(model.time-24*hour)+' au '+stamp(model.time):
     busy?'Chargement du cumul…':'Cumul sur 24 h indisponible';
    if(metric==='temp'&&field?.stations?.length){
@@ -731,7 +731,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations,currentSki
     caption='Température · '+stamp(latest);
    }
   }
-  if(worker||inSnow()&&loadingSnowRelief)caption=layer?'Actualisation de la carte…':'Calcul de la carte…';
+  if(worker||inSnow()&&loadingSnowRelief)caption=layer?'Actualisation…':'Calcul…';
   $('obs-caption').textContent=caption;
   const partialSnow=inSnow()&&(!model?.region&&!model?.reserve||!complete(model));
   $('obs-method').textContent=inFresh()?
@@ -749,7 +749,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations,currentSki
     (count?' · '+(metric==='gust'?'maximum':'moyenne')+' sur 4 min':pending.wind?' · Actualisation…':'');
   }
   const warnings=[];
-  if(inWind()&&(failed.wind||liveStations?.peekWind?.()?.missing?.length))warnings.push('Balises de vent partiellement disponibles.');
+  if(inWind()&&(failed.wind||liveStations?.peekWind?.()?.missing?.length))warnings.push('Certaines balises manquent.');
   if(model?.region?.reserve)warnings.push('Grille régionale de secours.');
   else if(!model?.reserve&&(model?.region===null||(model?.region&&R&&!R.hasModel(metric,model.region))))warnings.push('Couverture régionale partielle.');
   if(geometryError)warnings.push('Fond départemental indisponible.');

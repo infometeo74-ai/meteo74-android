@@ -69,6 +69,7 @@ body.board-editing #manage-places{font-weight:750}
 #picker-search{margin:0 1px 9px}
 #picker-list,#tile-actions{overflow-y:auto;overscroll-behavior:contain}
 .bd-choice{display:flex;width:100%;align-items:center;gap:12px;min-height:60px;text-align:left;padding:10px 4px;color:var(--ink)}
+#tile-picker .bd-choice:not(:has(small)){min-height:50px;padding-block:6px}
 .bd-choice+.bd-choice{border-top:1px solid var(--line)}
 .bd-choice>span{display:grid;gap:3px;flex:1;min-width:0;overflow-wrap:anywhere}
 .bd-choice b{font-size:15px;letter-spacing:-.2px;line-height:1.18}

@@ -18,7 +18,7 @@
  <link rel="stylesheet" href="dashboard.css"><link rel="stylesheet" href="dashboard-live.css"><link rel="stylesheet" href="dashboard-maps.css"><link rel="stylesheet" href="dashboard-weather.css">
  <link rel="stylesheet" href="home-place.css">
  <link rel="stylesheet" href="audience.css"><link rel="stylesheet" href="owner.css">
- <script src="audience.js" data-version="0.10.103" defer></script><script src="owner.js" defer></script>
+ <script src="audience.js" data-version="0.10.104" defer></script><script src="owner.js" defer></script>
 </head>
 <body>
  <header class="topbar"><img class="brand" src="assets/brand.webp" alt="Météo74" width="480" height="480"><div class="top-actions"><button class="icon-button" id="refresh" aria-label="Actualiser la météo" data-icon="refresh"></button><button class="icon-button" id="about" aria-label="Paramètres et mises à jour">
@@ -28,7 +28,7 @@
   <div id="status" class="notice" role="status" hidden></div>
   <section id="view-now" class="view" aria-label="Météo des lieux choisis">
    <div id="home-empty" class="empty-home" hidden>
-    <p>Choisissez un lieu ou une tuile pour votre accueil.</p>
+    <h2>Mon accueil</h2>
     <button id="board-first" class="place-action"><span data-icon="plus"></span>Ajouter une tuile</button>
     <button class="place-action primary" data-follow><span data-icon="locate"></span>Ma position</button>
     <button class="place-action" data-add><span data-icon="plus"></span>Rechercher un lieu</button>
@@ -40,7 +40,7 @@
      <h2 id="board-title">Mes favoris</h2><button id="board-undo" aria-label="Annuler la dernière modification" class="icon-button" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5 3 11l6 6M4 11h10a6 6 0 0 1 6 6v2"/></svg></button><button id="board-more" class="icon-button" aria-label="Options de l’accueil" hidden>•••</button><button id="manage-places" class="text-button"><span data-icon="edit"></span>Modifier</button>
      <button id="home-add" aria-label="Ajouter une tuile"><span data-icon="plus"></span></button>
     </div>
-    <div id="board-hint" hidden>Touche + pour ajouter ta première tuile.</div>
+    <div id="board-hint" hidden>Aucune tuile sur l’accueil.</div>
     <div id="home-others" class="place-cards"></div>
     <button id="home-invite" hidden>Ajouter un autre lieu <span data-icon="plus"></span></button>
    </div>
@@ -82,8 +82,8 @@
      <option value="4">4 jours</option><option value="5">5 jours</option><option value="6">6 jours</option><option value="7">7 jours</option>
     </select></div><div id="temperature-chart"></div></article>
    <div class="section-title"><h2>Aujourd’hui</h2></div><div id="sun-track"></div><div id="details" class="detail-grid"></div>
-   <button class="radar-teaser" data-view="radar"><span class="radar-ring" data-icon="radar"></span><span><strong>Où sont les précipitations ?</strong><small>Consulter le radar animé · 2 dernières heures</small></span><span data-icon="chevron"></span></button>
-   <article id="climate"><h2>Climat du lieu</h2><p>Moyennes sur 30 ans · 1991–2020</p><div id="climate-data"></div></article>
+   <button class="radar-teaser" data-view="radar"><span class="radar-ring" data-icon="radar"></span><span><strong>Radar des précipitations</strong><small>2 dernières heures</small></span><span data-icon="chevron"></span></button>
+   <article id="climate"><h2>Climat du lieu</h2><p>Moyennes 1991–2020</p><div id="climate-data"></div></article>
 
   </section>
   <section id="view-radar" class="view" aria-label="Radar des précipitations" hidden>
@@ -119,7 +119,6 @@
     </label>
     <div id="radar-cloud-scale">
      <div class="veil-scale"><span>Voile</span><span>Nuage</span><span>Épais</span></div>
-     <small>Gris foncé · nuages épais</small>
     </div>
     <div class="radar-options">
      <label for="radar-cloud-opacity">Intensité des nuages</label>
@@ -142,7 +141,7 @@
    <div class="radar-controls"><button id="radar-play" class="play-button" aria-label="Animer les deux dernières heures" data-icon="play" disabled></button><div class="timeline"><div class="timeline-labels"><span id="radar-first">—</span><strong id="radar-time">—</strong><button type="button" id="radar-last" aria-label="Dernière mesure radar">—</button></div><input type="range" id="radar-range" min="0" max="0" value="0" aria-label="Heure de l’image radar" disabled></div></div>
    <div id="radar-legend" class="radar-legend"></div>
    <p id="radar-cloud-window" class="small-note" hidden></p>
-   <p id="radar-message" class="small-note">Préparation de l’animation…</p>
+   <p id="radar-message" class="small-note"></p>
   </section>
   <section id="view-map" class="view" aria-label="Cartes météo de la Haute-Savoie" hidden>
    <header class="obs-heading"><div><p>Haute-Savoie</p><h1>Cartes météo</h1></div><button class="stations-open" id="map-stations" aria-haspopup="dialog"><span data-icon="thermometer"></span>Stations</button></header>
@@ -318,7 +317,6 @@
     <button id="cam-mode" type="button">Voir le direct</button>
    </div>
    <div id="cam-video-status" role="status" hidden></div>
-   <div class="cam-hint">Pincez pour zoomer · Glissez pour explorer</div>
    <div class="cam-zoom">
     <button id="cam-minus" aria-label="Dézoomer">−</button>
     <button id="cam-fit">Vue entière</button>
@@ -341,15 +339,20 @@
      <label><input type="radio" name="app-theme" value="dark"><span>Sombre</span></label>
     </div>
    </fieldset>
-   <img src="assets/brand.webp" alt="Météo74" class="about-logo"><p id="owner-entry"><strong>Votre météo en Haute-Savoie.</strong><br>Version Android 0.10.103</p>
    <a id="app-update" class="update-button" href="meteo74://updates">
     <span data-icon="refresh"></span>
     <span>
-     <span id="update-idle">Rechercher une mise à jour<small>Téléchargement dans l’application</small></span>
-     <span id="update-ready" hidden>Mise à jour disponible<small>Détails et téléchargement</small></span>
+     <span id="update-idle">Vérifier les mises à jour</span>
+     <span id="update-ready" hidden>Mise à jour disponible</span>
     </span>
     <span data-icon="chevron"></span>
    </a>
+   <div id="audience-options"></div>
+   <details class="credits74"><summary>Localisation</summary>
+    <p>Pour arrêter la localisation, retirez « Ma position » des favoris.</p>
+    <p>Votre position sert à la météo locale, à la recherche de commune (Découpage administratif ou Photon) et, sur demande, au relief (IGN ou swisstopo). Aucun suivi publicitaire.</p>
+   </details>
+   <details id="artwork-collection" class="credits74"><summary>Icônes météo</summary><div id="artwork-gallery" class="artwork-gallery"></div></details>
    <details class="credits74"><summary>Sources et licences</summary>
     <div class="credit-row"><b>Météo</b><div>Données adaptées par Météo74 · <a href="https://open-meteo.com/">Open-Meteo</a> · Météo-France, MétéoSuisse, DWD, NOAA, ECMWF IFS, <a href="https://open-meteo.com/en/docs/seasonal-forecast-api">ECMWF EC46</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></div></div>
     <div class="credit-row"><b>Calage local</b><div>Températures ajustées à partir des <a href="https://open-meteo.com/en/docs/previous-runs-api">prévisions archivées par Open-Meteo</a> et des <a href="https://www.data.gouv.fr/datasets/6569b4473bedf2e7abad3b72">mesures horaires Météo-France</a> · Licence Ouverte 2.0.</div></div>
@@ -369,17 +372,15 @@
     <div class="credit-row"><b>Outils</b><div><a href="https://leafletjs.com/">Leaflet</a> · <a href="https://github.com/proj4js/proj4js">Proj4js</a> · <a href="https://github.com/usnistgov/jsfive">jsfive</a> · <a href="https://github.com/video-dev/hls.js/">hls.js</a></div></div>
     <details id="photo-sources"><summary>Photos des communes et stations</summary><p>Wikimedia Commons · Vues des communes et des secteurs de montagne, dont une vue ancienne de Loisin. Photos d’illustration, hors direct. Conversion WebP, recadrage, contraste et couleurs ajustés à l’affichage. Chaque adaptation conserve la licence indiquée.</p><div id="photo-credits"></div></details>
    </details>
-   <details id="artwork-collection" class="artwork-collection"><summary>Collection de pictogrammes</summary><div id="artwork-gallery" class="artwork-gallery"></div></details><section class="notice74"><h3>Estimations et responsabilité</h3>
-    <p>Les stations fournissent des relevés ponctuels. Entre ces points, Météo74 estime les conditions météo et l’enneigement à partir des mesures, des modèles et du relief. Les altitudes et les données radar peuvent aussi être approximatives.</p>
-    <p>Les données peuvent être incomplètes ou retardées. Pour votre sécurité, consultez les alertes officielles et les consignes locales.</p>
-    <a href="https://vigilance.meteofrance.fr/fr/haute-savoie">Vigilance Météo-France ↗</a>
+   <details class="credits74"><summary>Informations légales</summary>
+    <p>La météo et l’enneigement entre les stations sont estimés. Les mesures peuvent être incomplètes ou retardées, les altitudes et les images radar approximatives.</p>
+    <p>Pour votre sécurité, consultez les alertes officielles et suivez les consignes locales.</p>
     <p>Dans les limites prévues par la loi, Météo74 décline toute responsabilité pour les décisions prises à partir de ces données et leurs conséquences.</p>
-   </section>
-   <div id="audience-options"></div>
-   <details class="credits74"><summary>Localisation</summary>
-    <p>Les coordonnées sont transmises aux services météo et, pour le relief demandé, à l’IGN ou à swisstopo. Commune recherchée via Découpage administratif ou Photon (OpenStreetMap).</p>
-    <p>Pour arrêter la localisation, retirez « Ma position » des favoris. Aucun suivi publicitaire.</p>
    </details>
-   <p><a href="https://www.facebook.com/Meteo74/">Facebook Météo74</a></p></div></dialog>
+   <div class="about-links">
+    <a href="https://vigilance.meteofrance.fr/fr/haute-savoie">Vigilance Météo-France ↗</a>
+    <a href="https://www.facebook.com/Meteo74/">Facebook ↗</a>
+   </div>
+   <p id="owner-entry"><img src="assets/brand.webp" alt="Météo74" class="about-logo">Version Android 0.10.104</p></div></dialog>
  <div id="toast" role="status" class="toast" hidden></div>
 </body></html>

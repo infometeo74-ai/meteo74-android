@@ -1,4 +1,4 @@
-/* Météo74 · Android 0.10.103 · Interface embarquée, données publiques en ligne. */
+/* Météo74 · Android 0.10.104 · Interface embarquée, données publiques en ligne. */
 (()=>{'use strict';
 const C=window.MeteoCore,$=id=>document.getElementById(id);
 const PRESETS=['Reignier-Ésery','Annecy','Annemasse','Thonon-les-Bains','Chamonix','Sallanches']
@@ -47,7 +47,7 @@ collection.addEventListener('toggle',async()=>{
   gallery.replaceChildren(fragment);gallery.dataset.loaded='yes';
  }catch{
   delete gallery.dataset.loaded;
-  gallery.textContent='La collection n’a pas pu être ouverte. Refermez puis rouvrez la collection pour réessayer.';
+  gallery.textContent='Icônes indisponibles.';
  }
 });
 let focusMessage='';
@@ -259,9 +259,9 @@ function explainTemperature(result,entry,height,modelAltitude,trend){
         const key=groundKey(entry.place),button=document.createElement('button'),info=document.createElement('p');
         const loading=heightRequest?.key===key;
         info.textContent=(ground.has(key)&&!loading?'Altitude précise indisponible. ':'')+
-            'Cette demande transmet les coordonnées de ce lieu aux services de relief.';
+            'Les services de relief recevront les coordonnées du lieu.';
         button.className='text-button';button.type='button';button.disabled=loading;
-        button.textContent=loading?'Recherche de l’altitude…':'Préciser l’altitude du terrain';
+        button.textContent=loading?'Recherche de l’altitude…':'Préciser l’altitude';
         button.onclick=()=>{
             if(state.view!=='detail'||key!==groundKey(activeEntry()?.place))return;
             button.disabled=true;button.textContent='Recherche de l’altitude…';
@@ -518,7 +518,7 @@ $('favorites-list').onclick=e=>{
     if(state.view==='now')loadHome();
     if(!homeEntries().length)closeDialog($('places-dialog'));
 };
-async function requestJSON(url,signal,timeout=30000,headers){const ctl=new AbortController(),abort=()=>ctl.abort();if(signal?.aborted)ctl.abort();else signal?.addEventListener('abort',abort,{once:true});const timer=setTimeout(abort,timeout);try{const r=await fetch(url,{headers,cache:'no-store',signal:ctl.signal,credentials:'omit',referrerPolicy:'no-referrer'});if(!r.ok)throw Object.assign(Error(r.status===429?'Le service est très sollicité. Réessayez dans quelques instants.':'Le service météo ne répond pas.'),{status:r.status,retryAfter:r.headers?.get?.('Retry-After')});const data=await r.json();if(data.error)throw Error('Données indisponibles pour cette commune.');return data;}finally{clearTimeout(timer);signal?.removeEventListener('abort',abort);}}
+async function requestJSON(url,signal,timeout=30000,headers){const ctl=new AbortController(),abort=()=>ctl.abort();if(signal?.aborted)ctl.abort();else signal?.addEventListener('abort',abort,{once:true});const timer=setTimeout(abort,timeout);try{const r=await fetch(url,{headers,cache:'no-store',signal:ctl.signal,credentials:'omit',referrerPolicy:'no-referrer'});if(!r.ok)throw Object.assign(Error(r.status===429?'Service occupé. Réessayez plus tard.':'Le service météo ne répond pas.'),{status:r.status,retryAfter:r.headers?.get?.('Retry-After')});const data=await r.json();if(data.error)throw Error('Données indisponibles pour cette commune.');return data;}finally{clearTimeout(timer);signal?.removeEventListener('abort',abort);}}
 async function loadHome(force=false) {
     updateHeight(force);
     const seq=++refreshSequence,shown=cardEntries(),primary=homeEntries()[0];
@@ -554,7 +554,7 @@ async function loadHome(force=false) {
     if(seq===refreshSequence){
         const failed=list.filter(e=>errors.has(C.placeKey(e.place)));
         notice(!failed.length?'':!navigator.onLine?'Sans réseau · dernières prévisions enregistrées.':
-            failed.some(e=>cached(e.place))?'Actualisation incomplète · dernières données disponibles.':'Météo indisponible. Touchez Actualiser pour réessayer.');
+            failed.some(e=>cached(e.place))?'Actualisation incomplète · dernières données disponibles.':'Météo indisponible.');
     }
 }
 function renderFocus(p,record){
@@ -605,7 +605,7 @@ async function loadFocus(force=false) {
     }
     await temperatures;
     if(seq!==refreshSequence||!equal(p,state.place))return;
-    notice(errors.has(C.placeKey(p))?(data?'Dernières prévisions enregistrées.':'Météo indisponible. Touchez Actualiser pour réessayer.'):'');
+    notice(errors.has(C.placeKey(p))?(data?'Dernières prévisions enregistrées.':'Météo indisponible.'):'');
 }
 function todayIndex(d){const now=C.date(Date.now()/1000,d.timezone,{year:'numeric',month:'2-digit',day:'2-digit'});return d.daily.time.findIndex(t=>C.date(t,d.timezone,{year:'numeric',month:'2-digit',day:'2-digit'})===now);}
 function renderWeather(){const d=state.data;if(!d)return;const c=d.current,tz=d.timezone,di=todayIndex(d),a=d.daily;
@@ -614,7 +614,7 @@ function renderWeather(){const d=state.data;if(!d)return;const c=d.current,tz=d.
   '<article class="hour-card"><span>'+C.date(h.time,tz,{hour:'2-digit'})+'</span>'+
   weather(h.code,h.isDay,h.cloud,h.precip,h.details)+'<strong>'+C.fmt(h.temperature)+'°</strong>'+
   '<span class="rain-prob">'+icon('drop')+C.fmt(h.probability)+' %</span></article>'
- ).join(''):'<p class="empty-text">Les prévisions enregistrées ne couvrent plus les prochaines heures. Actualisez la météo.</p>';
+ ).join(''):'<p class="empty-text">Prévisions expirées. Actualisez la météo.</p>';
 
  const uv=di<0?null:a.uv_index_max[di],uvLabel=!C.finite(uv)?'Non disponible':uv<3?'Faible':uv<6?'Modéré':uv<8?'Élevé':uv<11?'Très élevé':'Extrême';
  const detail=(symbol,title,value,unit,sub)=>'<article class="detail-card"><div class="detail-label">'+icon(symbol)+title+'</div><div class="detail-value">'+value+'<small>'+unit+'</small></div><p>'+sub+'</p></article>';
@@ -1122,7 +1122,7 @@ function showResults(list){
         const sub=[p.admin2,p.admin1,p.country].filter(Boolean).join(' · ');
         return '<button class="search-result" data-result="'+i+'"><span><b>'+escape(p.name)+'</b><small>'+
             (resorts.stationFor(p)?'Station de ski · ':'')+escape(sub)+'</small></span>'+icon('chevron')+'</button>';
-    }).join(''):'<p class="empty-text">Aucune commune trouvée. Essayez un nom voisin ou un code postal.</p>';
+    }).join(''):'<p class="empty-text">Aucun lieu trouvé.</p>';
     $('search-results').querySelectorAll('button').forEach(b=>b.onclick=()=>{
         const p=list[+b.dataset.result];
         if(!state.favorites.some(f=>equal(f,p))){

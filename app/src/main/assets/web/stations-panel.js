@@ -183,9 +183,9 @@ function create({$,C,escape:esc,icon,liveStations,openDialog,locate}){
         const count=visible.length;
         $('stations-count').textContent=count+(external?(count>1?' liens':' lien'):(count>1?' stations':' station'));
         const hint=point?
-            'Par distance depuis '+(point.name||'le lieu choisi')+'':'Haute-Savoie et environs';
-        if(deferred)$('stations-context').textContent='Météo-France · Relevés différés sur 8 jours, en heure de Paris. Touche un poste pour voir les mesures publiées.';
-        else if(external)$('stations-context').textContent='Ouvre la page du réseau. Vérifie la date du dernier relevé.';
+            'Distance depuis '+(point.name||'le lieu choisi'):'Haute-Savoie et environs';
+        if(deferred)$('stations-context').textContent='Météo-France · 8 jours · Heure de Paris';
+        else if(external)$('stations-context').textContent='Vérifiez la date du relevé.';
         else {
             const outside=visible.filter(row=>row.s.outside).length;
             const context=$('stations-context');
@@ -195,13 +195,13 @@ function create({$,C,escape:esc,icon,liveStations,openDialog,locate}){
                 context.insertAdjacentHTML('beforeend','<br>'+total+' balise'+(total===1?'':'s')+' © <a href="https://openwindmap.org" rel="noreferrer">contributeurs OpenWindMap</a> · 4 min');
             }
         }
-        const warning=external?'':busy?'Actualisation…':failed&&!wind?(all.length?'Hors connexion ou service indisponible. Derniers relevés enregistrés.':'Relevés indisponibles.'):
+        const warning=external?'':busy?'Actualisation…':failed&&!wind?(all.length?'Hors ligne ou indisponible · Relevés enregistrés':'Relevés indisponibles.'):
             deferred?(all.length?'':'Aucun relevé différé sur 8 jours.'):
             !all.length?(wind?'Aucun relevé de vent récent.':'Aucune température récente.'):
             wind&&(failed||windFailed)?'Actualisation incomplète · '+[failed?'stations météo':'',windFailed?'OpenWindMap':''].filter(Boolean).join(', ')+'. Vérifier les heures de mesure.':stationNotice(snapshot,wind,network.value,search.value,C.normalizeSearch,extra?.missing?.length);
         $('stations-alert').textContent=warning;$('stations-alert').hidden=!warning;
         const empty=!!all.length&&!count;
-        rows.innerHTML=empty?'<p>Aucun résultat pour cette recherche.</p>':visible.map(external?link:deferred?historyRow:reading).join('');
+        rows.innerHTML=empty?'<p>Aucun résultat.</p>':visible.map(external?link:deferred?historyRow:reading).join('');
         $('stations-reset').hidden=!empty;
         if(focused)rows.children[visible.findIndex(r=>r.s?.id===focused)]?.focus({preventScroll:true});
         list.scrollTop=top;
