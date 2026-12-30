@@ -39,7 +39,8 @@ for(const hd of [false,true])test('Le masque de neige reste sur le versant, mêm
         SwissRadar:{decode(bytes){
             const shift=new Uint8Array(bytes)[0];
             return {width:w,height:h,x0:0,y0:0,dx:1,dy:1,key:'fixture',
-                values:Float32Array.from({length:w*h},(_,i)=>Math.abs(i%w-shift)<3?2.56:0),
+                values:Float32Array.from({length:w*h},(_,i)=>shift===255?
+                    ([5,27].includes(i%w)?.03:.08):Math.abs(i%w-shift)<3?2.56:0),
                 projection:{forward:([lon,lat])=>[(lon/360+.5)*scale-left,top-(.5-Math.asinh(Math.tan(lat*Math.PI/180))/(2*Math.PI))*scale]}
             };
         }},
@@ -69,6 +70,22 @@ for(const hd of [false,true])test('Le masque de neige reste sur le versant, mêm
             assert.equal(rate,Math.abs(x-[5,27][k])<3?256:0);
             assert.equal(frame.image.pixels[4*i+3]>0,rate>0);
         }
+    }
+    // A weak RZC column with resolved neighbours on both slopes. Only the
+    // snowy slope may be coloured, in the bitmap, motion texture and popup.
+    const weak={time:time+300,url:'test:255'};
+    await engine({type:'frame',id:1,frame:weak});
+    assert.equal(frames.length,3);
+    for(const x of [5,27]){
+        const i=5*w+x,cold=(x>=16)!==hd;
+        assert.equal(frames[2].image.pixels[i*4+3]>0,cold);
+        assert.equal(frames[2].weather[i*3],cold?3:0);
+        const lon=((left+x+.5)/scale-.5)*360,lat=Math.atan(Math.sinh(Math.PI*(1-2*(top+5.5)/scale)))*180/Math.PI;
+        await engine({type:'sample',id:1,frame:weak,lon,lat,x:(x+.5)/w,y:5.5/h,token:x,elevation:{z:cold?2100:500}});
+        const reading=samples.pop();
+        assert.equal(reading.rate,cold?.03:0);
+        assert.equal(reading.phase,cold?'Neige probable':null);
+        assert.equal(!!reading.trace,!cold);
     }
     if(hd){
         assert.equal(terrainCalls,1);

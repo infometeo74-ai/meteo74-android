@@ -34,6 +34,9 @@ function create(container){
         vec4 tint(vec4 data,float phase){
             vec2 code=floor(data.rg*255.+0.5);
             // Sample strictly inside this rate's rain/snow pair.
+            // Below 0.05 mm/h only a confirmed light snow patch may
+            // remain visible, including when advected across a warm slope.
+            if(code.y<0.5&&code.x<4.5)phase=step(0.85,phase);
             code.x=2.*code.x+phase;
             return texture2D(palette,(code+0.5)/vec2(512.,20.));
         }

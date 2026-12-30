@@ -26,9 +26,11 @@ const intensityBands=[
 const thresholds=new Set(intensityBands.map(b=>b.from*100));
 // Visual floor only, in hundredths of mm/h. Do not quantize the raw radar
 // readings, CPC accumulations or ingredients of the alert algorithm here.
-const firstVisible=5;
+const firstVisible=5,firstSnow=2;
 thresholds.add(firstVisible);
-function opacity(i,blend){
+function opacity(i,blend,snow){
+    if(snow&&i>=firstSnow&&i<30)
+        return blend?Math.round(99+146*(i-firstSnow)/(30-firstSnow)):i<10?117:177;
     if(i<firstVisible)return 0;
     if(i>=30)return 245;
     if(!blend)return i<10?68:155;
@@ -50,7 +52,7 @@ function palette(kind,blend=false) {
             const t=Math.max(0,(rate-from)/(to-from));
             for(let c=0;c<3;c++)table[4*i+c]=Math.round(colors[band][c]*(1-t)+colors[band+1][c]*t);
         }
-        table[4*i+3]=opacity(i,blend);
+        table[4*i+3]=opacity(i,blend,kind==='snow');
     }
     return table;
 }
@@ -59,7 +61,7 @@ const solid=phases.map(kind=>palette(kind)),smooth=phases.map(kind=>palette(kind
 
 // Adjacent texels are the two end colours of ONE intensity. A single
 // bilinear texture lookup can blend them without sampling any other rate.
-// The GPU interpolates premultiplied colours. Alpha is identical in a pair.
+// The GPU interpolates premultiplied colours, as does paint() below.
 function motionPalette(blend){
     const table=new Uint8Array(512*20*4);
     for(let phase=0;phase<2;phase++){
@@ -82,15 +84,18 @@ function reflectivityRate(dbz) {
 // smoothing is disabled. A half blend supplies the legend's mixed example.
 function paint(rgba,index,rate,snow=false,blend=false) {
     const pair=blend?smooth:solid,p=4*limit(hundredths(rate),0,12000);
-    const weight=Number.isFinite(snow)?limit(snow,0,1):snow===true?1:snow==='transition'?0.5:0;
+    let weight=Number.isFinite(snow)?limit(snow,0,1):snow===true?1:snow==='transition'?0.5:0;
+    if(p>=4*firstSnow&&p<4*firstVisible)weight=weight>=.85?1:0;
     if(weight===0||weight===1){
         const colors=pair[weight];
         for(let c=0;c<4;c++)rgba[index+c]=colors[p+c];
         return;
     }
     const a=pair[0],b=pair[1];
-    for(let c=0;c<3;c++)rgba[index+c]=Math.round(a[p+c]+weight*(b[p+c]-a[p+c]));
-    rgba[index+3]=a[p+3];
+    const alpha=a[p+3]+weight*(b[p+3]-a[p+3]);
+    const t=alpha?weight*b[p+3]/alpha:weight;
+    for(let c=0;c<3;c++)rgba[index+c]=Math.round(a[p+c]+t*(b[p+c]-a[p+c]));
+    rgba[index+3]=Math.round(alpha);
 }
 function tint(rate,snow=false,blend=false){
     const rgba=new Uint8Array(4);
@@ -99,11 +104,11 @@ function tint(rate,snow=false,blend=false){
 }
 function gradient(snow){
     const anchors=intensityBands.map((b,i)=>{
-        const value=i===0?firstVisible:Math.round(b.from*100);
+        const value=i===0?(snow>=.85?firstSnow:firstVisible):Math.round(b.from*100);
         return tint(value,snow,true)+' '+(i+.5)*100/intensityBands.length+'%';
     });
     return 'linear-gradient(to right,'+anchors.join(',')+')';
 }
-root.RadarColors={intensityBands,firstVisible,reflectivityRate,paint,hundredths,tint,gradient,motionPalette};
+root.RadarColors={intensityBands,firstVisible,firstSnow,reflectivityRate,paint,hundredths,tint,gradient,motionPalette};
 if(typeof module==='object'&&module.exports)module.exports=root.RadarColors;
 })(globalThis);

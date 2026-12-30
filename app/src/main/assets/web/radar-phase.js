@@ -26,10 +26,11 @@ function wetBulb(temp,humidity,alt){
 // Index every 0.05° cell touched by a station's 5 km search area. A pixel
 // then needs one numeric lookup, even far outside the observation network.
 const cell=angle=>Math.floor(angle*20);
+const sector=angle=>Math.floor(angle*8);
 const key=(x,y)=>y*8192+x;
 function stationIndex(stations,time,dem){
     if(!Array.isArray(stations)||!finite(time))return null;
-    const at=time*1000,latest=new Map(),cells=new Map(),region=new Map();
+    const at=time*1000,latest=new Map(),cells=new Map(),region=new Map(),columns=new Map();
     const field=root.ObservationField;
     const relief=dem instanceof Uint16Array&&field?.grid&&dem.length===field.grid.width*field.grid.height
         &&typeof field.separated==='function'&&typeof field.indexAt==='function'?field:null;
@@ -64,6 +65,15 @@ function stationIndex(stations,time,dem){
         const moist=finite(site.wet),value=moist?site.wet:temp;
         site.direction=value<=(moist?.8:.25)?1:moist&&value>=2.2?-1:0;
         site.strength=(1-site.age/(45*minute))*(moist?1:.7);
+        // Keep even ambiguous and warm readings for the model-outage veto.
+        // Use coarse buckets, then check the actual distance and elevation.
+        if(lat>43&&lat<50&&lon>2&&lon<13){
+            for(let y=sector(lat-.17);y<=sector(lat+.17);y++)for(let x=sector(lon-.26);x<=sector(lon+.26);x++){
+                const k=key(x,y);
+                if(!columns.has(k))columns.set(k,[]);
+                columns.get(k).push(site);
+            }
+        }
         if(site.direction&&lat>45&&lat<47&&lon>5&&lon<8){
             // Index overlapping elevation bands as well as coordinates.
             // The final physical cutoffs still use the unrounded heights.
@@ -77,7 +87,51 @@ function stationIndex(stations,time,dem){
             }
         }
     }
-    return cells.size?{cells,region,relief,dem}:null;
+    return cells.size?{cells,region,relief,dem,columns}:null;
+}
+
+// Last resort for an existing echo when weather grids and phase mask fail.
+// No lapse-rate extrapolation or synthetic snow line. A second thermometer
+// can corroborate an observation but cannot establish rain without humidity.
+function stationPhase(index,lon,lat,alt,detail=false){
+    const unknown=detail?null:NaN;
+    if(!index||!validPosition(lon,lat)||!finite(alt)||alt<0||alt>4900)return unknown;
+    const sites=index.columns?.get(key(sector(lon),sector(lat)));
+    if(!sites||sites.length<2)return unknown;
+    const terrain=index.relief,i=terrain?.indexAt(lon,lat);
+    if(terrain&&i<0)return unknown;
+    const scale=111.2*Math.cos(lat*rad);
+    let warm=false,cold=false,best=Infinity,a,b,mix;
+    for(const s of sites){
+        const dz=s.z-alt;
+        if(dz< -650||dz>1000)continue;
+        const d2=((s.lon-lon)*scale)**2+((s.lat-lat)*111.2)**2;
+        if(d2>324)continue;
+        const moist=finite(s.wet),t=s.station.temp;
+        // A warm layer above a cold pocket can melt falling flakes.
+        if(dz>=-120&&d2<=144&&(moist?s.wet>=1.5:t>=3))warm=true;
+        if(Math.abs(dz)<=150&&d2<=36&&s.direction===1)cold=true;
+        if(d2>100||dz>130||!s.direction)continue;
+        const snow=s.direction===1;
+        if(!snow&&dz< -150||snow&&!moist&&t>0)continue;
+        if(terrain&&terrain.separated(index.dem,s,i%terrain.grid.width,Math.floor(i/terrain.grid.width),alt))continue;
+        for(const p of sites){
+            if(p===s||((p.lon-s.lon)*scale)**2+((p.lat-s.lat)*111.2)**2<.25)continue;
+            const gap=p.z-alt;
+            const same=Math.abs(dz)<=150&&Math.abs(gap)<=250;
+            // Mountains lacking a co-level site need cold measurements
+            // both below and above, never two cold stations far overhead.
+            if(!same&&!(snow&&dz<=0&&gap>=0&&gap<=650))continue;
+            const dist=((p.lon-lon)*scale)**2+((p.lat-lat)*111.2)**2;
+            if(dist>324||!moist&&!finite(p.wet))continue;
+            if(snow?p.direction!==1:finite(p.wet)?p.direction!==-1:p.station.temp<3.5)continue;
+            const score=d2+dist*.2+(dz/40)**2+(gap/90)**2;
+            if(score<best){best=score;a=s;b=p;mix=snow?1:0;}
+        }
+    }
+    if(!a||(mix?warm:cold))return unknown;
+    return detail?{kind:mix?'snow':'rain',mix,alt,name:'Stations proches',
+        station:a.station,nearby:[b.station]}:mix;
 }
 
 // Regional support requires distinct stations in a similar elevation band.
@@ -271,6 +325,6 @@ function assess(line,alt,wet,index,lon,lat,detail=false,alpine=false,peer=NaN,pe
     const kind=conflict||Math.abs(alt-line)<=width?'transition':snow?'snow':'rain';
     return detail?{kind,station:best?.station??null,wet:tw}:kind;
 }
-const api={wetBulb,stationIndex,assess,snowMix,modelShift,valleyCooling};
+const api={wetBulb,stationIndex,stationPhase,assess,snowMix,modelShift,valleyCooling};
 if(typeof module==='object'&&module.exports)module.exports=api;else root.RadarPhase=api;
 })(globalThis);

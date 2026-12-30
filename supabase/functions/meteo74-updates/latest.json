@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 149,
-  "versionName": "0.10.105",
-  "file": "Meteo74-0.10.105.apk",
-  "size": 12570116,
-  "sha256": "93e61f8bf34f16744c8b148fab999e25bf98511f30387361c08b87093762f50f",
-  "notes": "Le radar privilégie les précipitations estimées au sol en Haute-Savoie. Les traces sont plus discrètes et les alertes de pluie faible demandent confirmation.",
-  "sourceCommit": "96f2c8f33cb8bc4e989f669820cf4c6466792031"
+  "versionCode": 150,
+  "versionName": "0.10.106",
+  "file": "Meteo74-0.10.106.apk",
+  "size": 12574212,
+  "sha256": "b6aa8b1656621dadc9561ad27e03bff598a0b63c0ef14ac247034b283a20f9dc",
+  "notes": "La neige probable revient en violet sur le radar. Les faibles chutes sont plus visibles. Les stations proches aident à distinguer la neige quand les modèles tardent.",
+  "sourceCommit": "b86cfa98319e1278ea4ffcd70f4f4a2234e5dc45"
 }

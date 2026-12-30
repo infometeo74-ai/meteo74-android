@@ -30,7 +30,7 @@ function phaseSources(rows,time){
 }
 function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
     const speeds=[.5,1,2,4], storedSpeed=Number(storage.get('radar.speed',1));
-    let speed=speeds.includes(storedSpeed)?storedSpeed:1, snow=storage.get('radar.snow',false)===true;
+    let speed=speeds.includes(storedSpeed)?storedSpeed:1, snow=storage.get('radar.snow',true)!==false;
     const storedOpacity=Number(storage.get('radar.opacity',.75));let opacity=storedOpacity>=.2&&storedOpacity<=1?storedOpacity:.75;
     // No saved 'radar.fusion' value can reactivate numerical blending.
     let common=storage.get('radar.common',false)===true,comparisonTime=null;
@@ -78,11 +78,11 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
         const row=(label,fraction)=>{
             const smooth=blend&&bands.length>0;
             const style='opacity:'+opacity+(smooth?';background:'+RadarColors.gradient(fraction):'');
-            const steps=smooth?'':bands.map(b=>'<span style="background:'+RadarColors.tint(100*b.from||RadarColors.firstVisible,fraction,false)+'"></span>').join('');
+            const steps=smooth?'':bands.map(b=>'<span style="background:'+RadarColors.tint(100*b.from||(fraction===1?RadarColors.firstSnow:RadarColors.firstVisible),fraction,false)+'"></span>').join('');
             return '<div class="scale-row"><b>'+label+'</b><i class="band-key" style="'+style+'">'+steps+'</i></div>';
         };
         const ticks=bands.map(b=>'<span>'+(b.from===0?'0,05':b.from===50?'50+':b.from.toLocaleString('fr-FR'))+'</span>').join('');
-        $('radar-legend').innerHTML=row(snow?'Pluie · mm/h':'mm/h',0)+(snow?row('Pluie et neige',.5)+row('Neige probable',1):'')+'<div class="scale-caption">'+ticks+'</div>';
+        $('radar-legend').innerHTML=row(snow?'Pluie · mm/h':'mm/h',0)+(snow?row('Pluie et neige',.5)+row('Neige ≥ 0,02',1):'')+'<div class="scale-caption">'+ticks+'</div>';
     }
     function messages(time=frames[index]?.time){
         if(!frames.length)return;
@@ -611,11 +611,12 @@ function create({$,C,storage,icon,escape,fetchJSON,place,liveStations}) {
     function applyList(list,force=false){
         const changed=list.length!==frames.length||list.some((f,i)=>!sameFrame(f,frames[i]));
         const partial=frames.some(f=>retryFrame(ready.get(f.time),f));
-        if(changed||!view||force||failed.size||partial){
+        const retryModel=snow&&ready.get(frames.at(-1)?.time)?.modelFailed;
+        if(changed||!view||force||failed.size||partial||retryModel){
             const old=(!wants?comparisonTime:null)??frames[index]?.time??comparisonTime,oldNext=frames[nextIndex(index)]?.time;
             const byTime=new Map(frames.map(f=>[f.time,f])),first=list[0].time,last=list[list.length-1].time;
             const renewModel=force&&snow;
-            const reuse=view&&view.common===common&&view.blend===blend&&view.snow===snow&&!renewModel&&!(force&&terrainFailed)&&
+            const reuse=view&&!retryModel&&view.common===common&&view.blend===blend&&view.snow===snow&&!renewModel&&!(force&&terrainFailed)&&
                 !(snow&&Math.floor(last/3600)!==Math.floor(view.lastTime/3600));
             failed.clear();frames=list;index=old?nearest(old):0;
             if(wants)comparisonTime=null;

@@ -1,3 +1,15 @@
+# Météo74 0.10.106
+
+30 décembre 2026 · Android 150
+
+## Neige sur le radar
+
+- Sur une vue mobile simulée, relecture de sept grilles MétéoSuisse PRECIP de 22 h 55 à 23 h 25 locales. Le violet reste visible en cours de lecture et en pause. Le test retarde les modèles de 7,9 secondes et vérifie que la carte se complète sans action. Avec les modèles chargés, le point à 1 692 m indique 0,33 mm/h et « Neige probable ». La suppression de la grille fine laisse le modèle régional disponible. Son estimation peut différer localement de celle de la grille fine.
+- Sans modèles ni masque de phase, au point à 1 797 m près du mont d’Arbois, l’image de 23 h 25 donne 0,54 mm/h et une neige probable. Les mesures du mont d’Arbois et du refuge des Prés concordent. Les stations retenues doivent précéder l’image de 30 minutes au plus. Un autre point à 1 692 m reste indéterminé sans modèle.
+- Pour isoler le filtre d’intensité, relecture de 26 observations de neige en Haute-Savoie du 17 au 29 décembre, codes 70, 71 ou 73 des [observations de montagne Météo-France](https://meteofrance.s3.sbg.io.cloud.ovh.net/data/OBS/NIVOSE/nivo_2026.csv.gz). La phase est ici imposée à « neige ». Quinze échos franchissaient déjà 0,05 mm/h. Quatre autres atteignent les critères de continuité spatiale entre 0,02 et 0,04 mm/h à Lognan, La Clusaz, aux Contamines-Montjoie et au Tour Balme. Les sept zéros restent transparents. Ce test ne mesure pas la justesse du diagnostic de phase.
+- Sur 138 couples station et image dont le pluviomètre indiquait un cumul horaire nul, deux échos franchissaient déjà le seuil pluie. Même en imposant une phase neige, le nouveau filtre n’en ajoute aucun. Les 12 sites du contrôle de 18 h 05 et de 18 h 20 restent sans écho visible à ces deux heures. Un cumul horaire nul ne permet pas à lui seul d’exclure des traces entre deux mesures.
+- Vérification automatique du rendu fixe, des données d’animation et de la valeur au toucher pour un même écho à 0,03 mm/h sur deux versants de températures différentes. La tuile d’accueil conserve son seuil d’intensité. Les alertes ne sont pas modifiées.
+
 # Météo74 0.10.105
 
 30 décembre 2026 · Android 149

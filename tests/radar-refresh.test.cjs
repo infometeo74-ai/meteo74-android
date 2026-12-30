@@ -9,7 +9,7 @@ const rainCatalog=times=>({host:'https://demo.rainviewer.com',radar:{past:times.
 
 // The historical OPERA scenarios exercise the explicit priority option.
 function setup(preferences={},liveStations){
-    preferences={'radar.common':true,...preferences};
+    preferences={'radar.common':true,'radar.snow':false,...preferences};
     const state={now:Date.UTC(2026,11,20,10),franceCalls:0,swissCalls:0,rainCalls:0,moves:0,requests:[],prepared:[],images:[],samples:[],catalogs:[]};
     const timers=new Map();
     let timerId=0;
@@ -46,7 +46,7 @@ function setup(preferences={},liveStations){
             if(message.type==='sample')state.samples.push(message);
             if(message.type==='frame'){
                 state.requests.push(message.frame.time);state.images.push(message.frame);
-                const finish=()=>send({type:state.imageError?'error':'frame',key:message.frame.time,id:message.id,image:{}});
+                const finish=()=>send({type:state.imageError?'error':'frame',key:message.frame.time,id:message.id,image:{},modelFailed:state.noModel});
                 if(state.holdFrame===message.frame.time)state.finish=finish;else finish();
             }
         }},
@@ -513,4 +513,25 @@ test('Une carte dézoomée rattache uniquement les estimations de surface à la 
     s.radar.enter();await flush();
     assert.deepEqual(s.images.map(f=>f.surface?.time),[undefined,t-300,t]);
     assert.deepEqual(s.images.map(f=>f.time),s.franceTimes);
+});
+test('La neige est visible par défaut et le choix explicite de la désactiver reste prioritaire',async()=>{
+    const s=setup({'radar.snow':undefined,'radar.common':undefined});
+    s.radar.enter();await flush();
+    assert.equal(s.$('radar-snow').checked,true);
+    assert.equal(s.prepared.at(-1).snow,true);
+    await s.toggle('snow',false);
+    const next=setup(s.saved);
+    next.radar.enter();await flush();
+    assert.equal(next.$('radar-snow').checked,false);
+    assert.equal(next.prepared.at(-1).snow,false);
+});
+test('Une panne de modèle est réessayée même à catalogue radar inchangé',async()=>{
+    const s=setup({'radar.snow':true,'radar.common':false});
+    s.noModel=true;s.radar.enter();await flush();
+    const attempts=s.prepared.length;
+    s.noModel=false;s.now+=300000;s.poll();await flush();
+    assert.ok(s.prepared.length>attempts);
+    const total=s.prepared.length;
+    s.now+=300000;s.poll();await flush();
+    assert.equal(s.prepared.length,total);
 });

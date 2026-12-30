@@ -100,3 +100,20 @@ test('Le point de vallée affine la limite locale et ne remplace pas un point en
         assert.equal(point.kind,'snow');
     }
 });
+test('Dans les Alpes, le radar suisse conserve la neige du modèle régional quand la grille fine est trouée',()=>{
+    const grid={west:6,south:46,nx:2,ny:2,step:.125};
+    grid.rows=Array.from({length:4},(_,i)=>{
+        const n={lat:grid.south+(i>>1)*grid.step,lon:grid.west+(i%2)*grid.step};
+        return R.modelRow(record(n,1000,900,-2),n);
+    });
+    const v={...screen({lon:6.04,lat:46.05},1700),provider:'swiss'};
+    const wide=R.atTime(grid,t);
+    grid.rows[1]=null;
+    for(const alpine of [undefined,R.atTime(grid,t)]){
+        const obs={alpine,wide};
+        const d=R.phaseAt(v,obs,0,true);
+        assert.equal(d.kind,'snow');
+        assert.equal(R.phaseAt(v,obs,0,false,true,true),d.mix);
+        assert.equal(R.phaseAt(v,{alpine},0),'unknown');
+    }
+});

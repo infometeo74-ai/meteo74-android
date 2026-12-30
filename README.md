@@ -1,6 +1,6 @@
 # Météo74 pour Android
 
-Version 0.10.105 · 30 décembre 2026 · `fr.meteo74.android`
+Version 0.10.106 · 30 décembre 2026 · `fr.meteo74.android`
 
 Sur la fiche d’un lieu, le nom et l’heure apparaissent en haut à gauche, à côté des commandes. La température est suivie de sa variation sur une heure, par exemple « +1,2 °C en 1 h ». L’icône météo agrandie apparaît en bas à gauche de la photo, face aux prévisions minimale et maximale. La description du ciel reste accessible au lecteur d’écran. Le bandeau sous la photo réunit le ressenti, le vent, l’humidité et l’altitude.
 
@@ -82,7 +82,7 @@ Les cartes d’observations utilisent une seule grille de 300 × 300 cellules, d
 
 ## Installation et mises à jour
 
-[Télécharger Météo74 0.10.105 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.105.apk)
+[Télécharger Météo74 0.10.106 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.106.apk)
 
 Pour une première installation sur Android 7 ou plus récent, ouvre le lien depuis le téléphone, puis ouvre le fichier APK téléchargé et confirme l’installation. Si tu utilises Météo74 0.3.3 ou une version antérieure, installe cet APK par-dessus l’application pour conserver tes favoris.
 
@@ -462,7 +462,7 @@ Les choix suivants sont mémorisés dans **Réglages du radar**.
 
 Avec la priorité à OPERA, son catalogue fixe les heures communes, à cinq minutes d’intervalle sur les deux dernières heures disponibles. Le fichier nommé historiquement `.fusion.bin` contient uniquement la réflectivité maximale OPERA et son indice qualité, sur 1 440 × 1 300 cellules de 1 km. Si ce fichier manque, l’application essaie le recadrage national `.bin` du même relevé, sans indice qualité. Une case sans observation reste indisponible. Un indice qualité à zéro sur un écho visible déclenche un avertissement au toucher.
 
-Depuis la version 0.10.105, les traces sous 0,05 mm/h sont transparentes et restent signalées au toucher. La couleur gagne en opacité jusqu’à 0,30 mm/h. La légende, la tuile et les modes de lecture utilisent ce même seuil. La lecture réutilise le déplacement déjà calculé pour deux observations identiques et les textures de même taille. Sur le fond du radar, les étangs trop petits pour que leur forme soit reconnaissable à l’échelle affichée passent au gris bleuté. Ils retrouvent leur couleur habituelle en zoomant.
+La pluie et la tuile d’accueil gardent un seuil d’affichage de 0,05 mm/h. Sur la carte radar, les chutes de neige probables peuvent apparaître en violet dès 0,02 mm/h sur les images MétéoSuisse PRECIP. La maille la plus proche doit contenir un écho. Sur les neuf mailles autour de ce point, au moins six doivent atteindre 0,02 mm/h, dont trois à 0,05 mm/h ou plus. Les traces masquées restent signalées au toucher. La couleur gagne en opacité jusqu’à 0,30 mm/h. La lecture réutilise le déplacement déjà calculé pour deux observations identiques et les textures de même taille. Sur le fond du radar, les étangs trop petits pour que leur forme soit reconnaissable à l’échelle affichée passent au gris bleuté. Ils retrouvent leur couleur habituelle en zoomant.
 
 Avec la priorité à OPERA, RainViewer complète la carte en dehors de la grille OPERA. Dans ce secteur, la valeur à mi-chemin entre deux mosaïques espacées de dix minutes est estimée en mm/h et identifiée au toucher. Si la mosaïque suivante manque, la dernière disponible garde son heure et peut être affichée pendant dix minutes.
 
@@ -478,13 +478,15 @@ La réflectivité est convertie en intensité par la relation de Marshall–Palm
 
 ### Pluie, neige et précipitations mêlées
 
-Activez **Neige** sur le radar. Une couleur intermédiaire entre la pluie et le violet de la neige signifie que les deux peuvent se mêler. Le milieu de la légende donne un exemple à chaque intensité. La teinte est une estimation du type de précipitations, sans pourcentage mesuré de flocons. Les intensités gardent leur unité en équivalent eau. La présence de flocons ne garantit pas la tenue au sol.
+**Neige** est activé par défaut sur le radar. Si vous avez désactivé ce réglage, votre choix est conservé. Une couleur intermédiaire entre la pluie et le violet de la neige signifie que les deux peuvent se mêler. Le milieu de la légende donne un exemple à chaque intensité. La teinte est une estimation du type de précipitations, sans pourcentage mesuré de flocons. Les intensités gardent leur unité en équivalent eau. La présence de flocons ne garantit pas la tenue au sol.
 
 Touchez un écho ou le nom d’un col puis ouvrez **Sources et calcul** pour consulter les données disponibles. La fiche distingue les précipitations mêlées possibles, les signaux contradictoires, le risque de précipitations verglaçantes et l’absence de données. Le relief est lu au point touché quand le service altimétrique est disponible. L’altitude du capteur et celle du terrain sont distinctes.
 
 Durant l’animation WebGL, le déplacement s’applique uniquement à l’intensité. L’appli prend la teinte de la pente traversée à chaque instant, même si ce point était sec au relevé précédent. Le rendu 2D utilise le même fondu spatial et enchaîne les images fixes.
 
 #### Calcul de la limite locale
+
+Si la grille fine manque sur une partie des Alpes, le radar utilise le modèle régional disponible à l’heure de la mesure. Si les modèles et le masque de phase manquent, il cherche deux stations proches concordantes dont au moins une avec humidité. En cas de doute, le toucher indique un type indéterminé. Un modèle reçu en retard actualise aussi une image en pause.
 
 Le radar utilise la même méthode à toutes les échelles sur le secteur alpin (5,75° à 7,125° E et 45,625° à 46,5° N).
 

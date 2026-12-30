@@ -25,7 +25,7 @@ test('the historic Swiss rain and snow colours and the nine legend thresholds st
         for(const snow of [false,true]){
             const rgb=color(100*band.from,snow);
             assert.equal('#'+Buffer.from(rgb.slice(0,3)).toString('hex'),band[snow?'snow':'rain']);
-            assert.equal(rgb[3],i===0?0:i===1?155:245);
+            assert.equal(rgb[3],i===0?0:i===1?(snow?177:155):245);
         }
     }
     assert.deepEqual(color(50000,false),color(5000,false));
@@ -70,7 +70,7 @@ test('Les neuf seuils ont une teinte constante, de part et d’autre de chaque b
             const start=Math.max(colors.firstVisible,100*colors.intensityBands[i].from);
             const end=Math.round((colors.intensityBands[i+1]?.from??120)*100)-1;
             const expected=color(start,snow);
-            assert.equal(expected[3],i===0?68:i===1?155:245);
+            assert.equal(expected[3],Math.round(i===0?68+49*snow:i===1?155+22*snow:245));
             for(let k=start;k<=end;k++)assert.deepEqual(color(k,snow),expected);
             if(i<8)assert.notDeepEqual(color(end+1,snow),expected);
         }
@@ -92,11 +92,15 @@ test('Le dégradé reprend les repères de la légende pour la pluie, la neige e
         const legend=colors.gradient(snow);
         assert.equal(sample(-1)[3],0);
         assert.equal(sample(0)[3],0);
-        for(let i=1;i<5;i++)assert.equal(sample(i)[3],0);
-        for(let i=5;i<=30;i++)assert.ok(sample(i)[3]>sample(i-1)[3]);
+        const first=snow===true?2:5;
+        for(let i=1;i<first;i++)assert.equal(sample(i)[3],0);
+        for(let i=first;i<=30;i++)assert.ok(sample(i)[3]>sample(i-1)[3]);
         for(const b of colors.intensityBands){
-            const rate=b.from*100||colors.firstVisible;
-            assert.deepEqual(sample(rate).slice(0,3),color(rate,snow).slice(0,3));
+            const rate=b.from*100||first;
+            if(snow===.5){
+                const rain=color(rate,false,true),ice=color(rate,true,true);
+                for(let c=0;c<3;c++)assert.equal(sample(rate)[c],Math.round((rain[c]*rain[3]+ice[c]*ice[3])/(rain[3]+ice[3])));
+            }else assert.deepEqual(sample(rate).slice(0,3),color(rate,snow).slice(0,3));
             assert.ok(legend.includes(colors.tint(rate,snow,true)));
         }
         assert.deepEqual(sample(65000),color(5000,snow));
@@ -115,7 +119,7 @@ test('Les traces sont transparentes, puis les bleus gagnent en opacité',()=>{
         assert.equal(rgb[3],[0,155,245][i]);
     }
 });
-test('Pluie et neige mêlées, un fondu continu à débit et opacité constants même avec les seuils fixes',()=>{
+test('Pluie et neige mêlées, un fondu continu en couleurs prémultipliées même avec les seuils fixes',()=>{
     for(const blend of [false,true])for(const rate of [0,1,6,10,24,30,99,100,146,200,256,500,820,1000,2000,5000,65000]){
         const rain=color(rate,false,blend),snow=color(rate,true,blend);
         assert.deepEqual(color(rate,0,blend),rain);
@@ -124,10 +128,11 @@ test('Pluie et neige mêlées, un fondu continu à débit et opacité constants 
         let previous=rain;
         for(let i=1;i<=255;i++){
             const t=i/255,rgb=color(rate,t,blend);
-            assert.equal(rgb[3],rain[3]);
+            const alpha=rain[3]*(1-t)+snow[3]*t,fraction=alpha?t*snow[3]/alpha:t;
+            assert.equal(rgb[3],Math.round(alpha));
             for(let c=0;c<3;c++){
-                assert.ok(Math.abs(rgb[c]-(rain[c]*(1-t)+snow[c]*t))<=.500001);
-                assert.ok(Math.abs(rgb[c]-previous[c])<=1);
+                assert.ok(Math.abs(rgb[c]-(rain[c]*(1-fraction)+snow[c]*fraction))<=.500001);
+                assert.ok(Math.abs(rgb[c]-previous[c])<=(rate<30?2:1));
             }
             previous=rgb;
         }
@@ -157,7 +162,7 @@ test('La texture de mouvement conserve toutes les couleurs et la transparence de
 
 test('Le seuil de visibilité ne fait pas remonter une trace interpolée dans la classe supérieure',()=>{
     for(const blend of [true,false])for(const snow of [true,false,.5]){
-        assert.equal(color(4.99,snow,blend)[3],0);
+        assert.equal(color(4.99,snow,blend)[3]>0,snow===true);
         assert.ok(color(5,snow,blend)[3]>0);
         assert.ok(color(10,snow,blend)[3]<color(30,snow,blend)[3]);
         assert.equal(color(30,snow,blend)[3],245);
