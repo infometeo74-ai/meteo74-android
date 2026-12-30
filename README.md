@@ -1,6 +1,6 @@
 # Météo74 pour Android
 
-Version 0.10.102 · 30 décembre 2026 · `fr.meteo74.android`
+Version 0.10.103 · 30 décembre 2026 · `fr.meteo74.android`
 
 Sur la fiche d’un lieu, le nom et l’heure apparaissent en haut à gauche, à côté des commandes. La température est suivie de sa variation sur une heure, par exemple « +1,2 °C en 1 h ». L’icône météo agrandie apparaît en bas à gauche de la photo, face aux prévisions minimale et maximale. La description du ciel reste accessible au lecteur d’écran. Le bandeau sous la photo réunit le ressenti, le vent, l’humidité et l’altitude.
 
@@ -82,7 +82,7 @@ Les cartes d’observations utilisent une seule grille de 300 × 300 cellules, d
 
 ## Installation et mises à jour
 
-[Télécharger Météo74 0.10.102 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.102.apk)
+[Télécharger Météo74 0.10.103 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.103.apk)
 
 Pour une première installation sur Android 7 ou plus récent, ouvre le lien depuis le téléphone, puis ouvre le fichier APK téléchargé et confirme l’installation. Si tu utilises Météo74 0.3.3 ou une version antérieure, installe cet APK par-dessus l’application pour conserver tes favoris.
 
@@ -96,11 +96,11 @@ Si les notifications sont autorisées, une notification signale chaque nouvelle 
 
 ## Statistiques d’utilisation
 
-La participation est facultative à partir de la version 0.10.102. Choisissez **Accepter** ou **Refuser** sous les tuiles d’accueil. Dans **Paramètres → Statistiques d’utilisation**, vous pouvez modifier ce choix. Le refus laisse toutes les fonctions météo disponibles.
+À partir de la version 0.10.103, Météo74 estime sa fréquentation par jour et par version pour le seul usage de l’éditeur. Pour désactiver la mesure, ouvrez **Paramètres → Statistiques d’utilisation** et désactivez **Compter cette installation**. Toutes les fonctions météo restent disponibles. Un refus déjà enregistré est conservé.
 
-Après accord, l’application envoie au service de comptage un identifiant aléatoire créé pour cette installation et sa version, au premier plan, une fois par jour de Paris et à chaque changement de version. Les vérifications automatiques de mise à jour sont indépendantes. Le message de comptage ne contient ni nom, ni position, ni favoris. Comme pour les autres requêtes en ligne, l’hébergeur traite des informations techniques de connexion.
+Le compteur reçoit la date du jour à Paris et la version de l’application. Le message indique aussi s’il s’agit du premier comptage ou combien de jours se sont écoulés depuis le précédent, dans la limite de trente jours. Si moins de trente jours se sont écoulés, il inclut la version précédente. Ces informations permettent d’estimer la fréquentation sur plusieurs jours. Le message ne contient ni identifiant d’installation, ni nom, ni position, ni favoris. Comme pour les autres services en ligne, l’hébergeur traite des informations techniques de connexion.
 
-Le propriétaire consulte des statistiques agrégées. La base du compteur conserve une empreinte de l’identifiant, les dates de première et dernière activités et la dernière version pendant douze mois au maximum après la dernière activité. Elle conserve les jours actifs sur trente jours. **Retirer et effacer** coupe le comptage et demande l’effacement. Sans réseau, rouvrez l’application avec une connexion pour transmettre la demande avant de désinstaller. Un marqueur temporaire distinct empêche la réapparition immédiate de données en transit et disparaît en moins d’une heure.
+La date du dernier comptage et la version restent sur le téléphone pour une durée maximale de treize mois à partir du premier comptage. La base conserve des totaux par date et version sur trente jours et les totaux de fréquentation par jour sur vingt-cinq mois. Ces mesures ne sont pas utilisées à des fins publicitaires. Les [contrôles et limites](VALIDATION.md#estimation-de-la-fréquentation) précisent le calcul.
 
 ## Relief et altitudes dans les Alpes
 

@@ -34,11 +34,13 @@ import java.util.Collections;
 public class MainActivity extends Activity {
     private static final String ORIGIN = "https://appassets.androidplatform.net";
     private WebView web;
+    private OwnerAccess owner;
     private GeolocationPermissions.Callback pendingGeo;
     private String pendingOrigin;
     private AppUpdater updater;
     private static final int REQUEST_NOTIFICATIONS=76;
     private boolean locationRequestActive,notificationRequestActive,resumed;
+    boolean ownerVisible(){return resumed && !isFinishing() && !isDestroyed();}
     private final SharedPreferences.OnSharedPreferenceChangeListener updateListener=(prefs,key)->{
         if(UpdateAlerts.AVAILABLE.equals(key))showUpdateBadge();
     };
@@ -71,6 +73,7 @@ public class MainActivity extends Activity {
         // Android WebView may inherit light mode from the Activity. Accept only
         // the embedded app's top-level document and the three appearance choices.
         if(WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+            owner=new OwnerAccess(this,web,ORIGIN);
             WebViewCompat.addWebMessageListener(web,"Meteo74PrivateScreen",Collections.singleton(ORIGIN),
                 (view,message,origin,mainFrame,reply) -> {
                     if(!mainFrame||message.getType()!=WebMessageCompat.TYPE_STRING)return;
@@ -107,6 +110,9 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new WebViewClient() {
             @Override public void onPageFinished(WebView view,String url) {
                 if((ORIGIN+"/assets/web/index.html").equals(url))showUpdateBadge();
+            }
+            @Override public void onPageStarted(WebView view,String url,android.graphics.Bitmap icon) {
+                if(owner!=null)owner.cancel();
             }
             @Override public WebResourceResponse shouldInterceptRequest(WebView view,WebResourceRequest request) {
                 String url = request.getUrl().toString();
@@ -249,6 +255,7 @@ public class MainActivity extends Activity {
     }
     @Override protected void onPause() {
         resumed=false;
+        if(owner!=null)owner.cancel();
         web.removeCallbacks(checkForUpdates);
         web.removeCallbacks(askNotifications);
         super.onPause();
@@ -267,6 +274,7 @@ public class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){super.onActivityResult(requestCode,resultCode,data);if(requestCode==AppUpdater.INSTALL_PERMISSION_REQUEST)updater.resumeInstallation();}
     @Override protected void onDestroy(){
+        if(owner!=null)owner.close();
         UpdateAlerts.prefs(this).unregisterOnSharedPreferenceChangeListener(updateListener);
         if(pendingGeo!=null)pendingGeo.invoke(pendingOrigin,false,false);
         if(updater!=null)updater.close();

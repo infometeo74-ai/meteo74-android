@@ -34,19 +34,29 @@ export async function handle(req,rpc){
     if(!b||typeof b!=='object'||Array.isArray(b))return reply(400);
     const keys=Object.keys(b).sort().join(',');
     try{
-        if(b.action==='report'){
-            if(keys!=='action,code'||typeof b.code!=='string'||!/^[A-Za-z0-9_-]{32}$/.test(b.code))return reply(403);
-            const result=await rpc('meteo74_private_report',{p_hash:await digest('owner',b.code)});
+        if(b.action==='owner'){
+            if(keys!=='action,code,pin'||typeof b.code!=='string'||!/^[A-Za-z0-9_-]{32}$/.test(b.code)||
+               typeof b.pin!=='string'||!/^\d{6}$/.test(b.pin))return reply(403);
+            const result=await rpc('meteo74_owner_report',{
+                p_key:await digest('owner',b.code),
+                p_proof:await digest('access',b.code+':'+b.pin)
+            });
+            if(result?.limited===true)return reply(429);
             if(!result||!Array.isArray(result.days))return reply(403);
             return reply(200,result);
         }
-        const erase=b.action==='erase';
-        if(!erase&&b.action!=='record')return reply(400);
-        if(keys!==(erase?'action,token':'action,token,version')||
-           typeof b.token!=='string'||!/^[a-f0-9]{64}$/.test(b.token)||
-           (!erase&&(typeof b.version!=='string'||!/^\d{1,3}\.\d{1,3}\.\d{1,5}$/.test(b.version))))return reply(400);
-        const accepted=await rpc('meteo74_participate',{
-            p_id:await digest('installation',b.token),p_version:erase?null:b.version,p_erase:erase
+        // Retired clients cannot access a report with only a bearer code.
+        // Discard any legacy enrolment or erasure message without storing it.
+        if(b.action==='report')return reply(403);
+        if(b.action==='record'||b.action==='erase')return reply(204);
+        const version=v=>typeof v==='string'&&/^\d{1,3}\.\d{1,3}\.\d{1,5}$/.test(v);
+        if(b.action!=='count'||keys!=='action,day,gap,previous,version'||
+           !version(b.version)||typeof b.day!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(b.day)||
+           !Number.isInteger(b.gap)||b.gap<0||b.gap>31||
+           (b.gap<30?!version(b.previous):b.previous!==null)||
+           (b.gap===0&&b.previous===b.version))return reply(400);
+        const accepted=await rpc('meteo74_count',{
+            p_day:b.day,p_version:b.version,p_gap:b.gap,p_previous:b.previous
         });
         return reply(accepted===true?204:429);
     }catch{return reply(503);}

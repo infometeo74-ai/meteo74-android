@@ -1,3 +1,22 @@
+# Météo74 0.10.103
+
+30 décembre 2026 · Android 147
+
+## Estimation de la fréquentation
+
+L’accueil ne demande plus de participer. Un refus antérieur reste valable. Le réglage se trouve dans Paramètres, sous Statistiques d’utilisation. La mise à jour supprime l’ancien jeton local. Le serveur ignore les déclarations de l’ancienne version. Avant migration, le contrôle de la base a confirmé qu’aucune installation n’était enregistrée.
+
+Chaque téléphone conserve temporairement la date et la version de son dernier comptage, sans identifiant permanent. Lorsqu’il revient, le compteur déplace une unité du groupe précédent vers le nouveau groupe. Les totaux d’un jour sont indépendants des groupes d’activité récente. Ainsi, si une installation revient le lendemain, les deux jours affichent une activité et la semaine compte une seule installation. Un changement de version le même jour modifie la répartition des versions sans augmenter la fréquentation. Aucun lien entre les deux groupes n’est conservé dans la base.
+
+Les totaux restent estimatifs. Un appareil hors connexion, une réponse perdue, un refus et une réinstallation peuvent modifier les chiffres. En cas d’envoi incertain, l’application privilégie la prévention d’un double comptage. Le serveur ne peut pas vérifier l’unicité des déclarations sans identifiant. Le total représente les premières activités comptées dans la période conservée. Il ne permet pas de déduire le nombre de personnes ou de désinstallations.
+
+## Contrôles de l’accès privé
+
+- Sur base de test, les rôles ordinaires ne lisent pas les tables du compteur et ne peuvent pas lancer les procédures internes. Vérifications des retours dans les fenêtres de sept et trente jours, des changements de version et de la purge.
+- L’accès privé requiert un téléphone associé et le code numérique, y compris au retour d’une validation biométrique. Le serveur rejette l’ancienne méthode. Cinq erreurs avec une clé d’activation valide bloquent la lecture pendant quinze minutes. Un code d’activation inconnu ne bloque pas le propriétaire.
+- La protection locale utilise Android Keystore. La clé de déverrouillage biométrique exige une authentification forte à chaque utilisation. La fermeture, la mise en arrière-plan et le délai d’inactivité annulent la lecture. Le tableau n’est pas enregistré sur le téléphone.
+- Tests Chromium à 320 et 390 px avec interface native simulée, tests Java avec réponses Android simulées, compilation Android et tests Node. L’essai du capteur physique sur téléphone reste à faire.
+
 # Météo74 0.10.102
 
 30 décembre 2026 · Android 146

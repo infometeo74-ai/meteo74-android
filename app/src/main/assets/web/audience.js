@@ -1,136 +1,137 @@
-// No identifier or request until express consent. A single local record
-// atomically switches from participation to an erase-only outbox on refusal.
+// Device-local day and version only. The server receives a bounded gap
+// between Paris calendar days, never a device key or installation history.
 (function(root){
 'use strict';
-const key='meteo74.audience.1',hex=/^[a-f0-9]{64}$/;
+const key='meteo74.audience.2',legacy='meteo74.audience.1',msDay=86400000;
+const validVersion=v=>typeof v==='string'&&/^\d{1,3}\.\d{1,3}\.\d{1,5}$/.test(v);
+function ordinal(day){
+    if(typeof day!=='string'||!/^\d{4}-\d\d-\d\d$/.test(day))return NaN;
+    const t=Date.parse(day);
+    return Number.isFinite(t)&&new Date(t).toISOString().slice(0,10)===day?t/msDay:NaN;
+}
+function expiry(day){
+    // Thirteen calendar months, clamped to the last day of the target month.
+    const d=new Date(day*msDay),y=d.getUTCFullYear(),m=d.getUTCMonth()+13;
+    return Math.min(Date.UTC(y,m,d.getUTCDate()),Date.UTC(y,m+1,0))/msDay;
+}
 function create(env,version,change){
     const paris=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'});
     const day=()=>paris.format(env.Date.now());
-    let current=null,active=false,busy=false,retry=0,failures=0,warning='',timer;
-    function load(){
-        try{
-            const value=JSON.parse(env.localStorage.getItem(key));
-            if(value?.state==='off')return {state:'off'};
-            if(['on','erase'].includes(value?.state)&&typeof value.token==='string'&&hex.test(value.token))return value;
-        }catch{/* Unavailable or unreadable preferences never imply consent. */}
-        return null;
-    }
-    function render(){change(current?.state||'ask',warning);}
-    function store(value){
-        try{
-            env.localStorage.setItem(key,JSON.stringify(value));
-            warning='';return true;
-        }catch{
-            warning='Impossible d’enregistrer ce choix. Libérez de l’espace et réessayez.';
-            return false;
-        }
-    }
+    let enabled=false,active=false,busy=false,retry=0,failures=0,timer,controller;
     function schedule(){
         env.clearInterval(timer);
-        if(active&&(current?.state==='on'||current?.state==='erase'))
-            timer=env.setInterval(send,60000);
+        if(active&&enabled)timer=env.setInterval(send,60000);
+    }
+    function unavailable(){
+        enabled=false;schedule();
+        change(false,'Stockage indisponible. Comptage suspendu.');
+    }
+    function read(){
+        const raw=env.localStorage.getItem(key);
+        if(raw===null)return {};
+        const value=JSON.parse(raw);
+        if(!validVersion(value?.version)||!Number.isInteger(ordinal(value.day))||
+           !Number.isInteger(value.until)||value.until>expiry(ordinal(value.day)))return {off:true};
+        if(ordinal(day())>=value.until){
+            if(value.off){env.localStorage.setItem(key,'{"off":true}');return {off:true};}
+            env.localStorage.removeItem(key);return {};
+        }
+        return {day:value.day,version:value.version,until:value.until,...(value.off?{off:true}:{})};
+    }
+    function reload(){
+        try{
+            const storage=env.localStorage,old=storage.getItem(legacy);
+            if(old!==null){
+                // Even a pending withdrawal stays off. Never copy or transmit the old token.
+                let refused=true;
+                try{refused=JSON.parse(old)?.state!=='on';}catch{}
+                if(refused)storage.setItem(key,'{"off":true}');
+                storage.removeItem(legacy);
+            }
+            enabled=!read().off;
+            change(enabled,'');schedule();send();
+        }catch{unavailable();}
     }
     async function send(){
-        if(!active||env.document.hidden||env.navigator.onLine===false||busy||env.Date.now()<retry)return;
-        const entry=current;
-        if(!entry||entry.state==='off')return;
-        const token=entry.token,erase=entry.state==='erase',stamp=day();
-        if(!erase&&entry.day===stamp&&entry.version===version)return;
+        if(!active||!enabled||env.document.hidden||env.navigator.onLine===false||busy||env.Date.now()<retry)return;
         const service=env.MeteoService;
-        if(!service?.base||!service.headers||!/^\d+\.\d+\.\d+$/.test(version))return;
-        busy=true;
-        let timeout;
+        if(!service?.base||!service.headers||!validVersion(version))return;
+        const stamp=day(),now=ordinal(stamp);
+        if(!Number.isInteger(now))return;
+        let payload,before,after,timeout;
         try{
-            const controller=new env.AbortController();
-            timeout=env.setTimeout(()=>controller.abort(),15000);
+            before=read();
+            if(before.off){enabled=false;schedule();change(false,'');return;}
+            const gap=before.day?Math.min(30,now-ordinal(before.day)):31;
+            if(gap<0||(!gap&&before.version===version))return;
+            payload={action:'count',version,day:stamp,gap,previous:gap<30?before.version:null};
+            after=JSON.stringify({day:stamp,version,until:before.until??expiry(now)});
+            // Commit before sending. If the reply is lost, an anonymous hit
+            // cannot be safely distinguished from a duplicate on the server.
+            env.localStorage.setItem(key,after);
+        }catch{unavailable();return;}
+        busy=true;
+        const request=controller=new env.AbortController();
+        try{
+            timeout=env.setTimeout(()=>request.abort(),15000);
             const response=await env.fetch(service.base+'meteo74-audience',{
                 method:'POST',headers:{...service.headers,'Content-Type':'application/json'},
                 cache:'no-store',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',
-                signal:controller.signal,
-                body:JSON.stringify(erase?{action:'erase',token}:{action:'record',token,version})
+                signal:request.signal,body:JSON.stringify(payload)
             });
-            if(response.status!==204)throw Error();
-            if(current===entry){
-                current=erase?{state:'off'}:{state:'on',token,day:stamp,version};
-                store(current);retry=failures=0;
-                if(erase){schedule();render();}
+            if(response.status===204){retry=failures=0;return;}
+            if((response.status===429||response.status===503)&&enabled&&!request.signal.aborted){
+                retry=env.Date.now()+60000*Math.min(15,2**Math.min(failures++,4));
+                try{
+                    if(env.localStorage.getItem(key)===after){
+                        if(before.day)env.localStorage.setItem(key,JSON.stringify(before));
+                        else env.localStorage.removeItem(key);
+                    }
+                }catch{unavailable();}
             }
-        }catch{
-            if(current===entry)retry=env.Date.now()+60000*Math.min(15,2**Math.min(failures++,4));
-        }finally{
-            env.clearTimeout(timeout);
-            busy=false;
-            // Do not race a withdrawal against a record already in transit.
-            if(!erase&&current?.state==='erase')send();
-        }
+        }catch{/* Ambiguous delivery. Keep the reservation until tomorrow. */}
+        finally{env.clearTimeout(timeout);busy=false;controller=null;}
     }
-    function choose(yes){
-        if(current?.state==='erase')return;
-        if(yes){
-            if(current?.state==='on')return;
-            try{
-                const bytes=env.crypto.getRandomValues(new Uint8Array(32));
-                const token=Array.from(bytes,v=>v.toString(16).padStart(2,'0')).join('');
-                const entry={state:'on',token,day:'',version:''};
-                if(store(entry))current=entry;
-            }catch{warning='Participation indisponible sur cet appareil.';}
-        }else{
-            current=current?.state==='on'?{state:'erase',token:current.token}:{state:'off'};
-            if(!store(current)){
-                // Failing to persist a shorter refusal must not restore opt-in on restart.
-                try{env.localStorage.removeItem(key);store(current);}catch{}
+    function choose(on){
+        if(!on)controller?.abort();
+        try{
+            const last=read();
+            if(on)delete last.off;
+            else last.off=true;
+            if(on&&!last.day)env.localStorage.removeItem(key);
+            else env.localStorage.setItem(key,JSON.stringify(last));
+            reload();
+        }catch{
+            if(!on){
+                try{env.localStorage.setItem(key,'{"off":true}');reload();return;}catch{}
             }
+            unavailable();
         }
-        retry=failures=0;
-        schedule();render();send();
     }
     function pause(){active=false;schedule();}
     function resume(){active=!env.document.hidden;schedule();send();}
-    function online(){retry=0;send();}
-    function reload(){current=load();warning='';retry=failures=0;schedule();render();send();}
     reload();
-    return {choose,pause,resume,online,reload};
+    return {choose,pause,resume,online:send,reload};
 }
 if(typeof module==='object'&&module.exports){module.exports={create};return;}
-const doc=root.document,settings=doc.getElementById('audience-options'),home=doc.getElementById('view-now');
-if(!settings||!home)return;
+const doc=root.document,settings=doc.getElementById('audience-options');
+if(!settings)return;
 const version=/Meteo74Android[/](\d+\.\d+\.\d+)/.exec(root.navigator.userAgent)?.[1]??doc.currentScript?.dataset.version;
-const info='<p>Le propriétaire de Météo74 consulte les statistiques. L’application envoie un code aléatoire et sa version, sans nom ni localisation.</p>'+
-    '<p>Le serveur garde une empreinte de ce code, les dates de première et dernière activité, la dernière version et les jours actifs sur 30 jours. Retrait dans Paramètres. Effacement au retrait ou après 12 mois sans activité. Une empreinte de blocage subsiste moins d’une heure pour éviter les envois tardifs.</p>';
-const controls='<div class="audience-choices" role="group" aria-label="Participer aux statistiques">'+
-    '<button type="button" data-choice="no">Refuser</button><button type="button" data-choice="yes">Accepter</button></div>';
-const prompt=doc.createElement('section');
-prompt.id='audience-prompt';
-prompt.innerHTML='<strong>Participer aux statistiques ?</strong>'+
-    '<p>Un code aléatoire permet de compter les installations actives par jour et par version. Facultatif, sans localisation.</p>'+
-    '<details><summary>Données et retrait</summary>'+info+'</details>'+controls+'<p role="status" hidden></p>';
-home.append(prompt);
 settings.innerHTML='<details class="credits74"><summary>Statistiques d’utilisation <span></span></summary>'+
-    '<p>Autoriser le comptage des installations actives par jour et par version ? Ce choix est facultatif.</p>'+
-    info+controls+'<p role="status"></p></details>';
-function render(state,warning){
-    const erase=state==='erase';
-    prompt.hidden=state!=='ask';
-    settings.querySelector('summary span').textContent=state==='on'?'Oui':state==='off'||erase?'Non':'';
-    for(const button of settings.querySelectorAll('button')){
-        const yes=button.dataset.choice==='yes';
-        button.disabled=erase;
-        button.setAttribute('aria-pressed',String(yes?state==='on':state==='off'||erase));
-        if(!yes)button.textContent=state==='on'?'Retirer et effacer':'Refuser';
-    }
-    prompt.querySelector('[role=status]').textContent=warning;
-    prompt.querySelector('[role=status]').hidden=!warning;
-    const status=erase?'Participation arrêtée. Effacement en attente de connexion.':warning;
-    settings.querySelector('[role=status]').textContent=status;
-    settings.querySelector('[role=status]').hidden=!status;
-
-}
-const a=create(root,version,render);
-for(const box of [prompt,settings])for(const button of box.querySelectorAll('[data-choice]'))
-    button.onclick=()=>a.choose(button.dataset.choice==='yes');
+    '<label><input type="checkbox" role="switch"> Compter cette installation</label>'+
+    '<p>Météo74 estime la fréquentation par jour et par version. Le compteur reçoit la date, la version, le délai depuis le dernier comptage et, sur 30 jours, la version précédente. Aucun identifiant ni position.</p>'+
+    '<p>La base du compteur ne garde que des totaux. L’hébergeur traite aussi les journaux techniques de connexion. Le repère local expire après 13 mois. Vous pouvez désactiver le comptage ici.</p>'+
+    '<p role="status" hidden></p></details>';
+const toggle=settings.querySelector('input'),status=settings.querySelector('[role=status]');
+const a=create(root,version,(enabled,warning)=>{
+    toggle.checked=enabled;
+    settings.querySelector('summary span').textContent=enabled?'Oui':'Non';
+    status.textContent=warning;status.hidden=!warning;
+});
+toggle.onchange=()=>a.choose(toggle.checked);
 root.MeteoAudience={pause:a.pause,resume:a.resume};
 root.addEventListener('online',a.online);
-root.addEventListener('storage',e=>{if(!e.key||e.key===key)a.reload();});
+root.addEventListener('storage',e=>{if(!e.key||e.key===key||e.key===legacy)a.reload();});
 root.addEventListener('pagehide',a.pause);
 root.addEventListener('pageshow',a.resume);
 doc.addEventListener('visibilitychange',()=>doc.hidden?a.pause():a.resume());

@@ -16,7 +16,8 @@ if(typeof module==='object'&&module.exports){module.exports={validReport};return
 
 const entry=document.getElementById('owner-entry'),settings=document.getElementById('about-dialog');
 if(!entry||!settings)return;
-let clicks=0,first=0;
+let clicks=0,first=0,sequence=0;
+function nextId(){return sequence=sequence>=2147483647?1:sequence+1;}
 settings.addEventListener('close',()=>{clicks=0;});
 entry.addEventListener('click',()=>{
     if(!settings.open||document.hidden||document.getElementById('owner-dialog'))return;
@@ -40,7 +41,7 @@ const label=(s,long=false)=>new Date(s).toLocaleDateString('fr-FR',
 function report(body,r){
     body.replaceChildren();
     add(body,'p','stamp',label(r.date,true)+' · Heure de Paris');
-    add(body,'h3','','Installations participantes');
+    add(body,'h3','','Installations estimées');
     const cards=add(body,'dl','cards');
     for(const [title,n] of [['Total',r.total],['Actives ce jour',r.today],['Actives sur 7 j',r.week],['Actives sur 30 j',r.month]]){
         const item=add(cards,'div');
@@ -94,7 +95,7 @@ function report(body,r){
         add(track,'i').style.width=(100*v.count/Math.max(1,r.month))+'%';
         add(line,'b','',number(v.count));
     }
-    add(body,'p','note','Depuis le '+label(r.since,true)+', seules les installations ayant accepté la mesure sont comptées. Une même personne peut avoir plusieurs installations. Chaque version correspond à la dernière signalée par l’installation.');
+    add(body,'p','note','Mesure depuis le '+label(r.since,true)+'. Ces estimations agrégées ne contiennent aucun identifiant unique. Une réinstallation peut être comptée à nouveau. Les personnes qui désactivent la mesure ne sont plus comptées lors de leurs prochaines ouvertures.');
 }
 
 function open(){
@@ -106,18 +107,26 @@ function open(){
     const title=add(head,'h2','','Accès privé');title.id='owner-title';title.tabIndex=-1;
     const close=add(head,'button','close','×');close.setAttribute('aria-label','Fermer et verrouiller');
     const body=add(dialog,'div','body');
-    const field=add(body,'label','','Code propriétaire');
-    const input=add(field,'input','code');
-    input.type='password';input.autocomplete='off';input.spellcheck=false;
-    input.autocapitalize='none';input.placeholder='Collez votre code privé';
-    const status=add(body,'p','status');status.setAttribute('role','status');
-    const submit=add(body,'button','submit','Afficher les statistiques');
-    add(body,'p','muted','L’accès se verrouille à la fermeture, en arrière-plan ou après 5 minutes d’inactivité.');
-    let idle,deadline=0,request;
+    const bridge=window.Meteo74Owner;
+    let idle,deadline=0,pending,timeout,closed=false;
+    const validState=r=>['paired','canBio','bio'].every(k=>typeof r[k]==='boolean');
+    const fallback='Accès indisponible. Réessayez plus tard.';
+    function clear(){
+        for(const node of body.querySelectorAll('input[type="password"]'))node.value='';
+        body.replaceChildren();
+    }
+    function cancel(){
+        try{bridge?.postMessage(JSON.stringify({id:nextId(),action:'cancel'}));}catch{}
+    }
     function lock(){
-        clearTimeout(idle);
-        request?.abort();request=null;
-        input.value='';body.replaceChildren();
+        if(closed)return;
+        closed=true;pending=null;
+        clearTimeout(idle);clearTimeout(timeout);
+        clear();
+        if(bridge){
+            if(bridge.onmessage===receive)bridge.onmessage=null;
+            cancel();
+        }
         document.removeEventListener('visibilitychange',hide);
         window.removeEventListener('pagehide',lock);
         settings.removeEventListener('close',lock);
@@ -130,45 +139,117 @@ function open(){
         if(deadline&&now>=deadline)return lock();
         deadline=now+300000;clearTimeout(idle);idle=setTimeout(lock,300000);
     }
-    async function read(){
-        if(request||!dialog.open||document.hidden)return;
-        let code=input.value.trim();input.value='';
-        if(!/^[A-Za-z0-9_-]{32}$/.test(code)){
-            status.textContent='Collez les 32 caractères du code.';input.focus();return;
-        }
-        const ctrl=new AbortController();request=ctrl;
-        const timer=setTimeout(()=>ctrl.abort(),15000);
-        status.textContent='Vérification en cours…';submit.disabled=input.disabled=true;
-        try{
-            const service=window.MeteoService;
-            const pending=fetch(service.base+'meteo74-audience',{
-                method:'POST',headers:{...service.headers,'Content-Type':'application/json'},
-                cache:'no-store',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',
-                signal:ctrl.signal,body:JSON.stringify({action:'report',code})
-            });
-            code='';
-            const response=await pending;
-            if(response.status===401||response.status===403){status.textContent='Accès refusé. Vérifiez votre code.';return;}
-            if(!response.ok)throw Error();
-            const r=await response.json();
-            if(!validReport(r))throw Error();
-            if(!dialog.open||document.hidden||request!==ctrl||Date.now()>=deadline)return lock();
-            title.textContent='Audience';report(body,r);
-            title.focus();
-        }catch{
-            if(request===ctrl)status.textContent='Statistiques indisponibles. Réessayez plus tard.';
-        }finally{
-            clearTimeout(timer);
-            if(request===ctrl){request=null;submit.disabled=input.disabled=false;}
-        }
+    function error(text){
+        clear();title.textContent='Accès privé';
+        add(body,'p','muted',text).setAttribute('role','status');
     }
-    close.onclick=lock;submit.onclick=read;
-    input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();read();}};
+    function send(action,fields){
+        if(pending||closed||!dialog.open||document.hidden)return;
+        if(Date.now()>=deadline)return lock();
+        const id=nextId();
+        // Keep only the request ID and kind. Never retain the PIN, activation
+        // code, or a token for reopening the private screen in JavaScript.
+        pending={id,action};
+        clear();
+        add(body,'p','muted',action==='bio'?'Confirmez votre identité sur Android.':'Vérification en cours…').setAttribute('role','status');
+        timeout=setTimeout(()=>{
+            if(pending?.id!==id)return;
+            pending=null;cancel();error(fallback);
+        },90000);
+        try{bridge.postMessage(JSON.stringify({id,action,...fields}));}
+        catch{pending=null;clearTimeout(timeout);error(fallback);}
+    }
+    function receive(event){
+        if(closed||!pending)return;
+        if(!dialog.open||!settings.open||document.hidden||Date.now()>=deadline)return lock();
+        let reply;
+        try{reply=JSON.parse(event.data);}catch{return;}
+        if(!reply||reply.id!==pending.id)return;
+        const {action}=pending;
+        pending=null;clearTimeout(timeout);
+        if(!validState(reply))return error(fallback);
+        if(action==='forget'){
+            if(reply.status==='ok'&&!reply.paired)return lock();
+            return error('Impossible d’oublier ce téléphone. Réessayez.');
+        }
+        if(action==='state'){
+            if(reply.status==='ok')return form(reply);
+            return error(fallback);
+        }
+        if(reply.status!=='ok'){
+            const messages={
+                refused:'Accès refusé. Vérifiez vos codes.',
+                limited:'Trop de tentatives. Réessayez dans 15 minutes.',
+                cancelled:'Authentification annulée.',
+                unavailable:'Biométrie indisponible. Utilisez votre code PIN.'
+            };
+            return form(reply,messages[reply.status]||fallback);
+        }
+        if(!reply.paired||!validReport(reply.report))return error(fallback);
+        title.textContent='Audience';
+        report(body,reply.report);
+        title.focus();
+        const forget=add(body,'button','forget','Oublier ce téléphone');
+        forget.onclick=()=>{
+            forget.remove();
+            const check=add(body,'div','confirm');
+            add(check,'p','','Le code privé sera de nouveau nécessaire sur ce téléphone. Les statistiques resteront disponibles.');
+            const row=add(check,'div','row');
+            const stay=add(row,'button','stay','Annuler');
+            stay.onclick=()=>{check.remove();body.append(forget);forget.focus();};
+            add(row,'button','erase','Oublier').onclick=()=>send('forget');
+            stay.focus();
+        };
+    }
+    function form(state,message=''){
+        clear();
+        const {paired,canBio,bio}=state;
+        const field=(text,cls,hint)=>{
+            const label=add(body,'label','field',text);
+            const el=add(label,'input',cls);
+            el.type='password';el.autocomplete='off';el.spellcheck=false;
+            el.autocapitalize='none';el.placeholder=hint;
+            return el;
+        };
+        let code,enable;
+        if(!paired){
+            add(body,'p','intro','Pour associer ce téléphone, collez une fois votre code privé puis saisissez votre code PIN.');
+            code=field('Code privé','code','32 caractères');
+        }else if(bio&&canBio){
+            add(body,'button','bio','Utiliser la biométrie').onclick=()=>send('bio');
+        }
+        const pin=field(paired&&bio&&canBio?'Ou code PIN':'Code PIN','pin','6 chiffres');
+        pin.inputMode='numeric';pin.maxLength=6;
+        if(!bio&&canBio){
+            const option=add(body,'label','option');
+            enable=add(option,'input','enable');enable.type='checkbox';
+            add(option,'span','','Activer le déverrouillage biométrique');
+            add(body,'p','muted','Android autorisera les empreintes ou autres données biométriques fortes déjà enregistrées sur ce téléphone.');
+        }
+        const status=add(body,'p','status',message);status.setAttribute('role','status');
+        const submit=add(body,'button','submit',paired?'Afficher les statistiques':'Associer ce téléphone');
+        submit.onclick=()=>{
+            if(code&&!/^[A-Za-z0-9_-]{32}$/.test(code.value.trim())){
+                status.textContent='Collez les 32 caractères du code privé.';code.focus();return;
+            }
+            if(!/^\d{6}$/.test(pin.value)){
+                status.textContent='Le code PIN doit contenir 6 chiffres.';pin.focus();return;
+            }
+            send('pin',{pin:pin.value,code:code?.value.trim()||'',enable:!!enable?.checked});
+        };
+        if(code)code.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();pin.focus();}};
+        pin.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();submit.onclick();}};
+        add(body,'p','muted','Verrouillage à la fermeture, en arrière-plan ou après 5 minutes d’inactivité.');
+    }
+    close.onclick=lock;
     dialog.addEventListener('close',lock,{once:true});
     dialog.addEventListener('cancel',e=>{e.preventDefault();lock();});
     for(const event of ['pointerdown','keydown','input','scroll'])dialog.addEventListener(event,reset,true);
     settings.addEventListener('close',lock);
     document.addEventListener('visibilitychange',hide);window.addEventListener('pagehide',lock);
     dialog.showModal();reset();
+    if(typeof bridge?.postMessage!=='function')return error('Ouvrez cet espace dans l’application Android Météo74 à jour.');
+    bridge.onmessage=receive;
+    send('state');
 }
 })();
