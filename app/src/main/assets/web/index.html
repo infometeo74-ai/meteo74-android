@@ -17,6 +17,8 @@
  <link rel="stylesheet" href="places-photo.css"><link rel="stylesheet" href="home-radar.css">
  <link rel="stylesheet" href="dashboard.css"><link rel="stylesheet" href="dashboard-live.css"><link rel="stylesheet" href="dashboard-maps.css"><link rel="stylesheet" href="dashboard-weather.css">
  <link rel="stylesheet" href="home-place.css">
+ <link rel="stylesheet" href="audience.css"><link rel="stylesheet" href="owner.css">
+ <script src="audience.js" data-version="0.10.102" defer></script><script src="owner.js" defer></script>
 </head>
 <body>
  <header class="topbar"><img class="brand" src="assets/brand.webp" alt="Météo74" width="480" height="480"><div class="top-actions"><button class="icon-button" id="refresh" aria-label="Actualiser la météo" data-icon="refresh"></button><button class="icon-button" id="about" aria-label="Paramètres et mises à jour">
@@ -339,7 +341,7 @@
      <label><input type="radio" name="app-theme" value="dark"><span>Sombre</span></label>
     </div>
    </fieldset>
-   <img src="assets/brand.webp" alt="Météo74" class="about-logo"><p><strong>Votre météo en Haute-Savoie.</strong><br>Version Android 0.10.101</p>
+   <img src="assets/brand.webp" alt="Météo74" class="about-logo"><p id="owner-entry"><strong>Votre météo en Haute-Savoie.</strong><br>Version Android 0.10.102</p>
    <a id="app-update" class="update-button" href="meteo74://updates">
     <span data-icon="refresh"></span>
     <span>
@@ -373,6 +375,7 @@
     <a href="https://vigilance.meteofrance.fr/fr/haute-savoie">Vigilance Météo-France ↗</a>
     <p>Dans les limites prévues par la loi, Météo74 décline toute responsabilité pour les décisions prises à partir de ces données et leurs conséquences.</p>
    </section>
+   <div id="audience-options"></div>
    <details class="credits74"><summary>Localisation</summary>
     <p>Les coordonnées sont transmises aux services météo et, pour le relief demandé, à l’IGN ou à swisstopo. Commune recherchée via Découpage administratif ou Photon (OpenStreetMap).</p>
     <p>Pour arrêter la localisation, retirez « Ma position » des favoris. Aucun suivi publicitaire.</p>

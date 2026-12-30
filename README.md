@@ -1,6 +1,6 @@
 # Météo74 pour Android
 
-Version 0.10.101 · 30 décembre 2026 · `fr.meteo74.android`
+Version 0.10.102 · 30 décembre 2026 · `fr.meteo74.android`
 
 Sur la fiche d’un lieu, le nom et l’heure apparaissent en haut à gauche, à côté des commandes. La température est suivie de sa variation sur une heure, par exemple « +1,2 °C en 1 h ». L’icône météo agrandie apparaît en bas à gauche de la photo, face aux prévisions minimale et maximale. La description du ciel reste accessible au lecteur d’écran. Le bandeau sous la photo réunit le ressenti, le vent, l’humidité et l’altitude.
 
@@ -82,7 +82,7 @@ Les cartes d’observations utilisent une seule grille de 300 × 300 cellules, d
 
 ## Installation et mises à jour
 
-[Télécharger Météo74 0.10.77 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.77.apk)
+[Télécharger Météo74 0.10.102 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.102.apk)
 
 Pour une première installation sur Android 7 ou plus récent, ouvre le lien depuis le téléphone, puis ouvre le fichier APK téléchargé et confirme l’installation. Si tu utilises Météo74 0.3.3 ou une version antérieure, installe cet APK par-dessus l’application pour conserver tes favoris.
 
@@ -93,6 +93,14 @@ Pour une première installation sur Android 7 ou plus récent, ouvre le lien dep
 À partir de la version 0.10.63, Météo74 vérifie les mises à jour à l’ouverture puis toutes les 15 minutes quand l’application reste affichée. En arrière-plan, une vérification est programmée toutes les deux heures avec une connexion réseau. Android peut la décaler pour économiser la batterie. Seule la description de la version est consultée automatiquement.
 
 Si les notifications sont autorisées, une notification signale chaque nouvelle version détectée. Touchez-la pour consulter les nouveautés et choisir **Télécharger** ou **Plus tard**. Le petit **1** sur la roue des paramètres reste visible jusqu’à l’installation, même si vous fermez la notification ou refusez cette autorisation. Dans les paramètres, **Mise à jour disponible** donne accès au même écran. Si le réseau est indisponible, le dernier état connu est conservé.
+
+## Statistiques d’utilisation
+
+La participation est facultative à partir de la version 0.10.102. Choisissez **Accepter** ou **Refuser** sous les tuiles d’accueil. Dans **Paramètres → Statistiques d’utilisation**, vous pouvez modifier ce choix. Le refus laisse toutes les fonctions météo disponibles.
+
+Après accord, l’application envoie au service de comptage un identifiant aléatoire créé pour cette installation et sa version, au premier plan, une fois par jour de Paris et à chaque changement de version. Les vérifications automatiques de mise à jour sont indépendantes. Le message de comptage ne contient ni nom, ni position, ni favoris. Comme pour les autres requêtes en ligne, l’hébergeur traite des informations techniques de connexion.
+
+Le propriétaire consulte des statistiques agrégées. La base du compteur conserve une empreinte de l’identifiant, les dates de première et dernière activités et la dernière version pendant douze mois au maximum après la dernière activité. Elle conserve les jours actifs sur trente jours. **Retirer et effacer** coupe le comptage et demande l’effacement. Sans réseau, rouvrez l’application avec une connexion pour transmettre la demande avant de désinstaller. Un marqueur temporaire distinct empêche la réapparition immédiate de données en transit et disparaît en moins d’une heure.
 
 ## Relief et altitudes dans les Alpes
 

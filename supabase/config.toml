@@ -20,3 +20,6 @@ verify_jwt = true
 
 [functions.meteo74-forecast]
 verify_jwt = true
+
+[functions.meteo74-audience]
+verify_jwt = true

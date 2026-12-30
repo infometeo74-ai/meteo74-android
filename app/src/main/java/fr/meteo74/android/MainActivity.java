@@ -19,6 +19,7 @@ import android.webkit.WebViewClient;
 import android.widget.Toast;
 import android.widget.FrameLayout;
 import android.view.ViewGroup;
+import android.view.WindowManager;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
@@ -70,6 +71,13 @@ public class MainActivity extends Activity {
         // Android WebView may inherit light mode from the Activity. Accept only
         // the embedded app's top-level document and the three appearance choices.
         if(WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+            WebViewCompat.addWebMessageListener(web,"Meteo74PrivateScreen",Collections.singleton(ORIGIN),
+                (view,message,origin,mainFrame,reply) -> {
+                    if(!mainFrame||message.getType()!=WebMessageCompat.TYPE_STRING)return;
+                    String action=message.getData();
+                    if("protect".equals(action))getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+                    if("release".equals(action))getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+                });
             WebViewCompat.addWebMessageListener(web,"Meteo74Appearance",Collections.singleton(ORIGIN),
                 (view,message,origin,mainFrame,reply) -> {
                     if(!mainFrame||message.getType()!=WebMessageCompat.TYPE_STRING)return;

@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 145,
-  "versionName": "0.10.101",
-  "file": "Meteo74-0.10.101.apk",
-  "size": 12553464,
-  "sha256": "65b199c80502c44f7b9836a601f683bc095dfa82379fd1b8a702c511c0a2726a",
-  "notes": "Neige cumulée · La carte distingue la fonte et le tassement de la neige. Le calcul tient compte du regel, de l’humidité de la couche, du soleil et de l’ombre des reliefs.",
-  "sourceCommit": "e66b584559661e572f86a39f5d7cb1290123f575"
+  "versionCode": 146,
+  "versionName": "0.10.102",
+  "file": "Meteo74-0.10.102.apk",
+  "size": 12561924,
+  "sha256": "7eb74c8bf53a24adba6c7505cb64c3cd99ab96fbd5b32617e11968e267c6d339",
+  "notes": "Vous pouvez choisir de participer aux statistiques d’utilisation de Météo74 et changer d’avis dans les paramètres. Toutes les fonctions météo restent accessibles quel que soit votre choix.",
+  "sourceCommit": "4ec7dd7e7696fbefda5fe9380d900c66691c07a1"
 }

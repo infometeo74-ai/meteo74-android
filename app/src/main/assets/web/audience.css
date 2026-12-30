@@ -1,0 +1,9 @@
+#audience-prompt{margin-top:16px;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px;color:var(--muted);font-size:13px;line-height:1.45}
+.board-editing #audience-prompt{display:none}
+#audience-prompt strong{color:var(--ink);font-size:14px}
+#audience-prompt summary{color:var(--blue);font-weight:600;cursor:pointer;padding:7px 0}
+#audience-prompt p,#audience-options p{margin:6px 0}
+#audience-options summary span{margin-left:auto;color:var(--blue);font-size:12px}
+.audience-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
+.audience-choices button{min-height:44px;background:var(--soft);border:1px solid var(--line);color:var(--blue);font-size:13px;font-weight:650;border-radius:12px;padding:5px}
+.audience-choices button[aria-pressed=true]{color:white;background:var(--primary)}

@@ -1,4 +1,4 @@
-/* Météo74 · Android 0.10.101 · Interface embarquée, données publiques en ligne. */
+/* Météo74 · Android 0.10.102 · Interface embarquée, données publiques en ligne. */
 (()=>{'use strict';
 const C=window.MeteoCore,$=id=>document.getElementById(id);
 const PRESETS=['Reignier-Ésery','Annecy','Annemasse','Thonon-les-Bains','Chamonix','Sallanches']
@@ -63,6 +63,14 @@ function closeDialog(d){d.close();if(d.id==='search-dialog'){clearTimeout(state.
 document.querySelectorAll('.close-dialog').forEach(b=>b.addEventListener('click',()=>closeDialog(b.closest('dialog'))));
 document.querySelectorAll('dialog').forEach(d=>d.addEventListener('click',e=>{if(e.target===d){const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeDialog(d);}}));
 $('about').onclick=()=>openDialog('about-dialog');
+// Prevent Android screenshots of the owner's code and private dashboard.
+if(window.Meteo74PrivateScreen){
+    const privacy=new MutationObserver(()=>{
+        const active=$('owner-dialog')?.open===true;
+        window.Meteo74PrivateScreen.postMessage(active?'protect':'release');
+    });
+    privacy.observe(document.body,{subtree:true,attributes:true,attributeFilter:['open']});
+}
 $('app-update').onclick=e=>{if(!navigator.userAgent.includes('Meteo74Android/')){e.preventDefault();toast('La mise à jour est disponible dans l’application Android.');}};
 // Android owns update checks. Opening settings must not clear a pending update.
 function setUpdateAvailable(available){
@@ -1280,6 +1288,9 @@ function tick(){
     }
 }
 function pause(){
+    window.MeteoAudience?.pause();
+    const owner=$('owner-dialog');
+    if(owner?.open)owner.close();
     if(paused)return;
     paused=true;dashboard?.suspend();homeRadar?.stop();nearby?.stop();stopHistory();clearInterval(timer);++refreshSequence;finishManualRefresh();
     cancelHeight();
@@ -1289,12 +1300,12 @@ function pause(){
 function resume(){
     window.MeteoLearning?.refresh();
     if(document.hidden||!paused)return;
-    paused=false;timer=setInterval(tick,60000);
+    paused=false;timer=setInterval(tick,60000);window.MeteoAudience?.resume();
     stationsPanel.refresh();locationWatch.resume();if(state.following&&!state.geoDenied)locationWatch.start();
     refresh();
 }
 window.meteoApp={back(){
-    const d=document.querySelector('dialog[open]');if(d){closeDialog(d);return true;}
+    const d=document.querySelector('#owner-dialog[open]')||document.querySelector('dialog[open]');if(d){closeDialog(d);return true;}
     return goBack();
 },pause,resume,setUpdateAvailable};
 document.addEventListener('visibilitychange',()=>document.hidden?pause():resume());

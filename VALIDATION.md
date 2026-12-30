@@ -1,3 +1,21 @@
+# Météo74 0.10.102
+
+30 décembre 2026 · Android 146
+
+## Participation aux statistiques
+
+L’application attend un accord avant de produire un identifiant aléatoire sur l’appareil. Les refus et les suspensions ne génèrent aucune activité. Le serveur date la première participation et les jours actifs à l’heure de Paris. Les installations sont dédupliquées, y compris si la version change le même jour. Le retrait efface la participation et ses jours actifs à réception. Un envoi en retard est ignoré pendant quinze minutes après le retrait.
+
+Le rapport présente les installations participantes conservées, les actives du jour et des sept et trente derniers jours, la courbe des actives et des nouvelles sur trente jours et la dernière version déclarée par chaque installation active sur trente jours. Les jours précédant le lancement de la mesure sont masqués. Les refus, les anciennes versions et les installations restées hors ligne limitent la couverture. Une réinstallation peut donner une nouvelle participation. Un client modifié peut fabriquer des déclarations. Les chiffres mesurent des installations volontaires et ne prouvent ni le nombre de personnes ni le nombre de téléchargements.
+
+### Contrôles effectués
+
+- Tests Node de la collecte, du refus, des reprises, du changement de version et de date, du contrôle d’accès et du verrouillage. Les mêmes tests se rejouent avec `node --test tests/*.test.cjs`.
+- Tests Chromium à 320 et 390 px en thème clair et sombre avec données fictives. Vérification du premier jour sans activité, du graphique, du refus de lecture, du retour Android simulé, de la suspension et du délai de verrouillage.
+- Base de test avec des rôles distincts et des dates situées de part et d’autre des limites de sept et trente jours. Contrôle du décompte distinct, du changement de version, de la purge et d’une requête retardée après retrait.
+- En ligne, les rôles publics et les comptes ordinaires n’ont accès ni au schéma privé ni aux procédures. Un code absent ou incorrect ne renvoie aucune statistique. Deux déclarations de la même installation et un changement de version donnent une seule participation. Après retrait, le rapport complet retrouve son état initial, y compris après un nouvel envoi tardif de test.
+- Aucune clé de lecture du rapport ni son empreinte dans les fichiers de l’APK. Le service vérifie l’accès avant de calculer les agrégats. Les procédures internes et les réponses ne transmettent pas les identifiants des installations au tableau de bord.
+
 # Météo74 0.10.101
 
 30 décembre 2026 · Android 145
