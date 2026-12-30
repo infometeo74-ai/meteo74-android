@@ -332,7 +332,18 @@
     // elevations in the same grid cell. Only soften that boundary when
     // another wet family agrees, with vertical support or actual model
     // snowfall in near-freezing, weakly ventilated precipitation.
-    function snowTransition(runs,weights,z){
+    function snowTransition(runs,weights,z,basin=0){
+        // Use the member's own residual melting signal only where a
+        // local lowering has already been established. The final phase
+        // retains the larger response, never the sum of both shifts.
+        if(basin)runs=runs.map(a=>{
+            if(!(a?.cool>0&&a.lowering>0)||!C.finite(a.temp)||!C.finite(a.wet)||
+               !C.finite(a.wind)||a.wind>=18)return a;
+            const cool=Math.min(a.cool,1)*smooth(a.lowering/65);
+            const native=C.finite(a.native)?a.native-Math.min(a.lowering,cool/.006):a.native;
+            return {...a,wet:a.wet-cool,temp:a.temp-cool,native};
+        });
+        const shelter=a=>basin*smooth((18-a.wind)/13)*smooth((1.65-a.wet)/1.1);
         let first=0,second=0,vertical=0;
         const cold=[],proof=[],complete=[],nearZero=[],flakes=[],layers=[];
         for(const a of runs){
@@ -345,14 +356,18 @@
             // arriving at the end of the accumulation interval.
             const top=C.finite(a.zero)?Math.max(a.zero,C.finite(a.endZero)?a.endZero:a.zero)-z:null;
             const base=C.finite(a.native)?a.native-z:null;
-            const shallow=top===null?1:smooth((600-top)/200);
-            const near=base===null?1:smooth((270-base)/140);
+            // In a sheltered basin a coarse-grid limit can lie above
+            // the actual valley floor transition. Ease the confidence
+            // ramps, keeping the 600 m warm-layer veto and the dry cut.
+            const quiet=shelter(a);
+            const shallow=top===null?1:smooth((600-top)/(200-120*quiet));
+            const near=base===null?1:smooth((270-base+200*quiet)/140);
             // The phase can change near 0 °C even in moving air. Strong
             // ventilation weakens marginal evidence, not native snowfall.
             const ventilation=smooth((a.wind-12)/12)*Math.max(smooth((a.wet+.1)/1.2),
                 smooth((a.wind-16)/14)*smooth((a.wet+.8)/.8));
             const thermal=smooth((1.85-a.wet)/.85)*smooth((2.8-a.temp)/1.4)*(1-ventilation);
-            const ok=thermal*shallow*near*smooth((a.mm-.2)/.6);
+            const ok=thermal*shallow*near*smooth((a.mm-.2)/(.6-.42*quiet));
             const solid=smooth(a.snow/(.7*a.mm*.25));
             const aligned=top!==null&&base!==null&&base<=top?
                 smooth((240-base)/100)*smooth((235-top)/100)*smooth((1.1-a.wet)/.55):0;
@@ -393,7 +408,7 @@
             if(!strength)return null;
             // Empirical midpoint in wet-bulb °C, shifting gradually for
             // heavier precipitation. Keep the member's own snowline.
-            const centre=.65+.35*smooth((a.mm-.3)/1.7);
+            const centre=.65+.35*smooth((a.mm-.3)/1.7)+.3*shelter(a);
             const line=z+(a.wet-centre)/.006;
             const offset=C.finite(a.native)?Math.max(-200,Math.min(200,a.native-line)):0;
             return {strength,level:Math.max(z-115,line+.30*offset)};
@@ -772,7 +787,7 @@
             if(rainOnly&&line===null&&[51,53,55,61,63,65,80,81,82].includes(code))phase='rain';
             if(drop>0&&!nativeSnow&&liquid&&!warmNose&&phase==='snow')phase='mix';
             if(aligned&&!warmNose&&phase==='rain'&&wet<1.3&&liquid){
-                const layer=snowTransition(group,weights,z);
+                const layer=snowTransition(group,weights,z,basin);
                 const votes=layer&&families(layer.map((v,k)=>!group[k]?null:
                     v?v.strength*smooth((z+150-v.level)/150):0),weights);
                 if(votes?.length&&weighted(votes)>=.25)phase='mix';

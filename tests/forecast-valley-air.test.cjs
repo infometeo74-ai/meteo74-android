@@ -397,3 +397,62 @@ test('Sur cinq jours deux épisodes froids se cumulent avant de fondre au redoux
     assert.ok(normal.depth(80)>run(1).depth(80));
     assert.equal(normal.depth(120),0);
 });
+test('Le fond encaissé favorise la neige sous vent faible, avec un profil froid confirmé',t=>{
+    valley(t);
+    const run=(site,wind,other={})=>simulate(()=>({t:1,wet:.7,mm:.55,line:55,zero:100,wind,...other}),
+        {n:6,site,compare:true}).depth(6);
+    const open=run(null,4),floor=run(point,4);
+    assert.ok(floor>open+.3&&floor<.55*6*1.3);
+    assert.equal(run(point,19),run(null,19));
+    assert.equal(run(point,4,{zero:850}),0);
+    assert.equal(run(point,4,{zero:null,line:null}),0);
+    assert.equal(run(point,4,{code:67}),0);
+});
+test('La transition utilise le refroidissement résiduel du membre sans modifier ses données',()=>{
+    const {snowTransition,profile,skyIds}=F.snowGuidance;
+    const weights=profile(5,{fr:48,one:33,two:120});
+    const wet={mm:2.5,wet:1.3,temp:1.55,wind:4,code:63,native:z+80,zero:z+310,snow:0,lowering:90};
+    const run=(cool,basin)=>snowTransition(skyIds.map(()=>({...wet,cool})),weights,z,basin)[0];
+    const raw=run(0,1),chilled=run(.7,1);
+    assert.ok(chilled.level<raw.level&&chilled.strength>=raw.strength);
+    assert.deepEqual(run(0,0),run(.7,0));
+});
+test('Le contact refroidit progressivement sous le gel en fond calme et le redoux rétablit la fonte',t=>{
+    valley(t);
+    const mild={t:4,wet:3,wind:25,mm:2,line:350,zero:650};
+    const run=(delta={},site=point)=>simulate(i=>i>12?mild:{
+        t:-1.3,wet:-1.5,wind:3,mm:i>0?.14:0,solid:1,zero:0,line:-100,...delta
+    },{site,compare:true,n:24,edit(data){data.hourly.soil_temperature_0cm.fill(3.6);}});
+    const calm=run(),gusts=run({wind:28}),sun=run({sun:3600}),plain=run({},null);
+    assert.ok(calm.depth(12)>.6);
+    assert.ok(calm.depth(1)<.025);
+    assert.equal(calm.depth(24),0);
+    assert.equal(plain.depth(12),0);
+    assert.equal(gusts.depth(12),plain.depth(12));
+    assert.equal(sun.depth(12),plain.depth(12));
+});
+test('À faible température positive, la protection du fond de vallée cesse avec soleil, vent ou pluie',t=>{
+    valley(t);
+    function run(delta={},site=point){
+        return simulate(i=>({t:.8,wet:.7,wind:3,line:-200,zero:0,
+            mm:i===1?10:0,solid:i===1?1:0,...(i>1?delta:{})}),{site,compare:true,n:12});
+    }
+    const calm=run(),open=run({},null),sun=run({sun:3600}),gusts=run({wind:30});
+    assert.ok(calm.depth(12)>open.depth(12));
+    assert.ok(calm.depth(12)<calm.depth(1));
+    assert.ok(calm.depth(12)>sun.depth(12));
+    assert.ok(calm.depth(12)>gusts.depth(12));
+    assert.equal(run({t:5,wet:4,mm:4,line:700,zero:850}).depth(12),0);
+});
+test('La température du sol au démarrage tient compte du froid récent, sans cumul de neige passé',t=>{
+    valley(t);
+    const run=(gap=false,past=6,mm=.2)=>simulate(i=>({
+        t:-2,wet:-2.2,wind:2,mm:i>0?mm:0,solid:1,zero:0,line:-100
+    }),{past,n:1,compare:true,edit(data){
+        data.hourly.soil_temperature_0cm.fill(4);
+        if(gap)data.hourly.wind_speed_10m[past]=null;
+    }}).depth(1);
+    assert.ok(run()>run(false,0));
+    assert.equal(run(true),run(false,0));
+    assert.equal(run(false,6,0),0);
+});

@@ -1,3 +1,48 @@
+# Météo74 0.10.98
+
+30 décembre 2026 · Android 142
+
+## Neige prévue au fond des vallées alpines
+
+Les deux versions ont été rejouées sur les mêmes données horaires du 30 décembre à 15 h, heure de Paris. Les réponses [Open-Meteo](https://open-meteo.com/en/docs) ont été recueillies en plusieurs lots pendant cette heure. Les 34 emplacements disponibles couvrent tous les poids des lieux comparés ci-dessous. La carte évalue la neige nouvelle qui reste après fonte, hors manteau initial. Les centièmes servent à comparer les calculs.
+
+| Lieu | Altitude | 4 janvier 2027, midi, version 0.10.97 | Même échéance, version 0.10.98 |
+|---|---:|---:|---:|
+| Magland | 505 m | 0 cm | 1,11 cm |
+| Sallanches | 555 m | 0 cm | 2,34 cm |
+| Chamonix | 1 036 m | 20,89 cm | 24,94 cm |
+| Les Houches | 1 010 m | 29,88 cm | 32,01 cm |
+| Samoëns | 704 m | 5,70 cm | 6,36 cm |
+| La Clusaz | 1 028 m | 39,54 cm | 40,98 cm |
+| Annecy | 449 m | 0 cm | 0 cm |
+| Bonneville | 451 m | 0 cm | 0 cm |
+
+La version précédente estimait que les chutes successives fondaient intégralement à Magland et à Sallanches. À Sallanches, l’indicateur de sol restait vers +3,7 °C pendant plusieurs heures de gel. La nouvelle version refroidit progressivement la surface de contact au fond des vallées abritées. Le redoux laisse de nouveau zéro dans les deux communes le 5 janvier à 15 h. Le vent, l’ensoleillement et la pluie limitent la protection. Les prévisions évolueront avec les prochaines sorties.
+
+Sur 34 points de fond de vallée entièrement couverts entre Cluses et Chamonix, 33 estimations augmentent et une diminue de 0,17 cm. À 45,9524° N et 6,6300° E vers 530 m, le calcul passe de 0,06 à 1,93 cm. À 45,9140° N et 6,8510° E vers 1 019 m, il passe de 19,61 à 23,64 cm. Quatre autres points plus au nord-est ont une couverture incomplète et sont écartés. Ces essais vérifient le comportement de la carte. Les quantités du 4 janvier sont encore inconnues.
+
+## Contrôle rétrospectif
+
+Le protocole de [rejeu](validation/replay-snow.cjs) et les entrées sont ceux de la version 0.10.97 décrits plus bas. Les séries de [Météo-France](https://www.data.gouv.fr/datasets/donnees-climatologiques-de-base-quotidiennes) concernent CHAMONIX-OBS et VACHERESSE AUXI. Les [archives d’Open-Meteo](https://open-meteo.com/en/docs/historical-forecast-api) assemblent des sorties successives. Elles servent à contrôler le calcul horaire. Une séquence de 120 heures ainsi reconstruite ne mesure pas la qualité d’une prévision faite à cinq jours. Les périodes se chevauchent.
+
+| Sélection | Cas | Erreur absolue moyenne 0.10.97 | Erreur absolue moyenne 0.10.98 |
+|---|---:|---:|---:|
+| 24 h, tous les jours | 561 | 0,434 cm | 0,422 cm |
+| 24 h, neige mesurée | 75 | 3,12 cm | 3,02 cm |
+| 24 h, janvier à mars 2025 | 177 | 0,281 cm | 0,285 cm |
+| 120 h, sol nu au départ | 174 | 0,926 cm | 0,917 cm |
+| 120 h, neige mesurée à la fin | 23 | 6,14 cm | 6,04 cm |
+| 120 h, Chamonix | 26 | 1,246 cm | 1,233 cm |
+| 120 h, Vacheresse | 148 | 0,870 cm | 0,861 cm |
+
+À partir de 1 cm prévu, les cas détectés passent de 38 à 41 sur 75 en 24 h, puis de 10 à 11 sur 23 en 120 h. Le nombre d’excès atteignant 1 cm sur sol mesuré nu reste de trois en 24 h et deux en 120 h. Certains excès augmentent en hauteur. Le gain moyen est limité et l’erreur augmente légèrement sur janvier à mars 2025 en 24 h. Ces séries ne valident pas directement Magland et Sallanches.
+
+## Portée et limites
+
+Le mécanisme de refroidissement s’appuie sur les [travaux d’Unterstrasser et Zängl](https://doi.org/10.1256/qj.05.158) et [l’étude locale de l’isothermie](validation/2026-12-30-isothermie.md). Les paramètres restent empiriques. Chaque famille utilise son propre refroidissement résiduel quand la baisse de limite est déjà établie. La correction conserve le bilan d’eau et protège les situations verglaçantes. Le maintien d’une couche mince dépend aussi du vent et du contact avec le sol. Les tests couvrent les interruptions de l’historique, le retour du vent, le soleil et la pluie douce.
+
+La carte passe de 85 à 93 profils en mode neige. Le nouveau profil bas de Passy utilise l’altitude du relief embarqué à 45,917° N et 6,725° E, soit 591 m. À cet emplacement, le relief se distingue du point communal à 693 m. Les 19 profils additionnels conservent individuellement plus de 90 % de leur poids au point de calcul sur un champ uniforme. Les données supplémentaires augmentent le volume transféré. Les autres cartes conservent leurs listes.
+
 # Météo74 0.10.97
 
 30 décembre 2026 · Android 141

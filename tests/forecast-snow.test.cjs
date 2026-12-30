@@ -469,12 +469,12 @@ test('À +0,5 °C la fonte reste faible en air sec et dépend de la température
     assert.equal(six(-1,0,0,3),six(3,0,0,3));
 });
 
-test('Onze profils de vallée aux coordonnées et altitudes communales, sans changer le fond thermique',async()=>{
+test('Dix-neuf profils de vallée à altitude connue, sans changer le fond thermique',async()=>{
     const C=require(w+'core.js');
     const files=['towns','thermal-points','region'].flatMap(f=>require(w+'assets/forecast/'+f+'.json'));
     const extra=require(w+'assets/forecast/snow-valleys.json').map(t=>({...t,z:C.forecastAltitude(t)}));
-    assert.deepEqual(extra.map(t=>t.z),[505,693,1098,914,1084,923,1187,959,1028,925,1010]);
-    assert.equal(new Set([...files,...extra].map(t=>t.lat+','+t.lon)).size,85);
+    assert.deepEqual(extra.map(t=>t.z),[505,693,1098,914,1084,923,1187,959,1028,925,1010,977,816,1259,731,1023,761,484,591]);
+    assert.equal(new Set([...files,...extra].map(t=>t.lat+','+t.lon)).size,93);
     const bytes=Uint8Array.from(fs.readFileSync(w+'assets/forecast/altitudes.bin')).buffer;
     const original=T.prepare(bytes,files);
     const plan=await T.inSlices(S.terrainRows(original,extra,R));

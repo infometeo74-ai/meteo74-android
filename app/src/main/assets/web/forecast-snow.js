@@ -89,7 +89,7 @@ function member(row,i,id,z,shape,lead,hd){
     const mixed=snow>0&&fraction<1&&(rain>0||showers>0||rain===null||snow<.5*mm);
     const warmLayer=finite(zero)&&zero>z+650&&!(finite(native)&&native<=z);
     const fine=hd?.mm>0?hd:null;
-    const {drop:lowering}=valleyEffects(row,i,id,z,shape,lead,fine?.wind??wind,wet,fine?.temp??temp,native,zero,mm,snow,code);
+    const {cool,drop:lowering}=valleyEffects(row,i,id,z,shape,lead,fine?.wind??wind,wet,fine?.temp??temp,native,zero,mm,snow,code);
     const liquid=phase==='rain'||(!snow&&lowering>0)||[56,57,66,67].includes(code)||
         (allRain&&(phase!=='mix'||warmLayer||finite(native)&&native>z||finite(wet)&&wet>1));
     // Protect both bracketing levels: interpolation must keep a purely
@@ -118,7 +118,7 @@ function member(row,i,id,z,shape,lead,hd){
     // Adapt Vionnet et al. (2012), Eq. 1, for fresh, cold snow only.
     const density=finite(wind)&&finite(temp)&&Math.abs(ratio-.7)<.001?
         109+26*Math.sqrt(wind/3.6):null;
-    return {ratio,density,line,mm,temp,wind,lowering,depression,sun,canMix:allRain||mixed,native,zero,wet,code,snow,
+    return {ratio,density,line,mm,temp,wind,cool,lowering,depression,sun,canMix:allRain||mixed,native,zero,wet,code,snow,
         endZero:get('freezing_level_height','m',-500,7000)};
 }
 // The finer AROME grid often supplies total water but no phase fields.
@@ -139,6 +139,7 @@ function prepare(g,run,share,z,floor){
     if(!run||!share)return;
     const w=g.weight*share;
     if(finite(run.temp)){g.temp+=w*run.temp;g.mass+=w;}
+    if(finite(run.wind))g.quiet+=w*smooth((18-run.wind)/13);
     g.depression+=w*run.depression;
     if(finite(run.sun)){g.sun+=w*run.sun;g.sunMass+=w;}
     if(!run.mm)return;
@@ -177,7 +178,7 @@ function frame(runs,weights,z,floor,slot){
     const group=families(runs.map(r=>r?.mm??null),weights);
     for(const g of group){
         g.backing=weights.backing?.[g.index]??1;
-        g.temp=g.mass=g.depression=g.sun=g.sunMass=g.precipTemp=g.precipMass=0;
+        g.quiet=g.temp=g.mass=g.depression=g.sun=g.sunMass=g.precipTemp=g.precipMass=0;
         if(g.value){
             // A slot is reused only after its hour leaves the five-hour
             // window. Avoid allocating four buffers on every wet hour.
@@ -232,7 +233,7 @@ function accumulate(state,g){
     state.temp+=g.temp;state.mass+=g.mass;
     state.precipTemp+=g.precipTemp;state.precipMass+=g.precipMass;
     if(g.precipMass>0)state.wetFamilies++;
-    state.depression+=g.depression;state.sun+=g.sun;state.sunMass+=g.sunMass;
+    state.quiet+=g.quiet;state.depression+=g.depression;state.sun+=g.sun;state.sunMass+=g.sunMass;
     if(!g.value)return;
     const w=g.weight*(g.cap??1);
     for(let k=0;k<levels;k++){
@@ -248,15 +249,25 @@ function accumulate(state,g){
         state.wetMass[k]+=w*g.liquid[k];
     }
 }
+// A model soil sensor under simulated snow can stay warm for hours
+// while an exposed valley floor freezes. Track only the reduction of
+// the positive ground heat. It can neither freeze rain nor create snow.
+function contactCooling(previous,basin,ground,air,quiet,shade,rain){
+    if(!basin||!(ground>0)||!quiet||!shade)return 0;
+    const release=Math.max(smooth((air-1)/3),1-shade,1-quiet,smooth(rain/1.5));
+    const target=clamp(ground-Math.max(0,air),0,8*basin);
+    const rate=.45*basin*quiet*shade*smooth((1.5-air)/1.8);
+    return (1-release)*Math.min(ground,previous+rate*(target-previous));
+}
 // Temperature-index estimate, mm water equivalent per hour. The rain
 // contribution only uses liquid water, never the solid part a second time.
-function melt(temp,rain,ground,cover,cooling=0){
+function melt(temp,rain,ground,cover,cooling=0,airShield=0){
     // Near freezing, the wet-bulb depression can offset a small part of
     // the available heat. Limit that effect in sun or rain. It cannot
     // cancel heat from the ground or the liquid precipitation itself.
     const positive=Math.max(0,temp);
     const index=positive-Math.min(positive,cooling)*.75*smooth((2-temp)/2)*(1-smooth(rain));
-    const air=index*(3+1.5*Math.min(1,rain))/24+positive*.007*rain;
+    const air=index*(3*(1-airShield)+1.5*Math.min(1,rain))/24+positive*.007*rain;
     // Shallow, discontinuous snow is exposed to the surrounding warm
     // ground. Reduce conductive heat under an insulating layer instead
     // of discarding all sub-centimetre values after an arbitrary delay.
@@ -333,10 +344,19 @@ function series(data,comparison,ms,site){
     const old=Float64Array.from(floor,x=>x*(before??0)*100);
     const state={cm:column(),water:column(),rain:column(),wetHeat:column(),wetMass:column(),floor};
     const initial=soil(data,first);
-    let ground=initial;
+    let ground=initial,contact=0;
+    // At refresh, use only a contiguous, elapsed surface history.
+    // No earlier precipitation is included in the future accumulation.
     for(let j=Math.max(first-6,0);j<=first;j++){
         const t=surfaceInput(data,'temperature_2m',j,'°C',-65,55);
-        if(!finite(t)||h.time[j]!==start-(first-j)*3600)continue;
+        if(!finite(t)||h.time[j]!==start-(first-j)*3600){contact=0;continue;}
+        if(shape.basin&&j>0&&h.time[j-1]===h.time[j]-3600){
+            const wind=surfaceInput(data,'wind_speed_10m',j,'km/h',0,320);
+            const sun=surfaceInput(data,'sunshine_duration',j,'s',0,3600);
+            const rain=surfaceInput(data,'rain',j,'mm',0,400);
+            contact=wind===null||sun===null||rain===null?0:
+                contactCooling(contact,shape.basin,soil(data,j),t,smooth((18-wind)/13),1-sun/3600,rain);
+        }else contact=0;
         if(!finite(ground))ground=t;
         if(initial===null)ground+=.28*(t-ground);
     }
@@ -352,7 +372,7 @@ function series(data,comparison,ms,site){
         if(hd)refineArome(runs[0],hd);
         const weights=snowWeights(j,ends,z);
         if(runs.some(r=>r?.canMix)){
-            const layer=snowTransition(runs,weights,z);
+            const layer=snowTransition(runs,weights,z,shape.basin);
             if(layer)runs.forEach((a,k)=>{
                 const hint=layer[k];
                 if(!hint||!a.canMix)return;
@@ -371,7 +391,7 @@ function series(data,comparison,ms,site){
     let multi=0,remaining;
     for(let lead=1;lead<=maxHours;lead++){
         state.temp=state.mass=state.precipTemp=state.precipMass=state.wetFamilies=0;
-        state.depression=state.sun=state.sunMass=0;
+        state.quiet=state.depression=state.sun=state.sunMass=0;
         state.cm.fill(0);state.water.fill(0);state.rain.fill(0);
         state.wetHeat.fill(0);state.wetMass.fill(0);
         const i=first+lead;
@@ -418,6 +438,13 @@ function series(data,comparison,ms,site){
         // When the provider omits soil temperatures, retain the thermal
         // history of recent hours and allow sunshine to warm exposed soil.
         ground=predictedSoil??(finite(ground) ? .75*ground+.25*(temp+3*sun/3600) : temp);
+        // A missing model wind carries no vote for shelter. Keep the
+        // stronger ventilation or sunshine signal if the local run differs.
+        const wind=surfaceInput(data,'wind_speed_10m',i,'km/h',0,320);
+        const quiet=clamp(state.quiet,0,wind===null?1:smooth((18-wind)/13));
+        const shade=1-Math.max(light,sun/3600);
+        const shelter=shape.basin*quiet*shade;
+        contact=contactCooling(contact,shape.basin,predictedSoil,temp-pool,quiet,shade,depth(state.rain,z));
         if(contributors>=2)multi++;
         result.hours=lead;
         result.support[lead]=multi;
@@ -445,10 +472,14 @@ function series(data,comparison,ms,site){
             const air=temp+localShift+extraRain*clamp(wet-temp,0,4)*smooth(rain/.45)
                 -(1-rainShare)*wetAdjustment*falling;
             const soilWeight=1-smooth(Math.abs(dz)/650);
-            const soilTemp=soilWeight*(ground+.006*dz)+(1-soilWeight)*air;
+            const soilTemp=soilWeight*(ground+.006*dz)+(1-soilWeight)*air
+                -floor[k]*contact*(1-smooth(rain/1.5));
             const depth=net[k]+state.cm[k];
             const cover=old[k]+depth;
-            let loss=melt(air,rain,soilTemp,cover,cooling);
+            // Shelter slows turbulent melt, never the direct heat of
+            // rain. Taper along the same vertical band as the cold pool.
+            const airShield=.6*shelter*floor[k]*smooth((3.5-air)/2.5)*(1-rainShare*smooth(rain/.6));
+            let loss=melt(air,rain,soilTemp,cover,cooling,airShield);
             // Positive thermal input from a mild, rainy scenario cannot
             // be cancelled by subzero dry ones. Weight it by the retained
             // rain rate, without adding a second melt or ground flux.
@@ -505,12 +536,21 @@ function* terrainRows(plan,extra,spatial){
     let capacity=0;
     for(let i=0;i<size;i++)if(!mask||mask[i])capacity+=count;
     for(let p=plan.points.length;p<points.length;p++){
+        // Where two valley profiles are only a few kilometres apart,
+        // narrow their cores from 1 km to 500 m. Keep the same smooth
+        // outer taper and the original weights for isolated profiles.
+        let spacing=6;
+        for(let q=plan.points.length;q<points.length;q++)if(q!==p){
+            spacing=Math.min(spacing,Math.hypot((xy[p].x-xy[q].x)*kmX,
+                (points[p].lat-points[q].lat)*111.2));
+        }
+        const core=.5+.5*smooth((spacing-4)/2);
         const left=Math.max(0,Math.ceil(xy[p].x-radius/kmX));
         const right=Math.min(width-1,Math.floor(xy[p].x+radius/kmX));
         for(let y=0;y<height;y++){
             const deltaY=(points[p].lat-latitudes[y])*111.2;
             if(Math.abs(deltaY)>=radius||left>right)continue;
-            bands[y].push({p,left,right,dy2:deltaY*deltaY});capacity+=right-left+1;
+            bands[y].push({p,left,right,dy2:deltaY*deltaY,core2:core*core});capacity+=right-left+1;
         }
     }
     const indices=new Int16Array(capacity),distance=new Float32Array(capacity),weights=new Float32Array(capacity);
@@ -555,12 +595,12 @@ function* terrainRows(plan,extra,spatial){
                 if(plan.indices[j]>=0)add(plan.indices[j],plan.distance[j],plan.weights[j]);
             }
             for(const band of bands[y]){
-                const {p,left,right,dy2}=band;
+                const {p,left,right,dy2,core2}=band;
                 if(x<left||x>right)continue;
                 const d=dy2+((xy[p].x-x)*kmX)**2;
                 if(d>=radius*radius)continue;
                 const km=Math.sqrt(d);
-                add(p,d,smooth((radius-km)/7)/((1+d)*(1+km/8)));
+                add(p,d,smooth((radius-km)/7)/((core2+d)*(1+km/8)));
             }
         }
         yield;

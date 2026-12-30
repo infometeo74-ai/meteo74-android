@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 141,
-  "versionName": "0.10.97",
-  "file": "Meteo74-0.10.97.apk",
+  "versionCode": 142,
+  "versionName": "0.10.98",
+  "file": "Meteo74-0.10.98.apk",
   "size": 12540880,
-  "sha256": "7b6d5c46184af65d29a51b6d4e636cb3bb84f03121ae6f7b4fe5dc46a4aa3cf3",
-  "notes": "Prévisions · Le cumul de neige tient mieux compte des précipitations proches de 0 °C, du vent et de la fonte sous la pluie à basse et moyenne altitude.",
-  "sourceCommit": "f273be16ef61b298dee1d3565544ce478b0b6cfa"
+  "sha256": "9fa4c20d4ba5283ff5d642ba0e1ba990b1909d6b945e30bd86774bba6ed106e7",
+  "notes": "Prévisions · La neige tient davantage dans les fonds de vallée froids et peu ventés. Huit points supplémentaires affinent la carte. Le calcul évolue heure par heure avec la pluie et le redoux.",
+  "sourceCommit": "595dee6046d0c8d1147b2890ca08198b7365d385"
 }

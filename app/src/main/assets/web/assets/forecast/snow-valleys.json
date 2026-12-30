@@ -9,5 +9,13 @@
   {"name":"Morzine","lat":46.1792,"lon":6.7089},
   {"name":"La Clusaz","lat":45.9047,"lon":6.4234},
   {"name":"Le Grand-Bornand","lat":45.9421,"lon":6.4268},
-  {"name":"Les Houches","lat":45.89,"lon":6.7985}
+  {"name":"Les Houches","lat":45.89,"lon":6.7985},
+  {"name":"Le Reposoir","lat":46.0112,"lon":6.5353},
+  {"name":"Servoz","lat":45.931,"lon":6.7658},
+  {"name":"Vallorcine","lat":46.0334,"lon":6.932},
+  {"name":"Glières-Val-de-Borne","lat":46.0008,"lon":6.3968},
+  {"name":"La Chapelle-d'Abondance","lat":46.2957,"lon":6.7881},
+  {"name":"Sixt-Fer-à-Cheval","lat":46.0548,"lon":6.7759},
+  {"name":"Cluses","lat":46.0603,"lon":6.5808},
+  {"name":"Fond de Passy","lat":45.917,"lon":6.725,"ground":591}
 ]
