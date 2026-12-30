@@ -37,6 +37,7 @@ const metrics={
 };
 Object.assign(metrics,{
  fresh:{...metrics.snow,label:'Neige fraîche sur 24 h',stops:[0,.2,1,2,5,10,20,30,40,50,60],ticks:[0,1,2,5,10,20,40,60]},
+ forecastSnow:{...metrics.snow,label:'Neige prévue après fonte',stops:[0,.2,1,2,5,10,20,40,60,100,150],ticks:[0,1,2,5,10,20,40,60,100,150]},
  minTemp:{...metrics.temp,label:'Température minimale',brief:'T° mini'},
  maxTemp:{...metrics.temp,label:'Température maximale',brief:'T° maxi'},
  rainDay:{...metrics.rain,label:'Précipitations sur 24 h',brief:'Pluie 24 h',stops:[0,1,5,10,20,40,70,120],colors:['#e6eeef','#b7e5e6','#78d0d8','#3eadd0','#3a80c6','#5e5cbd','#9146a6','#c33578'],ticks:[0,5,10,20,40,70,120]},
@@ -59,14 +60,14 @@ function rgb(metric,v){
 }
 // Retain the relief beneath the usual snow shades, then fade out the
 // underlying map towards the opaque black end of the colour scale.
-function snowAlpha(cm,fresh=false){
+function snowAlpha(cm,fresh=false,stops=metrics[fresh?'fresh':'snow'].stops){
  if(!Number.isFinite(cm)||cm<(fresh ? .05 : .5))return 0;
  // Fade the thinnest ground cover using the unrounded depth. Keep
  // bare ground transparent and preserve the separate 24 h scale.
  if(!fresh&&cm<1.25)return Math.round(225*ease((cm-.4)/.85));
- // Fresh snow reaches opaque black at 60 cm, ground depth at 300 cm.
- if(fresh)cm*=5;
- return 225+Math.round(30*Math.max(0,Math.min(1,(cm-250)/50)));
+ // Follow the final colour interval of each layer (24 h, forecast or depth).
+ const start=stops.at(-2),end=stops.at(-1);
+ return 225+Math.round(30*Math.max(0,Math.min(1,(cm-start)/(end-start))));
 }
 function terrain(bytes){
  if(bytes.byteLength!==grid.width*grid.height*2)throw Error('Relief incomplet');

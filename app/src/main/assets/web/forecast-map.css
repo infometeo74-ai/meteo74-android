@@ -69,10 +69,14 @@ html[data-theme=dark] :is(#fm-place,.period-card) .fm-high{color:#ffa0a7}
 #fm-snow-from,#fm-snow-info,.fm-snow-scale{font-size:11px;color:var(--muted)}
 #fm-snow-info{margin:0 0 5px;line-height:1.4}
 #fm-snow-ramp{height:8px;border-radius:6px;box-shadow:0 0 0 1px var(--line);margin:7px 0 3px}
-.fm-snow-scale>div:last-child{display:flex;justify-content:space-between;font-variant-numeric:tabular-nums;margin-bottom:5px}
+#fm-snow-ticks{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);text-align:center;font-variant-numeric:tabular-nums;margin-bottom:5px}
 #fm-snow-end{font-size:16px;font-variant-numeric:tabular-nums}
 #fm-snow-lead{font-weight:700;color:var(--blue)}
 #fm-snow-hours{display:grid;grid-template-columns:42px 38px minmax(0,1fr) 38px;align-items:center;margin:4px 0 8px;gap:3px}
+@media(max-height:700px){
+ #fm-snow-key{padding-top:4px}
+ #fm-snow-hours{margin:2px 0}
+}
 #fm-snow-hours button{height:42px;padding:0;display:grid;place-items:center;color:var(--blue);border-radius:50%}
 #fm-snow-hours button:disabled{opacity:.35}
 #fm-snow-hours #fm-snow-play{background:var(--primary);color:white}

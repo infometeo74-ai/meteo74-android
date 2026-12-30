@@ -162,10 +162,10 @@ function terrainQuery(v,w,h,heights){
         return (heights[k]*(1-u)+heights[k+r]*u)*(1-q)+(heights[l]*(1-u)+heights[l+r]*u)*q;
     };
 }
-function colors(F,fresh){
-    const metric=fresh?'fresh':'snow';
-    return Array.from({length:F.metrics[metric].stops.at(-1)*10+1},(_,i)=>
-        [...F.rgb(metric,i/10),F.snowAlpha(i/10,fresh)]);
+function colors(F,fresh,metric=fresh?'fresh':'snow'){
+    const {stops}=F.metrics[metric];
+    return Array.from({length:stops.at(-1)*10+1},(_,i)=>
+        [...F.rgb(metric,i/10),F.snowAlpha(i/10,fresh,stops)]);
 }
 function color(pixels,k,cm,field,palette,fresh,a,b,px,py,F){
     if(!Number.isFinite(cm)){
@@ -183,12 +183,12 @@ function color(pixels,k,cm,field,palette,fresh,a,b,px,py,F){
 // Compute a geographic underlay once per field in the snow worker. A pan
 // can then show any part of the domain on the very first compositor frame,
 // even when no detailed tile has arrived yet. Use identical snow physics.
-function overview(field,fresh,size=512){
+function overview(field,fresh,size=512,metric){
     const F=root.ObservationField,spatial=field.spatial||F,t=root.MeteoTerrain;
     const {north,south,west,east}=spatial.grid;
     const merc=lat=>(1-Math.asinh(Math.tan(lat*Math.PI/180))/Math.PI)/2;
     const top=merc(north),step=(merc(south)-top)/size;
-    const palette=colors(F,fresh),pixels=new Uint8ClampedArray(4*size*size);
+    const palette=colors(F,fresh,metric),pixels=new Uint8ClampedArray(4*size*size);
     for(let y=0,k=0;y<size;y++){
         const lat=t.latitude(top+(y+.5)*step);
         for(let x=0;x<size;x++,k+=4){
@@ -273,15 +273,15 @@ async function recolor({image,lon,lat,heights,v},field,palette,valid){
         }
     }
 }
-function attach(map,{pane,field,dem,onDraw,onError,fresh=false,animation=false}){
+function attach(map,{pane,field,dem,onDraw,onError,fresh=false,animation=false,metric}){
     const F=root.ObservationField,t=root.MeteoTerrain;
-    const palette=colors(F,fresh),grid=(field.spatial||F).grid;
+    const palette=colors(F,fresh,metric),grid=(field.spatial||F).grid;
     animation=animation&&fresh;
     let backing;
     // A WebView without a functioning worker can use a smaller local
     // preview. The bundled altitude grid remains available offline.
     // A static preview would show the wrong forecast hour during a pan.
-    if(!animation&&!field.overview&&field.dem&&t.latitude&&t.sample)field.overview=overview(field,fresh,256);
+    if(!animation&&!field.overview&&field.dem&&t.latitude&&t.sample)field.overview=overview(field,fresh,256,metric);
     if(!animation&&field.overview){
         const {north,south,west,east}=grid,{pixels,size}=field.overview;
         const Background=L.ImageOverlay.extend({

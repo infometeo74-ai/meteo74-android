@@ -41,7 +41,8 @@ async function fixture(start='2026-12-20T08:00:00Z',extra=[],terrain,options={})
         if(options.render){
             context.requestAnimationFrame=fn=>fn();
             context.ForecastSnow.field=(_,rows)=>rows[0]?{at:()=>rows[0][0]}:null;
-            context.MeteoSnowLayer={attach:(_,{field,onDraw})=>{
+            context.MeteoSnowLayer={attach:(_,{field,onDraw,metric})=>{
+                options.onScale?.(metric);
                 const setField=f=>options.render.push(()=>onDraw(f));
                 setField(field);
                 return {setField,remove:noop};
@@ -386,6 +387,22 @@ test('Une seule carte de neige, lecture bornée, arrêt manuel et changement de 
     play.onclick();view.leave();playStep();
     assert.equal(slider.value,'2');
     assert.equal(play['aria-pressed'],'false');
+});
+
+test('La prévision utilise la même échelle à 150+ pour la carte et la légende sans plafonner les nombres',async()=>{
+    const now='2026-12-20T08:00:00Z',render=[];
+    const snow={start:Date.parse(now)/1000,hours:240,retained:{1:String.fromCharCode(265,320+18500)},support:[]};
+    let metric;
+    const {calls,$,marker}=await fixture(now,[],null,{weather:true,snow,render,onScale:key=>metric=key});
+    calls[0].resolve(report(3));await run();
+    $('fm-snow').onclick();
+    render.shift()();
+    assert.match(marker.title,/185 cm/);
+    assert.equal(metric,'forecastSnow');
+    const {colors,stops,ticks}=require(base+'observations-field.js').metrics[metric];
+    assert.equal($('fm-snow-ticks').children.map(n=>n.textContent).join(' '),'0 1 2 5 10 20 40 60 100 150+');
+    assert.match($('fm-snow-scale')['aria-label'],/0 à 150 centimètres et plus/);
+    ticks.forEach((v,i)=>assert.ok($('fm-snow-ramp').style.background.includes(colors[stops.indexOf(v)]+' '+(i+.5)*100/ticks.length+'%')));
 });
 
 test('Une image retardée ne décale ni les quantités ni la date après un glissement rapide',async()=>{

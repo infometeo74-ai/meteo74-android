@@ -1,3 +1,23 @@
+# Météo74 0.10.100
+
+30 décembre 2026 · Android 144
+
+## Redoux pluvieux et échelle de neige
+
+Dans Prévisions, la carte Neige cumulée représente la neige nouvelle qui devrait subsister après fonte. Les couleurs de la légende et du rendu proviennent de la même palette. Elle atteint le noir à 150 cm et les chiffres restent libres de dépasser cette valeur. Les cartes Montagne gardent leurs propres échelles de 60 et 300 cm.
+
+Le calcul conserve les chutes, les corrections de vallée, la température du sol et le terme thermique de la pluie. Seuls les scénarios où il pleut contribuent au vent utilisé pour le supplément de fonte. Le moteur estime séparément l’effet à chaque étage de 25 m. Le maximum ajouté est de 2,25 mm d’eau par degré et par jour. Il suppose un vent d’au moins 22 km/h, un redoux d’au moins +4 °C et une pluie établie. Le calcul conserve 80 % de l’indice de pluie douce d’une heure à l’autre. Chaque heure ajoute au plus deux unités selon la part liquide, la pluie et la température. Le supplément commence au-delà de deux unités, atteint sa pleine intensité à six et s’arrête avec la pluie. Il décroît sous 15 mm d’eau encore stockée, entre 700 et 1 150 m et entre +48 et +120 h. Le regel ou la disparition du stock efface la mémoire du redoux. Le tassement reste distinct de la fonte et n’est pas simulé.
+
+### Comparaisons avec la version 0.10.99
+
+- **Scénario contrôlé** — À 550 m, sur 20 cm de neige nouvelle représentant 25 mm d’eau, six heures à +5 °C avec 2 mm/h de pluie et 20 km/h de vent laissent 13,69 cm contre 15,16 cm auparavant. Vent calme, air à +0,5 °C ou pluie de 0,3 mm/h, testés séparément, laissent les résultats antérieurs inchangés.
+- **Vacheresse** — Sur onze journées avec hauteur initiale positive, aucune neige fraîche relevée et au moins 1 mm de précipitations à +2 °C ou plus à la fois dans les relevés horaires voisins et dans les données modélisées, cinq cumulent au moins 10 mm dans les deux séries. Dans un essai à densité constante de 250 kg/m³, en initialisant exceptionnellement le stock avec la hauteur mesurée, l’erreur absolue moyenne à 24 h passe de 1,63 à 1,48 cm sur ces cinq journées et de 2,11 à 2,04 cm sur les onze. Les cinq épisodes donnent également une erreur moyenne plus faible aux autres densités testées, de 150 à 400 kg/m³ par pas de 50. Le résultat varie par épisode. Du 23 au 24 novembre 2025, sur 28 cm initiaux, le calcul laisse 20,11 cm contre 21,10 cm auparavant pour 15 cm relevés. Du 4 au 5 janvier 2025, il laisse 11,70 cm contre 11,94 pour 14 cm relevés.
+- **Sensibilité** — Sur 45 périodes de six heures à Chamonix, au Bouchet, à Évian et à Usinens avec neige initiale mesurée et au moins 2 mm de précipitations par temps doux, l’erreur absolue moyenne à densité de 250 kg/m³ reste de 0,97 cm au centième près. Le vent manque sur certains sites. Ces essais utilisent la neige totale, dont la densité exacte est inconnue. Les changements de hauteur incluent aussi le tassement et d’éventuels déplacements de neige. La carte ne compte jamais la couche initiale dans le cumul prévu.
+- **Rejeu habituel** — Les chutes brutes sont identiques sur les 1 265 fenêtres historiques de Chamonix et Vacheresse. Sur 561 périodes de 24 h, l’erreur absolue moyenne reste de 0,422 cm. Les hauteurs finales restent identiques sur les 181, 180 et 169 périodes de deux, trois et quatre jours. Sur 174 périodes de cinq jours, un seul cas change, du 19 au 24 novembre 2025 à Vacheresse. La couche déjà sous-estimée passe de 3,27 à 3,25 cm pour 15 cm mesurés. L’erreur moyenne à cinq jours passe de 0,91646 à 0,91657 cm. Les fenêtres se chevauchent et les archives combinent des sorties successives de modèles.
+- **Écran et mise à jour** — Contrôle tactile dans Chromium à 320 et 390 px, lecture, curseur, reprise hors ligne, données de secours et passage de la version 0.10.99 à la version 0.10.100 en cas de refus HTTP 429 simulé. Le fond de carte externe est désactivé dans ces essais. Les 1 025 tests Node passent, notamment les tests du cumul et du rendu dans les fichiers forecast-snow, forecast-reserve, snow-layer et forecast-refresh.
+
+Sources des essais du 30 décembre 2026, [observations quotidiennes](https://www.data.gouv.fr/datasets/donnees-climatologiques-de-base-quotidiennes) et [horaires](https://www.data.gouv.fr/datasets/donnees-climatologiques-de-base-horaires) de Météo-France, Licence Ouverte 2.0, et [archives Open-Meteo](https://open-meteo.com/en/docs/historical-forecast-api), CC BY 4.0, adaptées par Météo74. Les coefficients sont des hypothèses de calcul. Ces quelques épisodes ne prouvent pas un gain généralisé en Haute-Savoie.
+
 # Météo74 0.10.99
 
 30 décembre 2026 · Android 143

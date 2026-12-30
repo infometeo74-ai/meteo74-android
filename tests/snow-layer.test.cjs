@@ -93,6 +93,26 @@ test('La neige fraîche montre les dixièmes, conserve les zéros transparents e
         else assert.deepEqual(color,[...F.rgb('fresh',cm),225]);
     }
 });
+test('Les cumuls animés conservent les nuances faibles et atteignent le noir à 150 cm',async()=>{
+    const at=cm=>({...site,at:()=>cm});
+    const {calls,layer}=setup(at(0),()=>low,true,{animation:true,metric:'forecastSnow'});
+    await tick();
+    assert.equal(calls.at(-1).data[3],0);
+    for(const cm of [.1,1,2,5,10,20,40,60,80,100,125,149,150,185]){
+        layer.setField(at(cm));
+        await tick();
+        const pixel=[...calls.at(-1).data.slice(0,4)];
+        if(cm>=150)assert.deepEqual(pixel,[0,0,0,255]);
+        else{
+            const alpha=cm<=100?225:Math.round(225+(cm-100)*30/50);
+            assert.deepEqual(pixel,[...F.rgb(cm<=20?'fresh':'forecastSnow',cm),alpha]);
+            assert.notDeepEqual(pixel.slice(0,3),[0,0,0]);
+        }
+    }
+    assert.notDeepEqual(F.rgb('forecastSnow',60),F.rgb('forecastSnow',100));
+    assert.deepEqual(F.rgb('fresh',60),[0,0,0]);
+    assert.notDeepEqual(F.rgb('snow',150),[0,0,0]);
+});
 test('La limite de neige au sol suit la hauteur avant arrondi, sans modifier la neige fraîche',async()=>{
     let last=-1;
     for(const cm of [0,.49,.5,.61,.8,1,1.25,2]){

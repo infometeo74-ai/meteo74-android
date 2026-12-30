@@ -3,14 +3,14 @@
     const F = root.MeteoForecastModel;
     const T = root.ForecastTemperature, area = T.bounds, home = T.home||area;
     const freshFor = 3600000, keepFor = 24*3600000;
-    const summaryVersion = 25;
+    const summaryVersion = 26;
     const keyOf = town => town.lat+','+town.lon;
     const overlap = (a,b) => a[0]<b[2] && b[0]<a[2] && a[1]<b[3] && b[1]<a[3];
     function create({$,fetchJSON,storage,C,cardRecords=()=>new Map(),onPeriod,onMode}) {
         let map,relief,reading,layer,overviewZoom=0,assets,loadingAssets,active=false;
         let revision=0,timer,clock,request,trend=false,period,periodSignature='',openKey;
         let shown=new Map(),art={},periods=[],cards=new Map();
-        const S=root.ForecastSnow;
+        const S=root.ForecastSnow,snowMetric='forecastSnow';
         let temperature=false,snow=false,duration=24,snowField,snowStamp,snowPlan,snowRows=[];
         const regional=S&&root.ObservationField.regional();
         const paris={timeZone:'Europe/Paris',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'};
@@ -283,7 +283,7 @@
             }
             fieldLayer?.remove();fieldLayer=null;
             if(snowField)fieldLayer=root.MeteoSnowLayer.attach(map,{
-                pane:'forecastThermal',field:snowField,dem:snowField.dem,fresh:true,animation:true,
+                pane:'forecastThermal',field:snowField,dem:snowField.dem,fresh:true,animation:true,metric:snowMetric,
                 onDraw(field){
                     if(!active||!snow||!pendingSince||field!==snowField)return;
                     markPending(false);
@@ -452,11 +452,18 @@
                 playTimer=setTimeout(advance,800);
             };
             document.addEventListener('visibilitychange',()=>{if(document.hidden)stopSnow();});
-            const {colors,stops,ticks}=root.ObservationField.metrics.fresh;
+            const {colors,stops,ticks,label}=root.ObservationField.metrics[snowMetric];
+            $('fm-snow-scale').setAttribute('aria-label',label+' de 0 à '+ticks.at(-1)+' centimètres et plus');
+            $('fm-snow-ticks').replaceChildren(...ticks.map(cm=>{
+                const tick=document.createElement('span');
+                tick.textContent=cm+(cm===ticks.at(-1)?'+':'');
+                return tick;
+            }));
             const ramp=colors.map((c,i)=>{
                 const k=Math.max(0,ticks.findIndex(t=>t>=stops[i])-1);
                 const x=k+(stops[i]-ticks[k])/(ticks[k+1]-ticks[k]);
-                return c+' '+x*100/(ticks.length-1)+'%';
+                // Each value is centred in an equal-width cell, including 150+.
+                return c+' '+(x+.5)*100/ticks.length+'%';
             });
             $('fm-snow-ramp').style.background='linear-gradient(to right,'+ramp.join(',')+')';
         }

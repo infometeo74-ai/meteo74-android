@@ -58,3 +58,11 @@ test('La copie complète du même cycle reste prioritaire sur les 24 h de secour
     cache.set('46,6',row(0,25,500,24));
     assert.equal(r.select(sites,start,24).rows.get('46,6').snow.hours,240);
 });
+test('Le nouveau calcul de fonte remplace la réserve précédente à heure et durée égales',()=>{
+    const key='46,6',cache=new Map([[key,row(0,25)]]);
+    const r=reserve(cache);
+    assert.equal(r.select(sites,start,24).rows.get(key).version,25);
+    const fresh=row(0,26);
+    r.remember(key,fresh);cache.clear();
+    assert.equal(r.select(sites,start,24).rows.get(key).version,26);
+});

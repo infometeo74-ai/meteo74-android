@@ -9,7 +9,7 @@ function create({S,C,cache,notify,fetchJSON,service}){
     let db,met,regional=new Map(),regionalStart,loading=false,nextTry=0,dirty=false;
     const valid=(r,now)=>{
         const s=r?.snow;
-        return [24,25].includes(r?.version)&&Number.isFinite(r.time)&&r.time<=now&&now-r.time<maxAge*1000&&
+        return [24,25,26].includes(r?.version)&&Number.isFinite(r.time)&&r.time<=now&&now-r.time<maxAge*1000&&
             Number.isInteger(s?.start)&&s.start===S.hour(r.time)&&S.hour(now)-s.start<maxAge&&
             Number.isInteger(s.hours)&&s.hours>0&&s.hours<=S.maxHours;
     };

@@ -4,7 +4,7 @@
 'use strict';
 const node=typeof module==='object'&&module.exports;
 const {snowTransition,skyIds,horizons,profile,families,aligned,landform,valleyCooling,valleyEffects}=(node?require('./forecast-clouds.js'):root.ForecastClouds).snowGuidance;
-const maxHours=240,levels=201,step=25;
+const maxHours=240,levels=201,step=25,thawCeiling=1150;
 const finite=Number.isFinite;
 const hour=ms=>Math.floor(ms/3600000)*3600;
 const clamp=(v,a,b)=>Math.max(a,Math.min(v,b));
@@ -151,6 +151,9 @@ function prepare(g,run,share,z,floor){
     const mm=share*run.mm;
     const lowering=run.lowering;
     const calm=run.density===null?0:smooth((3-run.wind/3.6)/2);
+    // Weight ventilation by the liquid part of this member only. A dry,
+    // windy scenario must not accelerate melt in a calm, rainy scenario.
+    const breeze=finite(run.wind)?smooth((run.wind-8)/14):0;
     for(let k=0;k<levels;k++){
         const f=smooth((k*step-run.line+lowering*floor[k]+150)/300);
         let ratio=run.ratio;
@@ -171,6 +174,10 @@ function prepare(g,run,share,z,floor){
         if(finite(run.temp)){
             g.heat[k]+=mm*(1-f)*run.temp;
             g.liquid[k]+=mm*(1-f);
+            if(breeze&&k*step<thawCeiling){
+                const mild=smooth((run.temp+.006*(z-k*step))/1.5);
+                g.breeze[k]+=mm*(1-f)*breeze*mild;
+            }
         }
     }
 }
@@ -182,9 +189,10 @@ function frame(runs,weights,z,floor,slot){
         if(g.value){
             // A slot is reused only after its hour leaves the five-hour
             // window. Avoid allocating four buffers on every wet hour.
-            const p=slot[g.index]??={solid:column(),cm:column(),heat:column(),liquid:column()};
+            const p=slot[g.index]??={solid:column(),cm:column(),heat:column(),liquid:column(),breeze:column()};
             g.solid=p.solid.fill(0);g.cm=p.cm.fill(0);
             g.heat=p.heat.fill(0);g.liquid=p.liquid.fill(0);
+            g.breeze=p.breeze.fill(0);
         }
         if(g.index===3){
             const share=runs[3]&&runs[4]?weights.ch1:runs[3]?1:0;
@@ -247,6 +255,7 @@ function accumulate(state,g){
         state.rain[k]+=w*Math.max(0,g.value-g.solid[k]);
         state.wetHeat[k]+=w*g.heat[k];
         state.wetMass[k]+=w*g.liquid[k];
+        state.breeze[k]+=w*g.breeze[k];
     }
 }
 // A model soil sensor under simulated snow can stay warm for hours
@@ -274,6 +283,23 @@ function melt(temp,rain,ground,cover,cooling=0,airShield=0){
     const exposure=1-smooth(cover/2);
     return air*(1+exposure*(.55+.45*smooth(rain)))+
         exposure*.075*clamp(ground,0,8)*smooth((temp+5)/4);
+}
+// Empirical extra air exchange during sustained, mild rain on low ground.
+// The decaying index measures recent warm rain, not additional water.
+// A refreeze, a fresh dry fall or an empty pack clears the previous episode.
+// Do not multiply the energy of rain itself or the ground contribution.
+function wetThaw(recent,k,air,wet,rain,share,breeze,stock){
+    const t=Math.min(air,wet);
+    if(t<=0||!stock){recent[k]=0;return 0;}
+    const mild=smooth((t-1.5)/2.5);
+    const liquid=smooth((share-.6)/.4);
+    const index=recent[k]=.8*recent[k]+Math.min(2,rain)*mild*liquid;
+    if(index<=2||!mild||!liquid||!rain||!breeze)return 0;
+    const sustained=smooth((index-2)/4)*smooth(rain/.8);
+    const low=smooth((thawCeiling-k*step)/450);
+    // Thin layers already see stronger losses in melt(). Taper this
+    // extra term by the remaining water rather than fresh snow density.
+    return low*mild*liquid*sustained*smooth(stock/15)*2.25*breeze*t/24;
 }
 // One UTF-16 word per changing level, in hundredths of a cm. A prefix
 // distinguishes constant runs and large values. All words are JSON-safe,
@@ -327,7 +353,7 @@ function series(data,comparison,ms,site){
     if(first<0)return result;
     const m=aligned(data,comparison)?comparison.hourly:null;
     const offset=m?.time.indexOf(start)??-1,ends=m&&horizons(m);
-    const net=column(),water=column();
+    const net=column(),water=column(),recentRain=column();
     const shape=landform(site,z);
     // ForecastClouds already adjusts the local hourly temperatures. Rebuild
     // the unadjusted reference here so that the anomaly is only applied at
@@ -342,7 +368,7 @@ function series(data,comparison,ms,site){
     // by this depth or read forecast snow_depth back into its own balance.
     const before=surfaceInput(data,'snow_depth',first,'m',0,15);
     const old=Float64Array.from(floor,x=>x*(before??0)*100);
-    const state={cm:column(),water:column(),rain:column(),wetHeat:column(),wetMass:column(),floor};
+    const state={cm:column(),water:column(),rain:column(),wetHeat:column(),wetMass:column(),breeze:column(),floor};
     const initial=soil(data,first);
     let ground=initial,contact=0;
     // At refresh, use only a contiguous, elapsed surface history.
@@ -393,7 +419,7 @@ function series(data,comparison,ms,site){
         state.temp=state.mass=state.precipTemp=state.precipMass=state.wetFamilies=0;
         state.quiet=state.depression=state.sun=state.sunMass=0;
         state.cm.fill(0);state.water.fill(0);state.rain.fill(0);
-        state.wetHeat.fill(0);state.wetMass.fill(0);
+        state.wetHeat.fill(0);state.wetMass.fill(0);state.breeze.fill(0);
         const i=first+lead;
         if(h.time[i]!==start+lead*3600)break;
         if(lead>3)frames[lead-3]=null;
@@ -445,6 +471,10 @@ function series(data,comparison,ms,site){
         const shade=1-Math.max(light,sun/3600);
         const shelter=shape.basin*quiet*shade;
         contact=contactCooling(contact,shape.basin,predictedSoil,temp-pool,quiet,shade,depth(state.rain,z));
+        // Fade the added wind term between the regional model horizons.
+        // A 6 h amount spread across hours cannot confirm steady rain.
+        const coarse=!contributors&&data.coarseFrom>0&&lead>=data.coarseFrom;
+        const confidence=coarse?0:1-smooth((lead-48)/72);
         if(contributors>=2)multi++;
         result.hours=lead;
         result.support[lead]=multi;
@@ -485,6 +515,14 @@ function series(data,comparison,ms,site){
             // rain rate, without adding a second melt or ground flux.
             if(wet+localShift>0&&air<wet+localShift&&rain>0){
                 loss=Math.max(loss,rainShare*Math.min(1,rain)*melt(wet+localShift,rain,0,cover));
+            }
+            if(confidence&&k*step<thawCeiling){
+                // Require a local thaw after cold-pool correction, even
+                // when one warm member raises the rain-only temperature.
+                if((!rain&&state.water[k])||(ice&&k<=Math.ceil(z/step)))recentRain[k]=0;
+                else loss+=confidence*wetThaw(recentRain,k,temp+localShift,wet+localShift,rain,rainShare,
+                    state.wetMass[k]?state.breeze[k]/state.wetMass[k]:0,water[k]);
+                if(loss>=water[k])recentRain[k]=0;
             }
             if(old[k])old[k]=Math.max(0,old[k]-.4*Math.max(0,loss-water[k]));
             const left=water[k]?Math.max(0,1-loss/water[k]):0;

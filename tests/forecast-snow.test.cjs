@@ -662,3 +662,83 @@ test('À zéro degré la neige fraîche est plus légère par temps calme, à qu
     assert.ok(snowfall(2,0)>snowfall(7,0)&&snowfall(7,0)>snowfall(14,0));
     assert.equal(snowfall(2,1.5),snowfall(14,1.5));
 });
+
+// Start on bare ground. A fixed, nonstandard 0.8 cm/mm conversion keeps
+// snowfall identical when varying the wind. The second hour averages 0 °C.
+function rainOnSnow({z=550,wind=20,temp=5,rain=2,delay=0,mm=25,coarseFrom=null}={}){
+    const row=base(delay+24,start,z),h=row.hourly;
+    function put(key,unit,value){
+        row.hourly_units[key]=unit;
+        h[key]=h.time.map((_,i)=>value(i-delay));
+    }
+    put('temperature_2m','°C',i=>i<2?-temp:temp);
+    put('wet_bulb_temperature_2m','°C',i=>i<2?-temp:temp);
+    put('wind_speed_10m','km/h',i=>i<2?5:wind);
+    put('precipitation','mm',i=>i===1?mm:i>2?rain:0);
+    put('snowfall','cm',i=>i===1?.8*mm:0);
+    put('rain','mm',i=>i>2?rain:0);
+    row.coarseFrom=coarseFrom;
+    return row;
+}
+function remaining(opts,n=6){
+    const row=rainOnSnow(opts);
+    return cm(S.series(row,null,start),2+(opts.delay||0)+n,row.elevation);
+}
+test('En plaine, le vent accélère la fonte sous la pluie douce persistante, sans changer les chutes',()=>{
+    for(const wind of [0,10,16,20,25]){
+        assert.equal(remaining({wind},0),20);
+        assert.equal(remaining({wind},1),19.19);
+    }
+    assert.equal(remaining({wind:0}),15.16);
+    assert.ok(remaining({wind:10})>remaining({wind:16}));
+    assert.ok(remaining({wind:16})>remaining({wind:20}));
+    assert.equal(remaining({wind:20}),13.69);
+    assert.equal(remaining({wind:20},22),0);
+    assert.equal(remaining({wind:20,mm:0}),0);
+    assert.ok(remaining({wind:0,mm:10})-remaining({mm:10})<.7);
+});
+test('Le surcroît de fonte respecte les poches froides, la pluie faible, le relief et les échéances',()=>{
+    for(const opts of [{temp:.5},{temp:1.5},{rain:0},{rain:.3},{z:1150},{delay:120},{coarseFrom:3}]){
+        assert.equal(remaining(opts),remaining({...opts,wind:0}));
+    }
+    assert.ok(remaining({z:700})<remaining({z:900}));
+    assert.ok(remaining({z:900})<remaining({z:1125}));
+    assert.ok(remaining({delay:24})<remaining({delay:78}));
+    assert.ok(remaining({delay:78})<remaining({delay:120}));
+    const row=rainOnSnow();
+    row.hourly_units.wind_speed_10m='mph';
+    assert.equal(cm(S.series(row,null,start),8,550),remaining({wind:0}));
+    const ice=rainOnSnow();
+    column(ice,'weather_code',66,'wmo code');
+    ice.hourly.weather_code.fill(71,0,3);
+    assert.equal(cm(S.series(ice,null,start),8,550),remaining({wind:0}));
+});
+test('Un scénario venteux mais sec ne prête pas son vent aux scénarios pluvieux',()=>{
+    function run(dryWind,wetWind){
+        const row=rainOnSnow(),multi=base(24,start,550);
+        for(const id of [fr,de,us,ch1,ch2,ec]){
+            const dry=id===us||id===de;
+            const r=rainOnSnow({wind:dry?dryWind:wetWind,rain:dry?0:3});
+            for(const [key,unit] of Object.entries(r.hourly_units)){
+                multi.hourly[key+'_'+id]=r.hourly[key];
+                multi.hourly_units[key+'_'+id]=unit;
+            }
+        }
+        const s=S.series(row,multi,start);
+        assert.equal(s.support[12],12);
+        return cm(s,12,550);
+    }
+    assert.equal(run(55,2),run(2,2));
+    assert.ok(run(2,25)<run(55,2));
+});
+test('La pluie sur une nouvelle chute ne réutilise pas le redoux qui a fait disparaître la précédente',()=>{
+    const r=rainOnSnow({mm:8});
+    const h=r.hourly;
+    h.temperature_2m.fill(-5,14,17);h.wet_bulb_temperature_2m.fill(-5,14,17);
+    h.precipitation.fill(0,14,18);h.rain.fill(0,14,18);
+    h.snowfall[16]=20;h.precipitation[16]=25;
+    const s=S.series(r,null,start);
+    assert.equal(cm(s,13,550),0);
+    assert.equal(cm(s,17,550),20);
+    assert.equal(cm(s,18,550),remaining({},1));
+});
