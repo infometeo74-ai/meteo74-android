@@ -59,11 +59,22 @@ export function currentStations(rows,now){
     }).filter(s=>Object.keys(s.values).length);
 }
 
+// A Nivôse bulletin can be completed without its observation time changing.
+// Prefer the whole richer row only when it confirms every existing measure.
+function moreCompleteMountainReport(s,current){
+    if(s.time!==current.time||s.source!=='Météo-France · Nivôse via Météo NPDC'||
+       s.source!==current.source||s.lat!==current.lat||s.lon!==current.lon||s.alt!==current.alt||
+       !Number.isFinite(s.values?.temp)||s.values.temp!==current.values?.temp)return false;
+    return Object.entries(current.values).every(([key,v])=>s.values[key]===v)&&
+        Object.keys(s.values).some(key=>Number.isFinite(s.values[key])&&!(key in current.values));
+}
+
 export function mergeSites(previous,received,now){
     const map=new Map();
     for(const s of [...received,...previous]){
         if(!s?.id||!recent(s.time,now))continue;
-        if(!map.has(s.id)||s.time>map.get(s.id).time)map.set(s.id,s);
+        const current=map.get(s.id);
+        if(!current||s.time>current.time||moreCompleteMountainReport(s,current))map.set(s.id,s);
     }
     return [...map.values()];
 }

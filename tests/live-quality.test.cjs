@@ -27,6 +27,19 @@ test('Les stations du cache gardent leur heure, une observation plus ancienne ne
     assert.equal(rows[1].time,before[1].time);
     assert.equal(currentStations([...rows,...rows],now).length,2);
 });
+test('Nivôse conserve le bulletin complet à heure égale et refuse les rapprochements ambigus',async()=>{
+    const {mergeSites}=await api;
+    const cached={...site('mf-74056421',-.9,52,2758),source:'Météo-France · Nivôse via Météo NPDC',values:{temp:-.9}};
+    const full={...cached,values:{temp:-.9,wind:0,humidity:39}};
+    assert.equal(mergeSites([full],[cached],now)[0],full);
+    assert.equal(mergeSites([cached],[full],now)[0],full);
+    for(const delta of [{source:'Météo-France · LiveStation'},{lat:45},{alt:2700},{time:cached.time-60000},
+        {values:{temp:-.8,wind:3}},{values:{temp:-.9,wind:null}}]){
+        assert.equal(mergeSites([{...full,...delta}],[cached],now)[0],cached);
+    }
+    const other={...cached,values:{temp:-.9,humidity:48}};
+    assert.equal(mergeSites([full],[other],now)[0],other);
+});
 test('La correction compare le modèle à la même altitude et à la minute de la mesure',async()=>{
     const {stationForecasts,attachModel}=await import('../supabase/functions/meteo74-observations/station-model.mjs');
     const start=Math.floor(now/3600000)*3600-3600;
