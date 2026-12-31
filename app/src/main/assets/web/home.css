@@ -1,6 +1,7 @@
 /* Shared chrome, with all six destinations always reachable. */
 body{padding-bottom:100px}
 main{padding:0 16px}
+#view-detail .hourly-scroll{margin-inline:-16px;padding-inline:16px}
 .topbar{grid-template-columns:1fr auto;padding:4px 10px 4px 16px;margin-bottom:12px;background:transparent;min-height:62px}
 .topbar .brand{width:85px;grid-column:1}
 .topbar .top-actions{grid-column:2;gap:2px}
@@ -89,6 +90,7 @@ html[data-theme=dark] .is-night .weather-scene{--sky-left:#172a46;--sky-right:#0
 [data-move=down] .icon{transform:rotate(90deg)}
 @media(max-width:365px){
  main{padding-inline:12px}
+ #view-detail .hourly-scroll{margin-inline:-12px;padding-inline:12px}
  .weather-scene{padding:14px 14px 0}
  .weather-scene .hero-symbol{top:-12px;right:-8px;width:44%}
  .weather-scene .hero-range{font-size:12px;padding:5px 8px;right:10px;bottom:7px}

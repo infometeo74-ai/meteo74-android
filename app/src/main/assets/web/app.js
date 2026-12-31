@@ -1,4 +1,4 @@
-/* Météo74 · Android 0.10.110 · Interface embarquée, données publiques en ligne. */
+/* Météo74 · Android 0.10.111 · Interface embarquée, données publiques en ligne. */
 (()=>{'use strict';
 const C=window.MeteoCore,$=id=>document.getElementById(id);
 const PRESETS=['Reignier-Ésery','Annecy','Annemasse','Thonon-les-Bains','Chamonix','Sallanches']
@@ -62,7 +62,10 @@ function openDialog(id){const d=$(id);if(!d.open)d.showModal();}
 function closeDialog(d){d.close();if(d.id==='search-dialog'){clearTimeout(state.searchTimer);state.searchController?.abort();state.searchSeq++;}}
 document.querySelectorAll('.close-dialog').forEach(b=>b.addEventListener('click',()=>closeDialog(b.closest('dialog'))));
 document.querySelectorAll('dialog').forEach(d=>d.addEventListener('click',e=>{if(e.target===d){const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeDialog(d);}}));
-$('about').onclick=()=>openDialog('about-dialog');
+$('about').onclick=()=>{
+    if(vigilance)$('vig-source').href=vigilance.official();
+    openDialog('about-dialog');
+};
 // Prevent Android screenshots of the owner's code and private dashboard.
 if(window.Meteo74PrivateScreen){
     const privacy=new MutationObserver(()=>{
@@ -477,7 +480,7 @@ function renderPlaces() {
         }else nordic?.remove();
         paintHomeEntry(e);
     });
-    if(state.view==='now')arrangeWeather(favorites[0]);
+    if(state.view==='now'){arrangeWeather(favorites[0]);homeWarnings();}
     $('home-empty').hidden=list.length>0||!!targets;
     $('home-cards').hidden=!list.length&&!targets;
     $('home-others').classList.toggle('is-compact',!targets&&!state.fullCards);
@@ -562,6 +565,15 @@ $('favorites-list').onclick=e=>{
     if(!homeEntries().length)closeDialog($('places-dialog'));
 };
 async function requestJSON(url,signal,timeout=30000,headers){const ctl=new AbortController(),abort=()=>ctl.abort();if(signal?.aborted)ctl.abort();else signal?.addEventListener('abort',abort,{once:true});const timer=setTimeout(abort,timeout);try{const r=await fetch(url,{headers,cache:'no-store',signal:ctl.signal,credentials:'omit',referrerPolicy:'no-referrer'});if(!r.ok)throw Object.assign(Error(r.status===429?'Service occupé. Réessayez plus tard.':'Le service météo ne répond pas.'),{status:r.status,retryAfter:r.headers?.get?.('Retry-After')});const data=await r.json();if(data.error)throw Error('Données indisponibles pour cette commune.');return data;}finally{clearTimeout(timer);signal?.removeEventListener('abort',abort);}}
+function homeWarnings(force=false){
+    if(!vigilance||paused||state.view!=='now')return;
+    const refs=new Set(dashboard?.weatherRefs()||[]);
+    const rows=[...cardEntries(),...allEntries().filter(e=>refs.has(e.key))];
+    for(const station of dashboard?.stations?.()||[])rows.push({station});
+    const ids=dashboard?.sensors?.();
+    if(ids?.size)for(const sensor of liveStations.peek()?.stations||[])if(ids.has(sensor.id))rows.push(sensor);
+    vigilance.show('home',rows,force);
+}
 async function loadHome(force=false) {
     updateHeight(force);
     const seq=++refreshSequence,shown=cardEntries(),primary=homeEntries()[0];
@@ -569,6 +581,7 @@ async function loadHome(force=false) {
     const wanted=allEntries().filter(e=>e.place&&refs.has(e.key));
     const list=[...new Map(wanted.map(e=>[C.placeKey(e.place),e])).values()];
     if(state.view==='now'){
+        homeWarnings(force);
         updateTileAlerts(primary,shown,force);
         updateHomeRadar(primary,force);
         dashboard?.refresh(force);
@@ -627,7 +640,7 @@ function renderFocus(p,record){
 async function loadFocus(force=false) {
     if(state.view==='detail')updateHeight(force);
     const current=activeEntry();
-    if(state.view==='detail')webcams.placePreview?.(current,force);
+    if(state.view==='detail'){vigilance?.show('detail',[current],force);webcams.placePreview?.(current,force);}
     if(!current?.place){
         nearby?.stop();
         state.data=null;$('forecast-place').textContent='Choisir un lieu';$('fm-place').hidden=true;
@@ -1098,6 +1111,7 @@ function switchView(view,stationId,options={}){
     if(before==='map'&&view!=='map')observations.leave();
     if(before==='detail'&&view!=='detail'){winter.stopHome();webcams.leave();}
     if(before==='now'&&view!=='now'){state.homeScroll=window.scrollY;dashboard?.suspend(true);winter.stopHome();}
+    if(before!==view)vigilance?.stop();
     state.view=view;++refreshSequence;notice('');finishManualRefresh();
     if(view!=='now')arrangeWeather();
     if(view!=='now'&&view!=='detail')cancelHeight();
@@ -1190,8 +1204,9 @@ const locationWatch=MeteoLocation.create({fetchJSON,onPosition(p){
     if(!state.following)return;
     const moved=!equal(p,state.position),renamed=p.name!==state.position?.name;
     const samePoint=groundKey(p)===groundKey(state.position);
+    const reclassified=p.code!==state.position?.code||p.country_code!==state.position?.country_code||p.codeDepartement!==state.position?.codeDepartement;
     state.position=p;state.geoMessage='';state.geoDenied=false;storage.set('last-position',p);
-    if(samePoint&&!renamed){paintHomeEntry(placeEntry(p,'location'));return;}
+    if(samePoint&&!renamed&&!reclassified){paintHomeEntry(placeEntry(p,'location'));return;}
     if(state.selectedLocation){selectEntry({key:'location',place:p});if(moved)radar.placeChanged();}
     renderPlaces();
     if(state.view==='now')loadHome();
@@ -1229,7 +1244,8 @@ function currentSkies(){
 const observations=MeteoObservations.create({liveStations,$,icon,escape,fetchJSON,storage,service:MeteoService,currentSkies,rememberMap:forecasts.rememberMap,skyAt});
 const forecastMap=MeteoForecastMap.create({$,C,fetchJSON,storage,cardRecords,onPeriod:mapPeriod,onMode:()=>notice(focusMessage)});
 const webcams=MeteoWebcams.create({$,icon,escape,openDialog,catalog:MeteoWebcamCatalog,normalize:C.normalizeSearch,backToStation:goBack});
-const winter=MeteoSnow.create({liveStations,skyAt,$,C,storage,icon,weather,weatherImage,escape,fetchJSON,catalog:SnowStations,service:MeteoService,observations,isPinned,pinStation,goHome:()=>{
+const vigilance=window.MeteoVigilance?.create({$,escape,icon,fetchJSON,service:MeteoService,storage});
+const winter=MeteoSnow.create({vigilance,liveStations,skyAt,$,C,storage,icon,weather,weatherImage,escape,fetchJSON,catalog:SnowStations,service:MeteoService,observations,isPinned,pinStation,goHome:()=>{
     if(returnPoint?.view==='detail'&&entries().some(e=>e.key===returnPoint.key)){
         const point=returnPoint;switchView('detail');$('hourly').scrollLeft=point.left;window.scrollTo(0,point.y);
     }else switchView('now');
@@ -1285,6 +1301,7 @@ function updateHomeRadar(first,force){
     else homeRadar?.stop();
 }
 const dashboard=window.MeteoDashboard?.create({
+    sensorsChanged:()=>homeWarnings(),
     $,C,icon,escape,storage,toast,webcams,observations,liveStations,winter,fetchJSON,
     openDialog,closeDialog,switchView,openSearch,startFollowing,openEntry,allEntries,homeEntries,
     pinStation,isPinned,stationsById,resorts,weather,weatherImage,regional,todayIndex,cached,errors,F,
@@ -1327,7 +1344,7 @@ function tick(){
     else if(state.view==='webcams')webcams.refresh(false);
     else if(['detail','forecast'].includes(state.view)){
         const place=activeEntry()?.place;
-        if(state.view==='detail'){nearby?.update(place);webcams.refresh(false);}
+        if(state.view==='detail'){vigilance?.show('detail',[activeEntry()]);nearby?.update(place);webcams.refresh(false);}
         if(place&&(!forecasts.fresh(cached(place))||errors.has(C.placeKey(place))))loadFocus();
         else if(state.view==='detail'){updateTemperatures();detailBulletin(activeEntry(),false);}
     }
@@ -1337,6 +1354,7 @@ function pause(){
     const owner=$('owner-dialog');
     if(owner?.open)owner.close();
     if(paused)return;
+    vigilance?.stop();
     paused=true;dashboard?.suspend();homeRadar?.stop();nearby?.stop();stopHistory();clearInterval(timer);++refreshSequence;finishManualRefresh();
     cancelHeight();
     currentSky?.suspend();liveStations.suspend();forecasts.suspend();locationWatch.pause();radar.suspend();observations.suspend();

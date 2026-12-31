@@ -117,7 +117,7 @@ function depthPair(data,sector){
     const top=point&&name&&data.find(p=>normalize(p.name||'')===name&&Number.isFinite(p.altitude)&&Math.abs(point[2]-p.altitude)<=100);
     return [data[0],top&&top!==data[0]?top:data.at(-1)];
 }
-function create({liveStations,skyAt=c=>c,$,C,storage,icon,weather,weatherImage,escape:esc,fetchJSON,catalog,service,isPinned,pinStation,goHome,observations,webcams,openWebcams}) {
+function create({vigilance,liveStations,skyAt=c=>c,$,C,storage,icon,weather,weatherImage,escape:esc,fetchJSON,catalog,service,isPinned,pinStation,goHome,observations,webcams,openWebcams}) {
     function checkedLabel(r) {
         const t=Date.parse(r?.checked_at);
         return Number.isFinite(t)?'Dernière vérification le '+C.date(t/1000,zone,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+'.':'';
@@ -465,6 +465,7 @@ function create({liveStations,skyAt=c=>c,$,C,storage,icon,weather,weatherImage,e
         });
     }
     function directory() {
+        if(selected)vigilance?.stop();
         if(selected)webcams?.leave();
         selected=null;
         $('summit-credit').replaceChildren();
@@ -851,6 +852,7 @@ function create({liveStations,skyAt=c=>c,$,C,storage,icon,weather,weatherImage,e
         $('snow-pin').setAttribute('aria-label',pinned?'Retirer de l’accueil':'Ajouter à l’accueil');
     }
     $('snow-pin').onclick=()=>{if(selected){pinStation(selected.id);paintPin();}};
+    function warnings(force=false){if(selected)vigilance?.show('snow',[{station:selected,area,level}],force);}
     function detail(s,home=false,saved=null) {
         if(!home)listY=window.scrollY;
         observations.leave();
@@ -869,7 +871,7 @@ function create({liveStations,skyAt=c=>c,$,C,storage,icon,weather,weatherImage,e
         $('snow-area').innerHTML=s.areas.map((a,i)=>'<option value="'+i+'">'+esc(a.name)+'</option>').join('');
         $('snow-area').value=String(area);
         loadingReport=false;loadingWeather=false;weatherError=false;reportError=false;
-        showPanel(saved?.panel);
+        showPanel(saved?.panel);warnings();
         $('snow-days').replaceChildren();$('snow-report').replaceChildren();paintConditions();
         loadWeather(s,lifetime.signal,false);loadReport(s,lifetime.signal,false);updateDepths();
         if(saved){
@@ -925,11 +927,11 @@ function create({liveStations,skyAt=c=>c,$,C,storage,icon,weather,weatherImage,e
         const b=e.target.closest('[data-level]');if(!b)return;
         const next=Number(b.dataset.level);
         showWeather=next===level?!showWeather:panel!=='days';
-        level=next;paintConditions();$('snow-levels').children[level].focus({preventScroll:true});
+        level=next;warnings();paintConditions();$('snow-levels').children[level].focus({preventScroll:true});
     };
     $('snow-webcams').onclick=()=>{if(selected)openWebcams?.(selected);};
     if(webcams)$('snow-camera-map').onclick=$('snow-webcams').onclick;
-    $('snow-area').onchange=()=>{area=Number($('snow-area').value);level=0;paintConditions();};
+    $('snow-area').onchange=()=>{area=Number($('snow-area').value);level=0;warnings();paintConditions();};
     $('snow-detail').onclick=e=>{
         const tab=e.target.closest('[data-snow-page]');
         if(tab){showPanel(tab.dataset.snowPage,true);return;}
@@ -1105,7 +1107,7 @@ function create({liveStations,skyAt=c=>c,$,C,storage,icon,weather,weatherImage,e
         async refresh(force=false){
             if(!active)return;
             if(lifetime.signal.aborted)lifetime=new AbortController();
-            updateDepths();
+            warnings(force);updateDepths();
             if(!selected){
                 // Keep search, expanded groups, scroll position and map state during periodic refresh.
                 attempted.clear();

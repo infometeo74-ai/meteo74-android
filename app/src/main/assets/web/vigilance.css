@@ -1,0 +1,35 @@
+.vigilance:not([hidden]){display:grid;gap:7px;margin:10px 0 0;min-width:0}
+.board-plain #home-vigilance{margin:0 0 8px}
+.board-editing #home-vigilance{display:none}
+.vig-2{--vig:#ffd341;--vig-ink:#775100}
+.vig-3{--vig:#ff8c35;--vig-ink:#a63d00}
+.vig-4{--vig:#e4344b;--vig-ink:#ba132d}
+html[data-theme=dark] :is(.vig-2,.vig-3,.vig-4){--vig-ink:var(--vig)}
+html[data-theme=dark] .vig-4{--vig-ink:#ff7587}
+.vig-card,.vig-missing{border-radius:15px;background:var(--surface);color:var(--ink);min-width:0;font-size:14px;line-height:1.35;overflow-wrap:anywhere}
+.vig-card{overflow:hidden;box-shadow:inset 4px 0 var(--vig),inset 0 0 0 1px var(--line)}
+.vig-card summary{list-style:none;padding:11px 12px 11px 14px;cursor:pointer;display:flex;align-items:center;gap:10px}
+.vig-card summary::-webkit-details-marker{display:none}
+.vig-card summary>svg:first-child{width:24px;flex:none;fill:var(--vig);stroke:var(--vig-ink);stroke-width:1.1;stroke-linecap:round}
+.vig-card summary>svg:first-child path+path{stroke:#302208;stroke-width:2.3}
+.vig-card summary .icon{width:17px;height:17px;flex:none;color:var(--muted)}
+.vig-card[open] summary .icon{transform:rotate(90deg)}
+.vig-text{display:grid;gap:2px;flex:1;min-width:0}
+.vig-text strong{font-size:15px;color:var(--vig-ink)}
+.vig-card small{display:block;color:var(--muted);font-size:12px}
+.vig-next{font-size:13px;font-weight:650;color:var(--vig-ink)}
+.vig-body{margin:0 14px 0 17px;border-top:1px solid var(--line);padding-top:4px}
+.vig-event{display:flex;align-items:center;gap:10px;margin:8px 0;font-weight:600}
+.vig-event small{font-weight:450;font-variant-numeric:tabular-nums}
+.vig-level{color:#2c200d;background:var(--vig);min-width:58px;text-align:center;border-radius:6px;padding:4px 5px;font-size:12px}
+.vig-level.vig-4{color:white;background:#bf152d}
+.vig-missing{padding:9px 14px;color:var(--muted);font-size:13px}
+.vigilance a{display:block;padding:12px 0;color:var(--blue);font-weight:650;text-decoration:none}
+.vig-missing a{padding:4px 0 0}
+.vig-more>summary{display:flex;align-items:center;gap:7px;min-height:42px;padding:5px 6px;list-style:none;color:var(--blue);font-size:13px;font-weight:650;cursor:pointer;flex-wrap:wrap}
+.vig-more>summary::-webkit-details-marker{display:none}
+.vig-more>summary .icon{width:16px;height:16px;margin-left:auto}
+.vig-more[open]>summary .icon{transform:rotate(90deg)}
+.vig-more .vig-card+.vig-card{margin-top:7px}
+.vig-more .vig-level{padding:2px 6px;min-width:0}
+.vig-more .vig-next{font-size:12px}

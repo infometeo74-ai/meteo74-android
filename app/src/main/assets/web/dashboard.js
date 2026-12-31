@@ -716,6 +716,7 @@ function create(ctx){
         weatherRefs:()=>visible.filter(t=>local.includes(t.kind)&&t.kind!=='place').map(t=>t.ref),
         prepare,edit,picker,restorePlace,repaint,custom:()=>!!layout,hasRadar:()=>has('radar'),hasAlert:()=>has('alert'),
         back(){if(!editing)return false;edit();return true;},
+        sensors:()=>new Set(visible.filter(t=>t.kind==='sensor').map(t=>t.ref)),
         stations:()=>visible.filter(t=>t.kind==='snow').map(t=>ctx.stationsById.get(t.ref)).filter(Boolean),
         alert(info,status){weather.alert(info,status);repaint(null,'alert');},
         refresh(force){if(layout){live.refresh(force);maps.refresh(force);repaint();}},

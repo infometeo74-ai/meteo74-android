@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 154,
-  "versionName": "0.10.110",
-  "file": "Meteo74-0.10.110.apk",
-  "size": 12578308,
-  "sha256": "f406921a3a1d9ed7f22dbad6087f09ec7e3929b888621821ac2b78b51bef250c",
-  "notes": "Neige fraîche par altitude dans Résumé et Neige. Chutes depuis le relevé ou le bulletin et sur 24 h. La carte estime le gain au sol entre deux mesures fiables.",
-  "sourceCommit": "8c1d264a96cb441f945e44b981a2cb94f3a75c06"
+  "versionCode": 155,
+  "versionName": "0.10.111",
+  "file": "Meteo74-0.10.111.apk",
+  "size": 12570411,
+  "sha256": "aca12bf7713803d048603b165cb42cf409cf3aafa4bebb50707452277e95c804",
+  "notes": "Vigilances Météo-France sur l’accueil et les fiches. Horaires, changements de couleur et bulletin officiel. La vigilance avalanche est affichée uniquement pour les communes identifiées comme exposées.",
+  "sourceCommit": "0775f34d310481a5960748c8bd5b088fbf355513"
 }

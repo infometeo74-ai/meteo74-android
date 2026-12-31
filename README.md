@@ -1,6 +1,6 @@
 # Météo74 pour Android
 
-Version 0.10.110 · 31 décembre 2026 · `fr.meteo74.android`
+Version 0.10.111 · 31 décembre 2026 · `fr.meteo74.android`
 
 Sur la fiche d’un lieu, le nom et l’heure apparaissent en haut à gauche, à côté des commandes. La température est suivie de sa variation sur une heure, par exemple « +1,2 °C en 1 h ». L’icône météo agrandie apparaît en bas à gauche de la photo, face aux prévisions minimale et maximale. La description du ciel reste accessible au lecteur d’écran. Le bandeau sous la photo réunit le ressenti, le vent, l’humidité et l’altitude.
 
@@ -72,6 +72,16 @@ Les résumés tiennent compte de la quantité d’eau de chaque phase et de leur
 
 Les paramètres expliquent comment les valeurs sont estimées. Les crédits sont regroupés par thème dans **Paramètres → Sources et licences**. Les paramètres donnent accès à la vigilance officielle et aux limites de responsabilité.
 
+### Vigilances par lieu
+
+L’accueil et les fiches de commune et de station affichent les vigilances de [Météo-France](https://www.data.gouv.fr/datasets/vigilance-meteorologique) pour le département du lieu choisi. Un toucher ouvre les horaires en heure de Paris et le bulletin officiel. L’application montre les changements de niveau à venir séparément du danger en cours. Les créneaux de crues sans horaire sont indiqués à la journée. Les alertes radar restent indépendantes.
+
+La fonction `meteo74-vigilance` lit la carte nationale ouverte `CDP_CARTE_EXTERNE` et renvoie la chronologie des 96 départements métropolitains. Elle ne reçoit ni les positions ni les favoris. La commune est identifiée dans le catalogue local, par le retour de la géolocalisation ou, pour les lieux français non répertoriés, par [l’API du découpage administratif](https://geo.api.gouv.fr/). Les lieux suisses et italiens ne reçoivent pas la vigilance d’un département voisin. La sélection d’un autre secteur ou sommet déclenche une nouvelle attribution.
+
+Le niveau départemental est celui de Météo-France. Le filtrage des **avalanches** par commune est propre à Météo74. Les codes INSEE proviennent des tableaux des risques majeurs de [Haute-Savoie](https://www.haute-savoie.gouv.fr/Publications/Plans-et-schemas/DDRM) et de [Savoie](https://www.savoie.gouv.fr/sites/default/files/contenu/telechargement/55487/439045/file/DDRM_73_web.pdf), puis de [GASPAR](https://www.georisques.gouv.fr/donnees/bases-de-donnees/procedures-administratives-relatives-aux-risques) pour les autres départements de montagne. Mettre à jour la liste embarquée si le classement ou les communes changent. Seuls les lieux reconnus dans cette liste peuvent faire apparaître le risque avalanche et sa couleur. Les favoris d’un même département exposés différemment sont séparés. Une commune peut inclure des versants exposés loin de son centre. L’absence de bandeau ne garantit pas la sécurité d’un itinéraire en montagne.
+
+L’application vérifie la carte toutes les trois minutes environ au premier plan. Une panne est signalée. Une carte conservée localement peut rester visible pendant 30 minutes depuis la dernière vérification, dans la limite de ses horaires de validité et de 16 heures depuis son émission. Le lien dans les paramètres reste accessible.
+
 Les webcams s’ouvrent en plein écran. La pastille **LIVE** signale un direct vidéo. Pour les photos, pincez pour zoomer, glissez pour déplacer la vue et touchez une fois pour masquer ou retrouver les commandes. « Vue entière » affiche le panorama complet.
 
 Les cartes utilisent les stations des départements voisins, de Suisse et de la Vallée d’Aoste jusqu’à 50 km du département. La carte de neige suit les fonds de vallée repérés sur le relief embarqué, même quand les relevés sont espacés. Le réseau régional se régénère avec `python release/prepare-valleys.py` à partir de `alps.bin`. Le profil de neige en remontant une vallée utilise les écarts entre les étages du même domaine ou entre des stations du secteur. Les crêtes réduisent le poids des stations éloignées dans la correction du modèle. Sur les versants, le calcul repère les transitions entre sol nu et sol enneigé par pas de 200 m. Il en déduit une altitude de transition locale et la compare au relief de chaque pixel. Une crête ou un creux entre deux points réduit leur influence mutuelle. La profondeur peut donc varier à altitude égale d’une vallée à l’autre. Une même maille météo utilisée par plusieurs pistes compte une seule fois à ses coordonnées et à son altitude d’origine. Les mesures locales restent prioritaires. La carte conserve le poids maximal des mesures horaires pendant six heures, puis le réduit progressivement. Les bulletins de Praz-sur-Arly et de Flumet sont distincts. La hauteur entre deux points reste une estimation.
@@ -82,7 +92,7 @@ Les cartes d’observations utilisent une seule grille de 300 × 300 cellules, d
 
 ## Installation et mises à jour
 
-[Télécharger Météo74 0.10.110 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.110.apk)
+[Télécharger Météo74 0.10.111 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.111.apk)
 
 Pour une première installation sur Android 7 ou plus récent, ouvre le lien depuis le téléphone, puis ouvre le fichier APK téléchargé et confirme l’installation. Si tu utilises Météo74 0.3.3 ou une version antérieure, installe cet APK par-dessus l’application pour conserver tes favoris.
 

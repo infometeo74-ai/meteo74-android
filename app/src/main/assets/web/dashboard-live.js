@@ -9,7 +9,7 @@ const validSize=size=>['s','m','l'].includes(size)?size:'m';
 const altitude=s=>Number.isFinite(s.alt)?number.format(Math.round(s.alt))+' m':'';
 const quality=s=>s.tempUse||root.ObservationField?.tempUse?.(s);
 const readings=(snapshot,at)=>root.MeteoStationsPanel.observations(snapshot,null,at);
-function create({webcams,observations,liveStations,switchView,icon,escape:esc,storage,toast}){
+function create({webcams,observations,liveStations,switchView,icon,escape:esc,storage,toast,sensorsChanged}){
     const mounted=new Map();
     const cameras=new Map(root.MeteoWebcamCatalog.cameras.map(c=>[cameraId(c),c]));
     const stationNames=new Map();
@@ -220,7 +220,7 @@ function create({webcams,observations,liveStations,switchView,icon,escape:esc,st
         }
         repaint();
         try{await liveStations.get(force);}catch{}
-        if(!paused&&token===revision)repaint();
+        if(!paused&&token===revision){repaint();sensorsChanged?.();}
     }
     function suspend(){
         paused=true;revision++;
