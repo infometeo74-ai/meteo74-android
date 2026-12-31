@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 155,
-  "versionName": "0.10.111",
-  "file": "Meteo74-0.10.111.apk",
+  "versionCode": 156,
+  "versionName": "0.10.112",
+  "file": "Meteo74-0.10.112.apk",
   "size": 12570411,
-  "sha256": "aca12bf7713803d048603b165cb42cf409cf3aafa4bebb50707452277e95c804",
-  "notes": "Vigilances Météo-France sur l’accueil et les fiches. Horaires, changements de couleur et bulletin officiel. La vigilance avalanche est affichée uniquement pour les communes identifiées comme exposées.",
-  "sourceCommit": "0775f34d310481a5960748c8bd5b088fbf355513"
+  "sha256": "fa0ce4080cc010c3cd7a64751fd0ac8e9be690afafca60e94796a310ba2ded0a",
+  "notes": "Neige fraîche 24 h dans Carte et Montagne. Les faibles cumuls estimés à distance créent moins de bandes sur les versants. La légende reprend la transparence de la carte. Les relevés des stations restent prioritaires.",
+  "sourceCommit": "2b340213b7c81664cdf7d9564764fbc41c1f9234"
 }

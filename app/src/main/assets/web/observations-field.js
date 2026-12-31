@@ -758,25 +758,32 @@ const gx=lon=>(lon-grid.west)*(sx-1)/(grid.east-grid.west),gy=lat=>(lat-grid.sou
 // use the local terrain support instead of today's freezing level.
 function fallProfile(z,cm,pairs){
  const hours=[];
- let known=0;
+ let known=0,marginal=0;
  if(Array.isArray(pairs)&&pairs.length<=24)for(const pair of pairs){
   if(!Array.isArray(pair)||pair.length!==2)continue;
   const [line,amount]=pair;
   if(!Number.isFinite(line)||line< -3000||line>8000||!Number.isFinite(amount)||amount<=0)continue;
   const top=Math.min(Math.floor(z/step)*step,line+step),bottom=Math.min(top-step,line-step);
-  hours.push({bottom,top,amount});known+=amount;
+  // Track only the part near the hourly transition at the source.
+  // A cold hour in the same 24 h total keeps its full contribution.
+  const edge=1-ease((z-line-50)/100);
+  hours.push({bottom,top,amount,edge});known+=amount;marginal+=amount*edge;
  }
  if(!known||known>cm+.007)return {unknown:cm};
  const missing=cm-known>.007?cm-known:0;
- const below=new Float64Array(Math.floor(z/step)+1);
+ const below=new Float64Array(Math.floor(z/step)+1),edgeBelow=new Float64Array(below.length);
  // The server rounds each hour to 0.0001 cm and the total to 0.01 cm.
  // Preserve the published amount at the source elevation.
+ const scale=(cm-missing)/known;
  for(let j=0;j<below.length;j++){
   const h=j*step;
-  for(const p of hours)below[j]+=p.amount*ease((h-p.bottom)/(p.top-p.bottom));
-  below[j]*=(cm-missing)/known;
+  for(const p of hours){
+   const amount=p.amount*ease((h-p.bottom)/(p.top-p.bottom));
+   below[j]+=amount;edgeBelow[j]+=amount*p.edge;
+  }
+  below[j]*=scale;edgeBelow[j]*=scale;
  }
- return {below,unknown:missing};
+ return {below,unknown:missing,edgeBelow,edgeAbove:marginal*scale};
 }
 function snowProfiles(frame,elevation){
  const {nx,ny,west,east,south,north}=frame;
@@ -831,6 +838,7 @@ function snowProfiles(frame,elevation){
  }
  const total=new Float64Array(nz),wet=new Float64Array(nz),sum=new Float64Array(nz);
  const below=new Float64Array(nz),above=new Float64Array(nz),support=new Float64Array(nz);
+ const farBelow=new Float64Array(nz),farAbove=new Float64Array(nz);
  const norm=1/(1-r*r);
  // Two sweeps give sum(weight * exp(-|dz| / 100)) at every level.
  function smooth(a){
@@ -841,7 +849,7 @@ function snowProfiles(frame,elevation){
  for(let y=0;y<sy;y++)for(let x=0;x<sx;x++){
   const lat=grid.south+y*(grid.north-grid.south)/(sy-1),lon=grid.west+x*(grid.east-grid.west)/(sx-1);
   total.fill(0);wet.fill(0);sum.fill(0);
-  if(frame.fresh24){below.fill(0);above.fill(0);support.fill(0);}
+  if(frame.fresh24){below.fill(0);above.fill(0);support.fill(0);farBelow.fill(0);farAbove.fill(0);}
   let count=0,minZ=Infinity,maxZ=-Infinity,nearest=Infinity;
   for(const p of sites){
    const d2=((lat-p.lat)*111.2)**2+((lon-p.lon)*77.25)**2;
@@ -871,9 +879,16 @@ function snowProfiles(frame,elevation){
    // Split the same exponential kernel at the source elevation. Above
    // it the full amount propagates upward. Below, only the part of the
    // event that could reach each terrain level contributes to the sum.
-   above[i+1]+=(b+r*a)*norm*(p.cm-p.unknown);
+   // Follow the same weights for the distant, marginal part only.
+   // Preserve the local column (~2 km) and fade to full distance at 8 km.
+   const far=ease((Math.sqrt(d2)-2)/6),upper=(b+r*a)*norm;
+   above[i+1]+=upper*(p.cm-p.unknown);
+   farAbove[i+1]+=upper*far*p.edgeAbove;
    let weight=(a+r*b)*norm;
-   for(let j=i;j>=0&&p.below[j]>0;j--,weight*=r)below[j]+=weight*p.below[j];
+   for(let j=i;j>=0&&p.below[j]>0;j--,weight*=r){
+    below[j]+=weight*p.below[j];
+    farBelow[j]+=weight*far*p.edgeBelow[j];
+   }
   }
   // With missing model cells, normalization alone would spread a lone
   // summit depth over a whole valley. Require nearby support for isolated
@@ -882,7 +897,7 @@ function snowProfiles(frame,elevation){
   smooth(total);smooth(wet);smooth(sum);
   if(frame.fresh24){
    for(let j=1;j<nz;j++){
-    above[j]+=r*above[j-1];
+    above[j]+=r*above[j-1];farAbove[j]+=r*farAbove[j-1];
     support[j]=Math.max(support[j],support[j-1]);
    }
    for(let j=0;j<nz;j++)sum[j]=above[j]+below[j]+Math.min(sum[j],wet[j]*support[j]);
@@ -892,6 +907,19 @@ function snowProfiles(frame,elevation){
    // Do not turn unanimous dry valley cells into a trace of summit snow.
    const fraction=wet[j]/total[j];
    table[(y*sx+x)*nz+j]=fraction<=.30?0:sum[j]/wet[j]*Math.min(1,(fraction-.30)/.69);
+  }
+  if(frame.fresh24){
+   // A distant cell at the same elevation can dominate a valley flank,
+   // leaving a pale band below a drier level. Bound the excess by the
+   // actual remote contribution. Never fill a dry/missing level or
+   // change a gauge (applied later). Taper out from 1 to 2 cm.
+   const start=(y*sx+x)*nz;
+   for(let j=nz-2;j>=0;j--){
+    const cm=table[start+j],higher=table[start+j+1];
+    if(!(cm>0&&cm<2&&cm>higher&&sum[j]>0))continue;
+    const remote=cm*(farAbove[j]+farBelow[j])/sum[j];
+    table[start+j]-=Math.min(cm-higher,remote)*ease(2-cm);
+   }
   }
  }
  // A deep snowpack can be smoothed vertically. A snowfall has its own

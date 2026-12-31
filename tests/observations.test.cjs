@@ -659,12 +659,17 @@ test('Le sélecteur conserve le cadrage et sépare les 24 h de chutes des hauteu
  assert.match($('obs-key-name').textContent,/Neige fraîche 24 h/);
  assert.match($('obs-caption').textContent,/Du 24 nov.*23:00 au 25 nov.*23:00/);
  assert.match($('obs-ticks').innerHTML,/60\+/);
+ const scale=$('obs-scale').style.background;
+ for(const cm of [0,.2,.5,.8,1,60]){
+  assert.ok(scale.includes('rgba('+F.rgb('fresh',cm).join(',')+','+F.snowAlpha(cm,true)/255+')'));
+ }
  assert.equal(cache['obs-v3-model'].values.snow[0],75);
  inspect();assert.match(popup.label,/4,2 cm.*neige fraîche.*24 h/);
  assert.doesNotMatch(popup.label,/75 cm|82 cm|au sol/);
  const k=F.indexAt(place.lon,place.lat)*4;
  assert.deepEqual([...map.pixels.slice(k,k+4)],[...F.rgb('fresh',4.2),225]);
  await depth.onclick();
+ assert.match($('obs-scale').style.background,/#000000 94%\)$/);
  assert.equal(fits,initialFits);
  inspect();assert.match(popup.label,/82 cm/);
  assert.equal(calls.filter(c=>c.mode==='field').length,1);
@@ -804,6 +809,29 @@ function uniformFall(z,cm,pairs){
  const field=F.analyze('snow',terrain,[],F.freshSnowFrame(raw),null,now);
  return h=>field.at(place.lon,place.lat,h);
 }
+test('Neige fraîche : une chute lointaine à la limite pluie-neige ne crée pas de bande sur le versant',()=>{
+ const lat=45.8611,lon=6.3692;
+ function profile(km,levels,stations=[]){
+  const valleys=[[45.89,6.37,1175,4.7],[45.81,6.37,1313,6.9],
+   [lat,lon-km/77.25,886,1.3],[lat,lon+km/77.25,910,1.2]];
+  const valleyLevels=[[[1100,4.7]],[[1250,6.9]],levels(1.3),levels(1.2)];
+  const input={...observationGrid(now,82),fresh:{hours:24,values:Array(4).fill(0),valleys,valleyLevels}};
+  const field=F.analyze('snow',terrain,stations,F.freshSnowFrame(input),null,now);
+  return z=>field.at(lon,lat,z);
+ }
+ const limit=cm=>[[855,cm]],far=profile(10,limit),near=profile(2,limit);
+ assert.equal(far(800),0);
+ assert.ok(far(900)>0&&far(900)<.3);
+ for(let h=850;h<=1000;h+=50)assert.ok(far(h)<=far(h+50)+.01);
+ assert.ok(far(1100)>2);
+ assert.ok(near(900)>1);
+ const cold=profile(10,cm=>[[500,cm]]);
+ const mixed=profile(10,cm=>[[500,cm/2],[855,cm/2]]);
+ assert.ok(cold(900)>.9);
+ assert.ok(mixed(900)>=cold(900)/2-1e-6&&mixed(900)<cold(900));
+ const measured=profile(10,limit,[{id:'local',lat,lon,alt:900,time:now,values:{fresh:2.1}}]);
+ assert.equal(measured(900),2.1);
+});
 test('Une brève chute plus basse ne déplace pas les 24 h de neige vers le fond de vallée',()=>{
  const at=uniformFall(1400,10,[[650,1],[1200,9]]);
  assert.equal(at(500),0);
