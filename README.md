@@ -1,6 +1,6 @@
 # Météo74 pour Android
 
-Version 0.10.112 · 31 décembre 2026 · `fr.meteo74.android`
+Version 0.10.113 · 31 décembre 2026 · `fr.meteo74.android`
 
 Sur la fiche d’un lieu, le nom et l’heure apparaissent en haut à gauche, à côté des commandes. La température est suivie de sa variation sur une heure, par exemple « +1,2 °C en 1 h ». L’icône météo agrandie apparaît en bas à gauche de la photo, face aux prévisions minimale et maximale. La description du ciel reste accessible au lecteur d’écran. Le bandeau sous la photo réunit le ressenti, le vent, l’humidité et l’altitude.
 
@@ -92,7 +92,7 @@ Les cartes d’observations utilisent une seule grille de 300 × 300 cellules, d
 
 ## Installation et mises à jour
 
-[Télécharger Météo74 0.10.112 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.112.apk)
+[Télécharger Météo74 0.10.113 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.113.apk)
 
 Pour une première installation sur Android 7 ou plus récent, ouvre le lien depuis le téléphone, puis ouvre le fichier APK téléchargé et confirme l’installation. Si tu utilises Météo74 0.3.3 ou une version antérieure, installe cet APK par-dessus l’application pour conserver tes favoris.
 
@@ -329,7 +329,7 @@ Pour une trace estimée inférieure à 0,5 cm concentrée sur une seule heure so
 
 Pour déterminer où les chutes ont pu donner de la neige fraîche, Météo74 rapproche les températures ICON des températures, de l’humidité et des précipitations horaires de la grille [Météo-France](https://open-meteo.com/en/docs/meteofrance-api). Le calcul tient compte des altitudes de référence et de la température humide. Il utilise la limite pluie-neige du modèle pendant les heures de chute lorsqu’elle est disponible. La transition est progressive. Une averse qui descend plus bas que les autres n’entraîne plus tout le cumul de la journée avec elle. Faute de données horaires, l’influence d’une maille enneigée s’atténue en descendant sur le versant et cesse 250 m sous cette maille. Il n’y a pas de seuil fixe pour le département.
 
-Sur un versant, une maille éloignée à la même altitude peut produire une bande claire sous un niveau moins enneigé. La carte compare les niveaux voisins espacés de 50 m avant d’appliquer les mesures des stations. Si le cumul diminue en montant, elle réduit uniquement l’excès imputable aux mailles éloignées proches de leur limite pluie-neige horaire. La part susceptible de correction augmente entre 2 et 8 km et diminue quand la maille se situe entre 50 et 150 m au-dessus de cette limite. La correction s’atténue entre 1 et 2 cm et laisse les cumuls supérieurs inchangés. Ces paramètres d’interpolation s’appliquent à toute la carte. La légende reprend la transparence des faibles cumuls.
+Sur un versant, une maille éloignée à la même altitude peut produire une bande claire sous un niveau moins enneigé. La carte compare les niveaux voisins espacés de 50 m avant d’appliquer les mesures des stations. Si le cumul diminue en montant, elle réduit uniquement l’excès imputable aux mailles éloignées proches de leur limite pluie-neige horaire. La part susceptible de correction augmente entre 2 et 8 km et diminue quand la maille se situe entre 50 et 150 m au-dessus de cette limite. À chaque niveau du profil, la correction s’atténue entre 1 et 2 cm et s’annule à partir de 2 cm, avant interpolation sur la carte. Ces paramètres d’interpolation s’appliquent à toute la carte.
 
 La carte charge en arrière-plan les 24 cumuls horaires [CombiPrecip de MétéoSuisse](https://opendatadocs.meteoswiss.ch/d-radar-data/d1-precipitation-radar-products), qui associent radar et pluviomètres. Elle sélectionne une seule fenêtre de 60 minutes par heure entière et conserve les échantillons utiles sur le téléphone. Les heures manquantes gardent l’estimation du modèle. La mention **Radar 24/24 h** indique la disponibilité des fichiers de la période. La couverture peut varier localement.
 

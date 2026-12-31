@@ -648,13 +648,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations,currentSki
     const i=Math.max(1,ticks.findIndex(t=>t>=cm));
     return tickPosition(i-1+(cm-ticks[i-1])/(ticks[i]-ticks[i-1]));
    };
-   // The 24 h raster is transparent at zero and fades in for traces.
-   const stops=fresh?[0,.05,.1,.2,.3,.4,.5,.6,.7,.8,...m.stops.filter(v=>v>=1)]:m.stops;
-   const colors=stops.map((cm,i)=>{
-    const color=fresh?'rgba('+Field.rgb('fresh',cm).join(',')+','+Field.snowAlpha(cm,true)/255+')':m.colors[i];
-    return color+' '+position(cm)+'%';
-   });
-   $('obs-scale').style.background='linear-gradient(to right,'+colors.join(',')+')';
+   $('obs-scale').style.background='linear-gradient(to right,'+m.colors.map((c,i)=>c+' '+position(m.stops[i])+'%').join(',')+')';
    $('obs-ticks').innerHTML=ticks.map((n,i)=>'<span style="left:'+tickPosition(i)+'%">'+formatter.format(n)+(i===ticks.length-1?'+':'')+'</span>').join('');
    return;
   }

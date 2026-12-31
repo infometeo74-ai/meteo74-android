@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 156,
-  "versionName": "0.10.112",
-  "file": "Meteo74-0.10.112.apk",
+  "versionCode": 157,
+  "versionName": "0.10.113",
+  "file": "Meteo74-0.10.113.apk",
   "size": 12570411,
-  "sha256": "fa0ce4080cc010c3cd7a64751fd0ac8e9be690afafca60e94796a310ba2ded0a",
-  "notes": "Neige fraîche 24 h dans Carte et Montagne. Les faibles cumuls estimés à distance créent moins de bandes sur les versants. La légende reprend la transparence de la carte. Les relevés des stations restent prioritaires.",
-  "sourceCommit": "2b340213b7c81664cdf7d9564764fbc41c1f9234"
+  "sha256": "32dff84037fa47a32c01208ef8d60c2c6d8a630f478161fb44059da7bebc96c5",
+  "notes": "Neige fraîche 24 h. La légende d’origine est rétablie. Le correctif des bandes sur les versants est conservé.",
+  "sourceCommit": "5720c953c34d06ea0ca298f6265bba521c94589c"
 }

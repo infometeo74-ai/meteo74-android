@@ -659,10 +659,7 @@ test('Le sélecteur conserve le cadrage et sépare les 24 h de chutes des hauteu
  assert.match($('obs-key-name').textContent,/Neige fraîche 24 h/);
  assert.match($('obs-caption').textContent,/Du 24 nov.*23:00 au 25 nov.*23:00/);
  assert.match($('obs-ticks').innerHTML,/60\+/);
- const scale=$('obs-scale').style.background;
- for(const cm of [0,.2,.5,.8,1,60]){
-  assert.ok(scale.includes('rgba('+F.rgb('fresh',cm).join(',')+','+F.snowAlpha(cm,true)/255+')'));
- }
+ assert.deepEqual($('obs-scale').style.background.match(/#[0-9a-f]{6}/g),F.metrics.fresh.colors);
  assert.equal(cache['obs-v3-model'].values.snow[0],75);
  inspect();assert.match(popup.label,/4,2 cm.*neige fraîche.*24 h/);
  assert.doesNotMatch(popup.label,/75 cm|82 cm|au sol/);
