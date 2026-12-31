@@ -452,6 +452,12 @@ function create({liveStations,skyAt=c=>c,$,C,storage,icon,weather,weatherImage,e
         watchVisible();
     }
     function updateDepths(){
+        if(active&&selected){
+            const station=selected,signal=lifetime.signal;
+            observations.loadCardFall?.(signal,()=>{
+                if(active&&!signal.aborted&&selected===station)paintReport();
+            }).catch(()=>{ /* The bulletin remains available on its own. */ });
+        }
         if(!active||!selected&&mapMode||selected&&localMeasurements(selected,bestReport(selected)).length)return;
         observations.cardDepths?.(lifetime.signal,()=>{
             if(selected)paintConditions();
@@ -646,6 +652,38 @@ function create({liveStations,skyAt=c=>c,$,C,storage,icon,weather,weatherImage,e
         if(selected.kind!=='fond'||detailData?.source!=='Carte Météo74'||localMeasurements(selected,r).length)return '';
         return note('Estimation à '+number(detailData.alt)+' m · '+number(detailData.cm)+' cm · '+detailData.source);
     }
+    function freshAmounts(r,points){
+        if(!observations.cardSnowfall)return '';
+        const now=Date.now(),a=selected.areas[area];
+        const amount=(cm,estimate=true)=>present(cm)?(estimate?'≈ ':'')+number(cm)+' cm':'—';
+        const time=t=>(stampDay(t)===stampDay(now)?'':'Hier ')+C.clock(t/1000,zone);
+        const data=points.map(pt=>{
+            const site=depths?.readingSite?.(selected,r,pt,now);
+            const reported=present(pt.freshCm)&&pt.freshCm<=250&&
+                (pt.freshEnd==null?snowDate(r)===stampDay(now):pt.freshEnd<=now&&pt.freshEnd>now-90*minute);
+            return {site,reported,pt};
+        }).filter(x=>x.site||x.reported);
+        if(!data.length)a.points.forEach(([lat,lon,alt],i)=>data.push({
+            pt:{altitude:alt,name:i?a.summit:a.landmark},site:{lat,lon,alt}
+        }));
+        const bulletin=data.some(x=>x.site?.issuedAt),gauge=data.some(x=>x.site?.observedAt);
+        const heading=bulletin?(gauge?'Depuis':'Depuis le bulletin'):'Depuis le relevé';
+        const rows=data.map(({pt,site,reported})=>{
+            const value=site&&observations.cardSnowfall(site);
+            if(!value&&!reported)return '';
+            const name=readingName(pt)||selected.name;
+            const alt=present(pt.altitude)?number(pt.altitude)+' m':'';
+            const since=value?.since,from=present(since)?
+                (bulletin&&gauge?(site.issuedAt?'Bulletin ':'Relevé '):'')+time(value.start):'';
+            const origin=reported?(pt.freshEnd?time(pt.freshEnd):'Bulletin'):time(value.end);
+            const line=(main,sub)=>'<span>'+esc(main)+(sub?'<small>'+esc(sub)+'</small>':'')+'</span>';
+            return '<div>'+line(name,alt)+line(amount(since),from)+
+                line(reported?amount(pt.freshCm,false):amount(value.total),origin)+'</div>';
+        }).join('');
+        if(!rows)return '';
+        return '<section class="snow-block snow-falls"><h3>Neige fraîche</h3>'+
+            '<div class="snow-fall-head"><span>Point</span><span>'+heading+'</span><span>Sur 24 h</span></div>'+rows+'</section>';
+    }
     function snowConditions(r){
         const depthDate=snowDate(r),recent=freshBulletin({date:depthDate});
         const data=measurements(r);
@@ -657,7 +695,8 @@ function create({liveStations,skyAt=c=>c,$,C,storage,icon,weather,weatherImage,e
         const measurementsHTML=data.map(pt=>{
             const name=[readingName(pt),Number.isFinite(pt.altitude)?number(pt.altitude)+' m':''].filter(Boolean).join(' · ');
             const last=snowfall(pt);
-            const details=[pt.quality,present(pt.freshCm)?number(pt.freshCm)+' cm en 24 h':''].filter(Boolean);
+            const details=[pt.quality,present(pt.freshCm)&&(!observations.cardSnowfall||snowDate(r)!==stampDay(Date.now()))?
+                number(pt.freshCm)+' cm en 24 h':''].filter(Boolean);
             return '<div><span>'+esc(name||'Neige au sol')+(details.length?'<small>'+esc(details.join(' · '))+'</small>':'')+
                 (last?'<small>Dernière chute · '+esc(last)+'</small>':'')+
                 '</span><strong>'+number(pt.cm)+' cm</strong></div>';
@@ -774,6 +813,7 @@ function create({liveStations,skyAt=c=>c,$,C,storage,icon,weather,weatherImage,e
             viewRuns+(routes.length?routeDetails(routes):'')+'</section>'+
             (points.length?shortDepths(r,points):'')+
             '<section class="snow-block snow-depth-full'+(points.length?' has-readings':'')+'">'+snowConditions(r)+'</section>'+
+            freshAmounts(r,points)+
             (error?'<p class="snow-note snow-checked">'+esc(footer)+' <button class="text-button" data-snow-retry="report">Réessayer</button></p>':'')+
             sources;
         const history=report.querySelector('.snow-previous');

@@ -1007,3 +1007,22 @@ test('Le cumul sur une heure exige dix validités distinctes de la même station
  assert.equal(collectGauge('74035002',report(0),state.readings,time),null);
  assert.equal(collectGauge(site,report(0),state.readings,time+91*60000),null);
 });
+
+test('Les fiches partagent une grille incomplète entre deux ouvertures et la renouvellent à chaque heure',async()=>{
+ const {controller,calls,clock}=mapSession('snow',({mode,time,now})=>{
+  if(mode!=='field')return {mode,retrievedAt:now,stations:[]};
+  const frame=observationGrid(time,15);
+  frame.fresh={hours:24,values:[0,0,null,0],context:{time,rows:Array.from({length:4},()=>Array.from({length:24},()=>[900,1,0,null])),
+    depths:Array.from({length:4},()=>Array(25).fill(15))}};
+  return frame;
+ });
+ async function open(){
+  controller.leave();
+  await controller.loadCardFall(new AbortController().signal,()=>{});
+ }
+ const downloads=()=>calls.filter(c=>c.mode==='field').length;
+ await open();await open();assert.equal(downloads(),1);
+ clock.time+=4*60000;await open();assert.equal(downloads(),2);
+ clock.time+=55*60000;await open();assert.equal(downloads(),3);
+ clock.time+=60000;await open();assert.equal(downloads(),4);
+});

@@ -134,7 +134,8 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations,currentSki
  let previewUpdate,backupHour;
  let frame=storage.get('obs-v3-model',null),freshFrame=Field.freshSnowFrame(frame);
  let daily=null,dailyGrid='',dailyChecked=0,dailyHour=0,profileHour=0,modelVersion=0;
- const dailyEnabled=()=>inFresh()&&!!root.SwissRadar?.dailyCPC;
+ const hasDepth=f=>Array.isArray(f?.fresh?.context?.depths);
+ const dailyEnabled=()=>inSnow()&&!!root.SwissRadar?.dailyCPC&&(inFresh()||hasDepth(frame));
  const hasContext=f=>f?.fresh?.context?.time===f?.time&&Array.isArray(f?.fresh?.context?.rows);
  function loadDaily(force,preview=false){
   if((!preview&&!dailyEnabled())||!freshFrame||!hasContext(frame)||frame.time!==fieldTime())return;
@@ -520,8 +521,10 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations,currentSki
    }
    const {s,d}=nearby,source=s.bulletinDay?
     (s.source==='Estimation du domaine skiable'?'Domaine skiable · ':'Domaine skiable · bulletin du ')+dayLabel(s.bulletinDay):escape(s.source||'Météo-France')+' · '+readingTime(s);
-   return label+'<small>'+escape(s.name||s.id)+' · '+(d<.1?'à proximité':formatter.format(d)+' km')+
-    '<br><strong>'+formatter.format(s.values.snow)+' cm à '+formatter.format(s.alt)+' m</strong><br>'+source+'</small>';
+   const projected=s.depthEstimate&&!s.pointOnly;
+   const date=projected&&s.bulletinDay?source+' · '+clock.format(s.depthEstimate.from):source;
+   return (projected?'Estimation · ':'')+label+'<small>'+escape(s.name||s.id)+' · '+(d<.1?'à proximité':formatter.format(d)+' km')+
+    '<br><strong>'+formatter.format(s.values.snow)+' cm à '+formatter.format(s.alt)+' m</strong><br>'+date+'</small>';
  }
  function readingTime(s){
   return s.windowEnd?'entre '+clock.format(s.time)+' et '+clock.format(s.windowEnd):stamp(s.time);
@@ -688,7 +691,11 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations,currentSki
     rows.push(s);seen.add(s.id);
    }
   }
-  return snow&&depths?depths.records(rows,Date.now(),snowSnapshot?.retrievedAt):rows;
+  if(!snow)return rows;
+  const now=Date.now(),posts=depths?depths.records(rows,now,snowSnapshot?.retrievedAt):rows;
+  if(!hasDepth(frame)||frame.time!==fieldTime())return posts;
+  const radar=daily?.time===frame.time&&dailyGrid===JSON.stringify(Field.snowPoints(frame))?daily:null;
+  return Field.evolveDepths(posts,frame,radar,now);
  }
  function render(){
   if(!active||suspended||!map)return;
@@ -696,7 +703,8 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations,currentSki
   const records=visibleRecords();
   const model=currentModel(),acc=inRain()?currentRain():null;
   const now=Date.now();
-  const signature=[displayMetric(),inSnow()&&!inFresh()?0:modelVersion,inSnow()&&!inFresh()?depths?.revision:0,inSnow()?0:snapshot?.retrievedAt,inSnow()&&!inFresh()?snowSnapshot?.retrievedAt:0,records.map(s=>inFresh()?[s.id,s.time,s.values.fresh].join(':'):s.id).join('.'),model?.time,model?.reserve,model?.region?.source,model?.region?.partial,acc?.time,!!acc?.values,!!terrain,!!regionalBytes,inSnow()&&!!snowSample,metric==='temp'?Math.floor(now/minute):0].join('/');
+  const signature=[displayMetric(),modelVersion,inSnow()&&!inFresh()?depths?.revision:0,inSnow()?0:snapshot?.retrievedAt,inSnow()&&!inFresh()?snowSnapshot?.retrievedAt:0,records.map(s=>inFresh()?[s.id,s.time,s.values.fresh].join(':'):
+   inSnow()?[s.id,s.time,s.bulletinDay,s.observedAt,s.issuedAt,s.values.snow,s.depthEstimate?.cm].join(':'):s.id).join('.'),model?.time,model?.reserve,model?.region?.source,model?.region?.partial,acc?.time,!!acc?.values,!!terrain,!!regionalBytes,inSnow()&&!!snowSample,metric==='temp'?Math.floor(now/minute):0].join('/');
   updateStation();
   if(terrain&&signature!==fieldKey){
    stopWorker();
@@ -812,8 +820,8 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations,currentSki
  }
  function loadField(force,keys=[displayMetric()]){
   const t=fieldTime();
-  const wantFresh=keys.includes('fresh'),detailed=wantFresh&&!!root.SwissRadar?.dailyCPC;
-  const needProfile=detailed&&!hasContext(frame)&&profileHour!==t;
+  const wantFresh=keys.includes('fresh'),ground=keys.includes('snow'),detailed=ground||wantFresh&&!!root.SwissRadar?.dailyCPC;
+  const needProfile=detailed&&(!hasContext(frame)||ground&&!hasDepth(frame))&&profileHour!==t;
   if(pending.field&&(modelHour!==t||needProfile))cancel('field');
   if(!force){
    // Keep the old 54-point valley supplement visible during an upgrade,
@@ -823,7 +831,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations,currentSki
    const oldAirGrid=keys.includes('temp')&&frame&&!Array.isArray(frame.airPoints)&&modelHour!==t;
    const oldRegion=frame&&(!frame.region||frame.region.partial||(wantFresh&&!freshFrame?.region)||
     (R&&keys.some(k=>k!=='fresh'&&(!R.hasModel(k,frame.region)||!frame.region.values[k].every(Number.isFinite)))));
-   if(!failed.field&&!needProfile&&!oldRegion&&!oldDensity&&!oldSnowGrid&&!oldAirGrid&&keys.every(k=>complete(primaryModel(k),k))&&!previousCycle(frame))return;
+   if(!failed.field&&!needProfile&&!oldRegion&&!oldDensity&&!oldSnowGrid&&!oldAirGrid&&keys.every(k=>complete(primaryModel(k),k))&&!previousCycle(frame))return pending.field?.done;
    if(!needProfile&&modelHour===t&&recent(lastModelAttempt,failed.field?minute:3*minute))return pending.field?.done??loadBackup(t,keys);
   }
   return load('field',async signal=>{
@@ -840,7 +848,8 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations,currentSki
     fallback();
    },3000);
    try{
-    const next=await fetchJSON(service.base+'meteo74-observations?mode=field&next=1&time='+t+(detailed?'&fresh=1':''),signal,42000,service.headers);
+    const next=await fetchJSON(service.base+'meteo74-observations?mode=field&next=1&time='+t+
+     (detailed?'&depth=1':'')+(wantFresh&&detailed?'&fresh=1':''),signal,42000,service.headers);
     if(signal.aborted)return;
     if(t!==fieldTime())return;
     if(next.mode!=='field'||next.time!==t||!filters.some(key=>Field.hasModel(key,next)))throw Error('Grille illisible');
@@ -930,13 +939,71 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations,currentSki
   // and shares the same cancellation and retry windows as the map.
   await Promise.all([geometry(),navigator.onLine!==false&&!currentModel('temp')?loadField(false,['temp']):null]);
  }
+ // Share the map's snowfall profile across cards without taking over
+ // its ground-depth worker. A card left mid-request cannot repaint the next.
+ let cardFall,cardProfile,cardChecked;
+ async function cardField(end){
+  // Changing cards resets the map's timers. A missing distant cell
+  // should not trigger another download for each station in the list.
+  if(frame?.time===end&&frame===cardProfile&&recent(cardChecked,3*minute))return;
+  await loadField(false,['snow','fresh']);
+  if(frame?.time===end&&freshFrame&&hasDepth(frame)&&hasContext(frame)&&!failed.field&&!pending.field){
+   cardProfile=frame;cardChecked=Date.now();
+  }
+ }
+ async function loadCardFall(signal,updated){
+  const end=fieldTime(),valid=()=>!active&&!signal.aborted&&!document.hidden&&fieldTime()===end;
+  if(!valid())return;
+  await Promise.all([geometry(),cardField(end),loadGauges(false)]);
+  if(!valid()||!regionalBytes||!R||!freshFrame||frame.time!==end)return;
+  async function draw(){
+   const model=freshFrame,plots=gauges;
+   if(cardFall?.model===model&&cardFall.plots===plots){updated();return;}
+   const records=visibleRecords('fresh'),now=Date.now();
+   const prepared=await new Promise(resolve=>{
+    let task,timer;
+    const finish=data=>{
+     task?.terminate();clearTimeout(timer);signal.removeEventListener('abort',cancel);
+     resolve(data);
+    };
+    const cancel=()=>finish(null);
+    try{
+     task=new Worker('observations-region-worker.js');
+     timer=setTimeout(cancel,15000);signal.addEventListener('abort',cancel,{once:true});
+     task.onmessage=({data})=>finish(data?.snow);
+     task.onerror=task.onmessageerror=cancel;
+     task.postMessage({prepareSnow:true,bytes:regionalBytes,model,records,now});
+    }catch{cancel();}
+   });
+   if(!valid()||model!==freshFrame||plots!==gauges)return;
+   const args=[regionalBytes,model,records,now,null,root.ForecastTemperature.fade,{prepared,queryOnly:true}];
+   const surface=R.regionalSnow(...args)||R.localSnow(...args);
+   if(!surface)return;
+   const radar=daily?.time===end&&dailyGrid===JSON.stringify(Field.snowPoints(frame))?daily:null;
+   cardFall={end,model,plots,surface,read:Field.depthWindow(frame,radar,now)};
+   updated();
+  }
+  const previous=freshFrame;
+  await draw();
+  if(!valid()||!root.SwissRadar?.dailyCPC)return;
+  await loadDaily(false,true);
+  if(valid()&&freshFrame&&freshFrame!==previous)await draw();
+ }
+ function cardSnowfall(site){
+  if(!site||!cardFall||cardFall.end!==fieldTime()||cardFall.model!==freshFrame)return null;
+  const {lat,lon,alt,observedAt,issuedAt}=site;
+  const total=cardFall.surface.at(lon,lat,alt);
+  if(!Number.isFinite(total)||total<0)return null;
+  const period=cardFall.read?.(site,observedAt??issuedAt);
+  return {total,end:cardFall.end,start:period?.start,since:period?Math.min(total,period.fall):null};
+ }
  // A user may open a station directly from a favourite or the list.
  // Run the same worker once for all cards without mounting a hidden map.
  async function cardDepths(signal,updated){
   const start=fieldTime();
   const valid=()=>!active&&!signal.aborted&&!document.hidden&&start===fieldTime();
   if(!depths||!valid()||depths.mappedNow()||worker)return;
-  await Promise.all([geometry(),snowRelief(),loadField(false,['snow']),loadStations(false,true),loadLevels()]);
+  await Promise.all([geometry(),snowRelief(),cardField(start),loadStations(false,true),loadLevels()]);
   const model=currentModel('snow'),now=Date.now();
   if(!valid()||!regionalBytes||!model||worker||depths.mappedNow())return;
   const records=visibleRecords('snow'),sample=snowSample;
@@ -1041,8 +1108,9 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations,currentSki
    }
    const stations=key==='snow'?snowSnapshot:key==='fresh'?gauges:snapshot;
    const prior=sent[key];
-   if(prior&&prior.model===model&&prior.stations===stations&&prior.radar===radar&&prior.revision===depths?.revision)return;
-   sent[key]={model,stations,radar,revision:depths?.revision};
+   if(prior&&prior.model===model&&prior.stations===stations&&prior.radar===radar&&prior.revision===depths?.revision&&
+      (key!=='snow'||prior.version===modelVersion))return;
+   sent[key]={model,stations,radar,revision:depths?.revision,version:modelVersion};
    const usable=key==='temp'?records.filter(s=>Field.temperatureSite(s,now)):records;
    const local=usable.filter(s=>!s.outside);
    const last=Math.max(0,...(local.length?local:usable).map(s=>s.time||0));
@@ -1063,7 +1131,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations,currentSki
    const tasks=[base,jobs[dependency],key==='snow'&&jobs.levels,key==='rain'&&jobs.rain].filter(Boolean);
    await Promise.all(tasks.map(task=>task.then(preview)));
    publish(key);
-   if(key==='fresh'&&current()&&root.SwissRadar?.dailyCPC){
+   if((key==='fresh'||key==='snow'&&hasDepth(frame))&&current()&&root.SwissRadar?.dailyCPC){
     const previous=freshFrame;
     await loadDaily(force,true);
     if(freshFrame!==previous)publish(key);
@@ -1194,7 +1262,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations,currentSki
   for(const item of $('obs-filters').children)item.setAttribute('aria-pressed',String(item===b));
   b.scrollIntoView({block:'nearest',inline:'nearest'});refreshNames?.();refresh();
  };
- return {depths,cardDepths,cardModel,ensureCardModel,enter,resorts,focusStation,inWind,leave,previews,stopPreviews,selectMap,suspend:stop,
+ return {depths,cardDepths,cardModel,ensureCardModel,loadCardFall,cardSnowfall,enter,resorts,focusStation,inWind,leave,previews,stopPreviews,selectMap,suspend:stop,
   repaintSky(){if(active&&showingSky&&!suspended)sky?.paint();},
   refresh(force=false){if(active)schedule();return refresh(force);}};
 }

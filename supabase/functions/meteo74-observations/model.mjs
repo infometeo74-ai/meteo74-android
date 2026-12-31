@@ -472,7 +472,7 @@ function snowContext(model,index,frame){
     if(frame.region)model.mesh.forEach((s,i)=>rows.push(context(s,...coords(frame.region,i),s.z,true)));
     return {time:frame.time,rows};
 }
-export function modelFrame(model,time,withSnowContext=false) {
+export function modelFrame(model,time,withSnowContext=false,withDepth=false) {
     const index=(time-model.start)/hour;
     if(!Number.isInteger(index)||index<0||time>(model.weatherEnd??model.end)||model.sites.length!==layout.nx*layout.ny)throw Error('Heure hors grille');
     const values={};
@@ -484,6 +484,15 @@ export function modelFrame(model,time,withSnowContext=false) {
     const region=regionalFrame(model,time);
     const fresh=freshFrame(model.sites,index-lookback,time,model.freshSchema,model.valleys||[]);
     const frame={mode:'field',levels,region,fresh,airPoints,airSource:airPoints.length?model.snowSource:'',time,cycle:model.cycle,...layout,snowElevation:model.sites.map(s=>s.sz??null),elevation:model.sites.map(s=>s.z),values,source:'Météo-France via Open-Meteo',snowSource:model.snowSource||'',snowValleys:(model.valleys||[]).map(p=>[p.lat,p.lon,p.z,p.cm[index]])};
-    if(withSnowContext&&time<=model.end)fresh.context=snowContext(model,index,frame);
+    if((withSnowContext||withDepth)&&time<=model.end)fresh.context=snowContext(model,index,frame);
+    // Same run, same native points as the phase profiles. HS is an
+    // instantaneous depth, so 24 intervals need both ends (25 values).
+    // The wider regional mesh has no matching lookback.
+    if(withDepth&&fresh.context&&index>=freshHours){
+        const history=series=>Array.isArray(series)&&series.length>index?
+            series.slice(index-freshHours,index+1):null;
+        fresh.context.depths=[...model.sites.map(p=>history(p.snow)),
+            ...(model.valleys||[]).map(p=>history(p.cm))];
+    }
     return frame;
 }

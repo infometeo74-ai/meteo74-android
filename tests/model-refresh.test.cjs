@@ -476,6 +476,19 @@ test('Le contexte de phase associe humidité française, température ICON et ve
  const a=modelFrame(m,cycle,true),next=modelFrame(m,cycle+hour,true);
  assert.equal(a.fresh.context.time,cycle);
  assert.equal(a.fresh.context.rows.length,526);
+ assert.equal(a.fresh.context.depths,undefined);
+ const k=(cycle-m.start)/hour;
+ m.valleys[0].cm[k-24]=13;
+ m.sites[0].snow[k-4]=null;
+ const depth=modelFrame(m,cycle,false,true);
+ const history=depth.fresh.context.depths;
+ assert.equal(history.length,220);
+ assert.deepEqual(depth.fresh.context.rows,a.fresh.context.rows);
+ assert.deepEqual(history[0],m.sites[0].snow.slice(k-24,k+1));
+ assert.equal(history[0][20],null);
+ assert.equal(history[132][0],13);
+ assert.equal(history[132][24],depth.snowValleys[0][3]);
+ assert.deepEqual(history[219].slice(1),modelFrame(m,cycle+hour,true,true).fresh.context.depths[219].slice(0,24));
  for(const i of [0,132,219,220,525]){
   const h=a.fresh.context.rows[i];assert.equal(h.length,24);
   assert.equal(h[23][2],2);assert.ok(h[23][3]>0);

@@ -78,7 +78,7 @@ function locate(s,reading,posts){
  // Some bulletins identify the actual landmark in the station catalogue.
  // Never infer a position from the height alone or from a generic label.
  const matches=[];
- for(const a of s.areas)for(const [i,p] of a.points.entries()){
+ for(const a of s.areas||[])for(const [i,p] of a.points.entries()){
   const label=i?a.summit:a.landmark;
   if(Math.abs(p[2]-height)<=25&&normalized(label)===name&&!/^(station|sommet|bas|haut|depart|arrivee|village)\b/.test(name))
    matches.push([label,p[2],p[0],p[1]]);
@@ -151,8 +151,54 @@ function create({catalog,posts,storage,fetchJSON,Field}){
   });
   return {...report,snow};
  }
+ // Only paired automatic readings date the depth itself. The older
+ // freshAtHour sample belongs exclusively to the 24 h accumulation.
+ function depthClock(point,day,now,report){
+  const at=point.freshEnd;
+  if(at!=null)return Number.isSafeInteger(at)&&at>0&&at<=now&&Field.parisDay(at)===day&&
+   valid(point.freshCm)&&point.freshCm<=250?{observedAt:at}:null;
+  // A dated snow edition gives a conservative start, never a measurement
+  // time. Ignore opening reports, fetch times and timezone-less clocks.
+  const text=report?.snowPublishedAt;
+  if(typeof text!=='string'||report.snowDateKind==='consulted'||!report.snowDate&&report.dateKind==='consulted'||
+   !/^\d{4}-\d\d-\d\dT(?:[01]\d|2[0-3]):\d\d(?::\d\d(?:\.\d+)?)?(?:Z|[+-]\d\d:\d\d)$/.test(text)||
+   !Number.isFinite(Field.bulletinAge(text.slice(0,10),now)))return null;
+  const issuedAt=Date.parse(text);
+  return issuedAt<=now&&Field.parisDay(issuedAt)===day?{issuedAt}:null;
+ }
+ // Match the exact bulletin row. Its altitude belongs to the gauge,
+ // not necessarily to the nearest lift or the resort's map pin.
+ function readingSite(station,report,reading,now=Date.now()){
+  if(!station?.id||!Array.isArray(report?.snow)||
+     report.station_id&&report.station_id!==(station.reportId||station.id))return null;
+  const place=locate(station,reading,posts);
+  if(!place)return null;
+  const [label,,lat,lon,meta]=place,alt=reading.altitude;
+  if(meta?.estimated||meta?.regional&&['haut des pistes','bas des pistes'].includes(normalized(label))||
+     ![lat,lon].every(Number.isFinite)||Math.abs(lat)>90||Math.abs(lon)>180||alt<0||alt>5000)return null;
+  const rows=report.snow.filter(p=>p?.altitude===alt&&normalized(p.name)===normalized(reading.name));
+  if(rows.length!==1||rows[0].cm!==reading.cm)return null;
+  const day=date(report),age=Field.bulletinAge(day,now);
+  let clock=null;
+  if(age>=0&&age<=1){
+   if(typeof meta!=='string')clock=depthClock(rows[0],day,now,report);
+   else{
+    // Shared gauges can have a different publication time on the copy.
+    const owner=catalog.stations.find(s=>s.id===meta),source=owner&&provider?.bestReport(owner);
+    if(date(source)===day&&Array.isArray(source?.snow)){
+     const named=source.snow.filter(p=>p?.altitude===alt&&normalized(p.name)===normalized(label));
+     if(named.length===1&&named[0].cm===reading.cm)clock=depthClock(named[0],day,now,source);
+    }
+   }
+  }
+  return {lat,lon,alt,...clock};
+ }
  function references(records,now,retrievedAt=0){
-  const sites=new Map(records.map(r=>[r.id,r])),priority=new Map(),needed=new Map();
+  const sites=new Map(),priority=new Map(),needed=new Map();
+  for(const r of records){
+   const clock=r.bulletinDay&&!r.approxLevel&&r.freshEnd&&depthClock(r,r.bulletinDay,now);
+   sites.set(r.id,clock?{...r,...clock}:r);
+  }
   for(const s of catalog.stations){
    const report=provider?.bestReport(s),day=date(report),age=Field.bulletinAge(day,now);
    const readings=age>=0&&age<=3&&Array.isArray(report?.snow)?report.snow.filter(r=>valid(r?.cm)):[];
@@ -171,11 +217,19 @@ function create({catalog,posts,storage,fetchJSON,Field}){
     const id='ski-'+owner+'-'+normalized(label).replaceAll(' ','-'),old=sites.get(id);
     const oldDay=old?.bulletinDay||old?.priorDay;
     const rank=(owner===s.id?2:0)+(normalized(label)===normalized(reading.name)?1:0);
-    if(old&&(oldDay>day||oldDay===day&&
+    const clock=owner===s.id&&!meta?.estimated&&!approxLevel&&age<=1?depthClock(reading,day,now,report):null;
+    if(old?.bulletinDay===day&&old.observedAt&&(!clock?.observedAt||old.observedAt>clock.observedAt))continue;
+    const newerReading=old?.observedAt&&clock?.observedAt>old.observedAt;
+    // The map's server snapshot can omit edition times. Rejoin only an
+    // identical, named reading from the owning resort, never a shared copy.
+    if(clock&&old?.bulletinDay===day&&!priority.has(id)&&!old.observedAt&&old.resortId===owner&&
+       old.alt===reading.altitude&&old.lat===lat&&old.lon===lon&&old.values?.snow===reading.cm)
+     sites.set(id,{...old,...clock});
+    if(old&&(oldDay>day||oldDay===day&&!newerReading&&
       (priority.has(id)?priority.get(id)>=rank:owner!==s.id||!(Date.parse(report.snowCheckedAt??report.checked_at)>retrievedAt))))continue;
     priority.set(id,rank);
     const stamp=age>1?{priorDay:day,priorTime:issued}:{bulletinDay:day};
-    sites.set(id,{id,lat,lon,alt:reading.altitude,resortId:owner,...stamp,approxLevel,
+    sites.set(id,{id,lat,lon,alt:reading.altitude,resortId:owner,...stamp,...clock,approxLevel,
      name:meta?.display||reading.name,source:meta?.estimated?'Estimation du domaine skiable':'Bulletin du domaine skiable',
      values:{snow:reading.cm}});
    }
@@ -271,7 +325,7 @@ function create({catalog,posts,storage,fetchJSON,Field}){
    storage.set(batchKey,cache);revision++;
   }
  }
- return {connect,estimate,records,refresh,refreshTerrain,mappedNow,capture,shared,changed(){revision++;},get revision(){return revision;}};
+ return {connect,estimate,records,readingSite,refresh,refreshTerrain,mappedNow,capture,shared,changed(){revision++;},get revision(){return revision;}};
 }
 return {create,decode,locate,pointURL};
 });

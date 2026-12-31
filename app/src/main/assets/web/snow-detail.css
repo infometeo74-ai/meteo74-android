@@ -43,7 +43,7 @@
 #snow-pages button[aria-pressed=true]::after{content:"";position:absolute;inset:auto 6px -1px;height:4px;border-radius:4px;background:var(--blue)}
 #snow-detail[data-panel=summary] :is(.snow-routes,.snow-full-caption,.snow-depth-full.has-readings),
 #snow-detail[data-panel=days] #snow-current .snow-note,
-#snow-detail[data-panel=runs] :is(.snow-depth-preview,.snow-depth-full,.snow-link,.snow-summary-scope),
+#snow-detail[data-panel=runs] :is(.snow-depth-preview,.snow-depth-full,.snow-link,.snow-summary-scope,.snow-falls),
 #snow-detail[data-panel=depth] :is(.snow-opening,.snow-depth-preview){display:none}
 #snow-report .snow-block,#snow-forecast{background:var(--surface);border:none;box-shadow:0 2px 0 #173e540b;padding:14px var(--station-edge);border-radius:18px}
 #snow-report .snow-block+.snow-block{margin-top:12px}
@@ -70,6 +70,15 @@
 .snow-depth-preview .icon{color:var(--blue)}
 .snow-depth-preview .snow-depths small{font-size:13px;color:var(--muted);margin:0}
 #snow-report .snow-depths strong{color:var(--blue);text-align:right}
+.snow-falls>div{display:grid;grid-template-columns:minmax(0,1fr) 32% 28%;gap:5px;align-items:center;font-size:14px;font-weight:640;line-height:1.35;padding:9px 0}
+.snow-falls>div+div{border-top:1px solid var(--line)}
+.snow-falls>div:last-child{padding-bottom:1px}
+.snow-falls>div span:first-child{overflow-wrap:anywhere}
+.snow-falls>div span+span{text-align:right}
+.snow-falls>div:not(.snow-fall-head) span+span{color:var(--blue);font-variant-numeric:tabular-nums}
+.snow-falls>div.snow-fall-head,.snow-falls small{color:var(--muted);font-size:12px;font-weight:520}
+.snow-falls>div.snow-fall-head{padding-top:0}
+.snow-falls small{display:block;margin-top:3px}
 #snow-report .snow-depth-full .snow-depths>div{font-size:14px;padding-block:10px}
 #snow-report .snow-depths small,#snow-report .snow-line small{color:var(--muted)}
 .snow-sources{margin:9px 3px 0}

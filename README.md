@@ -1,6 +1,6 @@
 # Météo74 pour Android
 
-Version 0.10.109 · 31 décembre 2026 · `fr.meteo74.android`
+Version 0.10.110 · 31 décembre 2026 · `fr.meteo74.android`
 
 Sur la fiche d’un lieu, le nom et l’heure apparaissent en haut à gauche, à côté des commandes. La température est suivie de sa variation sur une heure, par exemple « +1,2 °C en 1 h ». L’icône météo agrandie apparaît en bas à gauche de la photo, face aux prévisions minimale et maximale. La description du ciel reste accessible au lecteur d’écran. Le bandeau sous la photo réunit le ressenti, le vent, l’humidité et l’altitude.
 
@@ -82,7 +82,7 @@ Les cartes d’observations utilisent une seule grille de 300 × 300 cellules, d
 
 ## Installation et mises à jour
 
-[Télécharger Météo74 0.10.109 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.109.apk)
+[Télécharger Météo74 0.10.110 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.110.apk)
 
 Pour une première installation sur Android 7 ou plus récent, ouvre le lien depuis le téléphone, puis ouvre le fichier APK téléchargé et confirme l’installation. Si tu utilises Météo74 0.3.3 ou une version antérieure, installe cet APK par-dessus l’application pour conserver tes favoris.
 
@@ -331,6 +331,8 @@ Le bouton **Chiffres** sous la carte affiche aussi des hauteurs ponctuelles sans
 
 En mode **Neige au sol**, le sol nu laisse apparaître le fond de carte. Les hachures signalent une hauteur inconnue. Le dégradé passe du bleu au violet, puis au bordeaux et au **noir à partir de 300 cm**. La fiche indique aussi les hauteurs supérieures à trois mètres.
 
+Entre deux relevés, la carte peut estimer un gain local sur les heures entières écoulées depuis la mesure ou la publication du bulletin neige. Elle exige un horaire fiable, une période couverte de 24 h au plus et des points du modèle à une altitude comparable. Le gain est limité à la fois par les chutes datées et par la progression nette du manteau dans le modèle, qui tient compte de la fonte et du tassement. La carte ne complète que la part manquante autour du poste, dans un rayon maximal de 1,65 km et un écart d’altitude inférieur à 110 m. À chaque calcul, elle repart de la mesure. Elle conserve le relevé d’origine et ne soustrait aucune fonte estimée à cette mesure.
+
 Le modèle [MétéoSuisse ICON-CH1](https://open-meteo.com/en/docs/meteoswiss-api) est complété par ICON-D2 en secours. La grille de 132 points est complétée par 54 points de vallée et 34 points sur les versants et en altitude. Ces 220 échantillons proviennent du modèle, à l’altitude native des mailles. Le zoom affine le relief sans multiplier les observations de neige. La carte de neige au sol combine ces estimations avec les bulletins des stations de ski et les mesures de Météo-France. Chaque poste garde son propre horaire. L’altitude, l’ancienneté, la distance et les crêtes intermédiaires limitent l’influence d’un relevé. L’épaisseur réelle peut varier fortement entre deux points de mesure.
 
 Dans un fond de vallée encaissé, la carte suit les passages que le relief laisse ouverts autour du poste. Sur les versants attenants, elle part de l’altitude du relevé et cherche par paliers de 50 m un niveau où le modèle prévoit davantage de neige. Elle utilise l’altitude du terrain pour raccorder ces deux hauteurs. La montée finale ne compte plus une deuxième fois comme un obstacle. Le raccord s’arrête à la crête et ne se prolonge pas sur la pente opposée.
@@ -386,6 +388,8 @@ Chaque fiche regroupe **Résumé**, **Pistes**, **Neige** et **5 jours**. Pour l
 Ouvrir une station pour consulter les pistes par difficulté et les remontées. Le détail se filtre par nom, secteur et état. Les ouvertures prévues restent distinctes des ouvertures confirmées. La portée du décompte est précisée quand le bulletin regroupe plusieurs secteurs ou décrit seulement une partie du domaine. Les longueurs des boucles nordiques ne sont pas additionnées car elles peuvent partager le même tracé.
 
 La rubrique **Neige au sol** affiche les relevés par altitude, leur date, la qualité de la neige et la dernière chute lorsque ces données sont publiées. Un cumul de chutes n’est jamais utilisé comme hauteur au sol. En l’absence de mesure exploitable, la fiche indique une estimation Open-Meteo pour le niveau sélectionné. Les mesures dont la localisation est connue peuvent aussi renseigner la carte de neige.
+
+Dans **Résumé** et **Neige**, la rubrique **Neige fraîche** distingue les chutes depuis le dernier relevé et celles sur 24 h. Ces périodes peuvent se recouvrir et ne s’additionnent pas. Si seule l’heure de publication est fiable, la fiche indique « Depuis le bulletin ». Pour une publication à 8 h 33, le calcul commence à 9 h. Un tiret indique un cumul inconnu, y compris si aucune heure complète ne s’est encore écoulée. La colonne sur 24 h privilégie le cumul publié quand il est valide, même s’il vaut zéro. Le signe ≈ identifie les estimations.
 
 **Sources et actualisation**
 

@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 153,
-  "versionName": "0.10.109",
-  "file": "Meteo74-0.10.109.apk",
+  "versionCode": 154,
+  "versionName": "0.10.110",
+  "file": "Meteo74-0.10.110.apk",
   "size": 12578308,
-  "sha256": "bad2e3b7605723ead4472e2cb3e717cbedc3eee67c472db6f27ca8d3eeeb8fa2",
-  "notes": "Neige fraîche 24 h · Les traces isolées en vallée sont mieux filtrées lorsque les points voisins indiquent de la pluie. Les faibles cumuls s’affichent progressivement, sans contours blancs marqués.",
-  "sourceCommit": "39d1470ca63d2ecab9f3be9210ea44ccd4d904cf"
+  "sha256": "f406921a3a1d9ed7f22dbad6087f09ec7e3929b888621821ac2b78b51bef250c",
+  "notes": "Neige fraîche par altitude dans Résumé et Neige. Chutes depuis le relevé ou le bulletin et sur 24 h. La carte estime le gain au sol entre deux mesures fiables.",
+  "sourceCommit": "8c1d264a96cb441f945e44b981a2cb94f3a75c06"
 }
