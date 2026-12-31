@@ -874,6 +874,34 @@ function phaseGrid(time){
  return {...observationGrid(time,88),snowElevation:Array(4).fill(1200),
   fresh:{hours:24,values:[1,1,1,1],context}};
 }
+test('Cluses : la pluie à même altitude écarte une heure limite isolée sans interdire la neige en vallée',()=>{
+ const place={lon:6.584,lat:46.0583,alt:519};
+ const hourRow=(line,water,cm)=>Array.from({length:24},(_,j)=>j===23?[line,.599,water,cm]:[1138,.55,1.1,null]);
+ const blank=Array(4).fill(null);
+ const f={...observationGrid(now,12),fresh:{hours:24,values:[0,0,0,0],
+  valleys:[[46.0583,6.584,519,.48],[46.057,6.5408,532,0],[46.0657,6.497,510,0]],
+  context:{time:now,rows:[...blank,hourRow(541,.8,.4795),hourRow(698,1,null),hourRow(677,5.6,null)]}}};
+ const radar={time:now,hours:Array.from({length:24},(_,j)=>j===23?[...blank,.83,.62,.41]:[])};
+ const read=(input,cpc=radar)=>F.freshSnowFrame(input,cpc).snowValleys[0][3];
+ assert.equal(read(f),0);
+ assert.equal(read(f,null),0);
+ assert.equal(f.fresh.valleys[0][3],.48);
+ assert.deepEqual(F.snowPoints(f)[4],[place.lat,place.lon]);
+ const gauge={...place,id:'local',time:now,values:{fresh:.2}};
+ const field=F.analyze('snow',terrain,[gauge],F.freshSnowFrame(f,radar),null,now);
+ assert.equal(field.at(place.lon,place.lat,place.alt),.2);
+ for(const change of [
+  (r,p)=>{p[2][2]=1000;},(r,p)=>{p[2][1]=6.54;},(r,p)=>{p[2][3]=null;},
+  r=>{r[6]=null;},r=>{r[6][23][2]=0;},r=>{r[6][23][0]=450;},
+  r=>{r[6][23][3]=.1;},r=>{r[4][23][0]=350;},
+  r=>{r[4][22]=[550,.6,.4,.24];r[4][23][3]=.24;},
+  (r,p)=>{p[0][3]=2;r[4][23][3]=2;}
+ ]){
+  const copy=structuredClone(f);
+  change(copy.fresh.context.rows,copy.fresh.valleys);
+  assert.ok(read(copy)>0,change.toString());
+ }
+});
 test('Le CPC corrige les heures froides sans convertir la pluie ni combler les données manquantes',()=>{
  const grid=phaseGrid(now),hours=Array.from({length:24},()=>Array(4).fill(0));
  hours[0]=[2,0,null,1];hours[2]=[18,12,8,7];

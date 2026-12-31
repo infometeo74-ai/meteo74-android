@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 152,
-  "versionName": "0.10.108",
-  "file": "Meteo74-0.10.108.apk",
+  "versionCode": 153,
+  "versionName": "0.10.109",
+  "file": "Meteo74-0.10.109.apk",
   "size": 12578308,
-  "sha256": "5e265b2ce9696857959b76cb19bab4f2ed81bed5b0a9268fa7dc0e2aafa01d71",
-  "notes": "La station de Marsinge à Reignier-Ésery (519 m) rejoint les relevés de température et de vent. Ses mesures contribuent aux estimations locales. Retrouvez-la dans Carte → Stations, filtre WeatherLink.",
-  "sourceCommit": "33dd8d7023fb23c097ddbc4ea72c816c145f8ced"
+  "sha256": "bad2e3b7605723ead4472e2cb3e717cbedc3eee67c472db6f27ca8d3eeeb8fa2",
+  "notes": "Neige fraîche 24 h · Les traces isolées en vallée sont mieux filtrées lorsque les points voisins indiquent de la pluie. Les faibles cumuls s’affichent progressivement, sans contours blancs marqués.",
+  "sourceCommit": "39d1470ca63d2ecab9f3be9210ea44ccd4d904cf"
 }

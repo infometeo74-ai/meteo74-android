@@ -164,8 +164,9 @@ function terrainQuery(v,w,h,heights){
 }
 function colors(F,fresh,metric=fresh?'fresh':'snow'){
     const {stops}=F.metrics[metric];
-    return Array.from({length:stops.at(-1)*10+1},(_,i)=>
+    const rgba=Array.from({length:stops.at(-1)*10+1},(_,i)=>
         [...F.rgb(metric,i/10),F.snowAlpha(i/10,fresh,stops)]);
+    return {rgba,stops};
 }
 function color(pixels,k,cm,field,palette,fresh,a,b,px,py,F){
     if(!Number.isFinite(cm)){
@@ -175,8 +176,11 @@ function color(pixels,k,cm,field,palette,fresh,a,b,px,py,F){
             pixels[k+3]=(px+py)%9<2?95:15;
         }
     }else if(cm>=(fresh ? .05 : .5)){
-        const c=palette[Math.min(palette.length-1,Math.round(cm*10))];
-        pixels[k]=c[0];pixels[k+1]=c[1];pixels[k+2]=c[2];pixels[k+3]=!fresh&&cm<1.25?F.snowAlpha(cm):c[3];
+        const c=palette.rgba[Math.min(palette.rgba.length-1,Math.round(cm*10))];
+        pixels[k]=c[0];pixels[k+1]=c[1];pixels[k+2]=c[2];
+        // Only the hue uses tenths. Rounding opacity would draw contour
+        // lines across gentle slopes and the valley floor.
+        pixels[k+3]=cm<1.25?F.snowAlpha(cm,fresh,palette.stops):c[3];
     }
     if(field.fade&&pixels[k+3])pixels[k+3]*=field.fade(a,b);
 }

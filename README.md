@@ -1,6 +1,6 @@
 # Météo74 pour Android
 
-Version 0.10.108 · 31 décembre 2026 · `fr.meteo74.android`
+Version 0.10.109 · 31 décembre 2026 · `fr.meteo74.android`
 
 Sur la fiche d’un lieu, le nom et l’heure apparaissent en haut à gauche, à côté des commandes. La température est suivie de sa variation sur une heure, par exemple « +1,2 °C en 1 h ». L’icône météo agrandie apparaît en bas à gauche de la photo, face aux prévisions minimale et maximale. La description du ciel reste accessible au lecteur d’écran. Le bandeau sous la photo réunit le ressenti, le vent, l’humidité et l’altitude.
 
@@ -82,7 +82,7 @@ Les cartes d’observations utilisent une seule grille de 300 × 300 cellules, d
 
 ## Installation et mises à jour
 
-[Télécharger Météo74 0.10.108 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.108.apk)
+[Télécharger Météo74 0.10.109 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.109.apk)
 
 Pour une première installation sur Android 7 ou plus récent, ouvre le lien depuis le téléphone, puis ouvre le fichier APK téléchargé et confirme l’installation. Si tu utilises Météo74 0.3.3 ou une version antérieure, installe cet APK par-dessus l’application pour conserver tes favoris.
 
@@ -311,7 +311,9 @@ Quand une tuile détaillée manque, la carte raccorde les altitudes des deux ré
 
 Les hauteurs horaires de Météo-France incluent le Jura. Les sondes automatiques de MétéoSuisse complètent les postes manuels après contrôle de quatre valeurs consécutives sur trente minutes. Les données automatiques restent indicatives et expirent au bout de 45 minutes. Elles ne servent ni à calibrer les autres vallées ni à calculer la neige fraîche. Les bulletins des Mouilles, du sommet d’Hirmentaz et de La Ruelle sont rattachés à leurs sites respectifs. Les deux derniers sont localisés au niveau du site, la position exacte du capteur étant inconnue.
 
-**Neige fraîche 24 h** estime le cumul des chutes pendant les 24 dernières heures complètes. Les deux dates sous la carte sont en heure de Paris. Les valeurs sont arrondies au dixième de centimètre et le dégradé atteint le noir à 60 cm. La neige tombée peut avoir fondu ou s’être tassée depuis.
+**Neige fraîche 24 h** estime le cumul des chutes pendant les 24 dernières heures complètes. Les deux dates sous la carte sont en heure de Paris. Les valeurs sont arrondies au dixième de centimètre et le dégradé atteint le noir à 60 cm. La neige tombée peut avoir fondu ou s’être tassée depuis. Sur la carte et les tuiles d’accueil, l’opacité des traces augmente progressivement entre 0,05 et 0,8 cm à partir du cumul avant arrondi. Le détail au toucher conserve le cumul estimé au dixième. Si une autre carte a chargé une grille sans les profils horaires de précipitations, la vue attend les profils jusqu’à trois secondes avant de proposer cette grille en secours.
+
+Pour une trace estimée inférieure à 0,5 cm concentrée sur une seule heure sous la limite pluie-neige locale, la carte contrôle les mailles à moins de 8 km et à 100 m de dénivelé près. Elle écarte cette trace si au moins deux mailles distantes d’au moins 1 km donnent de la pluie à cette heure, avec une limite au moins 100 m plus haute et aucun cumul de neige sur la période. Une maille voisine indiquant de la neige ou des précipitations assez froides conserve la trace. Ces seuils sont des hypothèses de filtrage. Les cumuls mesurés restent prioritaires au point de mesure.
 
 À chaque heure, Météo74 convertit l’équivalent en eau de la neige en centimètres à partir de la température et du vent de la maille ICON. La formule de densité vient de [Vionnet et al., 2012, équation 1](https://doi.org/10.5194/gmd-5-773-2012). Si l’équivalent en eau est absent ou incohérent, le calcul retrouve la part solide à partir du rapport de 0,7 cm par millimètre publié par [Open-Meteo](https://open-meteo.com/en/docs/meteoswiss-api). Si la température ou le vent manque, le calcul conserve les centimètres de neige fournis pour cette heure. Le cumul exige 24 valeurs de chutes valides. Une couverture insuffisante est signalée par des hachures ou un message.
 

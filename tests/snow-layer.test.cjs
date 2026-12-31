@@ -90,7 +90,25 @@ test('La neige fraîche montre les dixièmes, conserve les zéros transparents e
         const color=[...calls.at(-1).data.slice(0,4)];
         if(cm>=60)assert.deepEqual(color,[0,0,0,255]);
         else if(cm<.05)assert.equal(color[3],0);
-        else assert.deepEqual(color,[...F.rgb('fresh',cm),225]);
+        else assert.deepEqual(color,[...F.rgb('fresh',cm),cm<.8?F.snowAlpha(cm,true):225]);
+    }
+});
+test('Cluses : deux pixels de part et d’autre de 0,05 cm ne tracent plus une bordure blanche',async()=>{
+    let previous=0;
+    for(const cm of [.04950,.050153,.061,.10,.165,.235,.425,.6,.8,1]){
+        const {calls,context}=setup({...site,at:()=>cm},()=>low,true);
+        await tick();
+        const alpha=calls.at(-1).data[3];
+        assert.equal(alpha,F.snowAlpha(cm,true));
+        assert.ok(alpha>=previous);
+        if(cm<=.061)assert.ok(alpha<=1);
+        if(cm>=.1&&cm<=.6)assert.ok(alpha>previous&&alpha<225);
+        if(cm===.425)assert.ok(Math.abs(alpha-112.5)<1);
+        if(cm>=.8)assert.equal(alpha,225);
+        const field={...site,at:()=>cm,dem:[],spatial:{grid:F.grid,snowTerrain:()=>485}};
+        context.MeteoTerrain.sample=()=>({z:485});
+        assert.equal(context.MeteoSnowLayer.overview(field,true,4).pixels[3],alpha);
+        previous=alpha;
     }
 });
 test('Les cumuls animés conservent les nuances faibles et atteignent le noir à 150 cm',async()=>{
@@ -125,7 +143,8 @@ test('La limite de neige au sol suit la hauteur avant arrondi, sans modifier la 
         if(cm>=1.25)assert.equal(alpha,225);
         last=alpha;
     }
-    assert.equal(F.snowAlpha(.6,true),225);
+    assert.equal(F.snowAlpha(.8,true),225);
+    assert.equal(F.snowAlpha(.1,true,F.metrics.forecastSnow.stops),225);
 });
 test('Une tuile de secours garde le versant continu à la jonction et au coin des trois autres tuiles',async()=>{
     for(const missing of [ (x,y)=>x>=1060,(x,y)=>y>=730,(x,y)=>x===1060&&y===730,(x,y)=>(x<1060)!==(y<730) ]){

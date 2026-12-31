@@ -63,6 +63,32 @@ test('Les 24 h radar ne sont demandées que pour la carte de neige fraîche',asy
  await observations.previews(['fresh'],false,()=>{});
  assert.equal(count,1);
 });
+test('Une tuile neige attend la correction horaire et garde la grille simple en secours',async()=>{
+ for(const fail of [false,true]){
+  let release,first=true;
+  const {observations,calls}=session({daily:async()=>({count:0,time:t}),readModel:()=>{
+   if(first){
+    first=false;
+    const simple=model();delete simple.fresh.context;
+    return simple;
+   }
+   return new Promise((resolve,reject)=>{
+    release=()=>{
+     const next=model();next.fresh.values[1]=.23;
+     fail?reject(Error('hors ligne')):resolve(next);
+    };
+   });
+  }});
+  await observations.previews(['temp'],false,()=>{});
+  const seen=[];
+  const load=observations.previews(['fresh'],false,(k,v)=>{if(v)seen.push(v.model.values.snow[1]);});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(calls.find(c=>c.fresh)?.fresh,'1');
+  assert.deepEqual(seen,[]);
+  release();await load;
+  assert.deepEqual(seen,[fail?1:.23]);
+ }
+});
 test('Un chargement de carte interrompu est annulé et la même heure reste consultable au retour',async()=>{
  let finish,first=true;
  const {observations,calls}=session({readModel:()=>{
@@ -122,4 +148,16 @@ test('La carte miniature de précipitations distingue 0 mm, zone humide et zone 
  assert.notDeepEqual(dry.slice(i,i+3),wet.slice(i,i+3));
  assert.equal(await render(new Float32Array(n).fill(NaN)),null);
  assert.equal(await maps.raster('fresh',{bytes:regional,model:model(),now,records:[]},R,ForecastTemperature.fade),null);
+});
+test('La miniature de neige fraîche conserve les nuances avant arrondi au dixième',async()=>{
+ const values=new Float32Array(R.grid.width*R.grid.height);
+ const mock={...R,regionalSnow:()=>({values})};
+ const sample=async cm=>{
+  values.fill(cm);
+  const pixels=await maps.raster('fresh',{bytes:regional,model:{fresh24:true},now,records:[]},mock,()=>1);
+  return pixels[R.indexAt(6.579,46.0613)*4];
+ };
+ assert.equal(await sample(.061),await sample(0));
+ assert.ok(await sample(.23)>await sample(.17));
+ assert.ok(await sample(.8)>await sample(.3));
 });

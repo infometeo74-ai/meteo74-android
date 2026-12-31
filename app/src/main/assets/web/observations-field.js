@@ -62,6 +62,9 @@ function rgb(metric,v){
 // underlying map towards the opaque black end of the colour scale.
 function snowAlpha(cm,fresh=false,stops=metrics[fresh?'fresh':'snow'].stops){
  if(!Number.isFinite(cm)||cm<(fresh ? .05 : .5))return 0;
+ // Half a millimetre rounds up to the first displayed tenth. Ease in
+ // traces on the 24 h map without changing the animated forecast.
+ if(fresh&&stops===metrics.fresh.stops&&cm<.8)return Math.round(225*ease((cm-.05)/.75));
  // Fade the thinnest ground cover using the unrounded depth. Keep
  // bare ground transparent and preserve the separate 24 h scale.
  if(!fresh&&cm<1.25)return Math.round(225*ease((cm-.4)/.85));
@@ -113,14 +116,18 @@ function hasModel(metric,frame){
 }
 // The same order is used by the server's hourly profiles and the CPC cache:
 // regular cells, relief samples, then the surrounding mesh. Times are UTC.
-function snowPoints(frame){
+function snowPoints(frame,withSnow=false){
  const points=[];
  function append(g){
-  for(let i=0;i<g.nx*g.ny;i++)points.push([g.south+Math.floor(i/g.nx)*(g.north-g.south)/(g.ny-1),
-   g.west+i%g.nx*(g.east-g.west)/(g.nx-1)]);
+  const valid=withSnow&&g.fresh?.hours===24&&Array.isArray(g.fresh.values)&&g.fresh.values.length===g.nx*g.ny;
+  for(let i=0;i<g.nx*g.ny;i++){
+   const point=[g.south+Math.floor(i/g.nx)*(g.north-g.south)/(g.ny-1),g.west+i%g.nx*(g.east-g.west)/(g.nx-1)];
+   if(valid)point.push(g.snowElevation?.[i],g.fresh.values[i]);
+   points.push(point);
+  }
  }
  append(frame);
- for(const p of frame.fresh?.valleys||[])points.push([p?.[0],p?.[1]]);
+ for(const p of frame.fresh?.valleys||[])points.push(withSnow&&frame.fresh.hours===24&&Array.isArray(p)&&p.length===4?p:[p?.[0],p?.[1]]);
  if(frame.region?.time===frame.time)append(frame.region);
  return points;
 }
@@ -149,7 +156,7 @@ function snowEvent(cm,z,hours,radar,index){
  // A high ridge may be poorly covered by radar. Keep the model primary
  // there. A missing CPC value leaves the corresponding hour untouched.
  const mix=.6-.35*ease((z-1500)/1300);
- let amount=0,used=0;
+ let amount=0,used=0,last=-1;
  for(let j=0;j<24;j++){
   const [line,ratio]=hours[j],mm=radar?.[j]?.[index];
   const phase=ease((z-line+100)/200);
@@ -158,25 +165,49 @@ function snowEvent(cm,z,hours,radar,index){
   if(hasRadar)used++;
   // Do not turn a dry, warm model hour into snow from a radar echo.
   const part=phase*(hasRadar?model*(1-mix)+mm*ratio*mix:model);
-  if(part>0){pairs.push([line,part]);amount+=part;}
+  if(part>0){pairs.push([line,part]);amount+=part;last=j;}
  }
  // A single extreme echo cannot replace the event in a distant valley.
  const limit=2*cm+1;
  if(amount>limit){for(const p of pairs)p[1]*=limit/amount;amount=limit;}
- return {cm:amount,pairs,used};
+ // Only challenge a single, marginal hour below the local transition.
+ // Keep a cold shower, a sustained event and untimed totals independent.
+ const traceHour=dated&&pairs.length===1&&cm<.5&&amount<.5&&pairs[0][0]>z&&
+  weights[last]>0&&weights[last]===total?last:-1;
+ return {cm:amount,pairs,used,traceHour};
+}
+// A radar echo measures water, not phase. Require two distinct, rainy
+// model cells at a comparable elevation, in that exact hour. A nearby
+// snowy cell or evidence of colder, wet air keeps the estimate intact.
+function isolatedTrace(points,rows,index,hour,z){
+ const [lat,lon]=points[index];
+ if(!Number.isFinite(lat)||!Number.isFinite(lon))return false;
+ let first,confirmed=false;
+ for(let i=0;i<points.length;i++){
+  if(i===index)continue;
+  const [y,x,height,cm]=points[i],h=rows[i]?.[hour];
+  if(![x,y,height,cm,h?.[0],h?.[2]].every(Number.isFinite)||cm<0||h[0]>9500||h[2]>350||
+     Math.abs(z-height)>100||((lat-y)*111.2)**2+((lon-x)*77.25)**2>64)continue;
+  if(h[3]>0||h[2]>0&&h[0]<=Math.max(z,height))return false;
+  if(cm!==0||h[2]<=0||h[0]<Math.max(z,height)+100)continue;
+  if(!first)first=[y,x];
+  else if(((first[0]-y)*111.2)**2+((first[1]-x)*77.25)**2>=1)confirmed=true;
+ }
+ return confirmed;
 }
 // Use a separate input for snowfall. Never borrow depth readings, including
 // the additional valley points, from an older or incomplete server response.
 function freshSnowFrame(frame,radar){
  if(!frame)return null;
- const context=frame.fresh?.context,rows=context&&context.time===frame.time&&Array.isArray(context.rows)&&
-  context.rows.length===snowPoints(frame).length?context.rows:null;
+ const context=frame.fresh?.context,points=context&&context.time===frame.time&&Array.isArray(context.rows)?snowPoints(frame,true):null;
+ const rows=points&&context.rows.length===points.length?context.rows:null;
  const cpc=radar?.time===frame.time&&radar.hours?.length===24?radar.hours:null;
  let ix=0,radarHours=0;
  function correct(value,z,levels){
   const i=ix++,event=rows&&snowEvent(value,z,rows[i],cpc,i);
   if(!event)return [value,levels];
   radarHours=Math.max(radarHours,event.used);
+  if(event.traceHour>=0&&isolatedTrace(points,rows,i,event.traceHour,z))return [0,[]];
   return [event.cm,event.pairs];
  }
  function grid24(g){

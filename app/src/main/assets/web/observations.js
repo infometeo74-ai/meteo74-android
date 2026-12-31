@@ -53,7 +53,8 @@ function colored(metric,values,confidence){
    const value=metric==='snow'?Math.round(values[i]):metric==='fresh'?Math.round(values[i]*10)/10:values[i];
    const c=Field.rgb(metric,value),j=i*4;
    if(!c)continue;
-   px[j]=c[0];px[j+1]=c[1];px[j+2]=c[2];px[j+3]=metric==='snow'||metric==='fresh'?Field.snowAlpha(value,metric==='fresh'):confidence?confidence[i]:metric==='temp'?232:values[i]===0?145:220;
+   px[j]=c[0];px[j+1]=c[1];px[j+2]=c[2];
+   px[j+3]=metric==='fresh'?Field.snowAlpha(values[i],true):metric==='snow'?Field.snowAlpha(value):confidence?confidence[i]:metric==='temp'?232:values[i]===0?145:220;
   }
  });
 }
@@ -272,6 +273,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations,currentSki
   return Field.hasModel(key,frame)||(frame.region?.time===frame.time&&R?.hasModel(key,frame.region))?frame:null;
  }
  function currentModel(key=displayMetric()){
+  if(key==='fresh'&&pending.field?.waitingForProfile)return null;
   const primary=primaryModel(key);
   if(!primary)return reserve?.get(key,fieldTime())||null;
   if(!R||key==='fresh'||key==='snow'||primary.region===undefined)return primary;
@@ -828,7 +830,15 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations,currentSki
    modelHour=t;lastModelAttempt=Date.now();
    if(detailed)profileHour=t;
    const fallback=()=>{if(!signal.aborted)return loadBackup(t,keys);};
-   const timer=reserve&&setTimeout(fallback,3000);
+   // A compact field from another map lacks the hourly phase corrections.
+   // Give the detailed field a head start before showing the compact one.
+   const job=pending.field;
+   job.waitingForProfile=detailed&&frame?.time===t&&!!freshFrame&&!hasContext(frame);
+   const timer=(reserve||job.waitingForProfile)&&setTimeout(()=>{
+    if(signal.aborted||pending.field!==job)return;
+    if(job.waitingForProfile){job.waitingForProfile=false;render();previewUpdate?.();}
+    fallback();
+   },3000);
    try{
     const next=await fetchJSON(service.base+'meteo74-observations?mode=field&next=1&time='+t+(detailed?'&fresh=1':''),signal,42000,service.headers);
     if(signal.aborted)return;
@@ -847,6 +857,12 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations,currentSki
     const {upcoming}=next;
     delete next.upcoming;
     reserve?.remember(t,upcoming);
+    // Other maps omit the hourly rows. Preserve a matching detailed
+    // snapshot only when the entire compact response is identical.
+    if(!detailed&&next.fresh&&!next.fresh.context&&frame?.time===t&&hasContext(frame)){
+     const compact={...frame,fresh:{...frame.fresh,context:undefined}};
+     if(JSON.stringify(compact)===JSON.stringify(next))return;
+    }
     if(frame?.time===t&&JSON.stringify(frame)===JSON.stringify(next))return;
     if(!detailed)profileHour=0;
     const sameGrid=daily?.time===t&&dailyGrid===JSON.stringify(Field.snowPoints(next));
@@ -855,6 +871,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations,currentSki
     frame=next;freshFrame=nextFresh;++modelVersion;storage.set('obs-v3-model',next);fieldKey='';
    }finally{
     if(timer)clearTimeout(timer);
+    job.waitingForProfile=false;
     await fallback();
    }
   });
