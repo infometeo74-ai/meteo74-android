@@ -1,6 +1,6 @@
 # Météo74 pour Android
 
-Version 0.10.107 · 31 décembre 2026 · `fr.meteo74.android`
+Version 0.10.108 · 31 décembre 2026 · `fr.meteo74.android`
 
 Sur la fiche d’un lieu, le nom et l’heure apparaissent en haut à gauche, à côté des commandes. La température est suivie de sa variation sur une heure, par exemple « +1,2 °C en 1 h ». L’icône météo agrandie apparaît en bas à gauche de la photo, face aux prévisions minimale et maximale. La description du ciel reste accessible au lecteur d’écran. Le bandeau sous la photo réunit le ressenti, le vent, l’humidité et l’altitude.
 
@@ -82,7 +82,7 @@ Les cartes d’observations utilisent une seule grille de 300 × 300 cellules, d
 
 ## Installation et mises à jour
 
-[Télécharger Météo74 0.10.107 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.107.apk)
+[Télécharger Météo74 0.10.108 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.108.apk)
 
 Pour une première installation sur Android 7 ou plus récent, ouvre le lien depuis le téléphone, puis ouvre le fichier APK téléchargé et confirme l’installation. Si tu utilises Météo74 0.3.3 ou une version antérieure, installe cet APK par-dessus l’application pour conserver tes favoris.
 
@@ -359,9 +359,11 @@ Le relevé de Balme apparaît dans les bulletins de Chamonix et de Vallorcine. M
 
 ### Stations WeatherLink
 
-Le service de la carte accepte les observations de l’API officielle WeatherLink v2. Pour raccorder des stations, utiliser un compte dédié à Météo74 et y faire partager les stations destinées à la carte. Dans le compte WeatherLink, **Generate v2 Key** fournit les deux valeurs à enregistrer dans les secrets du service Météo74, `WEATHERLINK_API_KEY` et `WEATHERLINK_API_SECRET`. Le service exige en plus `WEATHERLINK_OPEN_STATION_IDS`, une liste fermée d’identifiants numériques séparés par des virgules. Y inscrire uniquement les postes dont les mesures sont ouvertes, avec droit de redistribution et de réutilisation commerciale vérifié. Le partage d’un compte ne suffit pas. [Compte WeatherLink](https://www.weatherlink.com/account) · [Droits de partage Davis](https://weatherlink.github.io/v2-api/data-permissions)
+La station de [Marsinge – Reignier-Ésery](https://www.weatherlink.com/bulletin/2778706c-793a-429e-a3ad-1cdba62e2337), à 519 m, partage ses mesures extérieures via WeatherLink. © Météo74, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Le lot public JSON `live` décrit plus haut contient ces mesures sous l’identifiant `wl-161357`. Elles sont converties en unités métriques et arrondies. La pluie correspond au cumul glissant sur une heure quand le matériel le fournit. La température participe aux estimations locales après contrôle de cohérence.
 
-Le service sélectionne les stations publiques actives situées en Haute-Savoie. Il utilise l’heure du capteur, le vent moyen et les rafales sur dix minutes, et le cumul glissant sur une heure lorsque l’appareil le fournit. Les températures extérieures, l’humidité et la pression dont la référence est précisée sont envoyées en unités métriques. Le partage Basic donne accès aux conditions courantes par pas de quinze minutes. Les observations reçues contribuent aux couleurs de la carte.
+Le service vérifie le registre officiel Davis à chaque relève. Une station doit être active, publique, située en Haute-Savoie et explicitement autorisée à la redistribution ouverte, y compris commerciale. L’API Basic donne le dernier quart d’heure disponible. Le service conserve l’heure réelle des mesures. [Droits de partage Davis](https://weatherlink.github.io/v2-api/data-permissions) · [Identifiants acceptés](https://weatherlink.github.io/v2-api/faq)
+
+Les secrets du serveur `WEATHERLINK_API_KEY` et `WEATHERLINK_API_SECRET` donnent accès au compte. Le secret `WEATHERLINK_OPEN_STATION_IDS` limite les postes à une liste d’UUID ou d’identifiants numériques séparés par des virgules. Une liste absente ou invalide bloque tout appel. Le serveur reconnaît Marsinge par son UUID complet dans le registre pour lui associer son altitude et sa licence.
 
 ## Montagne et stations
 

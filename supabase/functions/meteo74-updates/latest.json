@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 151,
-  "versionName": "0.10.107",
-  "file": "Meteo74-0.10.107.apk",
-  "size": 12574212,
-  "sha256": "23d64a8acc3bbce7671f3f1645256ea4000e97225c60574e8308ceeedde90816",
-  "notes": "Les fiches reprennent le temps actuel des cartes et les stations proches si les prévisions tardent. Les estimations de secours sont datées et le retour des données est automatique.",
-  "sourceCommit": "983b3a9aff2711e1dae93bf42285b7deed490458"
+  "versionCode": 152,
+  "versionName": "0.10.108",
+  "file": "Meteo74-0.10.108.apk",
+  "size": 12578308,
+  "sha256": "5e265b2ce9696857959b76cb19bab4f2ed81bed5b0a9268fa7dc0e2aafa01d71",
+  "notes": "La station de Marsinge à Reignier-Ésery (519 m) rejoint les relevés de température et de vent. Ses mesures contribuent aux estimations locales. Retrouvez-la dans Carte → Stations, filtre WeatherLink.",
+  "sourceCommit": "33dd8d7023fb23c097ddbc4ea72c816c145f8ced"
 }

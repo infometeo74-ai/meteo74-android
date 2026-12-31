@@ -122,7 +122,7 @@ function stationNotice(snapshot,wind,network,query,normalize,windMissing=false){
         if(!accepts(name)||!terms.every(t=>normalize(name).includes(t)))continue;
         if(!wind&&base==='Météo-France'&&local)continue;
         if(only74&&['MétéoSuisse','Vallée d’Aoste','SLF IMIS','Réseaux alpins'].includes(base))continue;
-        if(wind?!['FFVL','SLF IMIS','METAR','Météo-France','MétéoSuisse','OpenWindMap'].includes(base):
+        if(wind?!['FFVL','SLF IMIS','METAR','Météo-France','MétéoSuisse','OpenWindMap','WeatherLink'].includes(base):
             ['SLF manuel','MétéoSuisse neige'].includes(base))continue;
         problems.add('Relevés partiels · '+name);
     }

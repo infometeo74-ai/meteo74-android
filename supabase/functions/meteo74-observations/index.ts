@@ -222,8 +222,10 @@ async function regionalStations(){
 async function live(){
     const [results,davis,french]=await Promise.all([
         quickStations().catch(()=>({stations:[],missing:feeds.map(([name])=>name)})),
-        davisKey&&davisSecret&&davisIds&&/^\d+(?:,\d+)*$/.test(davisIds)?memo("davis-observations",900000,()=>sharedWeatherLink({
-            key:davisKey,secret:davisSecret,ids:davisIds,area:territory,history:davisHistory,signal:AbortSignal.timeout(27500)
+        // Basic records are published on quarter hours. Do not extend an old
+        // sample for a further 15 minutes when the first request comes late.
+        davisKey&&davisSecret&&davisIds?memo("davis-observations-"+Math.floor((Date.now()-60000)/900000),900000,()=>sharedWeatherLink({
+            key:davisKey,secret:davisSecret,ids:davisIds,area:territory,history:davisHistory,signal:AbortSignal.timeout(11500)
         })).catch(()=>({stations:[],partial:true})):null,
         memo("regional-live-"+Math.floor(Date.now()/360000),150000,regionalStations).catch(()=>({stations:[],missing:["Météo-France · LiveStation","MétéoSuisse","Réseaux alpins"],rainMissing:[]}))
     ]);

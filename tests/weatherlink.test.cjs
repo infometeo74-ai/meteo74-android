@@ -38,3 +38,48 @@ test('Only authorized public department stations are fetched and station owner m
     assert.equal(data.partial,true);assert.equal(data.stations.length,1);assert.ok(!JSON.stringify(data).includes('private@example'));
     paths.length=0;assert.deepEqual(await sharedWeatherLink({...config,key:''}),{stations:[],partial:false});assert.deepEqual(paths,[]);
 });
+const marsinge='2778706c-793a-429e-a3ad-1cdba62e2337';
+const local={station_id:15,station_id_uuid:marsinge,active:true,private:false,
+    station_name:'Private account name',latitude:46.134,longitude:6.25,user_email:'private@example.invalid'};
+test('Marsinge uses the exact public UUID, keeps its altitude and credit and contributes once',async()=>{
+    const {sharedWeatherLink}=await import(pkg+'weatherlink.mjs');
+    const {currentStations}=await import(pkg+'live-quality.mjs');
+    const calls=[];
+    const other={...local,station_id:16,station_name:'Marsinge – Reignier-Ésery',station_id_uuid:marsinge.slice(0,-1)+'8'};
+    const config={key:'fixture',secret:'fixture',ids:marsinge.toUpperCase(),area,now:()=>now,fetcher:async url=>{
+        calls.push(url.pathname);
+        return Response.json(url.pathname==='/v2/stations'?{stations:[local,other,local]}:sample);
+    }};
+    const result=await sharedWeatherLink(config);
+    assert.deepEqual(calls,['/v2/stations','/v2/current/15']);
+    assert.equal(result.partial,false);
+    assert.equal(result.stations.length,1);
+    const [row]=currentStations(result.stations,now);
+    assert.equal(row.name,'Marsinge – Reignier-Ésery');
+    assert.equal(row.alt,519);assert.equal(row.source,'WeatherLink · Météo74 · CC BY 4.0');
+    assert.equal(row.tempUse,'local');assert.equal(row.values.temp,5);assert.equal(row.time,now);
+    assert.doesNotMatch(JSON.stringify(result),/Private account|private@|fixture|uuid|2778706c/i);
+    const [otherRow]=(await sharedWeatherLink({...config,ids:'15',fetcher:async url=>
+        Response.json(url.pathname==='/v2/stations'?{stations:[{...other,station_id:15}]}:sample)})).stations;
+    assert.equal(otherRow.alt,null);assert.equal(otherRow.source,'WeatherLink');
+});
+test('WeatherLink fails closed on empty, mixed-invalid, revoked or private access',async()=>{
+    const {sharedWeatherLink}=await import(pkg+'weatherlink.mjs');
+    let record=local;
+    const history=new Map(),calls=[];
+    const config={key:'fixture',secret:'fixture',ids:marsinge,area,now:()=>now,history,fetcher:async url=>{
+        calls.push(url.pathname);
+        return Response.json(url.pathname==='/v2/stations'?{stations:[record]}:sample);
+    }};
+    for(const ids of [undefined,null,'',' ', '0','15,',marsinge+',bad','*','15-19']){
+        assert.deepEqual((await sharedWeatherLink({...config,ids})).stations,[]);
+    }
+    assert.deepEqual(calls,[]);
+    for(const changes of [{private:true},{active:false},{station_id_uuid:undefined},{latitude:45.1}]){
+        record=local;
+        assert.equal((await sharedWeatherLink(config)).stations.length,1);
+        record={...local,...changes};calls.length=0;
+        assert.deepEqual((await sharedWeatherLink(config)).stations,[]);
+        assert.deepEqual(calls,['/v2/stations']);assert.equal(history.size,0);
+    }
+});

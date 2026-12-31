@@ -99,7 +99,8 @@ export function weatherlinkSites(registry,area) {
     if(!Array.isArray(registry?.stations))throw Error('Liste WeatherLink indisponible');
     return registry.stations.filter(s=>s.active===true && s.private===false &&
         Number.isSafeInteger(s.station_id) && s.station_id>0 && contains(s.longitude,s.latitude,area))
-        .map(s=>({id:s.station_id,name:String(s.station_name||s.city||'Station WeatherLink'),lon:number(s.longitude),lat:number(s.latitude)}));
+        .map(s=>({id:s.station_id,uuid:typeof s.station_id_uuid==='string'?s.station_id_uuid.toLowerCase():null,
+            name:String(s.station_name||s.city||'Station WeatherLink'),lon:number(s.longitude),lat:number(s.latitude)}));
 }
 function davisValues(type,row) {
     const v={};
@@ -139,7 +140,7 @@ export function weatherlink(site,payload,area,now) {
     if(!sample)return null;
     // All values in the public station card belong to the displayed timestamp.
     const pressure=main&&bar?.t===main.t?bar.values:{};
-    return station('wl-'+site.id,site.name,site.lon,site.lat,null,sample.t,'WeatherLink',{...sample.values,...pressure},area);
+    return station('wl-'+site.id,site.name,site.lon,site.lat,site.alt??null,sample.t,site.source??'WeatherLink',{...sample.values,...pressure},area);
 }
 export function mfTime(raw){
     const t=String(raw);
