@@ -184,7 +184,7 @@ function create({storage,fetchJSON,Field}){
   // An older cache can still serve ordinary maps while snow upgrades it.
   function ready(){
    if(!frame(direct,time,true))return false;
-   if(hours===48)return !!get('fresh',time)&&!!get('previousFresh',time);
+   if(hours===48)return !!get('retained48',time);
    if(hours!==24)return true;
    return !!get('retained'+hours,time);
   }

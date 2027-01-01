@@ -246,7 +246,7 @@ async function live(){
     const rainGaps=current.filter((s:any)=>french.gaps?.includes(s.id)&&!Number.isFinite(s.values.rain)&&
         !rainReports.some((r:any)=>r.id===s.id)).map((s:any)=>s.name);
     const thermometerGaps=missingLocal(french.catalogue,current);
-    return {mode:"live",retrievedAt:now,stations:current,snowAir:publicSnowAir(french,now,current),missing:[...new Set(missing)],rainMissing:french.rainMissing||[],
+    return {mode:"live",retrievedAt:now,stations:current,snowAir:publicSnowAir(french,now,current,48),missing:[...new Set(missing)],rainMissing:french.rainMissing||[],
         supplementalMissing:french.supplementalMissing||[],rainReports,rainGaps,thermometerGaps};
 }
 async function latestResource(dept="74"){

@@ -113,3 +113,24 @@ test('Les erreurs de format du cache restent confinées à la série de tempéra
  const result=snowAirCache(damaged,[site],now);
  assert.deepEqual(publicSnowAir(result,now,active(now))[0].values,[[end-2*hour,4],[end,1.3]]);
 });
+
+test('Les températures des deux jours restent distinctes sans requête supplémentaire',async()=>{
+ const {prefillSnowAir,snowAirCache,publicSnowAir}=await mod;
+ const data=Array.from({length:50},(_,i)=>obs(end-i*hour,i<24?2:-4));
+ const batch=await prefillSnowAir(prior,now,true,{},response(archive(data)));
+ const cache=snowAirCache(prior,[],now,batch);
+ const two=publicSnowAir(cache,now,active(now),48)[0].values;
+ assert.equal(two.length,48);
+ assert.deepEqual(two[0],[end-47*hour,-4]);
+ assert.deepEqual(two[23],[end-24*hour,-4]);
+ assert.deepEqual(two[24],[end-23*hour,2]);
+ assert.deepEqual(two.slice(24),publicSnowAir(cache,now,active(now))[0].values);
+ const filled={stations:[site],snowAir:cache.snowAir.map(s=>({...s,retryAt:0}))};
+ let calls=0;
+ const request=async()=>{calls++;return Response.json(archive(data));};
+ await prefillSnowAir(filled,now,true,{},request);
+ assert.equal(calls,0);
+ filled.snowAir[0].values=filled.snowAir[0].values.slice(0,24);
+ await prefillSnowAir(filled,now,true,{},request);
+ assert.equal(calls,1);
+});

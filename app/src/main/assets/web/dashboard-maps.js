@@ -6,7 +6,7 @@ const choices=[
  ['temp','Températures','Température actuelle en °C'],
  ['rain','Précipitations','Cumul sur 1 h en mm'],
  ['snow','Neige au sol','Hauteur estimée en cm'],
- ['fresh','Neige fraîche','Cumul estimé sur 24 h en cm'],
+ ['fresh','Neige fraîche','Neige des dernières 24 h après fonte en cm'],
  ['wind','Vent moyen','Vitesse en km/h'],
  ['gust','Rafales','Vitesse en km/h'],
  ['humidity','Humidité','Humidité relative en %'],
@@ -210,7 +210,7 @@ function create({observations,switchView,primary}){
  function enqueue(key,data){
   if(!data){queue.delete(key);if(busy?.key===key)stopWorker();receive(key,null);pump();return;}
   const signature=[key,data.time,data.modelVersion,data.model?.time,data.model?.reserve,data.model?.cycle,data.model?.partial,
-   data.model?.region?.partial,data.model?.radarHours,data.radar?.time,
+   data.model?.region?.partial,data.model?.radarHours,data.radar?.time,data.airTime,
    data.records.map(s=>s.id+':'+s.time+':'+s.values[key]).join('/'),Math.floor(data.now/300000)].join('|');
   if(frames.get(key)?.signature===signature||busy?.signature===signature||queue.get(key)?.signature===signature)return;
   queue.set(key,{key,data,signature});

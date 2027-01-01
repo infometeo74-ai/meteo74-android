@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 165,
-  "versionName": "0.10.121",
-  "file": "Meteo74-0.10.121.apk",
-  "size": 12570411,
-  "sha256": "bf0a76c224995c02a3243b80029326bca2a00ae52e674a54e3f544c22986b378",
-  "notes": "La carte Neige au sol suit mieux les températures mesurées entre deux heures et la durée du redoux. Les cumuls de neige fraîche 24 h et 48 h restent inchangés.",
-  "sourceCommit": "69b2211cf05a6120bff2608c4859ea223dc74647"
+  "versionCode": 166,
+  "versionName": "0.10.122",
+  "file": "Meteo74-0.10.122.apk",
+  "size": 12574507,
+  "sha256": "57600af6a983a41447d63d6335e4ec3c18b7787e8ee21be7dce6bb5d54e0555d",
+  "notes": "Neige fraîche 24 h et 48 h indique ce qui reste après fonte, selon les températures heure par heure, la pluie et le relief. Les relevés des stations gardent la priorité.",
+  "sourceCommit": "3f1317f5d98c6eed29be822f3533479e4ecaf7ee"
 }

@@ -14,7 +14,7 @@ const measured=(s,now)=>validSite(s)&&typeof s.source==='string'&&/^Météo-Fran
     s.time<=now&&s.time>now-90*minute&&validTemp(s.values?.temp);
 function add(samples,time,temp,now){
     const slot=Math.round(time/hour)*hour,delta=time-slot;
-    if(!Number.isSafeInteger(time)||time>now||slot>now||slot<=now-24*hour||
+    if(!Number.isSafeInteger(time)||time>now||slot>now||slot<=now-48*hour||
        Math.abs(delta)>window||!validTemp(temp))return;
     const old=samples.get(slot);
     // Keep the offset privately, so a later six-minute report cannot
@@ -44,7 +44,7 @@ function archive(site,payload,now){
         if(!Number.isFinite(row?.t)||typeof row.reference_time!=='string'||
            !/(?:Z|[+-]\d\d:\d\d)$/.test(row.reference_time))continue;
         const time=Date.parse(row.reference_time),temp=row.t-273.15;
-        if(!validTemp(temp)||!Number.isFinite(time)||time>now||time<=now-24*hour-window)continue;
+        if(!validTemp(temp)||!Number.isFinite(time)||time>now||time<=now-48*hour-window)continue;
         const [lo,hi]=readings.get(time)??[temp,temp];
         readings.set(time,[Math.min(lo,temp),Math.max(hi,temp)]);
     }
@@ -64,7 +64,13 @@ export async function prefillSnowAir(previous,now,leased,headers,request=fetch){
     for(const s of rows(previous?.stations)){
         if(!measured(s,now)||!s.source.includes('LiveStation'))continue;
         const cached=old.get(s.id);
-        if(same(cached,s)&&(pause(cached.retryAt,now)||savedSamples(cached,now).size>=21))continue;
+        // Backfill the second day from the same response, under the
+        // existing per-site cooldown and regional limit of four requests.
+        if(same(cached,s)){
+            if(pause(cached.retryAt,now))continue;
+            const saved=savedSamples(cached,now);
+            if(saved.size>=46&&[...saved.keys()].filter(t=>t>now-24*hour).length===24)continue;
+        }
         targets.set(s.id,s);
     }
     const score=s=>Math.abs(s.values.temp)+s.alt/450;
@@ -115,12 +121,13 @@ export function snowAirCache(previous,stations,now,batch=[]){
 
 // Only publish stations which passed the final quality check. Never expose
 // the stored offsets, failed requests, or identifiers of rejected sensors.
-export function publicSnowAir(cache,now,current){
+export function publicSnowAir(cache,now,current,hours=24){
     const active=new Map(rows(current).filter(s=>s?.tempUse==='reference'&&measured(s,now)).map(s=>[s.id,s]));
     const output=[];
     for(const s of rows(cache?.snowAir)){
         if(!validSite(s)||!same(active.get(s.id),s))continue;
-        const values=[...savedSamples(s,now).values()].sort((a,b)=>a[0]-b[0]).map(([time,temp])=>[time,temp]);
+        const values=[...savedSamples(s,now).values()].filter(([time])=>time>now-(hours===48?48:24)*hour)
+            .sort((a,b)=>a[0]-b[0]).map(([time,temp])=>[time,temp]);
         if(values.length){
             output.push({id:s.id,lat:s.lat,lon:s.lon,alt:s.alt,values});
             active.delete(s.id);
