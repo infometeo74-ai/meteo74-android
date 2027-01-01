@@ -61,6 +61,33 @@ test('Le secours recouvre les vallées et le massif du Mont-Blanc sans capteur l
  assert.ok(output.values.every((v,i)=>!(dem[i]&32768)||Number.isFinite(v)));
  assert.ok(output.values[R.indexAt(6.865,45.833)]<output.values[R.indexAt(6.14,46.2)]);
 });
+test('La grille 24 h de secours couvre les quatre côtés sans modifier le cumul central',async()=>{
+ const values=sample();
+ for(const p of values){p.hourly.snowfall[23]=2;p.hourly.snowfall_height[23]=500;}
+ const api=client(async()=>values);
+ await api.request(T,new AbortController().signal,T);
+ const bytes=new Uint8Array(fs.readFileSync(path.join(web,'assets/forecast/altitudes.bin'))).buffer;
+ const {fade}=require(path.join(web,'forecast-temperature'));
+ const n=132;
+ const central=Field.freshSnowFrame({...Field.grid,nx:12,ny:11,time:T,snowElevation:Array(n).fill(1000),
+  fresh:{hours:24,values:Array(n).fill(12),levels:Array(n).fill([[600,12]])}});
+ const original=R.localSnow(bytes,central,[],T,null,fade);
+ const extended={...central,region:api.get('fresh',T)};
+ const args=[bytes,extended,[],T,null,fade];
+ const prepared=structuredClone(R.regionalSnow(...args,{prepare:true}));
+ const result=R.regionalSnow(...args,{prepared});
+ let count=0;
+ for(let i=0;i<original.values.length;i++)if(Number.isFinite(original.values[i])){
+  assert.equal(result.values[i],original.values[i]);count++;
+ }
+ assert.ok(count>17000);
+ for(const [x,y] of [[6.2,46.6],[7.3,46.1],[6.62,45.45],[5.6,46.12]]){
+  assert.ok(Number.isNaN(original.at(x,y,1000)));
+  assert.ok(result.fade(x,y)>0&&result.at(x,y,1000)>0);
+ }
+ assert.equal(result.at(6.2,46.6,300),0);
+ assert.equal(result.fade(5,45.12),0);
+});
 test('Des points, des heures ou des unités erronés ne fabriquent aucune mesure',()=>{
  for(const bad of [a=>a.pop(),a=>a.reverse(),a=>a[0].utc_offset_seconds=7200,
    a=>a[1].hourly.time[23]='2025-01-01T10:00',a=>a[2].elevation=null]){

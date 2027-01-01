@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 157,
-  "versionName": "0.10.113",
-  "file": "Meteo74-0.10.113.apk",
+  "versionCode": 158,
+  "versionName": "0.10.114",
+  "file": "Meteo74-0.10.114.apk",
   "size": 12570411,
-  "sha256": "32dff84037fa47a32c01208ef8d60c2c6d8a630f478161fb44059da7bebc96c5",
-  "notes": "Neige fraîche 24 h. La légende d’origine est rétablie. Le correctif des bandes sur les versants est conservé.",
-  "sourceCommit": "5720c953c34d06ea0ca298f6265bba521c94589c"
+  "sha256": "e7d290acc4c0e3ccf8b0dd7042aeff2194e53867b5eb4cdddbbec6f5e5af1124",
+  "notes": "Neige fraîche 24 h. Quand la grille régionale manque, les données de secours de la même heure complètent les alentours de la Haute-Savoie. Les cumuls du centre et la légende restent inchangés.",
+  "sourceCommit": "f8b1543687b81091e646ca881f4b516e04ff2b84"
 }

@@ -19,10 +19,10 @@ function model(){
  frame.region={...frame,west:5,east:7.73,south:45.1,north:47};
  return frame;
 }
-function session({readModel=model,daily}={}){
+function session({readModel=model,daily,reserve}={}){
  const calls=[],cache={},items={};
  const $=id=>items[id]??={style:{},appendChild(){}};
- const input={ObservationField:F,ForecastTemperature,AbortController,document:{hidden:false},navigator:{onLine:true},
+ const input={ObservationField:F,ForecastTemperature,MeteoMapReserve:reserve,AbortController,document:{hidden:false},navigator:{onLine:true},
   Date:class extends Date{static now(){return now;}},SwissRadar:{dailyCPC:daily,loadFrames:async()=>[]},
   clearTimeout,setTimeout,fetch:async src=>({ok:true,arrayBuffer:async()=>bytes(src)})};
  vm.runInNewContext(read('observations.js').toString(),input);
@@ -62,6 +62,62 @@ test('Les 24 h radar ne sont demandées que pour la carte de neige fraîche',asy
  assert.equal(calls[0].fresh,null);
  await observations.previews(['fresh'],false,()=>{});
  assert.equal(count,1);
+});
+test('Neige fraîche : le secours régional complète le centre sans décaler les heures radar',async()=>{
+ let available=false,requests=0,source=model();
+ const backup={...F.freshSnowFrame(source.region),reserve:true};
+ backup.values.snow=[7,7,7,7];
+ const reserve={create:()=>({
+  get:(key,time)=>available&&key==='fresh'&&time===t?backup:null,
+  remember(){},async request(time){assert.equal(time,t);requests++;available=true;return true;}
+ })};
+ const points=[];
+ const {observations,cache}=session({reserve,readModel:()=>structuredClone(source),
+  daily:async(_,signal,end,locations)=>{points.push(locations.length);return {count:0,time:end};}});
+ async function read(){
+  let latest;
+  await observations.previews(['fresh'],true,(key,data)=>{if(data)latest=data.model;});
+  return latest;
+ }
+ source.region=null;
+ const extended=await read();
+ assert.equal(requests,1);
+ assert.equal(extended.region,backup);
+ assert.deepEqual(extended.values.snow,[0,1,2,3]);
+ assert.equal(cache['obs-v3-model'].region,null);
+ assert.deepEqual(points,[4]);
+ source=model();
+ const restored=await read();
+ assert.deepEqual(restored.region.values.snow,[0,1,2,3]);
+ assert.equal(restored.region.reserve,undefined);
+ assert.equal(points.at(-1),8);
+ // Depth alone cannot replace a valid 24 h regional accumulation.
+ delete source.region.fresh;
+ assert.deepEqual((await read()).region.values.snow,[0,1,2,3]);
+ assert.equal(requests,1);
+});
+test('Un secours de neige au sol ou d’une autre heure ne remplit pas la carte de neige fraîche',async()=>{
+ const primary=model();primary.region=null;
+ for(const stale of [model().region,{...F.freshSnowFrame(model().region),time:t-3600000}]){
+  const reserve={create:()=>({get:()=>stale,remember(){},request:async()=>false})};
+  const {observations}=session({reserve,readModel:()=>primary});
+  let latest;
+  await observations.previews(['fresh'],true,(k,data)=>{if(data)latest=data.model;});
+  assert.equal(latest.region,null);
+ }
+});
+test('Un rafraîchissement central conserve les lignes radar de la région de la même heure',async()=>{
+ const first=model(),second=model();
+ first.fresh.context.rows=[1,2,3,4,5,6,7,8].map(n=>[n]);
+ second.fresh.context.rows=[9,10,11,12].map(n=>[n]);
+ second.region=null;
+ const inputs=[first,second];
+ const {observations,cache}=session({readModel:()=>inputs.shift(),daily:async()=>({count:0,time:t})});
+ for(let i=0;i<2;i++)await observations.previews(['fresh'],true,()=>{});
+ const frame=cache['obs-v3-model'];
+ assert.equal(frame.region.time,t);
+ assert.deepEqual(frame.fresh.context.rows.flat(),[9,10,11,12,5,6,7,8]);
+ assert.equal(F.snowPoints(frame).length,8);
 });
 test('Une tuile neige attend la correction horaire et garde la grille simple en secours',async()=>{
  for(const fail of [false,true]){

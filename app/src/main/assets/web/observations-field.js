@@ -785,7 +785,7 @@ function fallProfile(z,cm,pairs){
  }
  return {below,unknown:missing,edgeBelow,edgeAbove:marginal*scale};
 }
-function snowProfiles(frame,elevation){
+function snowProfiles(frame,elevation,central){
  const {nx,ny,west,east,south,north}=frame;
  const dx=(east-west)/(nx-1),dy=(north-south)/(ny-1),sites=[];
  function add(lat,lon,z,cm,levels,quality=1){
@@ -919,6 +919,23 @@ function snowProfiles(frame,elevation){
     if(!(cm>0&&cm<2&&cm>higher&&sum[j]>0))continue;
     const remote=cm*(farAbove[j]+farBelow[j])/sum[j];
     table[start+j]-=Math.min(cm-higher,remote)*ease(2-cm);
+   }
+  }
+ }
+ // The 7 x 6 fallback has a much wider interpolation kernel. Keep the
+ // original centre (including all four corners of each sampled cell)
+ // and transition to the wider field over ~8 km outside it. Do this
+ // once, before applying gauges, for both worker and direct rendering.
+ if(central){
+  const local=snowProfiles(central,elevation);
+  const left=Math.floor(gx(central.west)),right=Math.ceil(gx(central.east));
+  const bottom=Math.floor(gy(central.south)),top=Math.ceil(gy(central.north));
+  for(let y=0;y<sy;y++)for(let x=0;x<sx;x++){
+   const d=Math.hypot(Math.max(0,left-x,x-right),Math.max(0,bottom-y,y-top));
+   if(d>=4)continue;
+   const mix=ease(d/4),start=(y*sx+x)*nz;
+   for(let j=start;j<start+nz;j++)if(Number.isFinite(local[j])){
+    table[j]=!mix||!Number.isFinite(table[j])?local[j]:local[j]+mix*(table[j]-local[j]);
    }
   }
  }
@@ -1742,7 +1759,7 @@ function loneTrace(s,records,time,elevation,reference){
 // Keep the expensive terrain work separate from point queries. Only data
 // (including the path costs) crosses the worker boundary, never functions.
 function snowSupport(records,frame,now,inside,elevation,sample){
- const table=hasModel('snow',frame)?snowProfiles(frame,elevation):null,base=table&&snowProfileAt(table,frame);
+ const table=hasModel('snow',frame)?snowProfiles(frame,elevation,frame.centralFresh):null,base=table&&snowProfileAt(table,frame);
  const stations=[],bins=Array.from({length:sx*sy},()=>[]),time=base?frame.time:now;
  const seen=new Set(),domains=new Map(),anchors=[],links=new Map(),calibration=[],valleys=[],routes=new Map();
  if(frame?.fresh24){
@@ -2560,7 +2577,8 @@ function regionalSnow(bytes,model,records,now,sample,fade,options){
   snowValleys.push([south+Math.floor(i/nx)*(north-south)/(ny-1),west+i%nx*(east-west)/(nx-1),model.snowElevation[i],v]);
   if(model.fresh24)valleyLevels.push(model.levels?.[i]);
  });
- const field=snowField(dem,records,{...outer,snowValleys,valleyLevels},now,null,sample,options);
+ const centralFresh=model.fresh24&&outer.fresh24&&outer.reserve&&hasModel('snow',model)?model:null;
+ const field=snowField(dem,records,{...outer,snowValleys,valleyLevels,centralFresh},now,null,sample,options);
  if(options?.prepare)return field;
  return Object.assign(field,{dem,spatial:{grid,indexAt,snowTerrain},fade:(lon,lat)=>alpha[indexAt(lon,lat)]||0});
 }
