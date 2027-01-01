@@ -1067,9 +1067,9 @@ test('Carte et Montagne distinguent les deux périodes, effacent une fenêtre p�
  controller.enter();await controller.refresh();
  const initial=fits;
  await $('obs-snow-fresh').onclick();inspect();
- assert.match(popup.label,/3 cm.*fonte.*24 h/);
+ assert.match(popup.label,/3 cm.*Cumul estimé sur 24 h/);
  await btn.onclick();inspect();
- assert.match(popup.label,/fonte.*48 h/);
+ assert.match(popup.label,/15 cm.*Cumul estimé sur 48 h/);
  assert.doesNotMatch(popup.label,/82 cm|<b>3 cm|24 h/);
  assert.match($('obs-caption').textContent,/Du 23 nov.*23:00 au 25 nov.*23:00/);
  assert.match($('obs-key-name').textContent,/48 h/);

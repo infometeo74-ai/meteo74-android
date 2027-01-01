@@ -139,14 +139,16 @@ async function readCPC(worker,url,time,points,signal){
   worker.postMessage({bytes,time,points},[bytes]);
  });
 }
-async function dailyCPC(fetchJSON,signal,end,points,storage){
+async function dailyCPC(fetchJSON,signal,end,points,storage,previous=false){
+ // Do not evict today's samples when requesting the previous UTC window.
+ const key=previous?cacheKey+'-previous':cacheKey;
  if(!Number.isSafeInteger(end)||end%hour||end>Date.now()||end<24*hour||
     !Array.isArray(points)||!points.length||points.length>4096||!points.every(p=>Array.isArray(p)&&p.length===2))
   throw Error('Fenêtre radar invalide');
  const times=Array.from({length:24},(_,i)=>end-(23-i)*hour);
  const hours=Array(24).fill(null),rows=Array(24).fill(null),grid=JSON.stringify(points);
  let saved;
- try{saved=storage?.get(cacheKey,null);}catch{/* Cache optional. */}
+ try{saved=storage?.get(key,null);}catch{/* Cache optional. */}
  if(saved?.grid===grid&&Number.isSafeInteger(saved.time)&&saved.time%hour===0&&Array.isArray(saved.rows)){
   const shift=(end-saved.time)/hour;
   for(let i=0;i<24;i++)try{
@@ -188,7 +190,7 @@ async function dailyCPC(fetchJSON,signal,end,points,storage){
  if(signal?.aborted)throw signal.reason||Error('Annulé');
  const count=hours.filter(Boolean).length;
  if(count>restored)
-  try{storage?.set(cacheKey,{grid,time:end,rows});}catch{/* Local storage may be full. */}
+  try{storage?.set(key,{grid,time:end,rows});}catch{/* Local storage may be full. */}
  return {time:end,hours,count};
 }
 return {timestamp,framesFromItems,loadFrames,decode,cell,valueAt,dailyCPC,sampleCPC};

@@ -93,7 +93,7 @@ function dailyMock(t,change=()=>{}){
   const digits=n=>String(n).padStart(2,'0');
   return 'cpc'+digits(d.getUTCFullYear()%100)+String(day).padStart(3,'0')+digits(d.getUTCHours())+digits(d.getUTCMinutes())+'9_00060.001.h5';
  };
- for(let i=-24;i<=1;i++)for(const offset of [0,5*60000]){
+ for(let i=-47;i<=1;i++)for(const offset of [0,5*60000]){
   const time=windowEnd+i*hour+offset,id=new Date(time).toISOString().slice(0,10).replaceAll('-','')+'-ch';
   const name=file(time),href='https://data.geo.admin.ch/ch.meteoschweiz.ogd-radar-precip/'+id+'/'+name;
   if(!data.has(id))data.set(id,{id,assets:{}});
@@ -124,7 +124,7 @@ function dailyMock(t,change=()=>{}){
   return new Response(Float64Array.of(time).buffer);
  });
  const points=[[46,6],[45,6],[50,6]];
- const read=(end=windowEnd,coords=points,signal)=>R.dailyCPC(fetchJSON,signal,end,coords,storage);
+ const read=(end=windowEnd,coords=points,signal,older=false)=>R.dailyCPC(fetchJSON,signal,end,coords,storage,older);
  return {requests,catalogs,read,points,stats:()=>[created,stopped,peak]};
 }
 test('Le cumul CPC utilise 24 heures disjointes, réutilise 23 heures en cache et vérifie les coordonnées',async t=>{
@@ -152,6 +152,18 @@ test('Le cumul CPC utilise 24 heures disjointes, réutilise 23 heures en cache e
  assert.deepEqual(stats(),[7,7,3]);
  await assert.rejects(read(windowEnd+1));
  await assert.rejects(read(Math.ceil(Date.now()/hour)*hour+hour));
+});
+test('Le radar des 24 h précédentes ne remplace pas les échantillons des dernières 24 h',async t=>{
+ const {requests,read,points}=dailyMock(t);
+ const recent=await read();
+ const earlier=()=>read(windowEnd-24*hour,points.slice(0,2),undefined,true);
+ const previous=await earlier();
+ assert.equal(previous.count,24);
+ assert.deepEqual(previous.hours[23],[0,.76]);
+ assert.deepEqual(recent.hours[0],[0,.77,null]);
+ assert.deepEqual(await read(),recent);
+ assert.deepEqual(await earlier(),previous);
+ assert.equal(requests.length,48);
 });
 test('Le CPC ignore les liens externes, les noms incohérents et les heures manquantes',async t=>{
  const {requests,read}=dailyMock(t,(items,file)=>{

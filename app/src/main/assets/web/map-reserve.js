@@ -139,6 +139,13 @@ function create({storage,fetchJSON,Field}){
     choices[k]=usable.find(m=>m.values[k].every(Number.isFinite))||usable[0];
    }
   }
+  // The earlier window uses the same gross-snow totals and altitude
+  // profiles as 'fresh'. No humidity or post-fall temperature is required.
+  if(key==='previousFresh'&&!('previousFresh' in choices)){
+   const earlier=Field.freshSnowFrame(frame(direct?.previous,time-24*hour,true));
+   if(earlier)earlier.reserve=true;
+   choices.previousFresh=earlier;
+  }
   if((key==='retained24'||key==='retained48')&&!('retained24' in choices)){
    const current=raw(direct,time),previousFresh=current&&raw(direct?.previous,time-24*hour);
    choices.retained24=current;
@@ -177,7 +184,8 @@ function create({storage,fetchJSON,Field}){
   // An older cache can still serve ordinary maps while snow upgrades it.
   function ready(){
    if(!frame(direct,time,true))return false;
-   if(hours!==24&&hours!==48)return true;
+   if(hours===48)return !!get('fresh',time)&&!!get('previousFresh',time);
+   if(hours!==24)return true;
    return !!get('retained'+hours,time);
   }
   if(signal.aborted||(retry>now&&retry<=now+10*60000)||ready())return false;

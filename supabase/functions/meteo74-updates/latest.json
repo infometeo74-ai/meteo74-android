@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 160,
-  "versionName": "0.10.116",
-  "file": "Meteo74-0.10.116.apk",
+  "versionCode": 161,
+  "versionName": "0.10.117",
+  "file": "Meteo74-0.10.117.apk",
   "size": 12566315,
-  "sha256": "5ccf4aa06f1507ef365602c9aac6e5988a2e3656cb26ae00d377184c1dd3c5fd",
-  "notes": "Neige fraîche 24 h et 48 h. Les fines couches fondent moins vite la nuit près de 0 °C. La pluie et les redoux restent pris en compte.",
-  "sourceCommit": "156da53363783a7d2846c539a8a95f3d4a84805c"
+  "sha256": "8c2fc14e8c507408b3bae316d1cde489c80749f7e370c7ba2cd2f0d0617fa77e",
+  "notes": "La carte Neige fraîche 24 h retrouve le calcul de la version 0.10.114. Les 48 h restent disponibles. Les deux cartes indiquent la neige tombée sans déduire la fonte ni le tassement.",
+  "sourceCommit": "e5f2f56790bede52daeafc4418a1e1c2a58bfbf6"
 }

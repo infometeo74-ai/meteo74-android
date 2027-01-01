@@ -5,12 +5,12 @@ const count=R.grid.width*R.grid.height;
 // The controller terminates this worker after one job, so ownership of
 // the large profile and slope grids can move directly to the renderer.
 async function snowField(bytes,model,records,now,fine,overview){
- importScripts('terrain-grid.js','valley-grid.js','forecast-pack.js');
+ importScripts('terrain-grid.js','valley-grid.js');
  if(fine&&!await MeteoTerrain.load())throw Error('Relief indisponible');
  const sample=fine?MeteoTerrain.sample:null;
  const args=[bytes,model,records,now,sample,ForecastTemperature.fade,{prepare:true}];
  const snow=R.regionalSnow(...args)||R.localSnow(...args);
- const arrays=[snow.table,snow.bias,snow.cover,snow.relief,snow.plateau,snow.slope?.height,snow.slope?.level,snow.slope?.edge,snow.slope?.mass];
+ const arrays=[snow.table,snow.previousDay?.table,snow.bias,snow.cover,snow.relief,snow.plateau,snow.slope?.height,snow.slope?.level,snow.slope?.edge,snow.slope?.mass];
  let background;
  if(overview){
   // Favourites need the observation profile only. Compute this raster

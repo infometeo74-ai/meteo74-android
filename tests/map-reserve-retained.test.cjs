@@ -48,6 +48,10 @@ test('La réserve passe de 24 à 48 h uniquement sur demande, avec deux jours UT
   const at=T+i*H,current=offline.get('retained48',at),previous=current.previousFresh;
   assert.equal(current.time,at);
   assert.equal(previous.time,at-24*H);
+  const gross=offline.get('previousFresh',at);
+  assert.equal(gross.time,at-24*H);
+  assert.deepEqual(gross.values.snow,previous.fresh.values);
+  assert.equal(gross.reserve,true);
   assert.equal(previous.previousFresh,undefined);
   const rows=[];
   for(const g of [previous,current]){
@@ -108,7 +112,7 @@ test('Une réponse 24 h tardive ne remplace pas la réserve 48 h déjà reçue',
  assert.equal(await pending,false);
  assert.ok(c.get('retained48',T));
 });
-test('La neige du premier jour traverse le second jour froid et fond lors d’un redoux pluvieux',async()=>{
+test('Les chutes de la veille restent dans les 48 h même après un redoux pluvieux',async()=>{
  const data=sample(48);
  for(const [k,p] of data.entries()){
   const h=p.hourly;
@@ -119,12 +123,13 @@ test('La neige du premier jour traverse le second jour froid et fond lors d’un
  }
  const c=client(async()=>data);
  await c.request(T,signal,T,48);
- const daily=Field.retainedSnowFrame(c.get('retained24',T),24);
- const full=Field.retainedSnowFrame(c.get('retained48',T),48);
+ const daily=c.get('fresh',T);
+ const first=c.get('previousFresh',T);
+ const full=Field.twoDaySnowFrame(daily,first);
  assert.ok(daily.values.snow.every(v=>v===0));
- assert.ok(full.values.snow[0]>0);
- assert.equal(full.values.snow[1],0);
- assert.equal(full.values.snow.filter(Number.isFinite).length,42);
+ assert.ok(full.previousDay.values.snow[0]>0);
+ assert.equal(full.previousDay.values.snow[1],full.previousDay.values.snow[0]);
+ assert.equal(full.previousDay.values.snow.filter(Number.isFinite).length,42);
 });
 test('Un ancien cache sans profil sert les autres cartes avant la mise à niveau sur demande',async()=>{
  const cache={},seed=client(async()=>sample(24),cache);
