@@ -98,6 +98,51 @@ test('Les mesures de hauteur au poste ont priorité, y compris un zéro et une t
  }
 });
 
+test('Une fine couche suit le coude de la vallée et reste du bon côté de la crête',()=>{
+ const f=frame({cm:.55}),point=[x+4/77.25,y,z];
+ // Un seul point du modèle à la bonne altitude. Les mailles voisines
+ // sont placées sur les versants, trop haut pour renseigner le fond.
+ f.snowElevation.fill(z+400);
+ f.snowElevation[4]=z;
+ const cover=ground(f),gross=cm(F.freshSnowFrame(f));
+ const valley=(width,rise=0)=>(lat,lon)=>({z:z+rise+
+  (Math.abs((lon-x)*77.25-2)<.55&&Math.abs((lat-y)*111.2)<width?550:0)});
+ const value=(field,sample)=>F.analyze('snow',dem,[],field,null,now,null,sample).at(...point);
+ const turn=valley(.85),along=value(cover,turn),fall=value(F.freshSnowFrame(f),turn);
+ assert.ok(gross>0&&along>.35&&along<=fall+1e-6);
+ assert.ok(value(cover,valley(.85,100))>.35);
+ assert.equal(value(cover,valley(20)),0);
+ assert.equal(value(ground(frame({cm:.55,t:6,rain:3})),turn),0);
+ assert.equal(map(cover).at(x+7.5/77.25,y,z),0);
+});
+
+test('Le thermomètre de la vallée reste utile à 5 km mais ne traverse pas une montagne',()=>{
+ const f=frame({t:2.5}),thermometer={...cold,lon:x+5/77.25};
+ const without=cm(ground(f)),withAir=cm(ground(f,[thermometer]));
+ assert.ok(withAir>without+.1);
+ const ridge=dem.slice();
+ for(let i=0;i<ridge.length;i++)if(Math.abs((F.cols[i%F.grid.width]-x)*77.25-2.5)<.65)
+  ridge[i]=32768|(z+500);
+ assert.equal(cm(F.groundSnowFrame(f,null,[thermometer],now,ridge)),without);
+ assert.equal(cm(F.groundSnowFrame(f,null,[thermometer],now,null)),without);
+});
+
+test('Les traces datées restent lisibles sur la palette de hauteur sans changer les cumuls',()=>{
+ assert.deepEqual(F.metrics.snow.ticks,[0,1,5,10,25,50,100,200,300]);
+ assert.deepEqual(F.metrics.fresh.ticks,[0,1,2,5,10,20,40,60]);
+ assert.notDeepEqual(F.rgb('fresh',1),F.rgb('snow',1));
+ assert.deepEqual(F.rgb('fresh',60),F.rgb('snow',300));
+ let last=0;
+ for(const v of [.05,.1,.15,.3,.5,.75,.8]){
+  const alpha=F.snowAlpha(v,false,undefined,v);
+  assert.ok(alpha>last&&alpha<=225);
+  last=alpha;
+ }
+ assert.ok(F.snowAlpha(.12,false,undefined,.12)>60);
+ assert.equal(F.snowAlpha(.12),0);
+ assert.equal(F.snowAlpha(.04,false,undefined,1),0);
+});
+
 test('Aucun ajout à une hauteur déjà modélisée ou à un dépôt disparu',()=>{
  const old=frame();
  old.values.snow.fill(1);

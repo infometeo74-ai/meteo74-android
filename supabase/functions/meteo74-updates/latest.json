@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 163,
-  "versionName": "0.10.119",
-  "file": "Meteo74-0.10.119.apk",
+  "versionCode": 164,
+  "versionName": "0.10.120",
+  "file": "Meteo74-0.10.120.apk",
   "size": 12570411,
-  "sha256": "e4f847a51b55facf5f7a15a20a6b5731266073403f371dc05e21d3d79b44a83a",
-  "notes": "La carte Neige au sol tient mieux compte des températures relevées pendant et après les chutes. La fonte reste faible près de zéro et augmente en cas de redoux ou de pluie.",
-  "sourceCommit": "3985037c9e100c53fb444914de8bb22db67b9ee7"
+  "sha256": "669dadfc60ff423675b5f51d5857dad1317b760be6296b5430d320608b8330f3",
+  "notes": "La carte Neige au sol suit mieux le fond des vallées et affiche les fines couches au dixième de centimètre. Nouveaux repères à 1 et 5 cm. Les cumuls de neige fraîche 24 h et 48 h restent inchangés.",
+  "sourceCommit": "1736992066e40bd51067cef4b33a794b60242776"
 }

@@ -112,7 +112,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations,currentSki
  let fresh=storage.get('obs-snow-fresh',false)===true;
  let duration=storage.get('obs-fresh-hours',24)===48?48:24;
  const inFresh=()=>inSnow()&&fresh;
- const snowCm=(v,x,y,h)=>(fresh||v<1&&field?.trace?.(x,y,h)>=.05)?Math.round(v*10)/10:Math.round(v);
+ const snowCm=(v,x,y,h)=>(fresh||v<3&&(v>=.5||field?.trace?.(x,y,h)>=.05))?Math.round(v*10)/10:Math.round(v);
  const displayMetric=()=>inFresh()?'fresh':metric;
  function selectSnow(next,hours=24){
   if(!active||!inSnow()||fresh===next&&(!next||hours===duration))return;

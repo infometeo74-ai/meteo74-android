@@ -33,7 +33,7 @@ const metrics={
  gust:{label:'Rafales',unit:'km/h',short:'',icon:'wind',radius:19,vertical:500,stops:[0,10,25,45,65,90,120,160],colors:['#d5e8e2','#aadbd5','#63c3b4','#8fba78','#eac466','#e18d50','#b94f73','#72468b'],ticks:[0,25,45,65,90,120,160]},
  humidity:{label:'Humidité',unit:'%',short:'',icon:'drop',radius:22,vertical:750,stops:[0,20,40,60,80,100],colors:['#e4bd7c','#dfcb92','#c1d9af','#8bcab9','#57aaba','#4078a3'],ticks:[0,20,40,60,80,100]},
  pressure:{label:'Pression au niveau de la mer',brief:'Pression',unit:'hPa',short:'',icon:'pressure',radius:16,vertical:0,stops:[970,985,1000,1015,1030,1045],colors:['#8264ae','#7083c0','#73baca','#a6cdb0','#e2ce81','#d69060'],ticks:[970,985,1000,1015,1030,1045]},
- snow:{label:'Neige au sol',brief:'Neige',unit:'cm',short:'',icon:'mountain',radius:10,vertical:150,stops:[0,1,5,10,25,50,100,150,200,250,300],colors:['#f2f5f1','#d7f6fa','#a4e3ef','#69cadd','#379bc9','#286cba','#634dc0','#9b388e','#b51a58','#620e33','#000000'],ticks:[0,10,25,50,100,200,300]}
+ snow:{label:'Neige au sol',brief:'Neige',unit:'cm',short:'',icon:'mountain',radius:10,vertical:150,stops:[0,1,5,10,25,50,100,150,200,250,300],colors:['#f2f5f1','#d7f6fa','#a4e3ef','#69cadd','#379bc9','#286cba','#634dc0','#9b388e','#b51a58','#620e33','#000000'],ticks:[0,1,5,10,25,50,100,200,300]}
 };
 Object.assign(metrics,{
  fresh:{...metrics.snow,label:'Neige fraîche sur 24 h',stops:[0,.2,1,2,5,10,20,30,40,50,60],ticks:[0,1,2,5,10,20,40,60]},
@@ -70,7 +70,11 @@ function snowAlpha(cm,fresh=false,stops=metrics[fresh?'fresh':'snow'].stops,trac
  if(!fresh&&cm<1.25){
   // Do not uncover unrelated sub-centimetre interpolation noise.
   const background=cm<.5?0:ease((cm-.4)/.85);
-  return Math.round(225*Math.max(background,ease((Math.min(cm,trace)-.05)/.95)));
+  // Only a supported deposit can light up the first tenth. Keep the
+  // ground palette in cm, independent of the opacity used for visibility.
+  const layer=Math.min(cm,trace);
+  const visible=layer>=.05?Math.sqrt(Math.min(1,(layer-.04)/.76)):0;
+  return Math.round(225*Math.max(background,visible));
  }
  // Follow the final colour interval of each layer (24 h, forecast or depth).
  const start=stops.at(-2),end=stops.at(-1);
@@ -316,8 +320,11 @@ function groundSnowFrame(frame,radar,temperatures,now,dem,archive,local){
   const weight=new Float64Array(24),total=new Float64Array(24);
   for(const s of refs){
    const d2=((lat-s.site.lat)*111.2)**2+((lon-s.site.lon)*77.25)**2,dz=s.z-z;
-   if(d2>=25||Math.abs(dz)>=120||k<0||dem&&separated(dem,s,k%grid.width,Math.floor(k/grid.width),z))continue;
-   const w=ease(1-d2/25)*ease(1-Math.abs(dz)/120);
+   // Extend the reach only over verified terrain. At the end of a
+   // basin a nearby thermometer must not vanish at a 5 km boundary.
+   const reach=dem?7.5:5;
+   if(d2>=reach*reach||Math.abs(dz)>=120||k<0||dem&&separated(dem,s,k%grid.width,Math.floor(k/grid.width),z))continue;
+   const w=ease((reach-Math.sqrt(d2))/4)*ease(1-Math.abs(dz)/120);
    for(let j=0;j<24;j++){
     const sample=s.samples[j];
     if(!sample)continue;
@@ -370,35 +377,60 @@ function groundSnowFrame(frame,radar,temperatures,now,dem,archive,local){
  const ceiling=freshSnowFrame(frame,radar);
  return ceiling?{...frame,recentCover:cells,ceiling}:frame;
 }
-// Keep this last, short-range adjustment separate from the slope and
-// drainage passes. A bare or warm cell also participates in the average.
+// Share only the fraction left from a dated event. Missing data and
+// already positive model depths are not evidence of melt. Include cells
+// with known snowfall even if their calculated residue is now zero.
 function coverBins(cells,elevation){
  const bins=new Map();
  for(const p of cells){
-  const s={...p,reach:7,model:true,start:elevation(p.lon,p.lat)};
+  if(!(p.gross>0))continue;
+  const s={...p,reach:8,model:true,start:elevation(p.lon,p.lat)};
   const x=Math.floor(gx(s.lon)),y=Math.floor(gy(s.lat));
-  for(let j=Math.max(0,y-4);j<=Math.min(sy-1,y+4);j++)for(let i=Math.max(0,x-4);i<=Math.min(sx-1,x+4);i++){
+  for(let j=Math.max(0,y-5);j<=Math.min(sy-1,y+5);j++)for(let i=Math.max(0,x-5);i<=Math.min(sx-1,x+5);i++){
    const key=j*sx+i;
    if(!bins.has(key))bins.set(key,[]);
    bins.get(key).push(s);
   }
  }
- for(const [k,list] of bins)if(!list.some(s=>s.cm>=.05))bins.delete(k);
+ const used=new Set();
+ for(const [k,list] of bins){
+  if(!list.some(s=>s.cm>=.05))bins.delete(k);
+  else for(const s of list)used.add(s);
+ }
+ // Compute once in the worker. A route may turn along the valley floor
+ // without taking a shortcut across the ridge between two catchments.
+ for(const s of used){
+  // The model's cell height can differ from the actual starting point.
+  // Only the terrain sets the route. Keep the model altitude for snow.
+  if(Number.isFinite(s.start)&&Math.abs(s.start-s.alt)<=150)
+   s.distance=valleyDistance({...s,alt:s.start},elevation);
+ }
  return bins;
 }
-function recentDepth(cells,elevation,lon,lat,h,limit){
+function recentDepth(cells,lon,lat,h,limit,base,elevation){
  let mass=0,sum=0,gross=0,support=0;
+ // On the uphill side only, bridge to a snow-covered level in the
+ // same model column. Otherwise the thin layer fades out just before
+ // the main snowpack starts, leaving a dark outline around the valley.
+ const above=base(lon,lat,h+150);
+ const climb=Number.isFinite(above)?150*ease(above/2):0;
  for(const s of cells){
-  const dx=(s.lon-lon)*77.25,dy=(s.lat-lat)*111.2,d2=dx*dx+dy*dy,dz=h-s.alt;
-  if(d2>=49||Math.abs(dz)>=150)continue;
-  const range=ease(1-d2/49)*ease(1-Math.abs(dz)/150);
-  const local=range*localConnection(elevation,s,dx,dy,d2);
-  const w=local/(1+d2+(dz/70)**2);
+  const dx=(s.lon-lon)*77.25,dy=(s.lat-lat)*111.2,d2=dx*dx+dy*dy,dz=Math.abs(h-s.alt);
+  const vertical=150+(h>s.alt?climb:0);
+  if(d2>=64||dz>=vertical)continue;
+  // The route adds support around bends. Keep the existing direct
+  // terrain check for open slopes and cells of uncertain elevation.
+  const route=s.distance?ease((12-distanceTo(s,lon,lat))/6):0;
+  const link=route===1?1:Math.max(route,localConnection(elevation,s,dx,dy,d2));
+  const local=link*ease((vertical-dz)/80);
+  if(!local)continue;
+  // Require nearby support. A second cell further along the same
+  // channel can refine retention but cannot establish a deposit alone.
+  const w=local*ease((64-d2)/20)/(1+d2+(dz/70)**2);
   mass+=w;
-  gross+=(s.gross||0)*w;
-  if(!s.cm)continue;
+  gross+=s.gross*w;
   sum+=s.cm*w;
-  support=Math.max(support,local);
+  if(s.cm>0)support=Math.max(support,local*ease((49-d2)/20));
  }
  // The gross profile already applies the hourly rain/snow transition
  // at this altitude. Transfer retention once, capped by local support.
@@ -2640,7 +2672,7 @@ function snowField(dem,records,frame,now,outline,sample,options){
   if(!recent)return 0;
   const limit=maximum(lon,lat,h);
   if(!(limit>0))return 0;
-  let amount=recentDepth(recent,elevation,lon,lat,h,limit);
+  let amount=recentDepth(recent,lon,lat,h,limit,base,elevation);
   if(!amount)return 0;
   for(const s of bins[key]||[]){
    const d2=((lon-s.lon)*77.25)**2+((lat-s.lat)*111.2)**2;
