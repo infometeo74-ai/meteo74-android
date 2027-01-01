@@ -787,7 +787,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations,currentSki
   if(inFresh()&&!model)records=[];
   const now=Date.now();
   const signature=[displayMetric(),inFresh()?duration:0,inFresh()?gauges?.retrievedAt:0,modelVersion,inSnow()&&!inFresh()?depths?.revision:0,inFresh()?0:snapshot?.retrievedAt,
-   metric==='snow'&&!fresh&&model?.recentCover?groundCache?.slot:0,inSnow()&&!inFresh()?snowSnapshot?.retrievedAt:0,records.map(s=>inFresh()?[s.id,s.time,s.values.fresh].join(':'):
+   metric==='snow'&&!fresh&&(model?.recentCover||model?.thaw)?groundCache?.slot:0,inSnow()&&!inFresh()?snowSnapshot?.retrievedAt:0,records.map(s=>inFresh()?[s.id,s.time,s.values.fresh].join(':'):
    inSnow()?[s.id,s.time,s.bulletinDay,s.observedAt,s.issuedAt,s.values.snow,s.depthEstimate?.cm].join(':'):s.id).join('.'),model?.time,model?.reserve,model?.region?.source,model?.region?.partial,acc?.time,!!acc?.values,!!terrain,!!regionalBytes,inSnow()&&!!snowSample,metric==='temp'?Math.floor(now/minute):0].join('/');
   updateStation();
   if(terrain&&signature!==fieldKey){

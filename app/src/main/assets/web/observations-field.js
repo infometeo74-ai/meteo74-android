@@ -282,12 +282,17 @@ function snowThermometers(temperatures,archive,local,end,now){
  for(const row of Array.isArray(temperatures)?temperatures:[]){
   const s=temperatureSite(row,now);
   if(s&&tempUse(row)==='reference'&&row.id&&row.time<=now)
-   sites.set(row.id,{...s,samples:Array(24)});
+   sites.set(row.id,{...s,samples:Array(24),after:new Map()});
  }
  function add(row,time,value){
   const s=sites.get(row?.id);
   if(!s||s.site.lat!==row.lat||s.site.lon!==row.lon||s.z!==row.alt||
      !Number.isSafeInteger(time)||time>now||!Number.isFinite(value)||Math.abs(value)>55)return;
+  // Never apply a mid-hour reading to the previous, completed hour.
+  if(time>end){
+   if(time<=s.site.time)s.after.set(time,value);
+   return;
+  }
   const slot=Math.round(time/hour)*hour,delta=Math.abs(time-slot),j=23+(slot-end)/hour;
   if(j<0||j>23||delta>20*60000||delta>=(s.samples[j]?.delta??Infinity))return;
   s.samples[j]={delta,value};
@@ -301,10 +306,73 @@ function snowThermometers(temperatures,archive,local,end,now){
  for(const s of sites.values())add(s.site,s.site.time,s.temp);
  return [...sites.values()];
 }
+// Interpolate only between observations. Integrate the positive part
+// of the thermal signal so a brief peak cannot warm an entire hour.
+function thawIndex(air){
+ return air>0?air*ease((air-.7)/2.3):0;
+}
+function meanThaw(from,to){
+ let sum=0;
+ for(let i=0;i<6;i++)sum+=thawIndex(from+(to-from)*(i+.5)/6);
+ return sum/6;
+}
+function observedThaw(refs,end){
+ const sites=[];
+ for(const s of refs){
+  if(!s.after.size&&s.site.time!==end)continue;
+  let t=end,air=s.samples[23]?.value,degreeHours=0;
+  for(const [time,value] of [...s.after].sort((a,b)=>a[0]-b[0])){
+   if(Number.isFinite(air))degreeHours+=meanThaw(air,value)*(time-t)/3600000;
+   t=time;air=value;
+  }
+  // An isolated reading cannot establish a warm interval. A cold site
+  // can still limit the influence of a warmer, more distant neighbour.
+  if(s.after.size+Number(!!s.samples[23])<2&&thawIndex(s.temp)>0)continue;
+  const {lon,lat,alt}=s.site;
+  sites.push({lon,lat,alt,degreeHours});
+ }
+ return sites.some(s=>s.degreeHours>0)?sites:null;
+}
+// Between two model times only the interval covered by actual
+// thermometers is known. Air exchange uses the same 3 mm per degree
+// day as Pack.melt. A thin deposit responds faster than settled snow.
+function thawBins(sites,elevation){
+ const bins=new Map();
+ for(const p of sites){
+  const s={...p,reach:7.5,model:true,start:elevation(p.lon,p.lat)};
+  const x=Math.floor(gx(s.lon)),y=Math.floor(gy(s.lat));
+  for(let j=Math.max(0,y-4);j<=Math.min(sy-1,y+4);j++)for(let i=Math.max(0,x-4);i<=Math.min(sx-1,x+4);i++){
+   const key=j*sx+i;
+   if(!bins.has(key))bins.set(key,[]);
+   bins.get(key).push(s);
+  }
+ }
+ return bins;
+}
+function afterThaw(sites,elevation,lon,lat,h,cm,thin){
+ if(!sites||!(cm>0))return cm;
+ let weight=0,total=0,support=0;
+ for(const s of sites){
+  const dx=(s.lon-lon)*77.25,dy=(s.lat-lat)*111.2,d2=dx*dx+dy*dy,dz=Math.abs(h-s.alt);
+  if(d2>=s.reach*s.reach||dz>=120)continue;
+  const link=ease((s.reach-Math.sqrt(d2))/4)*ease(1-dz/120)*localConnection(elevation,s,dx,dy,d2);
+  const w=link/(.04+d2+(dz/70)**2);
+  weight+=w;total+=w*s.degreeHours;support=Math.max(support,link);
+ }
+ if(!weight)return cm;
+ // Water equivalent to depth in cm, with assumed densities of 100
+ // and 250 kg/m³ respectively. There is no second hourly compaction.
+ const water=3/24*support*total/weight;
+ return Math.max(0,cm-water*(thin?1:.4)*(1+.55/(1+cm**3)));
+}
 // A model can round every ground depth to zero while reporting hourly
 // snowfall. Estimate a shallow layer independently. Never feed this back
 // into the snowfall totals, the station history or the model's next run.
 function groundSnowFrame(frame,radar,temperatures,now,dem,archive,local){
+ if(frame?.thaw||frame?.recentCover){
+  const {thaw,recentCover,ceiling,...raw}=frame;
+  frame=raw;
+ }
  const end=frame?.time,ctx=frame?.fresh?.context,hour=3600000;
  if(!frame||frame.reserve||frame.fresh24||!Number.isSafeInteger(end)||end!==Math.floor(now/hour)*hour||
     ctx?.time!==end||frame.fresh.hours!==24||!hasModel('snow',frame)||
@@ -315,6 +383,7 @@ function groundSnowFrame(frame,radar,temperatures,now,dem,archive,local){
  if(ctx.rows.length!==points.length||ctx.depths.length!==n+(frame.snowValleys?.length||0))return frame;
  const cpc=radar?.time===end&&radar.hours?.length===24?radar.hours:null;
  const refs=snowThermometers(temperatures,archive,local,end,now);
+ const thaw=observedThaw(refs,end);
  function airSeries(lat,lon,z,hours){
   const k=indexAt(lon,lat);
   const weight=new Float64Array(24),total=new Float64Array(24);
@@ -332,7 +401,7 @@ function groundSnowFrame(frame,radar,temperatures,now,dem,archive,local){
     weight[j]+=w;total[j]+=w*Math.max(-3,Math.min(3,delta));
    }
   }
-  return hours.map((h,j)=>h[4]+total[j]/Math.max(1,weight[j]));
+  return {air:hours.map((h,j)=>h[4]+total[j]/Math.max(1,weight[j])),weight};
  }
  const cells=[];
  for(let i=0;i<ctx.depths.length;i++){
@@ -350,7 +419,7 @@ function groundSnowFrame(frame,radar,temperatures,now,dem,archive,local){
       h[4]>=-60&&h[4]<=50&&h[5]>=-80&&h[5]<=50&&(h[3]==null||Number.isFinite(h[3])&&h[3]>=0)))continue;
   const parts=[],event=snowEvent(cm,z,hours,cpc,i,parts,true);
   if(!event||event.cm<.05||event.traceHour>=0&&isolatedTrace(points,ctx.rows,i,event.traceHour,z))continue;
-  const pack=new Pack(),airTemps=airSeries(lat,lon,z,hours);
+  const pack=new Pack(),seriesAir=airSeries(lat,lon,z,hours);
   cell.gross=event.cm;
   // Do not restore an earlier deposit after the model saw it disappear.
   let start=24;
@@ -362,20 +431,30 @@ function groundSnowFrame(frame,radar,temperatures,now,dem,archive,local){
    // Near freezing, an hour of mixed precipitation is weak evidence
    // of thaw. Keep the heat from rain, but ramp up turbulent exchange
    // gradually. Newly deposited snow was exposed for only part of the hour.
-   const air=airTemps[j],dry=1-ease(rain);
+   const air=seriesAir.air[j],dry=1-ease(rain);
    const effective=air-.8*Math.min(2,Math.max(0,t-tw))*dry;
-   const thaw=ease((effective-.7)/2.3);
+   const factor=ease((effective-.7)/2.3);
    const exposed=snow?1-.5*snow/(pack.cm+snow):1;
    const heat=Pack.melt(effective,rain,0,pack.cm+snow);
    const rainHeat=.007*rain*Math.max(0,effective);
-   const melt=(rainHeat+thaw*(heat-rainHeat))*exposed;
+   let melt=(rainHeat+factor*(heat-rainHeat))*exposed;
+   // During a dry interval with readings at both ends, use the actual
+   // warming or cooling trend. Keep rain and deposition in their own hour.
+   if(!snow&&!rain&&j>0&&pack.cm>0){
+    const trust=Math.min(1,seriesAir.weight[j-1],seriesAir.weight[j]);
+    if(trust>0){
+     const last=hours[j-1],before=seriesAir.air[j-1]-.8*Math.min(2,Math.max(0,last[4]-last[5]));
+     const index=meanThaw(before,effective);
+     melt+=trust*(Pack.melt(index,0,0,pack.cm)-melt);
+    }
+   }
    pack.step(solid,snow,rain,air,melt);
   }
   cell.cm=Math.min(pack.cm,event.cm);
  }
- if(!cells.some(c=>c.cm>=.05))return frame;
+ if(!cells.some(c=>c.cm>=.05))return thaw?{...frame,thaw}:frame;
  const ceiling=freshSnowFrame(frame,radar);
- return ceiling?{...frame,recentCover:cells,ceiling}:frame;
+ return ceiling?{...frame,recentCover:cells,ceiling,thaw}:frame;
 }
 // Share only the fraction left from a dated event. Missing data and
 // already positive model depths are not evidence of melt. Include cells
@@ -2633,8 +2712,24 @@ function snowField(dem,records,frame,now,outline,sample,options){
  }
  if(!options?.prepared&&!frame?.fresh24)
   state.references=depthReferences(records.filter(s=>!s.nativeModel&&!s.gridForecast),stations,inside,elevation,original,now);
+ if(!options?.prepared&&!frame?.fresh24&&frame?.thaw&&frame.time===Math.floor(now/3600000)*3600000)
+  state.thaw=thawBins(frame.thaw,elevation);
  function ground(lon,lat,h){
-  const cm=original(lon,lat,h);
+  let cm=original(lon,lat,h);
+  if(state.thaw&&cm>0){
+   const key=Math.floor(gy(lat))*sx+Math.floor(gx(lon));
+   const remaining=afterThaw(state.thaw.get(key),elevation,lon,lat,h,cm,false);
+   if(remaining<cm){
+    // Keep actual depth reports pinned, including zeros. Never
+    // apply the provisional temperature adjustment to a measurement.
+    let free=1;
+    for(const s of bins[key]||[]){
+     const d2=((lon-s.lon)*77.25)**2+((lat-s.lat)*111.2)**2;
+     free*=1-ease((4-d2)/3.75)*ease((140-Math.abs(h-s.alt))/110);
+    }
+    cm-=(cm-remaining)*free;
+   }
+  }
   if(!state.references?.size||!inside(lon,lat))return cm;
   return depthAtReferences(state.references,elevation,lon,lat,h,cm);
  }
@@ -2673,6 +2768,7 @@ function snowField(dem,records,frame,now,outline,sample,options){
   const limit=maximum(lon,lat,h);
   if(!(limit>0))return 0;
   let amount=recentDepth(recent,lon,lat,h,limit,base,elevation);
+  if(state.thaw)amount=afterThaw(state.thaw.get(key),elevation,lon,lat,h,amount,true);
   if(!amount)return 0;
   for(const s of bins[key]||[]){
    const d2=((lon-s.lon)*77.25)**2+((lat-s.lat)*111.2)**2;
@@ -2807,6 +2903,7 @@ function regionalSnow(bytes,model,records,now,sample,fade,options){
   if(alpha[i]>0)dem[i]|=32768;
  }
  const merged=mergeSnow(model,outer);
+ if(model.thaw&&!model.fresh24)merged.thaw=model.thaw;
  if(model.recentCover&&model.ceiling){
   const ceiling=model.ceiling;
   merged.recentCover=model.recentCover;

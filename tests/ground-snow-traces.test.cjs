@@ -222,3 +222,103 @@ test('Le point de vallée garde sa propre altitude dans la grille centrale et le
  f.fresh.valleys[0][2]+=1;
  assert.equal(ground(f).recentCover,undefined);
 });
+
+const minutes=n=>end+n*60000;
+const thermometer=(min,temp,patch)=>({...site,id:'mf-74000001',time:minutes(min),values:{temp},...patch});
+function during(f,last,first,duration,local=[],patch={}){
+ const row=thermometer(duration,last,patch);
+ const history=first==null?[]:[{...row,values:[[end,first]]}];
+ return F.groundSnowFrame(f,null,[row],minutes(duration),dem,history,local);
+}
+
+test('Entre deux grilles, le redoux ne compte que sur la durée mesurée',()=>{
+ const f=frame({slot:23}),raw=structuredClone(f);
+ const atTime=(m,n)=>map(m,[],minutes(n)).at(...at);
+ const left=(t,n)=>atTime(during(f,t,t,n),n);
+ const start=left(4,0),early=left(4,6),later=left(4,36);
+ assert.ok(start>early&&early>later&&later>left(4,54));
+ assert.ok(Math.abs((start-later)/(start-early)-6)<1e-5);
+ assert.equal(left(-1,48),left(.5,48));
+ assert.ok(left(.5,48)>left(1.5,48)&&left(1.5,48)>left(4,48));
+ assert.ok(atTime(during(f,4,0,36),36)>later);
+ const cool=during(f,0,4,36),peak=during(f,0,0,36,[thermometer(18,4)]);
+ assert.ok(atTime(cool,36)<start&&atTime(cool,36)>later);
+ assert.ok(atTime(peak,36)<left(0,36)&&atTime(peak,36)>later);
+ const warm=during(f,4,4,36);
+ assert.equal(atTime(warm,56),later);
+ assert.equal(atTime(during(warm,4,4,36),36),later);
+ assert.deepEqual(F.freshSnowFrame(warm),F.freshSnowFrame(raw));
+ assert.deepEqual(f,raw);
+});
+
+test('Les températures isolées, non fiables, tardives ou hors secteur ne font pas fondre la neige',()=>{
+ const f=frame(),baseline=cm(ground(f)),last=thermometer(36,5);
+ const check=(patch={},local=[])=>map(during(f,5,null,36,local,patch),[],minutes(36)).at(...at);
+ assert.equal(check(),baseline);
+ const earlier=thermometer(12,5);
+ assert.ok(check({},[earlier])<baseline);
+ assert.equal(check({},[earlier,earlier,last]),check({},[earlier]));
+ for(const patch of [{alt:z+10},{id:'mf-74000002'},{tempUse:'local'},{time:minutes(39)},
+  {values:{temp:null}},{values:{temp:56}},{lon:x+.02}])
+  assert.equal(check({},[{...earlier,...patch}]),baseline);
+ for(const patch of [{tempUse:'excluded'},{tempUse:'indicative'},{lon:x+.14},{alt:z+150},{time:minutes(40)}])
+  assert.equal(map(during(f,5,5,36,[],patch),[],minutes(36)).at(...at),baseline);
+});
+
+test('Une hauteur mesurée prime sur le redoux, même si le modèle contient déjà de la neige',()=>{
+ const f=frame({cm:0});
+ f.values.snow.fill(4);
+ for(const series of f.fresh.context.depths)series.fill(4);
+ const warm=during(f,5,5,42),date=minutes(42);
+ assert.equal(warm.recentCover,undefined);
+ const amount=map(warm,[],date).at(...at);
+ assert.ok(amount<4&&amount>3);
+ assert.equal(map(warm,[],date+hour).at(...at),4);
+ for(const snow of [0,1,5]){
+  const station={...site,values:{snow}};
+  assert.equal(map(warm,[station],date).at(...at),snow);
+ }
+});
+
+test('La correction thermique atteint la carte régionale et son rendu préparé, avec ou sans couche fine',()=>{
+ const R=F.regional(),T=require('../app/src/main/assets/web/forecast-temperature');
+ const bytes=new ArrayBuffer(4*R.grid.width*R.grid.height);
+ new Uint16Array(bytes,0,R.grid.width*R.grid.height).fill(z);
+ for(const depth of [0,4]){
+  const f=frame({cm:depth?0:1.2,slot:23});
+  f.values.snow.fill(depth);
+  for(const series of f.fresh.context.depths)series.fill(depth);
+  f.region={...R.grid,nx:4,ny:4,time:end,values:{snow:Array(16).fill(depth)},snowElevation:Array(16).fill(z)};
+  for(let i=0;i<16;i++)f.fresh.context.rows.push(structuredClone(f.fresh.context.rows[0]));
+  const warm=during(f,4,4,36),date=minutes(36);
+  const args=[bytes,warm,[],date,null,T.fade];
+  const prepared=structuredClone(R.regionalSnow(...args,{prepare:true}));
+  const read=m=>R.regionalSnow(bytes,m,[],date,null,T.fade,{queryOnly:true}).at(...at);
+  const actual=read(warm);
+  assert.ok(actual<read(ground(f))-.05);
+  assert.equal(actual,R.regionalSnow(...args,{prepared,queryOnly:true}).at(...at));
+  assert.ok(Math.abs(actual-map(warm,[],date).at(...at))<.001);
+ }
+});
+
+test('Le redoux à 3 km ne contourne ni une crête ni le froid constaté sur place',()=>{
+ const f=frame({slot:23}),date=minutes(30);
+ const far={lon:x+3/77.25},warm=thermometer(30,5,far);
+ const history=[{...warm,values:[[end,0]]}];
+ const model=stations=>F.groundSnowFrame(f,null,stations,date,dem,history);
+ const distant=model([warm]),coldHere=model([warm,thermometer(30,0,{id:'mf-74000002'})]);
+ const ridge=(lat,lon)=>({z:Math.abs((lon-x)*77.25-1.5)<.2?z+400:z});
+ const overRidge=F.analyze('snow',dem,[],distant,null,date,null,ridge).at(...at);
+ const base=cm(ground(f)),local=map(coldHere,[],date).at(...at);
+ assert.ok(map(distant,[],date).at(...at)<base-.1);
+ assert.ok(Math.abs(local-base)<.005);
+ assert.equal(overRidge,base);
+});
+
+test('Une heure froide suivie d’un bref redoux diffère de deux heures douces',()=>{
+ const f=frame({slot:21,t:2});
+ const air=thermometer(0,3);
+ const amount=previous=>cm(F.groundSnowFrame(f,null,[air],now,dem,
+   [{...air,values:[[end-hour,previous],[end,3]]}]));
+ assert.ok(amount(0)>amount(1.5)&&amount(1.5)>amount(3));
+});
