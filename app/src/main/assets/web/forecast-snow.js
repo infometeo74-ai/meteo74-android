@@ -281,20 +281,7 @@ function contactCooling(previous,basin,ground,air,quiet,shade,rain){
 }
 // Temperature-index estimate, mm water equivalent per hour. The rain
 // contribution only uses liquid water, never the solid part a second time.
-function melt(temp,rain,ground,cover,cooling=0,airShield=0){
-    // Near freezing, the wet-bulb depression can offset a small part of
-    // the available heat. Limit that effect in sun or rain. It cannot
-    // cancel heat from the ground or the liquid precipitation itself.
-    const positive=Math.max(0,temp);
-    const index=positive-Math.min(positive,cooling)*.75*smooth((2-temp)/2)*(1-smooth(rain));
-    const air=index*(3*(1-airShield)+1.5*Math.min(1,rain))/24+positive*.007*rain;
-    // Shallow, discontinuous snow is exposed to the surrounding warm
-    // ground. Reduce conductive heat under an insulating layer instead
-    // of discarding all sub-centimetre values after an arbitrary delay.
-    const exposure=1/(1+cover*cover*cover);
-    return air*(1+exposure*(.55+.45*smooth(rain)))+
-        exposure*.075*clamp(ground,0,8)*smooth((temp+5)/4);
-}
+const melt=Pack.melt;
 // Empirical extra air exchange during sustained, mild rain on low ground.
 // The decaying index measures recent warm rain, not additional water.
 // A refreeze, a fresh dry fall or an empty pack clears the previous episode.

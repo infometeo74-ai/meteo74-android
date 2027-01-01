@@ -5,7 +5,7 @@ const count=R.grid.width*R.grid.height;
 // The controller terminates this worker after one job, so ownership of
 // the large profile and slope grids can move directly to the renderer.
 async function snowField(bytes,model,records,now,fine,overview){
- importScripts('terrain-grid.js','valley-grid.js');
+ importScripts('terrain-grid.js','valley-grid.js','forecast-pack.js');
  if(fine&&!await MeteoTerrain.load())throw Error('Relief indisponible');
  const sample=fine?MeteoTerrain.sample:null;
  const args=[bytes,model,records,now,sample,ForecastTemperature.fade,{prepare:true}];

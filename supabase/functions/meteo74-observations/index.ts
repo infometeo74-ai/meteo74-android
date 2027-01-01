@@ -411,7 +411,7 @@ Deno.serve(async req=>{
             const raw=params.get("time"),time=raw===null?current:Number(raw);
             if(!Number.isSafeInteger(time)||time%hour!==0||time<current-48*hour||time>current)return reply({error:"Heure hors période"},400);
             const model=await memo("model-"+modelAttempt(now),180000,()=>regionalModel(now));
-            const frame=modelFrame(model,time,params.get("fresh")==="1",params.get("depth")==="1");
+            const frame=modelFrame(model,time,params.get("fresh")==="1",params.get("depth")==="1",params.get("retained")==="1");
             return reply(params.get("next")==="1"?{...frame,upcoming:upcomingFrames(model,current)}:frame,200,0);
         }
         if(mode==="daily"){

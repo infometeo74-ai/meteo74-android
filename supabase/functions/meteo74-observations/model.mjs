@@ -400,7 +400,7 @@ function wetBulb(t,rh,z){
     }
     return (lo+hi)/2;
 }
-function snowContext(model,index,frame){
+function snowContext(model,index,frame,withThaw=false){
     const first=index-lookback;
     if(first<0||frame.time>Date.now()||!model.air?.length)return null;
     const coords=(g,i)=>[g.south+Math.floor(i/g.nx)*(g.north-g.south)/(g.ny-1),
@@ -463,7 +463,11 @@ function snowContext(model,index,frame){
             const speed=finite(obs?.[2])&&obs[2]>=0?obs[2]:windMass?wind/windMass:null;
             const ratio=finite(speed)?100/Math.max(50,109+6*t+26*Math.sqrt(speed/3.6)):.7;
             const mm=finite(obs?.[3])&&obs[3]>=0?obs[3]:mass?water/mass:null;
-            return [Math.round(limit),Math.round(ratio*1000)/1000,finite(mm)?Math.round(mm*100)/100:null,fall?.[1]??null];
+            const row=[Math.round(limit),Math.round(ratio*1000)/1000,finite(mm)?Math.round(mm*100)/100:null,fall?.[1]??null];
+            // Thaw needs the local air and wet-bulb temperatures even in
+            // dry hours. A blended snow line cannot recover either one.
+            if(withThaw)row.push(t,Math.round(tw*100)/100);
+            return row;
         });
         return hours.some(Boolean)?hours:null;
     }
@@ -472,7 +476,7 @@ function snowContext(model,index,frame){
     if(frame.region)model.mesh.forEach((s,i)=>rows.push(context(s,...coords(frame.region,i),s.z,true)));
     return {time:frame.time,rows};
 }
-export function modelFrame(model,time,withSnowContext=false,withDepth=false) {
+export function modelFrame(model,time,withSnowContext=false,withDepth=false,withThaw=false) {
     const index=(time-model.start)/hour;
     if(!Number.isInteger(index)||index<0||time>(model.weatherEnd??model.end)||model.sites.length!==layout.nx*layout.ny)throw Error('Heure hors grille');
     const values={};
@@ -484,7 +488,18 @@ export function modelFrame(model,time,withSnowContext=false,withDepth=false) {
     const region=regionalFrame(model,time);
     const fresh=freshFrame(model.sites,index-lookback,time,model.freshSchema,model.valleys||[]);
     const frame={mode:'field',levels,region,fresh,airPoints,airSource:airPoints.length?model.snowSource:'',time,cycle:model.cycle,...layout,snowElevation:model.sites.map(s=>s.sz??null),elevation:model.sites.map(s=>s.z),values,source:'Météo-France via Open-Meteo',snowSource:model.snowSource||'',snowValleys:(model.valleys||[]).map(p=>[p.lat,p.lon,p.z,p.cm[index]])};
-    if((withSnowContext||withDepth)&&time<=model.end)fresh.context=snowContext(model,index,frame);
+    if((withSnowContext||withDepth||withThaw)&&time<=model.end)fresh.context=snowContext(model,index,frame,withThaw);
+    // Two disjoint UTC windows from one cached run. Only the central
+    // mesh and terrain samples have the earlier 24 complete hours.
+    if(withThaw&&fresh.context&&index>=freshHours+lookback){
+        const end=time-freshHours*hour,k=index-freshHours;
+        const past=freshFrame(model.sites,k-lookback,end,model.freshSchema,model.valleys||[]);
+        const previous={time:end,...layout,snowElevation:frame.snowElevation,fresh:past};
+        past.context=snowContext(model,k,previous,true);
+        const amount=(day,i)=>i<day.values.length?day.values[i]:day.valleys[i-day.values.length][3];
+        if(past.context?.rows.some((row,i)=>row?.every(Boolean)&&fresh.context.rows[i]?.every(Boolean)&&
+           finite(amount(past,i))&&finite(amount(fresh,i))))frame.previousFresh=previous;
+    }
     // Same run, same native points as the phase profiles. HS is an
     // instantaneous depth, so 24 intervals need both ends (25 values).
     // The wider regional mesh has no matching lookback.

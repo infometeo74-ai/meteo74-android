@@ -18,7 +18,7 @@
  <link rel="stylesheet" href="dashboard.css"><link rel="stylesheet" href="dashboard-live.css"><link rel="stylesheet" href="dashboard-maps.css"><link rel="stylesheet" href="dashboard-weather.css">
  <link rel="stylesheet" href="home-place.css">
  <link rel="stylesheet" href="audience.css"><link rel="stylesheet" href="owner.css">
- <script src="audience.js" data-version="0.10.114" defer></script><script src="owner.js" defer></script>
+ <script src="audience.js" data-version="0.10.115" defer></script><script src="owner.js" defer></script>
  <link rel="stylesheet" href="vigilance.css">
 </head>
 <body>
@@ -152,7 +152,8 @@
    <div id="weather-map-host"><div id="obs-panel">
    <div id="obs-snow-kind" role="group" aria-label="Quantité de neige affichée" hidden>
     <button type="button" id="obs-snow-depth" aria-pressed="true" aria-controls="obs-map">Neige au sol</button>
-    <button type="button" id="obs-snow-fresh" aria-pressed="false" aria-controls="obs-map">Neige fraîche 24 h</button>
+    <button type="button" id="obs-snow-fresh" aria-pressed="false" aria-controls="obs-map">Neige fraîche <span>24 h</span></button>
+    <button type="button" id="obs-snow-fresh48" aria-pressed="false" aria-controls="obs-map">Neige fraîche <span>48 h</span></button>
    </div>
    <article class="obs-map-card">
     <div id="obs-map" role="region" aria-label="Carte en couleurs de la Haute-Savoie et des alentours"></div>
@@ -387,6 +388,6 @@
     <a id="vig-source" href="https://vigilance.meteofrance.fr/fr/haute-savoie">Vigilance Météo-France ↗</a>
     <a href="https://www.facebook.com/Meteo74/">Facebook ↗</a>
    </div>
-   <p id="owner-entry"><img src="assets/brand.webp" alt="Météo74" class="about-logo">Version Android 0.10.114</p></div></dialog>
+   <p id="owner-entry"><img src="assets/brand.webp" alt="Météo74" class="about-logo">Version Android 0.10.115</p></div></dialog>
  <div id="toast" role="status" class="toast" hidden></div>
 </body></html>

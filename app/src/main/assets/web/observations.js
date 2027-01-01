@@ -108,11 +108,13 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations,currentSki
   return (liveStations?.peekWind?.()?.stations||[]).filter(s=>readable(s,metric)&&recent(s.time,30*minute));
  }
  let fresh=storage.get('obs-snow-fresh',false)===true;
+ let duration=storage.get('obs-fresh-hours',24)===48?48:24;
  const inFresh=()=>inSnow()&&fresh;
  const snowCm=v=>fresh?Math.round(v*10)/10:Math.round(v);
  const displayMetric=()=>inFresh()?'fresh':metric;
- function selectSnow(next){
-  if(!active||!inSnow()||fresh===next)return;
+ function selectSnow(next,hours=24){
+  if(!active||!inSnow()||fresh===next&&(!next||hours===duration))return;
+  if(next){duration=hours;storage.set('obs-fresh-hours',duration);}
   fresh=next;storage.set('obs-snow-fresh',fresh);
   if(!fresh)cancel('daily');
   stopWorker();map.closePopup();clearLayer();fieldKey='';
@@ -120,6 +122,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations,currentSki
  }
  $('obs-snow-depth').onclick=()=>selectSnow(false);
  $('obs-snow-fresh').onclick=()=>selectSnow(true);
+ $('obs-snow-fresh48').onclick=()=>selectSnow(true,48);
  const depthToggle=$('obs-depth-values');
  let showDepth=storage.get('obs-depth-values',false)===true;
  depthToggle.onclick=()=>{
@@ -145,6 +148,34 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations,currentSki
  const hasDepth=f=>Array.isArray(f?.fresh?.context?.depths);
  const dailyEnabled=()=>inSnow()&&!!root.SwissRadar?.dailyCPC&&(inFresh()||hasDepth(frame));
  const hasContext=f=>f?.fresh?.context?.time===f?.time&&Array.isArray(f?.fresh?.context?.rows);
+ const hasThaw=f=>hasContext(f)&&f.fresh.context.rows.some(r=>Array.isArray(r)&&r.some(h=>h?.length>=6));
+ let thawHour=0;
+ // Gross snowfall on station cards keeps its own model. Only the maps
+ // replay snow retention, with a matching hourly history for each grid.
+ const retained={};
+ function snowMap(hours,records){
+  const t=fieldTime(),input=frame?.time===t?frame:null;
+  const candidate=reserve?.get('retained'+hours,t);
+  const extra=candidate?.time===t&&hasThaw(candidate)?candidate:null;
+  const prior=retained[hours];
+  if(prior&&prior.input===input&&prior.t===t&&prior.extra===extra&&prior.version===modelVersion&&prior.plots===gauges)
+   return prior.model;
+  const radar=daily?.time===t&&input&&dailyGrid===JSON.stringify(Field.snowPoints(input))?daily:null;
+  let model=Field.retainedSnowFrame(input,hours,radar,records);
+  if(!model?.region&&extra){
+   const outer=Field.retainedSnowFrame(extra,hours,null,records);
+   if(outer)model=model?{...model,region:outer}:outer;
+  }
+  // Only legacy 24 h caches have a genuine gross total without thermal
+  // history. Clearly label it and never use it for the 48 h display.
+  if(!model&&hours===24&&!hasThaw(input))return currentModel('fresh');
+  if(model&&hours===48){
+   const recent=snowMap(24,records);
+   if(recent?.retainedHours===24)model.recent=recent;
+  }
+  retained[hours]={model,t,input,extra,plots:gauges,version:modelVersion};
+  return model;
+ }
  function loadDaily(force,preview=false){
   if((!preview&&!dailyEnabled())||!freshFrame||!hasContext(frame)||frame.time!==fieldTime())return;
   const t=frame.time,points=Field.snowPoints(frame),gridKey=JSON.stringify(points);
@@ -242,7 +273,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations,currentSki
   });
  }
  // Keep at most one terrain solution per mode while the map is open.
- // Switching to the 24 h total must not evict the ground snow profile.
+ // Switching periods must not evict the ground snow profile.
  const savedSnow={};
  function snowLayer(model,records,now,signature){
   if(layerMetric!==metric)clearLayer();
@@ -517,11 +548,13 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations,currentSki
    if(!inSnow())return Number.isFinite(v)?m.label+'<br><b>'+formatter.format(v)+' '+m.unit+'</b>':'Donnée indisponible ici';
    if(inFresh()){
     if(!Number.isFinite(v))return 'Cumul indisponible ici';
+    const net=!!field.retainedHours;
     const label='<b>'+formatter.format(snowCm(v))+' cm</b> de neige fraîche';
+    const note=(net?'Après fonte et tassement · ':'Chutes estimées sur ')+duration+' h';
     const near=Field.nearbySnow(field.stations,lng,lat,elevation,place,Date.now());
-    if(!near||near.d>2)return label+'<small>Cumul estimé sur 24 h</small>';
+    if(duration===48||!near||near.d>2)return label+'<small>'+note+'</small>';
     const s=near.s;
-    return label+'<small>Cumul estimé sur 24 h<br>'+escape(s.name||s.id)+' · '+formatter.format(s.alt)+' m'+
+    return label+'<small>'+note+'<br>'+escape(s.name||s.id)+' · '+formatter.format(s.alt)+' m'+
      '<br>Relevé à '+clock.format(s.time)+' · <strong>'+formatter.format(s.values.fresh)+' cm</strong></small>';
    }
    const label=Number.isFinite(v)?'<b>'+formatter.format(Math.round(v))+' cm</b> '+(Number.isFinite(reading?.mapHeight)?
@@ -655,9 +688,10 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations,currentSki
   if(inSnow()){
    depthToggle.setAttribute?.('aria-pressed',String(showDepth));
    $('obs-snow-depth').setAttribute?.('aria-pressed',String(!fresh));
-   $('obs-snow-fresh').setAttribute?.('aria-pressed',String(fresh));
+   $('obs-snow-fresh').setAttribute?.('aria-pressed',String(fresh&&duration===24));
+   $('obs-snow-fresh48').setAttribute?.('aria-pressed',String(fresh&&duration===48));
    depthToggle.setAttribute?.('aria-label',fresh?'Afficher les cumuls sur la carte':'Afficher les hauteurs sur la carte');
-   $('obs-key-name').textContent=fresh?'Neige fraîche 24 h (cm)':'Hauteur (cm)';
+   $('obs-key-name').textContent=fresh?'Neige fraîche '+duration+' h (cm)':'Hauteur (cm)';
    $('obs-key-unit').textContent='';
    // Keep the upper cap wide enough to see the black endpoint on a phone.
    // Labels use the same positions as the interpolated colours.
@@ -718,10 +752,11 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations,currentSki
  function render(){
   if(!active||suspended||!map)return;
   if(metric==='weather')return;
-  const records=visibleRecords();
-  const model=currentModel(),acc=inRain()?currentRain():null;
+  let records=visibleRecords();
+  const model=inFresh()?snowMap(duration,records):currentModel(),acc=inRain()?currentRain():null;
+  if(inFresh()&&(!model||duration===48))records=[];
   const now=Date.now();
-  const signature=[displayMetric(),modelVersion,inSnow()&&!inFresh()?depths?.revision:0,inSnow()?0:snapshot?.retrievedAt,inSnow()&&!inFresh()?snowSnapshot?.retrievedAt:0,records.map(s=>inFresh()?[s.id,s.time,s.values.fresh].join(':'):
+  const signature=[displayMetric(),inFresh()?duration:0,inFresh()?gauges?.retrievedAt:0,modelVersion,inSnow()&&!inFresh()?depths?.revision:0,inSnow()?0:snapshot?.retrievedAt,inSnow()&&!inFresh()?snowSnapshot?.retrievedAt:0,records.map(s=>inFresh()?[s.id,s.time,s.values.fresh].join(':'):
    inSnow()?[s.id,s.time,s.bulletinDay,s.observedAt,s.issuedAt,s.values.snow,s.depthEstimate?.cm].join(':'):s.id).join('.'),model?.time,model?.reserve,model?.region?.source,model?.region?.partial,acc?.time,!!acc?.values,!!terrain,!!regionalBytes,inSnow()&&!!snowSample,metric==='temp'?Math.floor(now/minute):0].join('/');
   updateStation();
   if(terrain&&signature!==fieldKey){
@@ -751,8 +786,8 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations,currentSki
    const days=[...new Set(records.map(s=>s.bulletinDay).filter(Boolean))].sort();
    const date=valid?stamp(valid):days.length?dayLabel(days.at(-1)):'';
    caption=date?(inRain()?'Cumul sur 1 h':metrics[metric].label)+' · '+date:busy?'Chargement…':'Données indisponibles';
-   if(inFresh())caption=model?'Du '+stamp(model.time-24*hour)+' au '+stamp(model.time):
-    busy?'Chargement du cumul…':'Cumul sur 24 h indisponible';
+   if(inFresh())caption=model?'Du '+stamp(model.time-duration*hour)+' au '+stamp(model.time):
+    busy||pending.backup?'Chargement du cumul…':'Cumul sur '+duration+' h indisponible';
    if(metric==='temp'&&field?.stations?.length){
     const local=field.stations.filter(s=>!s.outside);
     const latest=Math.max(...(local.length?local:field.stations).map(s=>s.time));
@@ -763,8 +798,9 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations,currentSki
   $('obs-caption').textContent=caption;
   const partialSnow=inSnow()&&(!model?.region&&!model?.reserve||!complete(model));
   $('obs-method').textContent=inFresh()?
-   (model?(model.radarHours?'Radar '+model.radarHours+'/24 h':pending.daily?'Analyse radar…':'Cumul estimé')+
-    (field?.stations?.length?' · Relevés locaux':'')+(partialSnow?' · Hachures = cumul inconnu':''):''):
+   (model?(model.retainedHours?'Estimation après fonte et tassement':'Chutes brutes · fonte indisponible')+
+    (model.radarHours?' · Radar '+model.radarHours+'/24 h'+(duration===48?' récentes':''):'')+
+    (partialSnow?' · Hachures = cumul inconnu':''):''):
    (partialSnow?'Hachures = hauteur inconnue':'');
   if(metric==='temp'&&field?.stations?.length&&!worker){
    const count=field.stations.length;
@@ -778,7 +814,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations,currentSki
   }
   const warnings=[];
   if(inWind()&&(failed.wind||liveStations?.peekWind?.()?.missing?.length))warnings.push('Certaines balises manquent.');
-  if(model?.region?.reserve)warnings.push('Grille régionale de secours.');
+  if(model?.region?.reserve)warnings.push(model.retainedHours===48?'Maillage moins précis en périphérie.':'Grille régionale de secours.');
   else if(!model?.reserve&&(model?.region===null||(model?.region&&R&&!R.hasModel(metric,model.region))))warnings.push('Couverture régionale partielle.');
   if(geometryError)warnings.push('Fond départemental indisponible.');
   if(!navigator.onLine)warnings.push('Hors connexion.');
@@ -823,24 +859,30 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations,currentSki
  // A slow shared refresh must not stall the map, the other layers or
  // the home tiles. All three use a single regional backup per request.
  function loadBackup(t,keys){
+  const period=keys.includes('fresh')?(active&&inFresh()?duration:24):0;
   if(!reserve||t!==fieldTime()||navigator.onLine===false||keys.every(k=>{
    const m=currentModel(k);
-   if(k==='fresh')return m&&(m.reserve||!R||!!m.region);
+   if(k==='fresh'){
+    const shown=snowMap(period,visibleRecords('fresh'));
+    return !R||shown?.reserve||!!shown?.region;
+   }
    return m&&(m.reserve||!R||k==='snow'||m.region===undefined||
     (m.region?.time===t&&R.hasModel(k,m.region)&&m.region.values[k].every(Number.isFinite)));
   }))return;
-  if(pending.backup&&backupHour!==t)cancel('backup');
+  if(pending.backup&&(backupHour!==t||period>pending.backup.period))cancel('backup');
   return load('backup',async signal=>{
-   backupHour=t;
-   if(await reserve.request(t,signal,Date.now())&&!signal.aborted&&t===fieldTime()){
+   backupHour=t;pending.backup.period=period;
+   if(await reserve.request(t,signal,Date.now(),period||undefined)&&!signal.aborted&&t===fieldTime()){
     ++modelVersion;fieldKey='';previewUpdate?.();
    }
   });
  }
- function loadField(force,keys=[displayMetric()]){
+ function loadField(force,keys=[displayMetric()],forCard=false){
   const t=fieldTime();
-  const wantFresh=keys.includes('fresh'),ground=keys.includes('snow'),detailed=ground||wantFresh&&!!root.SwissRadar?.dailyCPC;
-  const needProfile=detailed&&(!hasContext(frame)||ground&&!hasDepth(frame))&&profileHour!==t;
+  const wantFresh=keys.includes('fresh'),ground=keys.includes('snow'),detailed=ground||wantFresh;
+  const withThaw=detailed&&!forCard;
+  const needProfile=detailed&&(!hasContext(frame)||ground&&!hasDepth(frame))&&profileHour!==t||
+   withThaw&&wantFresh&&!hasThaw(frame)&&thawHour!==t;
   if(pending.field&&(modelHour!==t||needProfile))cancel('field');
   if(!force){
    // Keep the old 54-point valley supplement visible during an upgrade,
@@ -850,12 +892,12 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations,currentSki
    const oldAirGrid=keys.includes('temp')&&frame&&!Array.isArray(frame.airPoints)&&modelHour!==t;
    const oldRegion=frame&&(!frame.region||frame.region.partial||(wantFresh&&!freshFrame?.region)||
     (R&&keys.some(k=>k!=='fresh'&&(!R.hasModel(k,frame.region)||!frame.region.values[k].every(Number.isFinite)))));
-   if(!failed.field&&!needProfile&&!oldRegion&&!oldDensity&&!oldSnowGrid&&!oldAirGrid&&keys.every(k=>complete(primaryModel(k),k))&&!previousCycle(frame))return pending.field?.done;
+   if(!failed.field&&!needProfile&&!oldRegion&&!oldDensity&&!oldSnowGrid&&!oldAirGrid&&keys.every(k=>complete(primaryModel(k),k))&&!previousCycle(frame))return pending.field?.done??(wantFresh?loadBackup(t,keys):null);
    if(!needProfile&&modelHour===t&&recent(lastModelAttempt,failed.field?minute:3*minute))return pending.field?.done??loadBackup(t,keys);
   }
   return load('field',async signal=>{
    modelHour=t;lastModelAttempt=Date.now();
-   if(detailed)profileHour=t;
+   if(detailed){profileHour=t;thawHour=withThaw?t:0;}
    const fallback=()=>{if(!signal.aborted)return loadBackup(t,keys);};
    // A compact field from another map lacks the hourly phase corrections.
    // Give the detailed field a head start before showing the compact one.
@@ -868,7 +910,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations,currentSki
    },3000);
    try{
     const next=await fetchJSON(service.base+'meteo74-observations?mode=field&next=1&time='+t+
-     (detailed?'&depth=1':'')+(wantFresh&&detailed?'&fresh=1':''),signal,42000,service.headers);
+     (detailed?'&depth=1':'')+(wantFresh?'&fresh=1':'')+(withThaw?'&retained=1':''),signal,42000,service.headers);
     if(signal.aborted)return;
     if(t!==fieldTime())return;
     if(next.mode!=='field'||next.time!==t||!filters.some(key=>Field.hasModel(key,next)))throw Error('Grille illisible');
@@ -899,11 +941,11 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations,currentSki
     // Other maps omit the hourly rows. Preserve a matching detailed
     // snapshot only when the entire compact response is identical.
     if(!detailed&&next.fresh&&!next.fresh.context&&frame?.time===t&&hasContext(frame)){
-     const compact={...frame,fresh:{...frame.fresh,context:undefined}};
+     const compact={...frame,previousFresh:undefined,fresh:{...frame.fresh,context:undefined}};
      if(JSON.stringify(compact)===JSON.stringify(next))return;
     }
     if(frame?.time===t&&JSON.stringify(frame)===JSON.stringify(next))return;
-    if(!detailed)profileHour=0;
+    if(!detailed){profileHour=0;thawHour=0;}
     const sameGrid=daily?.time===t&&dailyGrid===JSON.stringify(Field.snowPoints(next));
     const nextFresh=correctedFresh(next,sameGrid?daily:null);
     if(wantFresh&&frame?.time===t&&freshFrame&&!nextFresh)throw Error('Cumul absent');
@@ -912,7 +954,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations,currentSki
     if(timer)clearTimeout(timer);
     job.waitingForProfile=false;
     // Let the central map render even if the outer request is slow.
-    if(!signal.aborted&&wantFresh&&reserve&&freshFrame?.time===t&&!freshFrame.region){
+    if(!signal.aborted&&wantFresh&&reserve&&freshFrame?.time===t&&(!freshFrame.region||inFresh()&&duration===48)){
      render();previewUpdate?.();
     }
     await fallback();
@@ -980,7 +1022,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations,currentSki
   // Changing cards resets the map's timers. A missing distant cell
   // should not trigger another download for each station in the list.
   if(frame?.time===end&&frame===cardProfile&&recent(cardChecked,3*minute))return;
-  await loadField(false,['snow','fresh']);
+  await loadField(false,['snow','fresh'],true);
   if(frame?.time===end&&freshFrame&&hasDepth(frame)&&hasContext(frame)&&!failed.field&&!pending.field){
    cardProfile=frame;cardChecked=Date.now();
   }
@@ -1133,7 +1175,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations,currentSki
   const sent={};
   function publish(key){
    if(!current())return;
-   const now=Date.now(),model=currentModel(key),records=visibleRecords(key);
+   const now=Date.now(),records=visibleRecords(key),model=key==='fresh'?snowMap(24,records):currentModel(key);
    const radar=key==='rain'?currentRain():null;
    const source=key!=='snow'&&key!=='fresh'&&model?.region&&model.region.time===model.time&&R.hasModel(key,model.region)
     ?{...model.region,levels:model.levels,airPoints:model.airPoints}:model;
@@ -1205,6 +1247,9 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations,currentSki
   if(inRain())jobs.push(loadRain(force));
   render();
   await Promise.all(jobs);
+  // A fast switch may have joined an in-flight depth or 24 h request.
+  // Recheck the selected period even if that first request needed no backup.
+  if(active&&!suspended&&inFresh()&&started===fieldTime())await loadBackup(started,['fresh']);
   // Render the weather grid first. A slow or absent radar archive does
   // not prevent using the map, moving it or selecting snow depth.
   if(active&&!suspended&&!document.hidden&&started===fieldTime())await loadDaily(force);
@@ -1259,6 +1304,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations,currentSki
   requested=key==='fresh'?'snow':key;
   if(requested==='snow'){
    fresh=key==='fresh';storage.set('obs-snow-fresh',fresh);
+   if(fresh){duration=24;storage.set('obs-fresh-hours',24);}
   }
   storage.set('obs-metric',requested);
  }

@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 158,
-  "versionName": "0.10.114",
-  "file": "Meteo74-0.10.114.apk",
-  "size": 12570411,
-  "sha256": "e7d290acc4c0e3ccf8b0dd7042aeff2194e53867b5eb4cdddbbec6f5e5af1124",
-  "notes": "Neige fraîche 24 h. Quand la grille régionale manque, les données de secours de la même heure complètent les alentours de la Haute-Savoie. Les cumuls du centre et la légende restent inchangés.",
-  "sourceCommit": "f8b1543687b81091e646ca881f4b516e04ff2b84"
+  "versionCode": 159,
+  "versionName": "0.10.115",
+  "file": "Meteo74-0.10.115.apk",
+  "size": 12566315,
+  "sha256": "1498b025a88142790c6185b1cbc5aeea6cbe80fa2fb4e0b9dfcde3a7e9e42978",
+  "notes": "Dans Carte et Montagne, choisissez Neige fraîche 24 h ou 48 h. Les deux cartes estiment la neige encore présente après la fonte et le tassement, heure par heure, en tenant compte de la pluie, de la température et du relief.",
+  "sourceCommit": "b885e0efaea9b5aed47f5380051bb422fa224d6c"
 }

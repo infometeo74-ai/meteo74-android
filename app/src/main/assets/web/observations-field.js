@@ -134,13 +134,13 @@ function snowPoints(frame,withSnow=false){
 // Hourly tuples contain the local rain/snow transition (m), snow ratio
 // (cm/mm), model precipitation (mm), and native hourly snowfall (cm) if
 // dated. CPC measures water, including rain. Blend coincident hours only.
-function snowEvent(cm,z,hours,radar,index,parts){
+function snowEvent(cm,z,hours,radar,index,parts,replay=false){
  if(!(cm>0)||!Number.isFinite(z)||!Array.isArray(hours)||hours.length!==24||
     !hours.every(h=>Array.isArray(h)&&Number.isFinite(h[0])&&h[0]>=-5000&&h[0]<=9500&&
      Number.isFinite(h[1])&&h[1]>0&&h[1]<=2))return null;
  const sum=hours.reduce((n,h)=>n+(Number.isFinite(h[3])&&h[3]>0?h[3]:0),0);
  const dated=Math.abs(cm-sum)<=.007;
- if(parts&&(!dated||!sum))return null;
+ if(parts&&!replay&&(!dated||!sum))return null;
  // Older caches provide only a model total. Use the precipitation
  // distribution for that same day, never a dry hour's snow line.
  const weights=hours.map(h=>dated?h[3]||0:Number.isFinite(h[2])&&h[2]>0?h[2]*h[1]:0);
@@ -166,7 +166,7 @@ function snowEvent(cm,z,hours,radar,index,parts){
   if(hasRadar)used++;
   // Do not turn a dry, warm model hour into snow from a radar echo.
   const part=phase*(hasRadar?model*(1-mix)+mm*ratio*mix:model);
-  if(parts)parts[j]=weights[j]>0?part:0;
+  if(parts)parts[j]=replay||weights[j]>0?part:0;
   if(part>0){pairs.push([line,part]);amount+=part;last=j;}
  }
  // A single extreme echo cannot replace the event in a distant valley.
@@ -268,14 +268,21 @@ function evolveDepths(records,frame,radar,now){
 }
 // Use a separate input for snowfall. Never borrow depth readings, including
 // the additional valley points, from an older or incomplete server response.
-function freshSnowFrame(frame,radar){
+function freshSnowFrame(frame,radar,retained){
  if(!frame)return null;
  const context=frame.fresh?.context,points=context&&context.time===frame.time&&Array.isArray(context.rows)?snowPoints(frame,true):null;
  const rows=points&&context.rows.length===points.length?context.rows:null;
  const cpc=radar?.time===frame.time&&radar.hours?.length===24?radar.hours:null;
  let ix=0,radarHours=0;
  function correct(value,z,levels){
-  const i=ix++,event=rows&&snowEvent(value,z,rows[i],cpc,i);
+  const i=ix++;
+  if(retained){
+   const times=retained(i,cpc);
+   if(!times)return [null,null];
+   radarHours=Math.max(radarHours,times.used);
+   return [replayFall(times.hours,z,z),times.hours];
+  }
+  const event=rows&&snowEvent(value,z,rows[i],cpc,i);
   if(!event)return [value,levels];
   radarHours=Math.max(radarHours,event.used);
   if(event.traceHour>=0&&isolatedTrace(points,rows,i,event.traceHour,z))return [0,[]];
@@ -304,6 +311,78 @@ function freshSnowFrame(frame,radar){
  local.region=hasModel('snow',outer)?outer:null;
  local.radarHours=radarHours;
  return local.region||hasModel('snow',local)?local:null;
+}
+// A rolling period starts with an empty pack. Its hourly history is
+// independent of total depth, which can include weeks of older snow.
+function retainedSnowFrame(frame,duration,radar,records=[]){
+ if(!frame||![24,48].includes(duration)||!Number.isSafeInteger(frame.time))return null;
+ function windowOf(day,time){
+  const c=day?.fresh?.context;
+  if(day?.time!==time||day.fresh?.hours!==24||c?.time!==time||!Array.isArray(c.rows))return null;
+  const points=snowPoints(day,true);
+  return points.length===c.rows.length?{points,rows:c.rows}:null;
+ }
+ const last=windowOf(frame,frame.time),first=duration===48&&windowOf(frame.previousFresh,frame.time-86400000);
+ if(!last||duration===48&&!first)return null;
+ // A nearby HN24 report can constrain the amount inferred for the last
+ // day only. It never replaces a 48 h result or resurrects melted snow.
+ const gauges=records.filter(s=>s?.id&&!s.approxLevel&&[s.lat,s.lon,s.alt,s.time,s.values?.fresh].every(Number.isFinite)&&
+  Math.abs(s.time-frame.time)<3600000&&s.values.fresh>=0&&s.values.fresh<=250);
+ function append(hours,day,i,cpc){
+  const point=day.points[i],row=day.rows[i];
+  if(!point||!Array.isArray(row)||row.length!==24||!point.every(Number.isFinite)||point.length!==4||
+   !point.slice(0,3).every((v,k)=>v===last.points[i][k])||
+   !row.every(h=>Array.isArray(h)&&[0,1,2,4,5].every(k=>Number.isFinite(h[k]))&&
+    h[0]>=-5000&&h[0]<=9500&&h[1]>0&&h[1]<=2&&h[2]>=0&&h[2]<=350&&
+    Math.abs(h[4])<=65&&Math.abs(h[5])<=80&&(h[3]===null||Number.isFinite(h[3])&&h[3]>=0)))return null;
+  const [lat,lon,z,cm]=point;
+  if(cm<0||cm>1000||z<0||z>5000)return null;
+  const parts=new Array(24).fill(0);
+  const event=snowEvent(cm,z,row,cpc,i,parts,true);
+  if(cm&&!event)return null;
+  if(event?.traceHour>=0&&isolatedTrace(day.points,day.rows,i,event.traceHour,z))parts.fill(0);
+  let factor=1,best=0;
+  if(day===last&&event?.cm>0)for(const g of gauges){
+   const d=Math.hypot((lat-g.lat)*111.2,(lon-g.lon)*77.25);
+   const w=ease(1-d/4)*ease(1-Math.abs(z-g.alt)/350);
+   if(w>best){best=w;factor=1+w*(g.values.fresh/event.cm-1);}
+  }
+  for(let j=0;j<24;j++){
+   const [line,ratio,water,,t,tw]=row[j],mm=cpc?.[j]?.[i];
+   const mix=Number.isFinite(mm)&&mm>=0&&mm<=350 ? .6-.35*ease((z-1500)/1300):0;
+   const total=mix?water*(1-mix)+mm*mix:water;
+   // Keep the liquid portion separate. A station correction to snow
+   // does not turn the difference into warm rain.
+   hours.push([line,ratio,Math.max(0,total-parts[j]/ratio),parts[j]*factor,t,tw]);
+  }
+  return event?.used||0;
+ }
+ const model=freshSnowFrame(frame,radar,(i,cpc)=>{
+  const hours=[];
+  if(first&&append(hours,first,i,null)===null)return null;
+  const used=append(hours,last,i,cpc);
+  return used===null?null:{hours,used};
+ });
+ if(!model)return null;
+ model.retainedHours=duration;
+ if(frame.reserve)model.reserve=true;
+ if(model.region)model.region.retainedHours=duration;
+ return model;
+}
+// Replay every complete hour including dry thaw, in chronological order.
+// The soil flux is neutral without an hourly soil-temperature measurement.
+function replayFall(hours,z,h,start=0){
+ const Pack=typeof module==='object'&&module.exports?require('./forecast-pack.js'):globalThis.ForecastPack;
+ const pack=new Pack(),shift=.006*(z-h);
+ for(let j=start;j<hours.length;j++){
+  const [line,ratio,liquid,cm,t,tw]=hours[j];
+  if(!pack.cm&&!cm)continue;
+  const top=Math.min(Math.floor(z/step)*step,line+step),bottom=Math.min(top-step,line-step);
+  const fall=cm*ease((h-bottom)/(top-bottom)),rain=liquid+(cm-fall)/ratio;
+  const air=t+shift;
+  pack.step(fall/ratio,fall,rain,air,Pack.melt(air,rain,0,pack.cm+fall,Math.max(0,t-tw)));
+ }
+ return pack.cm;
 }
 // ICON supplies native cell heights, including extra valley and ridge samples.
 // Bucket by position so that each pixel visits only neighbouring cells.
@@ -759,7 +838,7 @@ const gx=lon=>(lon-grid.west)*(sx-1)/(grid.east-grid.west),gy=lat=>(lat-grid.sou
 function fallProfile(z,cm,pairs){
  const hours=[];
  let known=0,marginal=0;
- if(Array.isArray(pairs)&&pairs.length<=24)for(const pair of pairs){
+ if(Array.isArray(pairs)&&pairs.length<=48)for(const pair of pairs){
   if(!Array.isArray(pair)||pair.length!==2)continue;
   const [line,amount]=pair;
   if(!Number.isFinite(line)||line< -3000||line>8000||!Number.isFinite(amount)||amount<=0)continue;
@@ -785,12 +864,30 @@ function fallProfile(z,cm,pairs){
  }
  return {below,unknown:missing,edgeBelow,edgeAbove:marginal*scale};
 }
-function snowProfiles(frame,elevation,central){
+// Compute once per 50 m level in the map worker. Apply the same phase
+// and distance taper as the snowfall profile, then account for thaw at
+// the warmer elevation before spreading a ridge sample into a valley.
+function retainedProfile(z,cm,hours,older){
+ const pairs=(older?hours.slice(0,24):hours).filter(h=>h[3]>0).map(h=>[Math.max(-3000,Math.min(8000,h[0])),h[3]]);
+ const gross=pairs.reduce((n,p)=>n+p[1],0);
+ const p=fallProfile(z,gross,pairs);
+ if(!p.below)return {unknown:cm};
+ p.edgeAbove*=cm/gross;
+ for(let i=p.below.length-1;i>=0&&p.below[i]>0;i--){
+  const net=i===p.below.length-1?cm:Math.max(0,Math.min(cm,
+   replayFall(hours,z,i*step)-(older?replayFall(hours,z,i*step,24):0)));
+  p.edgeBelow[i]*=net/p.below[i];p.below[i]=net;
+ }
+ return p;
+}
+function snowProfiles(frame,elevation,central,older=false){
  const {nx,ny,west,east,south,north}=frame;
  const dx=(east-west)/(nx-1),dy=(north-south)/(ny-1),sites=[];
  function add(lat,lon,z,cm,levels,quality=1){
-  if([lat,lon,z,cm].every(Number.isFinite)&&z>=0&&z<=5000&&cm>=0&&cm<=1000)
-   sites.push({lat,lon,z:z/step,cm,quality,...(frame.fresh24&&cm>=.05?fallProfile(z,cm,levels):{})});
+  if(![lat,lon,z,cm].every(Number.isFinite)||z<0||z>5000||cm<0||cm>1000)return;
+  if(older&&cm>0)cm=Math.max(0,cm-replayFall(levels,z,z,24));
+  sites.push({lat,lon,z:z/step,cm,quality,...(frame.fresh24&&cm>=.05?
+   (frame.retainedHours?retainedProfile(z,cm,levels,older):fallProfile(z,cm,levels)):{})});
  }
  frame.values.snow.forEach((v,i)=>add(south+Math.floor(i/nx)*dy,west+i%nx*dx,frame.snowElevation[i],v,frame.levels?.[i]));
  const partial=sites.length<nx*ny;
@@ -927,7 +1024,7 @@ function snowProfiles(frame,elevation,central){
  // and transition to the wider field over ~8 km outside it. Do this
  // once, before applying gauges, for both worker and direct rendering.
  if(central){
-  const local=snowProfiles(central,elevation);
+  const local=snowProfiles(central,elevation,null,older);
   const left=Math.floor(gx(central.west)),right=Math.ceil(gx(central.east));
   const bottom=Math.floor(gy(central.south)),top=Math.ceil(gy(central.north));
   for(let y=0;y<sy;y++)for(let x=0;x<sx;x++){
@@ -1759,7 +1856,18 @@ function loneTrace(s,records,time,elevation,reference){
 // Keep the expensive terrain work separate from point queries. Only data
 // (including the path costs) crosses the worker boundary, never functions.
 function snowSupport(records,frame,now,inside,elevation,sample){
- const table=hasModel('snow',frame)?snowProfiles(frame,elevation,frame.centralFresh):null,base=table&&snowProfileAt(table,frame);
+ // At the periphery, yesterday's grid can be coarser than today's.
+ // Use the continuous 48 h simulation minus a 24 h replay on those
+ // very same cells. Interpolate only that residual onto the detailed
+ // recent field. A missing first day must remain unknown.
+ const latest=frame?.retainedHours===48&&frame.recent?.retainedHours===24&&
+  frame.time===frame.recent.time&&hasModel('snow',frame.recent)?frame.recent:null;
+ const table=hasModel('snow',frame)?snowProfiles(frame,elevation,frame.centralFresh,!!latest):null;
+ if(table&&latest){
+  const recent=snowProfiles(latest,elevation,latest.centralFresh);
+  for(let i=0;i<table.length;i++)table[i]+=recent[i];
+ }
+ const base=table&&snowProfileAt(table,frame);
  const stations=[],bins=Array.from({length:sx*sy},()=>[]),time=base?frame.time:now;
  const seen=new Set(),domains=new Map(),anchors=[],links=new Map(),calibration=[],valleys=[],routes=new Map();
  if(frame?.fresh24){
@@ -1770,6 +1878,12 @@ function snowSupport(records,frame,now,inside,elevation,sample){
    const dt=Math.abs(s.time-time)/60000;
    if(!base||!s.id||seen.has(s.id)||s.approxLevel||![lon,lat,alt,cm,s.time].every(Number.isFinite)||
       cm<0||cm>250||alt<0||alt>5000||s.time>now||dt>=60||!inside(lon,lat))continue;
+   if(frame.retainedHours){
+    // The last-day correction precedes the hourly replay. Keep the
+    // original report for the tooltip only, without adding it back.
+    if(frame.retainedHours===24)stations.push(s);
+    continue;
+   }
    const reference=base(lon,lat,alt);
    if(!Number.isFinite(reference))continue;
    seen.add(s.id);
@@ -2488,6 +2602,7 @@ function snowField(dem,records,frame,now,outline,sample,options){
   return cm+gain;
  }
  const result={at,inside,used:stations.length,stations,resorts:stations.filter(s=>s.bulletinDay).length,model:!!base,radar:false};
+ if(frame?.retainedHours)result.retainedHours=frame.retainedHours;
  if(!frame?.fresh24){
   result.priors=records.filter(s=>s.priorDay);
   result.terrainProfile=!!base;
@@ -2571,14 +2686,21 @@ function regionalSnow(bytes,model,records,now,sample,fade,options){
   alpha[i]=fade(distance[i]/10,i);
   if(alpha[i]>0)dem[i]|=32768;
  }
- const snowValleys=[...(model.snowValleys||[])],valleyLevels=[...(model.valleyLevels||[])];
- const {nx,ny,west,east,south,north}=model;
- if(hasModel('snow',model))model.values.snow.forEach((v,i)=>{
-  snowValleys.push([south+Math.floor(i/nx)*(north-south)/(ny-1),west+i%nx*(east-west)/(nx-1),model.snowElevation[i],v]);
-  if(model.fresh24)valleyLevels.push(model.levels?.[i]);
- });
- const centralFresh=model.fresh24&&outer.fresh24&&outer.reserve&&hasModel('snow',model)?model:null;
- const field=snowField(dem,records,{...outer,snowValleys,valleyLevels,centralFresh},now,null,sample,options);
+ function combined(inner){
+  const area=inner.region;
+  if(!hasModel('snow',area)||area.time!==inner.time)return inner;
+  const snowValleys=[...(inner.snowValleys||[])],valleyLevels=[...(inner.valleyLevels||[])];
+  const {nx,ny,west,east,south,north}=inner;
+  if(hasModel('snow',inner))inner.values.snow.forEach((v,i)=>{
+   snowValleys.push([south+Math.floor(i/nx)*(north-south)/(ny-1),west+i%nx*(east-west)/(nx-1),inner.snowElevation[i],v]);
+   if(inner.fresh24)valleyLevels.push(inner.levels?.[i]);
+  });
+  const centralFresh=inner.fresh24&&area.fresh24&&area.reserve&&hasModel('snow',inner)?inner:null;
+  return {...area,snowValleys,valleyLevels,centralFresh};
+ }
+ const joined=combined(model);
+ if(model.recent)joined.recent=combined(model.recent);
+ const field=snowField(dem,records,joined,now,null,sample,options);
  if(options?.prepare)return field;
  return Object.assign(field,{dem,spatial:{grid,indexAt,snowTerrain},fade:(lon,lat)=>alpha[indexAt(lon,lat)]||0});
 }
@@ -2596,5 +2718,5 @@ function localSnow(bytes,model,records,now,sample,fade,options){
   return k<0?0:fade(distance[k]/10,k);
  }};
 }
-return {modelPoint,regionalSurface,temperatureQuery,valleyCells,nearbySnow,regionalSnow,localSnow,snowTerrain,grid,metrics,cols,rows,indexAt,rgb,snowAlpha,terrain,interpolate,sampleRain,analyze,hasModel,freshSnowFrame,evolveDepths,depthWindow,snowPoints,bulletinAge,parisDay,tempUse,nearbyTemperature,temperatureSite,separated,regionalBias};
+return {modelPoint,regionalSurface,temperatureQuery,valleyCells,nearbySnow,regionalSnow,localSnow,snowTerrain,grid,metrics,cols,rows,indexAt,rgb,snowAlpha,terrain,interpolate,sampleRain,analyze,hasModel,freshSnowFrame,retainedSnowFrame,evolveDepths,depthWindow,snowPoints,bulletinAge,parisDay,tempUse,nearbyTemperature,temperatureSite,separated,regionalBias};
 });

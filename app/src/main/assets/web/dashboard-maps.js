@@ -6,7 +6,7 @@ const choices=[
  ['temp','Températures','Température actuelle en °C'],
  ['rain','Précipitations','Cumul sur 1 h en mm'],
  ['snow','Neige au sol','Hauteur estimée en cm'],
- ['fresh','Neige fraîche','Cumul estimé sur 24 h en cm'],
+ ['fresh','Neige fraîche','Neige restante sur 24 h en cm'],
  ['wind','Vent moyen','Vitesse en km/h'],
  ['gust','Rafales','Vitesse en km/h'],
  ['humidity','Humidité','Humidité relative en %'],
@@ -71,7 +71,7 @@ async function raster(key,data,R,fade,terrain){
  return covered?pixels:null;
 }
 if(typeof importScripts==='function'&&!root.document){
- importScripts('radar-colors.js','observations-field.js','forecast-temperature.js');
+ importScripts('radar-colors.js','observations-field.js','forecast-temperature.js','forecast-pack.js');
  const R=root.ObservationField.regional();
  root.onmessage=async({data:{key,data}})=>{
   try{

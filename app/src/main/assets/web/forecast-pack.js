@@ -53,7 +53,22 @@ function exchange(a,pack,temperature,tau){
     a.liquid=Math.min(available-freeze,limit);
     pack.drain=available-freeze-a.liquid;
 }
+function smooth(t){return t<=0?0:t>=1?1:t*t*(3-2*t);}
 class Pack {
+    static melt(temp,rain,ground,cover,cooling=0,airShield=0){
+        // Near freezing, the wet-bulb depression can offset a small part of
+        // the available heat. Limit that effect in sun or rain. It cannot
+        // cancel heat from the ground or the liquid precipitation itself.
+        const positive=Math.max(0,temp);
+        const index=positive-Math.min(positive,cooling)*.75*smooth((2-temp)/2)*(1-smooth(rain));
+        const air=index*(3*(1-airShield)+1.5*Math.min(1,rain))/24+positive*.007*rain;
+        // Shallow, discontinuous snow is exposed to the surrounding warm
+        // ground. Reduce conductive heat under an insulating layer instead
+        // of discarding all sub-centimetre values after an arbitrary delay.
+        const exposure=1/(1+cover*cover*cover);
+        return air*(1+exposure*(.55+.45*smooth(rain)))+
+            exposure*.075*Math.max(0,Math.min(ground,8))*smooth((temp+5)/4);
+    }
     constructor(){
         this.top=layer();this.base=layer();
         this.ice=this.liquid=this.cm=this.dryHours=0;

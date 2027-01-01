@@ -1051,3 +1051,35 @@ test('Les fiches partagent une grille incomplète entre deux ouvertures et la re
  clock.time+=55*60000;await open();assert.equal(downloads(),3);
  clock.time+=60000;await open();assert.equal(downloads(),4);
 });
+
+test('Carte et Montagne distinguent les deux périodes, effacent une fenêtre périmée et gardent le cadrage',async()=>{
+ const model=(t,cm)=>({...observationGrid(t,82),fresh:{hours:24,values:Array(4).fill(cm),context:{time:t,
+  rows:Array.from({length:4},()=>Array.from({length:24},(_,i)=>[0,1,i===23?cm:0,i===23?cm:null,-3,-3]))}}});
+ const {controller,$,map,clock,inspect,popup,cache}=mapSession('snow',({mode,time,now:t})=>{
+  if(mode!=='field')return {mode,retrievedAt:t,stations:[]};
+  const frame=model(time,3);
+  if(time===now)frame.previousFresh=model(time-24*hour,12);
+  return frame;
+ });
+ let fits=0;map.fitBounds=()=>fits++;
+ const btn=$('obs-snow-fresh48');
+ btn.setAttribute=(k,v)=>btn[k]=v;
+ controller.enter();await controller.refresh();
+ const initial=fits;
+ await $('obs-snow-fresh').onclick();inspect();
+ assert.match(popup.label,/3 cm.*fonte.*24 h/);
+ await btn.onclick();inspect();
+ assert.match(popup.label,/fonte.*48 h/);
+ assert.doesNotMatch(popup.label,/82 cm|<b>3 cm|24 h/);
+ assert.match($('obs-caption').textContent,/Du 23 nov.*23:00 au 25 nov.*23:00/);
+ assert.match($('obs-key-name').textContent,/48 h/);
+ assert.equal(btn['aria-pressed'],'true');
+ assert.equal(cache['obs-fresh-hours'],48);
+ clock.time+=hour;await controller.refresh();
+ assert.match($('obs-caption').textContent,/48 h indisponible/);
+ await $('obs-snow-fresh').onclick();inspect();
+ assert.equal(btn['aria-pressed'],'false');
+ assert.match(popup.label,/3 cm.*24 h/);
+ assert.equal(fits,initial);
+ controller.leave();
+});
