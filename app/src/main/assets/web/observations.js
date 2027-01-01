@@ -335,7 +335,8 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations,currentSki
   if(groundCache?.primary!==primary||groundCache.radar!==daily||groundCache.live!==snapshot||
      groundCache.dem!==terrain||groundCache.slot!==slot){
    const radar=daily?.time===primary.time&&dailyGrid===JSON.stringify(Field.snowPoints(primary))?daily:null;
-   const model=Field.groundSnowFrame(primary,radar,snapshot?.stations,now,terrain);
+   const model=Field.groundSnowFrame(primary,radar,snapshot?.stations,now,terrain,
+    snapshot?.snowAir,liveStations?.radarStations?.());
    groundCache={primary,radar:daily,live:snapshot,slot,dem:terrain,model};
   }
   return groundCache.model;

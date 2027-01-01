@@ -1,6 +1,6 @@
 # Météo74 pour Android
 
-Version 0.10.118 · 1er janvier 2027 · `fr.meteo74.android`
+Version 0.10.119 · 1er janvier 2027 · `fr.meteo74.android`
 
 Sur la fiche d’un lieu, le nom et l’heure apparaissent en haut à gauche, à côté des commandes. La température est suivie de sa variation sur une heure, par exemple « +1,2 °C en 1 h ». L’icône météo agrandie apparaît en bas à gauche de la photo, face aux prévisions minimale et maximale. La description du ciel reste accessible au lecteur d’écran. Le bandeau sous la photo réunit le ressenti, le vent, l’humidité et l’altitude.
 
@@ -92,7 +92,7 @@ Les cartes d’observations utilisent une seule grille de 300 × 300 cellules, d
 
 ## Installation et mises à jour
 
-[Télécharger Météo74 0.10.118 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.118.apk)
+[Télécharger Météo74 0.10.119 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.119.apk)
 
 Pour une première installation sur Android 7 ou plus récent, ouvre le lien depuis le téléphone, puis ouvre le fichier APK téléchargé et confirme l’installation. Si tu utilises Météo74 0.3.3 ou une version antérieure, installe cet APK par-dessus l’application pour conserver tes favoris.
 
@@ -347,7 +347,9 @@ Le bouton **Chiffres** sous la carte affiche aussi des hauteurs ponctuelles sans
 
 En mode **Neige au sol**, le sol nu laisse apparaître le fond de carte. Les hachures signalent une hauteur inconnue. Le dégradé passe du bleu au violet, puis au bordeaux et au **noir à partir de 300 cm**. La fiche indique aussi les hauteurs supérieures à trois mètres.
 
-Lorsqu’une maille indique une hauteur nulle malgré des chutes récentes, **Neige au sol** vérifie les 24 dernières heures complètes. La carte estime ce qui a tenu en tenant compte de la phase, du radar disponible, de la pluie, du tassement et de la fonte. Les températures de référence proches peuvent corriger l’écart du modèle pendant les dernières heures. Sans mesure du sol, cette estimation suppose une surface à 0 °C. Elle reste incertaine, en particulier sur les sols encore chauds.
+Lorsqu’une maille indique une hauteur nulle malgré des chutes récentes, **Neige au sol** vérifie les 24 dernières heures complètes. La carte estime ce qui a tenu en tenant compte de la phase, du radar disponible, de la pluie, du tassement et de la fonte. Chaque heure utilise la température du modèle corrigée, si possible, par le relevé de la même heure dans un rayon de 5 km et à moins de 120 m de dénivelé. Le calcul vérifie aussi le relief entre les deux points. Le service conserve 24 h de températures horaires des postes Météo-France de Haute-Savoie et le téléphone peut compléter les dernières heures avec ses relevés de référence. Une mesure du matin ne modifie donc pas la température de la nuit.
+
+La fonte estimée reste faible près de 0 °C. La chaleur apportée par la pluie est prise en compte dès que la température effective est positive. Les autres échanges augmentent progressivement entre +0,7 et +3 °C. Pendant l’heure de chute, la neige qui vient de tomber est exposée en moyenne une demi-heure. Ces paramètres empiriques s’appliquent aux couches minces estimées. Sans mesure du sol, cette estimation suppose une surface à 0 °C. Elle reste incertaine, en particulier sur les sols encore chauds.
 
 La correction concerne une couche mince, limitée à 3 cm par prudence. Elle se réduit avec la distance et l’écart d’altitude et s’arrête à 7 km ou 150 m de dénivelé. Le relief limite le passage entre vallées. La carte conserve la hauteur déjà présente si elle est supérieure et donne priorité aux postes de mesure, même s’ils signalent zéro. Une couche que le modèle a vue disparaître ne peut revenir qu’après une nouvelle chute. Les traces étayées par ces données sont affichées au dixième de centimètre sous 1 cm. Les cumuls **Neige fraîche 24 h** et **48 h** restent des cumuls bruts.
 

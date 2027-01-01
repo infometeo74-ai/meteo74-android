@@ -50,6 +50,45 @@ test('Les températures proches et récentes limitent la fonte locale sans modif
  assert.equal(cm(ground(frame({t:7}),[cold])),0);
 });
 
+test('Chaque heure de fonte suit son thermomètre, sans réécrire la nuit avec la dernière valeur',()=>{
+ const ref={...cold,id:'mf-74000001'};
+ const f=frame({slot:11,t:2.4});
+ const history={id:ref.id,lon:x,lat:y,alt:z,
+  values:Array.from({length:11},(_,j)=>[end-(11-j)*hour,j%2?.8:.3])};
+ const simulate=(rows,station=ref,local)=>cm(F.groundSnowFrame(f,null,[station],now,dem,rows,local));
+ const unknown=simulate([]),observed=simulate([history]);
+ assert.equal(unknown,0);
+ assert.ok(observed>1.16&&observed<=1.2);
+ const late=simulate([history],{...ref,time:now,values:{temp:2.5}});
+ assert.ok(late<observed&&late>.7);
+ for(const patch of [{id:'mf-74000002'},{lat:y+.02},{alt:z+10},{values:null},
+  {values:history.values.map(([time])=>[time-24*hour,0])},
+  {values:history.values.map(([time])=>[time+24*hour,0])},
+  {values:history.values.map(([time])=>[time,null])}])
+  assert.equal(simulate([{...history,...patch}]),unknown);
+ assert.equal(simulate([history],{...ref,tempUse:'excluded'}),unknown);
+ const warm={...history,values:history.values.map(([time])=>[time,5])};
+ assert.equal(simulate([warm]),0);
+ // A reading already present in both sources must not have double weight.
+ const samples=history.values.map(([time,temp])=>({...ref,time,values:{temp}}));
+ assert.equal(simulate([history],ref,samples),observed);
+ assert.equal(simulate([],ref,samples.slice(-2)),unknown);
+ assert.equal(simulate([{...history,values:history.values.slice(0,-2)}],ref,samples.slice(-2)),observed);
+});
+
+test('Une faible couche résiste près du gel, un redoux et la pluie accélèrent la fonte',()=>{
+ const remains=(t,rain=0)=>cm(ground(frame({cm:1.2,slot:18,t,rain})));
+ assert.ok(remains(.5)>1.18);
+ assert.ok(remains(.8)>1.17);
+ assert.ok(remains(1.5)<remains(.8));
+ assert.ok(remains(1.5,2)<remains(1.5));
+ assert.equal(remains(4,2),0);
+ const f=frame({cm:1.2,slot:23});
+ for(const row of f.fresh.context.rows)row[23][4]=row[23][5]=2;
+ const during=cm(ground(f)),after=cm(ground(frame({cm:1.2,slot:22,t:2})));
+ assert.ok(during<1.2&&during>after&&after>0);
+});
+
 test('Les mesures de hauteur au poste ont priorité, y compris un zéro et une trace isolée',()=>{
  const cover=ground(frame({cm:2.5}));
  for(const snow of [0,1,5]){

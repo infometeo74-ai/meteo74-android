@@ -14,6 +14,7 @@ import { swissStations, supplementSnow } from "./swiss.mjs";
 import { sharedInfoclimat, openSites } from "./infoclimat.mjs";
 import { stationForecasts, attachModel } from "./station-model.mjs";
 import { currentStations, mergeSites } from "./live-quality.mjs";
+import { prefillSnowAir, snowAirCache, publicSnowAir } from "./snow-air-history.mjs";
 import { sharedCache } from "./shared-cache.ts";
 import { loadModel, modelCycle, modelAttempt, completeModel, modelFrame, upcomingFrames } from "./model.mjs";
 import { createNetworks } from "./networks.mjs";
@@ -154,7 +155,7 @@ async function fetchFrench(previous:any,localOnly:boolean,leased:boolean){
 async function regionalStations(){
     const now=Date.now(),period=6*60000;
     // A single lease across phones, even when several application screens refresh.
-    const cycle=Math.floor(now/period)*period+89;
+    const cycle=Math.floor(now/period)*period+90;
     return sharedCache("stations",cycle,async (previous,_,leased)=>{
         const prior=previous?.schema>=3?previous:null;
         // Six-minute observations in Haute-Savoie, twelve minutes for the
@@ -170,7 +171,7 @@ async function regionalStations(){
         const caughtUp=["mf-74056405","mf-74056421"].every(id=>
             prior?.stations?.some((s:any)=>s.id===id&&s.time>=hour&&Number.isFinite(s.values?.temp)));
         const readNivose=leased&&!caughtUp&&(!prior?.nivoseAt||now-prior.nivoseAt>=15*60000);
-        const [extra,fr,ch,lake,synop,ic,mountain]=await Promise.allSettled([
+        const [extra,fr,ch,lake,synop,ic,mountain,air]=await Promise.allSettled([
             localOnly&&!prior.alps?.missing?.length?prior.alps:alpineNetworks(territory,memo,prior?.alps,now),
             fetchFrench(prior,localOnly,leased),
             localOnly&&!prior.missing?.includes("MétéoSuisse")?null:swissStations(territory,memo,swissOptions),
@@ -178,7 +179,8 @@ async function regionalStations(){
             prior?.synopAt===synopHour?[]:frenchSynop(territory,now),
             eligible&&(!prior?.staticAt||now-prior.staticAt>=15*60000)?
                 sharedInfoclimat({token:staticKey,sites:staticSites,area:territory,signal:AbortSignal.timeout(11500)}):null,
-            readNivose?nivose(now):[]
+            readNivose?nivose(now):[],
+            prefillSnowAir(prior,now,leased,author)
         ]);
         const alps=extra.status==="fulfilled"?extra.value:{snow:prior?.alps?.snow||[],fresh:prior?.alps?.fresh||[],live:[],missing:["Réseaux alpins"]};
         const missing=[...(alps.liveMissing??alps.missing)];
@@ -208,6 +210,7 @@ async function regionalStations(){
         if(!stations.length)throw Error("Aucun réseau disponible");
         const rainMissing=fr.status==="fulfilled"&&fr.value.rainPartial?["Météo-France · LiveStation"]:[];
         return {schema:6,retrievedAt:Date.now(),
+            ...snowAirCache(prior,stations,Date.now(),air.status==="fulfilled"?air.value:[]),
             catalogue:fr.status==="fulfilled"?fr.value.catalogue:prior?.catalogue,
             catalogueAt:fr.status==="fulfilled"?fr.value.catalogueAt:prior?.catalogueAt,
             backup:fr.status==="fulfilled"?fr.value.backup:prior?.backup,
@@ -243,7 +246,7 @@ async function live(){
     const rainGaps=current.filter((s:any)=>french.gaps?.includes(s.id)&&!Number.isFinite(s.values.rain)&&
         !rainReports.some((r:any)=>r.id===s.id)).map((s:any)=>s.name);
     const thermometerGaps=missingLocal(french.catalogue,current);
-    return {mode:"live",retrievedAt:now,stations:current,missing:[...new Set(missing)],rainMissing:french.rainMissing||[],
+    return {mode:"live",retrievedAt:now,stations:current,snowAir:publicSnowAir(french,now,current),missing:[...new Set(missing)],rainMissing:french.rainMissing||[],
         supplementalMissing:french.supplementalMissing||[],rainReports,rainGaps,thermometerGaps};
 }
 async function latestResource(dept="74"){
