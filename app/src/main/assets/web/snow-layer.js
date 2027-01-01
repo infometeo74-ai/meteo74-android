@@ -168,19 +168,20 @@ function colors(F,fresh,metric=fresh?'fresh':'snow'){
         [...F.rgb(metric,i/10),F.snowAlpha(i/10,fresh,stops)]);
     return {rgba,stops};
 }
-function color(pixels,k,cm,field,palette,fresh,a,b,px,py,F){
+function color(pixels,k,cm,field,palette,fresh,a,b,px,py,F,h){
     if(!Number.isFinite(cm)){
         // Distinguish an unavailable estimate from known bare ground.
         if(field.inside(a,b)){
             pixels[k]=66;pixels[k+1]=81;pixels[k+2]=92;
             pixels[k+3]=(px+py)%9<2?95:15;
         }
-    }else if(cm>=(fresh ? .05 : .5)){
+    }else if(cm>=(fresh||field.trace ? .05 : .5)){
         const c=palette.rgba[Math.min(palette.rgba.length-1,Math.round(cm*10))];
         pixels[k]=c[0];pixels[k+1]=c[1];pixels[k+2]=c[2];
         // Only the hue uses tenths. Rounding opacity would draw contour
         // lines across gentle slopes and the valley floor.
-        pixels[k+3]=cm<1.25?F.snowAlpha(cm,fresh,palette.stops):c[3];
+        const trace=!fresh&&cm<1.25&&field.trace?field.trace(a,b,h):0;
+        pixels[k+3]=cm<1.25?F.snowAlpha(cm,fresh,palette.stops,trace):c[3];
     }
     if(field.fade&&pixels[k+3])pixels[k+3]*=field.fade(a,b);
 }
@@ -200,7 +201,7 @@ function overview(field,fresh,size=512,metric){
             if(field.fade&&!field.fade(lon,lat))continue;
             const z=t.sample(lat,lon,9)?.z??spatial.snowTerrain(field.dem,lon,lat);
             const cm=Number.isFinite(z)?field.at(lon,lat,z):NaN;
-            color(pixels,k,cm,field,palette,fresh,lon,lat,x,y,F);
+            color(pixels,k,cm,field,palette,fresh,lon,lat,x,y,F,z);
         }
     }
     return {pixels,size};
@@ -245,7 +246,7 @@ async function raster(v,level,sheets,field,dem,palette,valid,fresh,backing,anima
                 heights[k/4]=height;
                 if(animation)continue;
                 const cm=height?field.at(a,b,height):NaN;
-                color(pixels,k,cm,field,palette,fresh,a,b,px,py,F);
+                color(pixels,k,cm,field,palette,fresh,a,b,px,py,F,height);
             }
             if((j&3)===3&&performance.now()-start>6){
                 await frame();

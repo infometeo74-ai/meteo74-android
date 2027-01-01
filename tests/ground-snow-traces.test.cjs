@@ -1,0 +1,140 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const F=require('../app/src/main/assets/web/observations-field');
+const hour=3600000,end=Date.UTC(2027,0,1,7),now=end+10*60000;
+const x=6.633,y=45.935,z=550,at=[x,y,z];
+const dem=new Uint16Array(F.grid.width*F.grid.height).fill(32768|z);
+const site={id:'mf-test',lon:x,lat:y,alt:z,time:end,tempUse:'reference'};
+const cold={...site,values:{temp:0}};
+function frame({time=end,cm=1.2,slot=20,t=0,rain=0,line=425}={}){
+ const row=()=>Array.from({length:24},(_,j)=>j===slot?[line,1,cm,cm,0,0]:
+  j>slot?[1300,1,rain,null,t,t]:[800,1,0,null,0,0]);
+ const context={time,rows:Array.from({length:9},row),depths:Array.from({length:9},()=>Array(25).fill(0))};
+ return {time,nx:3,ny:3,west:x-.12,east:x+.12,south:y-.08,north:y+.08,
+  snowElevation:Array(9).fill(z),values:{snow:Array(9).fill(0)},fresh:{hours:24,values:Array(9).fill(cm),context}};
+}
+const ground=(f,refs=[],radar=null)=>F.groundSnowFrame(f,radar,refs,now,dem);
+const map=(f,posts=[],date=now)=>F.analyze('snow',dem,posts,f,null,date);
+const cm=f=>map(f).at(...at);
+
+test('Un sol modélisé à zéro conserve une chute récente par temps froid, sans modifier les cumuls',()=>{
+ const f=frame(),before=structuredClone(f),cover=ground(f,[cold]),field=map(cover);
+ assert.ok(field.at(...at)>1&&field.at(...at)<=1.2);
+ assert.ok(F.snowAlpha(field.values[F.indexAt(x,y)])>0);
+ const light=map(ground(frame({cm:.4,t:.5}))),trace=light.at(...at);
+ assert.ok(trace>0&&trace<.4);
+ assert.ok(F.snowAlpha(trace,false,undefined,light.trace(...at))>0);
+ assert.equal(F.snowAlpha(trace),0);
+ assert.equal(F.snowAlpha(0),0);
+ assert.equal(cm(f),0);
+ assert.equal(field.at(x,y,z-160),0);
+ assert.equal(field.at(x,y,z+160),0);
+ assert.equal(cm(ground(cover,[cold])),field.at(...at));
+ const first=F.freshSnowFrame(frame({time:end-24*hour,cm:3}));
+ const fresh=F.freshSnowFrame(cover);
+ assert.deepEqual(fresh,F.freshSnowFrame(before));
+ assert.ok(Math.abs(cm(fresh)-1.2)<1e-5);
+ assert.ok(Math.abs(cm(F.twoDaySnowFrame(fresh,first))-4.2)<1e-5);
+ assert.deepEqual(f,before);
+});
+
+test('Les températures proches et récentes limitent la fonte locale sans modifier la phase',()=>{
+ const f=frame({t:2});
+ const raw=cm(ground(f)),corrected=cm(ground(f,[cold]));
+ assert.ok(corrected>raw&&corrected>.5);
+ for(const patch of [{time:end-2*hour},{time:now+hour},{lon:x+.1},{alt:z+180},{tempUse:'indicative'}])
+  assert.equal(cm(ground(f,[{...cold,...patch}])),raw);
+ assert.equal(cm(ground(frame({line:900}),[cold])),0);
+ assert.equal(cm(ground(frame({t:7,rain:3}),[cold])),0);
+ assert.ok(cm(ground(frame({t:1,rain:2})))<cm(ground(frame({t:1}))));
+ assert.equal(cm(ground(frame({t:7}),[cold])),0);
+});
+
+test('Les mesures de hauteur au poste ont priorité, y compris un zéro et une trace isolée',()=>{
+ const cover=ground(frame({cm:2.5}));
+ for(const snow of [0,1,5]){
+  const station={...site,values:{snow}};
+  assert.equal(map(cover,[station]).at(...at),snow);
+  assert.equal(station.values.snow,snow);
+ }
+});
+
+test('Aucun ajout à une hauteur déjà modélisée ou à un dépôt disparu',()=>{
+ const old=frame();
+ old.values.snow.fill(1);
+ for(const series of old.fresh.context.depths)series.fill(1);
+ assert.equal(cm(ground(old)),1);
+ for(const slot of [18,20,21]){
+  const f=frame({slot});
+  // La disparition du manteau entre les pas 21 et 22 exclut cet intervalle.
+  for(const series of f.fresh.context.depths)series[21]=1;
+  assert.equal(cm(ground(f)),0);
+ }
+ const later=frame({slot:22});
+ for(const series of later.fresh.context.depths)series[21]=1;
+ assert.ok(cm(ground(later))>.5);
+});
+
+test('Des heures absentes, décalées ou incohérentes ne créent pas de couche',()=>{
+ for(const patch of [
+  f=>f.time-=hour,
+  f=>f.fresh.context.time+=hour,
+  f=>f.fresh.hours=48,
+  f=>f.fresh.context.rows.pop(),
+  f=>f.fresh.context.depths.pop(),
+  f=>f.fresh.context.depths.forEach(series=>series[21]=null),
+  f=>f.fresh.context.depths.forEach(series=>series[24]=1),
+  f=>f.fresh.context.rows.forEach(row=>row[23]=null),
+  f=>f.fresh.context.rows.forEach(row=>row[23].length=4),
+  f=>f.fresh.context.rows.forEach(row=>row[20][3]=null),
+  f=>f.fresh.context.rows.forEach(row=>row[20][2]=null),
+  f=>f.reserve=true
+ ]){
+  const f=frame();patch(f);
+  assert.equal(ground(f).recentCover,undefined,String(patch));
+ }
+ assert.equal(map(ground(frame()),[],now+hour).at(...at),0);
+});
+
+test('Un écho radar peut compléter les chutes datées sans créer de neige à partir de la pluie seule',()=>{
+ const radar={time:end,hours:Array.from({length:24},(_,j)=>Array(9).fill(j===21?1:0))};
+ const f=frame({cm:1});
+ for(const row of f.fresh.context.rows)row[21][0]=400;
+ const valid=ground(f,[],radar);
+ assert.ok(cm(valid)>cm(ground(f,[],{...radar,hours:radar.hours.map(()=>Array(9).fill(0))})));
+ assert.deepEqual(ground(f,[],{...radar,time:end-hour}),ground(f));
+ assert.equal(cm(ground(frame({cm:0}),[],radar)),0);
+});
+
+test('Le point de vallée garde sa propre altitude dans la grille centrale et le rendu régional préparé',()=>{
+ const f=frame();
+ f.snowElevation.fill(1000);
+ f.fresh.values.fill(0);
+ f.snowValleys=[[y,x,z,0]];
+ f.fresh.valleys=[[y,x,z,1.2]];
+ const ctx=f.fresh.context;
+ ctx.rows.push(structuredClone(ctx.rows[4]));
+ ctx.depths.push(Array(25).fill(0));
+ const R=F.regional(),T=require('../app/src/main/assets/web/forecast-temperature');
+ const bytes=new ArrayBuffer(4*R.grid.width*R.grid.height);
+ new Uint16Array(bytes,0,R.grid.width*R.grid.height).fill(z);
+ const model=ground(f),central=map(model);
+ assert.ok(central.at(...at)>.5);
+ assert.equal(central.at(x+.105,y,z),0);
+ model.region={...R.grid,nx:4,ny:4,time:end,values:{snow:Array(16).fill(0)},snowElevation:Array(16).fill(z)};
+ const args=[bytes,model,[],now,null,T.fade];
+ const prepared=structuredClone(R.regionalSnow(...args,{prepare:true}));
+ const view=R.regionalSnow(...args,{prepared,queryOnly:true});
+ const direct=R.regionalSnow(...args,{queryOnly:true});
+ assert.equal(view.at(...at),direct.at(...at));
+ // Different mesh spacings can move the gross-snow interpolation slightly.
+ assert.ok(Math.abs(view.at(...at)-central.at(...at))<.001);
+ const gross=R.localSnow(bytes,F.freshSnowFrame(f),[],now,null,T.fade,{queryOnly:true});
+ for(let j=-5;j<=5;j++){
+  const point=[x+j*.004,y,z];
+  assert.ok(view.at(...point)<=gross.at(...point)+1e-6);
+ }
+ assert.equal(view.at(x,y,z-160),0);
+ f.fresh.valleys[0][2]+=1;
+ assert.equal(ground(f).recentCover,undefined);
+});

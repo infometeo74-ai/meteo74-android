@@ -214,6 +214,17 @@ test('Une zone manquante utilise le niveau inférieur localement et conserve la 
     assert.equal(sheet[477*512+477],0);
 });
 
+test('Une couche récente sous 0,5 cm reste visible à sa propre altitude, sans révéler le bruit du modèle',async()=>{
+    for(const trace of [0,.15,.4]){
+        const {calls}=setup({...site,at:()=>.4,trace:(x,y,h)=>Number.isFinite(h)?trace:0},()=>low);
+        await tick();
+        const alpha=calls.at(-1).data[3];
+        assert.equal(alpha,F.snowAlpha(.4,false,undefined,trace));
+        assert.equal(alpha>0,trace>0);
+    }
+    assert.equal(F.snowAlpha(0,false,undefined,1),0);
+});
+
 test('Le fond de déplacement utilise le relief local, le bon cumul et le même fondu que le détail',()=>{
     const grid={north:47,south:45,west:5,east:7};
     const context={ObservationField:F,MeteoTerrain:{...terrain,sample:(lat,lon,level)=>{

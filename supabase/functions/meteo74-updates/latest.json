@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 161,
-  "versionName": "0.10.117",
-  "file": "Meteo74-0.10.117.apk",
+  "versionCode": 162,
+  "versionName": "0.10.118",
+  "file": "Meteo74-0.10.118.apk",
   "size": 12566315,
-  "sha256": "8c2fc14e8c507408b3bae316d1cde489c80749f7e370c7ba2cd2f0d0617fa77e",
-  "notes": "La carte Neige fraîche 24 h retrouve le calcul de la version 0.10.114. Les 48 h restent disponibles. Les deux cartes indiquent la neige tombée sans déduire la fonte ni le tassement.",
-  "sourceCommit": "e5f2f56790bede52daeafc4418a1e1c2a58bfbf6"
+  "sha256": "dbb67941e21d4ff33e65770fd995c720b187234c8117f2543278aaca6de15d02",
+  "notes": "Neige au sol affiche les fines couches estimées après une chute, avec prise en compte du redoux et de la pluie. Les relevés sur place restent prioritaires. Les cumuls de neige fraîche 24 h et 48 h sont inchangés.",
+  "sourceCommit": "7fd26dc4a5f7982f62acbb87a7d510c635bfd496"
 }

@@ -57,7 +57,8 @@ async function raster(key,data,R,fade,terrain){
   const v=field.values[i],valid=Number.isFinite(v),alpha=fade(distance[i]/10,i);
   const value=key==='snow'?Math.round(v):key==='fresh'?Math.round(v*10)/10:v;
   const c=valid&&R.rgb(key,value);
-  const amount=snow(key)?R.snowAlpha(key==='fresh'?v:value,key==='fresh'):(field.confidence?.[i]??(key==='temp'?218:194));
+  const trace=field.trace&&v<1.25?field.trace(R.cols[x],R.rows[y],z):0;
+  const amount=snow(key)?R.snowAlpha(trace||key==='fresh'?v:value,key==='fresh',undefined,trace):(field.confidence?.[i]??(key==='temp'?218:194));
   const opacity=c?alpha*amount/255:0;
   if(valid&&distance[i]<=0)covered++;
   const shade=(!valid&&alpha&&(x+y)%8<2)?-35:light;

@@ -47,14 +47,16 @@ function relief(dem){
   }
  });
 }
-function colored(metric,values,confidence){
+function colored(metric,values,confidence,trace,dem){
  return raster(px=>{
   for(let i=0;i<values.length;i++)if(Number.isFinite(values[i])){
    const value=metric==='snow'?Math.round(values[i]):metric==='fresh'?Math.round(values[i]*10)/10:values[i];
    const c=Field.rgb(metric,value),j=i*4;
    if(!c)continue;
    px[j]=c[0];px[j+1]=c[1];px[j+2]=c[2];
-   px[j+3]=metric==='fresh'?Field.snowAlpha(values[i],true):metric==='snow'?Field.snowAlpha(value):confidence?confidence[i]:metric==='temp'?232:values[i]===0?145:220;
+   const thin=trace&&values[i]<1.25?trace(Field.cols[i%grid.width],Field.rows[Math.floor(i/grid.width)],dem[i]&32767):0;
+   px[j+3]=metric==='fresh'?Field.snowAlpha(values[i],true):metric==='snow'?Field.snowAlpha(values[i],false,undefined,thin):
+    confidence?confidence[i]:metric==='temp'?232:values[i]===0?145:220;
   }
  });
 }
@@ -110,7 +112,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations,currentSki
  let fresh=storage.get('obs-snow-fresh',false)===true;
  let duration=storage.get('obs-fresh-hours',24)===48?48:24;
  const inFresh=()=>inSnow()&&fresh;
- const snowCm=v=>fresh?Math.round(v*10)/10:Math.round(v);
+ const snowCm=(v,x,y,h)=>(fresh||v<1&&field?.trace?.(x,y,h)>=.05)?Math.round(v*10)/10:Math.round(v);
  const displayMetric=()=>inFresh()?'fresh':metric;
  function selectSnow(next,hours=24){
   if(!active||!inSnow()||fresh===next&&(!next||hours===duration))return;
@@ -326,11 +328,24 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations,currentSki
   if(key==='fresh')return freshFrame;
   return Field.hasModel(key,frame)||(frame.region?.time===frame.time&&R?.hasModel(key,frame.region))?frame:null;
  }
+ let groundCache;
+ function groundModel(primary){
+  if(!hasDepth(primary))return primary;
+  const now=Date.now(),slot=Math.floor(now/(5*minute));
+  if(groundCache?.primary!==primary||groundCache.radar!==daily||groundCache.live!==snapshot||
+     groundCache.dem!==terrain||groundCache.slot!==slot){
+   const radar=daily?.time===primary.time&&dailyGrid===JSON.stringify(Field.snowPoints(primary))?daily:null;
+   const model=Field.groundSnowFrame(primary,radar,snapshot?.stations,now,terrain);
+   groundCache={primary,radar:daily,live:snapshot,slot,dem:terrain,model};
+  }
+  return groundCache.model;
+ }
  function currentModel(key=displayMetric()){
   if(key==='fresh'&&pending.field?.waitingForProfile)return null;
   const primary=primaryModel(key);
   if(!primary)return reserve?.get(key,fieldTime())||null;
-  if(!R||key==='snow'||primary.region===undefined)return primary;
+  if(key==='snow')return groundModel(primary);
+  if(!R||primary.region===undefined)return primary;
   if(key==='fresh'){
    if(primary.region)return primary;
    // The reserve has already been decoded as snowfall. Attach it only
@@ -440,7 +455,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations,currentSki
    const {lat,lng}=pos;
    if(!field.inside(lng,lat))return;
    const z=alt??snowHeight(lng,lat,level);
-   const cm=snowCm(field.at(lng,lat,z));
+   const cm=snowCm(field.at(lng,lat,z),lng,lat,z);
    if(Number.isFinite(cm)&&(cm>0||priority<2||(inFresh()&&priority===2)))points.push({pos,cm,z,priority:priority+(cm===0?4:0)});
   }
   // Prefer a location with a report to compare against on tap. Sort by
@@ -494,9 +509,10 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations,currentSki
    // Keep the exact legend value the user tapped. The finer point DEM can
    // differ appreciably from the overview pixel on a steep slope.
    const refined=Number.isFinite(mapHeight)&&Number.isFinite(height?.z)&&field?.at(pos.lng,pos.lat,height.z);
-   const changed=Number.isFinite(refined)&&snowCm(refined)!==snowCm(field.at(pos.lng,pos.lat,mapHeight));
+   const precise=Number.isFinite(refined)?snowCm(refined,pos.lng,pos.lat,height.z):null;
+   const changed=precise!=null&&precise!==snowCm(field.at(pos.lng,pos.lat,mapHeight),pos.lng,pos.lat,mapHeight);
    if(changed)title=(inFresh()?'Carte à '+formatter.format(Math.round(mapHeight))+' m<br>':'')+
-    'Point affiné · '+formatter.format(snowCm(refined))+' cm à '+formatter.format(Math.round(height.z))+'&nbsp;m';
+    'Point affiné · '+formatter.format(precise)+' cm à '+formatter.format(Math.round(height.z))+'&nbsp;m';
    return '<div class="depth-reading" role="status">'+name+weather+
     '<div class="depth-height">'+title+'<small>'+detail+'</small></div></div>';
   }
@@ -570,7 +586,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations,currentSki
     return label+'<small>'+note+'<br>'+escape(s.name||s.id)+' · '+formatter.format(s.alt)+' m'+
      '<br>Relevé à '+clock.format(s.time)+' · <strong>'+formatter.format(s.values.fresh)+' cm</strong></small>';
    }
-   const label=Number.isFinite(v)?'<b>'+formatter.format(Math.round(v))+' cm</b> '+(Number.isFinite(reading?.mapHeight)?
+   const label=Number.isFinite(v)?'<b>'+formatter.format(snowCm(v,lng,lat,elevation))+' cm</b> '+(Number.isFinite(reading?.mapHeight)?
     'à '+formatter.format(Math.round(altitude))+' m':'au sol'):'Hauteur inconnue ici';
    const h=altitude??((field.dem||terrain)[k]&32767);
    // Compare like elevations. Stations almost sharing coordinates can
@@ -769,7 +785,8 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations,currentSki
   const model=inFresh()?snowMap():currentModel(),acc=inRain()?currentRain():null;
   if(inFresh()&&!model)records=[];
   const now=Date.now();
-  const signature=[displayMetric(),inFresh()?duration:0,inFresh()?gauges?.retrievedAt:0,modelVersion,inSnow()&&!inFresh()?depths?.revision:0,inSnow()?0:snapshot?.retrievedAt,inSnow()&&!inFresh()?snowSnapshot?.retrievedAt:0,records.map(s=>inFresh()?[s.id,s.time,s.values.fresh].join(':'):
+  const signature=[displayMetric(),inFresh()?duration:0,inFresh()?gauges?.retrievedAt:0,modelVersion,inSnow()&&!inFresh()?depths?.revision:0,inFresh()?0:snapshot?.retrievedAt,
+   metric==='snow'&&!fresh&&model?.recentCover?groundCache?.slot:0,inSnow()&&!inFresh()?snowSnapshot?.retrievedAt:0,records.map(s=>inFresh()?[s.id,s.time,s.values.fresh].join(':'):
    inSnow()?[s.id,s.time,s.bulletinDay,s.observedAt,s.issuedAt,s.values.snow,s.depthEstimate?.cm].join(':'):s.id).join('.'),model?.time,model?.reserve,model?.region?.source,model?.region?.partial,acc?.time,!!acc?.values,!!terrain,!!regionalBytes,inSnow()&&!!snowSample,metric==='temp'?Math.floor(now/minute):0].join('/');
   updateStation();
   if(terrain&&signature!==fieldKey){
@@ -785,7 +802,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations,currentSki
     field=model||acc||records.length?Field.analyze(metric,terrain,records,model,acc,now,outline,snowSample):null;
     if(inSnow()&&field&&root.MeteoSnowLayer&&root.MeteoTerrain){
      layer=root.MeteoSnowLayer.attach(map,{pane:'obsField',field,fresh:inFresh(),dem:field.dem||terrain,onDraw:refreshNames?.repaint??refreshNames});
-    }else if(field&&field.values.some(Number.isFinite))layer=L.imageOverlay(colored(displayMetric(),field.values,field.confidence),bounds,{pane:'obsField',opacity:inSnow()?1:metric==='temp' ? .94 : .88,interactive:false,alt:'Carte en couleurs · '+metrics[displayMetric()].label}).addTo(map);
+    }else if(field&&field.values.some(Number.isFinite))layer=L.imageOverlay(colored(displayMetric(),field.values,field.confidence,field.trace,terrain),bounds,{pane:'obsField',opacity:inSnow()?1:metric==='temp' ? .94 : .88,interactive:false,alt:'Carte en couleurs · '+metrics[displayMetric()].label}).addTo(map);
     refreshNames?.();
     if(inRain()&&layer)layer.getElement().style.imageRendering='pixelated';
     if(reading&&popup?.isOpen())popup.setContent(pointContent());
@@ -895,9 +912,12 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations,currentSki
  function loadField(force,keys=[displayMetric()],forCard=false){
   const t=fieldTime();
   const wantFresh=keys.includes('fresh'),ground=keys.includes('snow'),detailed=ground||wantFresh;
-  const history=wantFresh&&twoDays()&&!forCard;
+  // Request the hourly air/wet-bulb fields for ground snow as well.
+  // Never feed the earlier 24 h into the surface calculation.
+  const history=ground||wantFresh&&twoDays()&&!forCard;
+  const thermal=ground&&hasContext(frame)&&frame.fresh.context.rows.some(row=>Array.isArray(row)&&row.some(h=>h?.length>=6));
   const needProfile=detailed&&(!hasContext(frame)||ground&&!hasDepth(frame))&&profileHour!==t||
-   history&&!earlierFrame()&&historyHour!==t;
+   history&&historyHour!==t&&(ground?!thermal:!earlierFrame());
   if(pending.field&&(modelHour!==t||needProfile))cancel('field');
   if(!force){
    // Keep the old 54-point valley supplement visible during an upgrade,
@@ -1185,7 +1205,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations,currentSki
   const geometryReady=geometry();
   const base=Promise.all([geometryReady,loadField(force,keys)]);
   const jobs={};
-  if(keys.some(k=>k!=='snow'&&k!=='fresh'))jobs.live=loadStations(force,false);
+  if(keys.some(k=>k!=='fresh'&&(k!=='snow'||liveStations)))jobs.live=loadStations(force,false);
   if(keys.includes('snow')){jobs.snow=loadStations(force,true);jobs.levels=loadLevels();}
   if(keys.includes('fresh'))jobs.fresh=loadGauges(force);
   if(keys.includes('rain'))jobs.rain=loadRain(force);
@@ -1221,7 +1241,7 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations,currentSki
    };
    await geometryReady;
    preview();
-   const tasks=[base,jobs[dependency],key==='snow'&&jobs.levels,key==='rain'&&jobs.rain].filter(Boolean);
+   const tasks=[base,jobs[dependency],key==='snow'&&jobs.levels,key==='snow'&&jobs.live,key==='rain'&&jobs.rain].filter(Boolean);
    await Promise.all(tasks.map(task=>task.then(preview)));
    publish(key);
    if((key==='fresh'||key==='snow'&&hasDepth(frame))&&current()&&root.SwissRadar?.dailyCPC){
@@ -1259,7 +1279,11 @@ function create({$,icon,escape,fetchJSON,storage,service,liveStations,currentSki
    }));
   }
   jobs.push(inFresh()?loadGauges(force):loadStations(force));
-  if(inSnow()&&!inFresh())jobs.push(loadLevels());else cancel('levels');
+  if(inSnow()&&!inFresh()){
+   jobs.push(loadLevels());
+   // A slow temperature request must not delay the ground map or radar.
+   if(liveStations)loadStations(force,false);
+  }else cancel('levels');
   if(inSnow())jobs.push(snowRelief());
   if(inRain())jobs.push(loadRain(force));
   render();
