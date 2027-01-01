@@ -97,3 +97,41 @@ test('Les deux maillages conservent les mêmes chutes récentes. Le premier jour
   }
  }
 });
+
+const winter=h=>Date.UTC(2027,0,1,h);
+function trace(end,cm,weather,duration=24){
+ const f=day(end,j=>j===18?{cm,t:0}:j>18?weather:null);
+ f.previousFresh=day(end-24*hour);
+ return net(f,duration);
+}
+test('Petite chute de fin de nuit en vallée, température humide proche de zéro, 24 et 48 h',()=>{
+ // Seven completed hours ending at 08:00 CET, no older snow in either period.
+ const air=[1.1,1.4,1.5,1.4,2.1,1.3,1.5],wet=[.43,.45,.78,.4,.39,.25,.51];
+ const cm=[.22,.15,.13,.02,.03,0,0];
+ const weather=j=>j<17?null:{t:air[j-17],wet:wet[j-17],cm:cm[j-17],rain:j===19 ? .01:0};
+ const f=day(winter(7),weather);
+ f.previousFresh=day(winter(7)-24*hour);
+ const remaining=net(f,24);
+ assert.ok(remaining>.1&&remaining<.55);
+ assert.equal(remaining,net(f,48));
+ assert.equal(net(day(winter(14),weather),24),0);
+ assert.equal(net(day(winter(7)),24),0);
+});
+test('La correction nocturne conserve une fonte progressive sans figer les traces',()=>{
+ const at=(t,wet,rain=0)=>trace(winter(5),.8,{t,wet,rain});
+ assert.ok(at(0,0)>at(.5,.4));
+ assert.ok(at(.5,.4)>at(1.5,.4));
+ assert.ok(at(1.5,.4)>at(1.5,1.5));
+ assert.ok(at(1.5,.4)>at(1.5,.4,.4));
+ assert.ok(at(1,-1)<at(0,0));
+ assert.equal(at(3,1),0);
+ assert.equal(at(2,1,1),0);
+});
+test('Pluie soutenue, redoux ou manteau épais conservent leurs pertes initiales de jour comme de nuit',()=>{
+ for(const [cm,w] of [[1.5,{t:.5,wet:.2,rain:1}],[1.5,{t:3,wet:.5}],[1.5,{t:2,wet:2}],[6,{t:1,wet:.4}]]){
+  assert.equal(trace(winter(5),cm,w),trace(winter(14),cm,w));
+ }
+ const warm=day(winter(7),j=>j<23?{t:5,wet:4,rain:2}:{t:0,cm:.4});
+ warm.previousFresh=day(winter(7)-24*hour,j=>j===23?{cm:3}:null);
+ assert.ok(Math.abs(net(warm,48)-.4)<1e-10);
+});

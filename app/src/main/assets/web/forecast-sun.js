@@ -83,7 +83,12 @@ function factor(site,end){
     const mean=(exposure(site,sun,h-5*rad)+exposure(site,sun,h)+exposure(site,sun,h+5*rad))/3;
     return Math.max(-1,Math.min(1,mean));
 }
-const api={profile,factor};
+// Sine of the solar elevation at the midpoint of the completed UTC hour.
+function solarHeight(lat,lon,end){
+    const sun=position(end),phi=lat*rad;
+    return Math.sin(phi)*sun.sin+Math.cos(phi)*sun.cos*Math.cos(sun.hour+lon*rad);
+}
+const api={profile,factor,solarHeight};
 if(typeof module==='object'&&module.exports)module.exports=api;
 else root.ForecastSun=api;
 })(globalThis);

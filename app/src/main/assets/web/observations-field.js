@@ -316,11 +316,12 @@ function freshSnowFrame(frame,radar,retained){
 // independent of total depth, which can include weeks of older snow.
 function retainedSnowFrame(frame,duration,radar,records=[]){
  if(!frame||![24,48].includes(duration)||!Number.isSafeInteger(frame.time))return null;
+ const sun=typeof module==='object'&&module.exports?require('./forecast-sun.js'):globalThis.ForecastSun;
  function windowOf(day,time){
   const c=day?.fresh?.context;
   if(day?.time!==time||day.fresh?.hours!==24||c?.time!==time||!Array.isArray(c.rows))return null;
   const points=snowPoints(day,true);
-  return points.length===c.rows.length?{points,rows:c.rows}:null;
+  return points.length===c.rows.length?{points,rows:c.rows,time}:null;
  }
  const last=windowOf(frame,frame.time),first=duration===48&&windowOf(frame.previousFresh,frame.time-86400000);
  if(!last||duration===48&&!first)return null;
@@ -353,7 +354,11 @@ function retainedSnowFrame(frame,duration,radar,records=[]){
    const total=mix?water*(1-mix)+mm*mix:water;
    // Keep the liquid portion separate. A station correction to snow
    // does not turn the difference into warm rain.
-   hours.push([line,ratio,Math.max(0,total-parts[j]/ratio),parts[j]*factor,t,tw]);
+   // Use each hour's own darkness, including the previous day. No
+   // dependency on the phone clock or on the current map zoom.
+   const end=day.time/1000-(23-j)*3600;
+   const dark=sun?.solarHeight?ease(1-sun.solarHeight(lat,lon,end)/.12):0;
+   hours.push([line,ratio,Math.max(0,total-parts[j]/ratio),parts[j]*factor,t,tw,dark]);
   }
   return event?.used||0;
  }
@@ -375,12 +380,22 @@ function replayFall(hours,z,h,start=0){
  const Pack=typeof module==='object'&&module.exports?require('./forecast-pack.js'):globalThis.ForecastPack;
  const pack=new Pack(),shift=.006*(z-h);
  for(let j=start;j<hours.length;j++){
-  const [line,ratio,liquid,cm,t,tw]=hours[j];
+  const [line,ratio,liquid,cm,t,tw,dark]=hours[j];
   if(!pack.cm&&!cm)continue;
   const top=Math.min(Math.floor(z/step)*step,line+step),bottom=Math.min(top-step,line-step);
   const fall=cm*ease((h-bottom)/(top-bottom)),rain=liquid+(cm-fall)/ratio;
-  const air=t+shift;
-  pack.step(fall/ratio,fall,rain,air,Pack.melt(air,rain,0,pack.cm+fall,Math.max(0,t-tw)));
+  const air=t+shift,wet=Math.min(air,tw+shift),cover=pack.cm+fall,cooling=Math.max(0,t-tw);
+  let loss=Pack.melt(air,rain,0,cover,cooling);
+  // Thin patches near freezing can be colder than the gridded air at
+  // night. Taper only the dry heat flux towards a wet-bulb estimate.
+  // Keep rain heat, some exchange in dry air and the full daytime thaw.
+  const weight=dark*ease(3-air)*ease(2-wet)*ease(1-rain)*ease(1.75-cover);
+  if(air>0&&weight>0){
+   const dry=Pack.melt(air,0,0,cover,cooling);
+   const sheltered=Math.max(.15*dry,1.5*Math.max(0,wet)/24);
+   loss-=weight*Math.max(0,dry-sheltered);
+  }
+  pack.step(fall/ratio,fall,rain,air,loss);
  }
  return pack.cm;
 }

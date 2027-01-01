@@ -1,6 +1,6 @@
 # Météo74 pour Android
 
-Version 0.10.115 · 1er janvier 2027 · `fr.meteo74.android`
+Version 0.10.116 · 1er janvier 2027 · `fr.meteo74.android`
 
 Sur la fiche d’un lieu, le nom et l’heure apparaissent en haut à gauche, à côté des commandes. La température est suivie de sa variation sur une heure, par exemple « +1,2 °C en 1 h ». L’icône météo agrandie apparaît en bas à gauche de la photo, face aux prévisions minimale et maximale. La description du ciel reste accessible au lecteur d’écran. Le bandeau sous la photo réunit le ressenti, le vent, l’humidité et l’altitude.
 
@@ -92,7 +92,7 @@ Les cartes d’observations utilisent une seule grille de 300 × 300 cellules, d
 
 ## Installation et mises à jour
 
-[Télécharger Météo74 0.10.115 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.115.apk)
+[Télécharger Météo74 0.10.116 pour Android](https://raw.githubusercontent.com/infometeo74-ai/meteo74-android/telechargements/Meteo74-0.10.116.apk)
 
 Pour une première installation sur Android 7 ou plus récent, ouvre le lien depuis le téléphone, puis ouvre le fichier APK téléchargé et confirme l’installation. Si tu utilises Météo74 0.3.3 ou une version antérieure, installe cet APK par-dessus l’application pour conserver tes favoris.
 
@@ -326,6 +326,8 @@ Les hauteurs horaires de Météo-France incluent le Jura. Les sondes automatique
 Les cartes **Neige fraîche 24 h** et **Neige fraîche 48 h** estiment l’épaisseur encore présente des chutes des 24 ou 48 dernières heures complètes. Les bornes horaires sont calculées en UTC et affichées à l’heure de Paris. Les valeurs sont arrondies au dixième de centimètre. La légende atteint le noir à 60 cm. La tuile d’accueil reprend les 24 h. Une ancienne grille sans historique thermique peut encore montrer les chutes brutes de 24 h avec la mention « fonte indisponible ». Elle ne sert jamais de cumul de 48 h.
 
 Le calcul démarre sans neige ancienne. Il suit les chutes, la pluie liquide, la température de l’air, la température humide, la fonte et le tassement dans l’ordre horaire avec les deux couches du moteur de prévision. Il prend aussi en compte les heures sèches de redoux. Faute de mesures horaires de température du sol, le flux thermique venant du sol est fixé à zéro. Le calcul est repris sous chaque maille par niveaux de 50 m avec une variation de 0,6 °C par 100 m. La hauteur totale mesurée et ses variations restent indépendantes de cette estimation.
+
+Par nuit froide et peu pluvieuse, la fonte des fines couches de neige fraîche ralentit sur les deux cartes. La température humide de chaque heure permet de moduler les échanges avec l’air. Le calcul conserve une partie de ces échanges lorsque l’air est positif, même si la température humide passe sous zéro. Le réchauffement par la pluie et le tassement restent calculés séparément. La correction s’estompe avec la hauteur du soleil. Elle s’annule à partir de 1,75 cm de neige, de 1 mm de pluie par heure, de 3 °C dans l’air ou de 2 °C de température humide. Ces limites de transition sont des réglages empiriques de la carte. Elles ne fixent aucune hauteur minimale.
 
 Pour isoler l’apport de la journée la plus ancienne, le calcul compare une simulation continue de 48 h à une simulation des dernières 24 h aux mêmes points. Il reporte uniquement le supplément restant sur la carte détaillée de 24 h. Une série incomplète reste inconnue. Les deux cumuls de chutes brutes ne sont jamais additionnés pour former une hauteur restante.
 

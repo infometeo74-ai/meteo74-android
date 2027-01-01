@@ -1,10 +1,10 @@
 {
   "packageName": "fr.meteo74.android",
-  "versionCode": 159,
-  "versionName": "0.10.115",
-  "file": "Meteo74-0.10.115.apk",
+  "versionCode": 160,
+  "versionName": "0.10.116",
+  "file": "Meteo74-0.10.116.apk",
   "size": 12566315,
-  "sha256": "1498b025a88142790c6185b1cbc5aeea6cbe80fa2fb4e0b9dfcde3a7e9e42978",
-  "notes": "Dans Carte et Montagne, choisissez Neige fraîche 24 h ou 48 h. Les deux cartes estiment la neige encore présente après la fonte et le tassement, heure par heure, en tenant compte de la pluie, de la température et du relief.",
-  "sourceCommit": "b885e0efaea9b5aed47f5380051bb422fa224d6c"
+  "sha256": "5ccf4aa06f1507ef365602c9aac6e5988a2e3656cb26ae00d377184c1dd3c5fd",
+  "notes": "Neige fraîche 24 h et 48 h. Les fines couches fondent moins vite la nuit près de 0 °C. La pluie et les redoux restent pris en compte.",
+  "sourceCommit": "156da53363783a7d2846c539a8a95f3d4a84805c"
 }
